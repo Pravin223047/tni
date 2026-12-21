@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TNI.Application.Features.Applications.Queries.GetApplicationDetails;
 
 public sealed record ApplicationDetailsResponse(
@@ -22,7 +24,7 @@ public sealed record ApplicationDetailsResponse(
 
     string Result,
 
-    // Scholarship details
+    // Sponsorship details
 
     decimal ApprovedAmount,
 
@@ -30,7 +32,7 @@ public sealed record ApplicationDetailsResponse(
 
     DateTime ApprovalDate,
 
-    string? ScholarshipNotes,
+    [property: JsonPropertyName("scholarshipNotes")] string? SponsorshipNotes,
 
     // Payment details
 

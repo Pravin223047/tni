@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TNI.Blazor.Models.Applications;
 
 public sealed record CreateApplicationRequest(
@@ -10,7 +12,7 @@ public sealed record CreateApplicationRequest(
     decimal ApprovedAmount,
     string ApprovalReference,
     DateOnly ApprovalDate,
-    string? ScholarshipNotes,
+    [property: JsonPropertyName("scholarshipNotes")] string? SponsorshipNotes,
     decimal OriginalExamFee,
     decimal DiscountAmount,
     decimal TaxAmount,

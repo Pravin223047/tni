@@ -46,7 +46,7 @@ public sealed class CreateApplicationCommandValidator
             .LessThanOrEqualTo(DateOnly.FromDateTime(DateTime.UtcNow))
             .WithMessage("Approval date cannot be in the future.");
 
-        RuleFor(x => x.ScholarshipNotes)
+        RuleFor(x => x.SponsorshipNotes)
             .MaximumLength(1000);
 
         RuleFor(x => x.OriginalExamFee)

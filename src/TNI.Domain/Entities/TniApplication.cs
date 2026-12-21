@@ -20,11 +20,11 @@ public class TniApplication
     public string Category { get; private set; } = string.Empty;
     public DateTime ExamDate { get; private set; }
     public string Result { get; private set; } = string.Empty;
-    // Scholarship approval information
+    // Sponsorship approval information
     public decimal ApprovedAmount { get; private set; }
     public string ApprovalReference { get; private set; } = string.Empty;
     public DateTime ApprovalDate { get; private set; }
-    public string? ScholarshipNotes { get; private set; }
+    public string? SponsorshipNotes { get; private set; }
     // Payment information
     public decimal OriginalExamFee { get; private set; }
     public decimal DiscountAmount { get; private set; }
@@ -72,7 +72,7 @@ public class TniApplication
 
         DateTime approvalDate,
 
-        string? scholarshipNotes,
+        string? sponsorshipNotes,
 
         decimal originalExamFee,
 
@@ -100,11 +100,11 @@ public class TniApplication
         Required(category, nameof(category));
         Required(result, nameof(result));
 
-        // Scholarship validation
+        // Sponsorship validation
         if (approvedAmount <= 0)
             throw new ArgumentOutOfRangeException(
                 nameof(approvedAmount),
-                "Approved scholarship amount must be greater than zero.");
+                "Approved sponsorship amount must be greater than zero.");
         Required(approvalReference, nameof(approvalReference));
         if (approvalDate == default)
             throw new ArgumentException(
@@ -153,7 +153,7 @@ public class TniApplication
             ApprovedAmount = approvedAmount,
             ApprovalReference = approvalReference.Trim(),
             ApprovalDate = approvalDate,
-            ScholarshipNotes = NormalizeOptional(scholarshipNotes),
+            SponsorshipNotes = NormalizeOptional(sponsorshipNotes),
             OriginalExamFee = originalExamFee,
             DiscountAmount = discountAmount,
             TaxAmount = taxAmount,

@@ -1270,7 +1270,7 @@ public sealed class DocumentDataNormalizer : IDocumentDataNormalizer
 
         {
 
-            TniDocumentType.ScholarshipApprovalLetter => new HashSet<string>(
+            TniDocumentType.SponsorshipApprovalLetter => new HashSet<string>(
 
                 [
 
@@ -1378,7 +1378,7 @@ public sealed class DocumentDataNormalizer : IDocumentDataNormalizer
 
         {
 
-            TniDocumentType.ScholarshipApprovalLetter =>
+            TniDocumentType.SponsorshipApprovalLetter =>
 
                 new[] { "EmployeeId", "EmployeeName", "CertificationName", "ApprovedAmount" },
 

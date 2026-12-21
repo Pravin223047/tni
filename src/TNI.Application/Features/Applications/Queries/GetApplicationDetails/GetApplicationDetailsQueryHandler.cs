@@ -74,7 +74,7 @@ public sealed class GetApplicationDetailsQueryHandler
 
             application.ApprovalDate,
 
-            application.ScholarshipNotes,
+            application.SponsorshipNotes,
 
             application.OriginalExamFee,
 

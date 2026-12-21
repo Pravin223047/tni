@@ -1,4 +1,5 @@
 @page "/new-application"
+@page "/claim-reimbursement"
 
 @layout TNI.Blazor.Components.Layout.DashboardLayout
 
@@ -16,7 +17,7 @@
 @inject NavigationManager Navigation
 @inject ILogger<NewApplication> Logger
 
-<PageTitle>New TNI Application | TNI Intelligence</PageTitle>
+<PageTitle>Claim Reimbursement | TNI Intelligence</PageTitle>
 
 <div class="w-full">
     <header class="mb-6 rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 backdrop-blur-sm sm:p-8">
@@ -32,7 +33,7 @@
                     Employee Workspace
                 </p>
                 <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                    New TNI Application
+                    New Claim Reimbursement
                 </h1>
                 <p class="mt-2 text-sm text-slate-600 sm:text-base">
                     Complete the application details and supporting documents, then review your information.
@@ -172,13 +173,13 @@
                             02
                         </span>
                         <div>
-                            <h2 class="font-bold text-slate-900">Scholarship Approval Details</h2>
+                            <h2 class="font-bold text-slate-900">Sponsorship Approval Details</h2>
                             <p class="text-sm text-slate-600">Details from your company approval letter</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
-                            <label for="ApprovedAmount" class="form-label">Approved Scholarship Amount (₹) *</label>
+                            <label for="ApprovedAmount" class="form-label">Approved Sponsorship Amount (₹) *</label>
                             <InputNumber id="ApprovedAmount"
                                          @bind-Value="Application.ApprovedAmount"
                                          class="form-input"
@@ -202,9 +203,9 @@
                             <ValidationMessage For="@(() => Application.ApprovalDate)" class="validation-message" />
                         </div>
                         <div>
-                            <label for="ScholarshipNotes" class="form-label">Approval / Scholarship Notes</label>
-                            <InputText id="ScholarshipNotes"
-                                       @bind-Value="Application.ScholarshipNotes"
+                            <label for="SponsorshipNotes" class="form-label">Approval / Sponsorship Notes</label>
+                            <InputText id="SponsorshipNotes"
+                                       @bind-Value="Application.SponsorshipNotes"
                                        class="form-input"
                                        placeholder="Optional additional information" />
                         </div>
@@ -272,7 +273,7 @@
                             <p class="text-sm font-semibold text-blue-900">Important payment information</p>
                             <p class="mt-1 text-sm leading-6 text-blue-800">
                                 Enter the actual amount debited from your bank account.
-                                A discounted payment may be lower than the approved scholarship amount.
+                                A discounted payment may be lower than the approved sponsorship amount.
                                 The verification process will compare your declared values with the uploaded evidence and applicable company policy.
                             </p>
                         </div>
@@ -304,8 +305,8 @@
                             <div class="upload-card">
                                 <div class="flex items-start justify-between gap-3">
                                     <div>
-                                        <p class="text-sm font-bold text-slate-800">1. Scholarship Approval Letter *</p>
-                                        <p class="mt-1 text-xs text-slate-500">Company-issued scholarship approval evidence.</p>
+                                        <p class="text-sm font-bold text-slate-800">1. Sponsorship Approval Letter *</p>
+                                        <p class="mt-1 text-xs text-slate-500">Company-issued sponsorship approval evidence.</p>
                                     </div>
                                     <span class="text-lg font-semibold text-blue-600">01</span>
                                 </div>
@@ -404,12 +405,12 @@
                             </div>
                         </div>
                         <div>
-                            <h3 class="mb-2 text-sm font-bold text-blue-800">Scholarship approval</h3>
+                            <h3 class="mb-2 text-sm font-bold text-blue-800">Sponsorship approval</h3>
                             <div class="space-y-1 text-sm">
                                 @ReviewRow("Approved amount", Money(Application.ApprovedAmount))
                                 @ReviewRow("Approval reference", Application.ApprovalReference)
                                 @ReviewRow("Approval date", Application.ApprovalDate?.ToString("d"))
-                                @ReviewRow("Notes", Application.ScholarshipNotes)
+                                @ReviewRow("Notes", Application.SponsorshipNotes)
                             </div>
                         </div>
                         <div>
@@ -568,7 +569,7 @@
 
     private readonly string[] DocumentNames =
     [
-        "Scholarship Approval Letter",
+        "Sponsorship Approval Letter",
         "Bank Statement",
         "Exam Payment Receipt",
         "Exam Certificate"
@@ -598,7 +599,7 @@
         nameof(TniApplicationModel.ApprovedAmount),
         nameof(TniApplicationModel.ApprovalReference),
         nameof(TniApplicationModel.ApprovalDate),
-        nameof(TniApplicationModel.ScholarshipNotes)
+        nameof(TniApplicationModel.SponsorshipNotes)
     ];
 
     private static readonly string[] PaymentFieldNames =
@@ -843,7 +844,7 @@
                     Application.ApprovedAmount,
                     Application.ApprovalReference.Trim(),
                     DateOnly.FromDateTime(Application.ApprovalDate!.Value),
-                    Application.ScholarshipNotes?.Trim(),
+                    Application.SponsorshipNotes?.Trim(),
                     Application.OriginalExamFee,
                     Application.DiscountAmount,
                     Application.TaxAmount,
@@ -985,7 +986,7 @@
         public DateTime? ApprovalDate { get; set; }
 
         [StringLength(500)]
-        public string? ScholarshipNotes { get; set; }
+        public string? SponsorshipNotes { get; set; }
 
         [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter a valid original exam fee.")]
         public decimal OriginalExamFee { get; set; }

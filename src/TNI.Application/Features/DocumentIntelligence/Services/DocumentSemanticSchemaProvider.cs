@@ -14,13 +14,13 @@ public sealed class DocumentSemanticSchemaProvider : IDocumentSemanticSchemaProv
 
         {
 
-            [TniDocumentType.ScholarshipApprovalLetter] = new DocumentSemanticSchema
+            [TniDocumentType.SponsorshipApprovalLetter] = new DocumentSemanticSchema
 
             {
 
-                DocumentType = nameof(TniDocumentType.ScholarshipApprovalLetter),
+                DocumentType = nameof(TniDocumentType.SponsorshipApprovalLetter),
 
-                Description = "Company sponsorship or scholarship approval letter for a certification exam.",
+                Description = "Company sponsorship approval letter for a certification exam. Historical documents may use the legacy term scholarship.",
 
                 ExtractionInstructions =
 

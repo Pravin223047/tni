@@ -86,7 +86,7 @@
                     <div>
                         <label for="document-type" class="form-label">Document type</label>
                         <select id="document-type" class="form-input" @bind="_documentType">
-                            <option value="1">Scholarship approval letter</option>
+                            <option value="1">Sponsorship approval letter</option>
                             <option value="2">Bank statement</option>
                             <option value="3">Exam payment receipt</option>
                             <option value="4">Exam certificate</option>
@@ -236,7 +236,7 @@
 
     private static string DocumentName(int type) => type switch
     {
-        1 => "Scholarship approval letter",
+        1 => "Sponsorship approval letter",
         2 => "Bank statement",
         3 => "Exam payment receipt",
         4 => "Exam certificate",

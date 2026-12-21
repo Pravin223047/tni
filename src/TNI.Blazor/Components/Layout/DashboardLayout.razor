@@ -23,7 +23,7 @@
                 .Trim('/');
             var isDashboardPage = currentPage.Equals("dashboard", StringComparison.OrdinalIgnoreCase);
             var isApplicationsPage = currentPage.Equals("applications", StringComparison.OrdinalIgnoreCase);
-            var isNewApplicationPage = currentPage.Equals("new-application", StringComparison.OrdinalIgnoreCase);
+            var isNewApplicationPage = currentPage.Equals("new-application", StringComparison.OrdinalIgnoreCase) || currentPage.Equals("claim-reimbursement", StringComparison.OrdinalIgnoreCase);
             var isDocumentsPage = currentPage.Equals("documents", StringComparison.OrdinalIgnoreCase);
             var isPolicyPage = currentPage.Equals("policy", StringComparison.OrdinalIgnoreCase);
             var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);

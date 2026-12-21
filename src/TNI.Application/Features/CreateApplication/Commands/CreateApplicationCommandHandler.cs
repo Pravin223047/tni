@@ -42,7 +42,7 @@ public sealed class CreateApplicationCommandHandler
             request.ApprovedAmount,
             request.ApprovalReference,
             request.ApprovalDate.ToDateTime(TimeOnly.MinValue),
-            request.ScholarshipNotes,
+            request.SponsorshipNotes,
             request.OriginalExamFee,
             request.DiscountAmount,
             request.TaxAmount,

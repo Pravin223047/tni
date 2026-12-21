@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using MediatR;
 
 namespace TNI.Application.Features.CreateApplication.Commands;
@@ -12,7 +14,7 @@ public sealed record CreateApplicationCommand(
     decimal ApprovedAmount,
     string ApprovalReference,
     DateOnly ApprovalDate,
-    string? ScholarshipNotes,
+    [property: JsonPropertyName("scholarshipNotes")] string? SponsorshipNotes,
     decimal OriginalExamFee,
     decimal DiscountAmount,
     decimal TaxAmount,

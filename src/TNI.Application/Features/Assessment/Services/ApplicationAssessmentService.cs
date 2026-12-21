@@ -378,7 +378,7 @@ public sealed class ApplicationAssessmentService
 
         {
 
-            TniDocumentType.ScholarshipApprovalLetter,
+            TniDocumentType.SponsorshipApprovalLetter,
 
             TniDocumentType.ExamPaymentReceipt,
 
@@ -434,7 +434,7 @@ public sealed class ApplicationAssessmentService
 
             normalizedDocuments,
 
-            TniDocumentType.ScholarshipApprovalLetter);
+            TniDocumentType.SponsorshipApprovalLetter);
 
         var receipt = GetDocument(
 

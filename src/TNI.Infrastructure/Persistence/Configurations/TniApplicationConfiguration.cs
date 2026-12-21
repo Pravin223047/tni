@@ -76,7 +76,7 @@ public class TniApplicationConfiguration
 
             .HasMaxLength(50);
 
-        // Scholarship details
+        // Sponsorship details
 
         builder.Property(x => x.ApprovedAmount)
 
@@ -88,8 +88,8 @@ public class TniApplicationConfiguration
 
             .HasMaxLength(100);
 
-        builder.Property(x => x.ScholarshipNotes)
-
+        builder.Property(x => x.SponsorshipNotes)
+            .HasColumnName("ScholarshipNotes") // Legacy physical column retained for data/API compatibility.
             .HasMaxLength(2000);
 
         // Payment details

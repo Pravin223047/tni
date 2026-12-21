@@ -25,6 +25,7 @@ public sealed class ApiExceptionHandlingMiddleware(RequestDelegate next, ILogger
             var traceId = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier;
             logger.LogInformation("Request validation failed. CorrelationId={CorrelationId} TraceId={TraceId}", correlationId, traceId);
             context.Response.Clear();
+            context.Response.Headers["X-Correlation-ID"] = correlationId;
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
             context.Response.ContentType = "application/problem+json";
             var errors = exception.Errors.GroupBy(x => x.PropertyName)
@@ -46,6 +47,7 @@ public sealed class ApiExceptionHandlingMiddleware(RequestDelegate next, ILogger
             var traceId = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier;
             logger.LogInformation("Requested resource was not found. CorrelationId={CorrelationId} TraceId={TraceId}", correlationId, traceId);
             context.Response.Clear();
+            context.Response.Headers["X-Correlation-ID"] = correlationId;
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             context.Response.ContentType = "application/problem+json";
             var problem = new ProblemDetails { Status = 404, Title = "Resource not found.", Detail = "The requested resource could not be found.", Instance = context.Request.Path };
@@ -60,6 +62,7 @@ public sealed class ApiExceptionHandlingMiddleware(RequestDelegate next, ILogger
                 exception.GetType().Name, correlationId, traceId, context.Request.Path.Value);
             if (context.Response.HasStarted) throw;
             context.Response.Clear();
+            context.Response.Headers["X-Correlation-ID"] = correlationId;
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
             context.Response.ContentType = "application/problem+json";
             var problem = new ProblemDetails

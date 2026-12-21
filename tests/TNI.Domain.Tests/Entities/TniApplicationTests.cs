@@ -48,7 +48,7 @@ public class TniApplicationTests
 
             approvalDate: new DateTime(2026, 11, 1),
 
-            scholarshipNotes: "Approved scholarship",
+            sponsorshipNotes: "Approved scholarship",
 
             originalExamFee: 20000m,
 
