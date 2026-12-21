@@ -36,11 +36,11 @@ internal sealed class CorporateReportDocument : IDocument
         {
             page.Size(PageSizes.A4);
             page.MarginHorizontal(43);
-            page.MarginTop(27);
-            page.MarginBottom(38);
+            page.MarginTop(22);
+            page.MarginBottom(32);
             page.DefaultTextStyle(x => x.FontFamily("Lato").FontSize(9).FontColor(Colors.Grey.Darken4));
             page.Header().Element(Header);
-            page.Content().PaddingTop(16).Element(Body);
+            page.Content().PaddingTop(10).Element(Body);
             page.Footer().Element(Footer);
         });
     }
@@ -49,14 +49,24 @@ internal sealed class CorporateReportDocument : IDocument
     {
         c.Column(col =>
         {
-            col.Item().AlignCenter().Text(_branding.OrganizationName)
-                .FontSize(19).Bold().FontColor(Colors.Blue.Darken3);
-            col.Item().AlignCenter().Text(_branding.DepartmentName)
-                .FontSize(9).FontColor(Colors.Grey.Darken1);
-            if (_logo is { Length: > 0 })
-                col.Item().PaddingTop(5).Height(43).AlignCenter().Image(_logo).FitArea();
-            col.Item().PaddingTop(6).Height(2.5f).Background(Colors.Blue.Darken3);
-            col.Item().PaddingTop(5).AlignRight()
+            col.Item().Height(57).Row(row =>
+            {
+                row.RelativeItem().AlignCenter();
+                row.RelativeItem(2).AlignCenter().Column(center =>
+                {
+                    center.Item().AlignCenter().Text(_branding.OrganizationName)
+                        .FontSize(19).Bold().FontColor(Colors.Blue.Darken3);
+                    center.Item().AlignCenter().Text(_branding.DepartmentName)
+                        .FontSize(9).FontColor(Colors.Grey.Darken1);
+                });
+                row.RelativeItem().AlignRight().AlignMiddle().Element(logo =>
+                {
+                    if (_logo is { Length: > 0 })
+                        logo.Width(112).Height(54).AlignRight().Image(_logo).FitArea();
+                });
+            });
+            col.Item().PaddingTop(4).Height(2.5f).Background(Colors.Blue.Darken3);
+            col.Item().PaddingTop(4).AlignRight()
                 .Text(IsHr ? "CONFIDENTIAL — INTERNAL HR COMMUNICATION" : "LEARNING & DEVELOPMENT")
                 .FontSize(7).Bold().FontColor(Colors.Blue.Darken3);
         });
@@ -67,7 +77,7 @@ internal sealed class CorporateReportDocument : IDocument
         var a = IsHr ? _hr!.Application : _employee!.Application;
         c.Column(col =>
         {
-            col.Spacing(8);
+            col.Spacing(IsHr ? 5 : 7);
             col.Item().AlignCenter().Text(IsHr ? "Application Review — HR Letter" : "Learning & Development Application Review")
                 .FontSize(13).Bold().Underline();
             col.Item().Element(x => EmployeeDetails(x, a));
@@ -80,13 +90,17 @@ internal sealed class CorporateReportDocument : IDocument
             });
             col.Item().Text($"Dear {a.EmployeeName},");
             if (IsHr) HrContent(col); else EmployeeContent(col);
-            col.Item().PaddingTop(8).Text("Thanking you,");
-            col.Item().Text(_branding.DepartmentName).Bold();
-            col.Item().Text(_branding.CompanyName).Bold();
-            if (!string.IsNullOrWhiteSpace(_branding.AuthorizedSignatoryName))
-                col.Item().PaddingTop(7).Text(_branding.AuthorizedSignatoryName).Bold();
-            if (!string.IsNullOrWhiteSpace(_branding.AuthorizedSignatoryTitle))
-                col.Item().Text(_branding.AuthorizedSignatoryTitle).FontColor(Colors.Grey.Darken1);
+            col.Item().PaddingTop(IsHr ? 3 : 8).ShowEntire().Column(closing =>
+            {
+                closing.Spacing(2);
+                closing.Item().Text("Thanking you,");
+                closing.Item().Text(_branding.DepartmentName).Bold();
+                closing.Item().Text(_branding.CompanyName).Bold();
+                if (!string.IsNullOrWhiteSpace(_branding.AuthorizedSignatoryName))
+                    closing.Item().PaddingTop(3).Text(_branding.AuthorizedSignatoryName).Bold();
+                if (!string.IsNullOrWhiteSpace(_branding.AuthorizedSignatoryTitle))
+                    closing.Item().Text(_branding.AuthorizedSignatoryTitle).FontColor(Colors.Grey.Darken1);
+            });
         });
     }
 
@@ -163,7 +177,7 @@ internal sealed class CorporateReportDocument : IDocument
     {
         var d = _hr!;
         col.Item().Text("This internal letter records the assessment snapshot for review by an authorized HR reviewer. The findings below are intended to support a consistent human review and must be considered alongside the application record and applicable policy.");
-        col.Item().Background(Colors.Blue.Lighten5).Padding(9).Column(box =>
+        col.Item().Background(Colors.Blue.Lighten5).Padding(7).Column(box =>
         {
             box.Item().Text("Assessment summary").Bold();
             box.Item().Text($"Policy version: {d.PolicyVersion}");
@@ -205,10 +219,10 @@ internal sealed class CorporateReportDocument : IDocument
             n.Item().Text("AI assessment — advisory only").Bold();
             n.Item().Text(d.DecisionAuthorityNotice);
         });
-        col.Item().Text("HR review and decision").Bold();
-        col.Item().Text("Final decision: ______________________________________________");
-        col.Item().Text("Reviewed by: __________________________  Date: ______________");
-        col.Item().Text("HR comments: __________________________________________________");
+        col.Item().PaddingTop(2).Text("HR review and decision").Bold();
+        col.Item().Text("Final decision: __________________________________________");
+        col.Item().Text("Reviewed by: _________________________  Date: _____________");
+        col.Item().Text("HR comments: _______________________________________________");
     }
 
     private void Footer(IContainer c)
@@ -232,6 +246,6 @@ internal sealed class CorporateReportDocument : IDocument
     private static IContainer Head(IContainer c) => c.Background(Colors.Blue.Darken3).Padding(5)
         .DefaultTextStyle(x => x.FontColor(Colors.White).FontSize(8).Bold());
     private static IContainer Cell(IContainer c) => c.BorderBottom(.5f).BorderColor(Colors.Grey.Lighten2)
-        .Padding(5).DefaultTextStyle(x => x.FontSize(8));
+        .PaddingVertical(3).PaddingHorizontal(4).DefaultTextStyle(x => x.FontSize(7.5f));
     private static string Money(decimal? v) => v.HasValue ? $"INR {v.Value:N2}" : "not available";
 }

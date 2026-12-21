@@ -143,10 +143,15 @@ public sealed class ReportEmailDeliveryService(
         };
         var html = $@"<div style=""margin:0;padding:24px;background:#f3f6fa;font-family:Arial,sans-serif;color:#263445"">
 <div style=""max-width:680px;margin:auto;background:#fff;border:1px solid #dce4ee"">
-<div style=""padding:24px 30px;text-align:center;border-bottom:4px solid #1765a8"">
-<img src=""cid:yash-logo"" alt=""YASH Technologies"" style=""max-width:150px;max-height:65px;object-fit:contain"" />
-<h1 style=""font-size:22px;color:#174f83;margin:12px 0 3px"">TNI Intelligence</h1>
-<div style=""font-size:13px;color:#68788a"">Learning &amp; Development</div></div>
+<div style=""padding:18px 24px;border-bottom:4px solid #1765a8"">
+<table role=""presentation"" cellpadding=""0"" cellspacing=""0"" border=""0"" width=""100%"" style=""border-collapse:collapse""><tr>
+<td width=""25%"" style=""width:25%"">&nbsp;</td>
+<td width=""50%"" align=""center"" style=""width:50%;text-align:center"">
+<h1 style=""font-size:22px;color:#174f83;margin:0 0 3px"">TNI Intelligence</h1>
+<div style=""font-size:13px;color:#68788a"">Learning &amp; Development</div></td>
+<td width=""25%"" align=""right"" valign=""middle"" style=""width:25%;text-align:right"">
+<img src=""cid:yash-logo"" alt=""YASH Technologies"" width=""132"" style=""display:block;width:132px;max-width:100%;height:auto;margin-left:auto"" /></td>
+</tr></table></div>
 <div style=""padding:28px 32px;line-height:1.65;font-size:14px"">
 <p><strong>{System.Net.WebUtility.HtmlEncode(a.EmployeeName)}</strong><br/>Employee ID: {System.Net.WebUtility.HtmlEncode(a.EmployeeId)}<br/>{System.Net.WebUtility.HtmlEncode(a.ApplicationNumber)}<br/>Date of Issue: {a.AssessedAt.ToLocalTime():dd/MM/yyyy}<br/>YASH Technologies Private Limited</p>
 <p><strong>Subject: {System.Net.WebUtility.HtmlEncode(subject)}</strong></p>
@@ -166,7 +171,7 @@ public sealed class ReportEmailDeliveryService(
     {
         var subject = $"Internal Application Review — HR Action Required | {assessmentId:N}";
         var html = $@"<div style=""font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#263445;line-height:1.6"">
-<div style=""text-align:center;border-bottom:4px solid #1765a8;padding:20px""><img src=""cid:yash-logo"" alt=""YASH Technologies"" style=""max-width:150px;max-height:60px""/><h2>TNI Intelligence</h2><div>Learning &amp; Development — Confidential HR Communication</div></div>
+<div style=""border-bottom:4px solid #1765a8;padding:18px 20px""><table role=""presentation"" cellpadding=""0"" cellspacing=""0"" border=""0"" width=""100%""><tr><td width=""25%"">&nbsp;</td><td width=""50%"" align=""center""><h2 style=""margin:0;color:#174f83"">TNI Intelligence</h2><div>Learning &amp; Development</div><div style=""font-size:11px;color:#8a3440"">Confidential HR Communication</div></td><td width=""25%"" align=""right"" valign=""middle""><img src=""cid:yash-logo"" alt=""YASH Technologies"" width=""132"" style=""display:block;width:132px;max-width:100%;height:auto;margin-left:auto""/></td></tr></table></div>
 <p><strong>Subject: {subject}</strong></p><p>Dear Authorized HR Reviewer,</p>
 <p>The attached internal assessment report contains the persisted assessment snapshot, detailed findings, policy-rule observations, and the HR review section for the associated application. Please review the evidence and applicable policy before recording an organizational decision.</p>
 <p><strong>Important:</strong> The AI-generated assessment is advisory only. It is not an approval or rejection. The final organizational decision must be made by an authorized HR reviewer.</p>
