@@ -53,7 +53,10 @@ public sealed class MailKitReportEmailSender(IConfiguration configuration) : IRe
         await client.ConnectAsync(host, port,
             startTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, ct);
         await client.AuthenticateAsync(senderEmail, password, ct);
-        await client.SendAsync(mime, ct);
+        await client.SendAsync(
+            FormatOptions.Default,
+            new SmtpSendRequest(mime),
+            ct);
         await client.DisconnectAsync(true, ct);
     }
 
