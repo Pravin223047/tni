@@ -31,6 +31,9 @@ public sealed class TniReportDispatchJobRepository(TNIIntelligenceDbContext db) 
         }
     }
 
+    public Task<TniReportDispatchJob?> GetByAssessmentIdAsync(Guid assessmentId, CancellationToken ct = default) =>
+        db.TniReportDispatchJobs.AsNoTracking().SingleOrDefaultAsync(x => x.AssessmentId == assessmentId, ct);
+
     public async Task<TniReportDispatchJob?> TryClaimNextAsync(int maxAttempts, TimeSpan staleLease, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;

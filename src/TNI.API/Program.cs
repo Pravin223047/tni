@@ -7,6 +7,7 @@ using TNI.Application;
 using TNI.Infrastructure;
 using TNI.API.Swagger;
 using TNI.API.Validation;
+using TNI.API.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -78,6 +79,8 @@ builder.Services
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+app.UseMiddleware<ApiExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {

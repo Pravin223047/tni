@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace TNI.Blazor.Services.Authentication;
 
@@ -109,6 +110,7 @@ public sealed class AuthenticatedApiClient
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
         request.Headers.Authorization =
             new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.TryAddWithoutValidation("X-Correlation-ID", Guid.NewGuid().ToString("N"));
 
         using var response = await _httpClient.SendAsync(
             request,
@@ -117,10 +119,7 @@ public sealed class AuthenticatedApiClient
 
         if (!response.IsSuccessStatusCode)
         {
-            throw new HttpRequestException(
-                $"API request failed with status code {(int)response.StatusCode}.",
-                null,
-                response.StatusCode);
+            throw await CreateApiExceptionAsync(response, cancellationToken);
         }
 
         return await response.Content.ReadAsByteArrayAsync(cancellationToken);
@@ -186,6 +185,8 @@ public sealed class AuthenticatedApiClient
 
             new AuthenticationHeaderValue("Bearer", token);
 
+        request.Headers.TryAddWithoutValidation("X-Correlation-ID", Guid.NewGuid().ToString("N"));
+
         using var response = await _httpClient.SendAsync(
 
             request,
@@ -220,6 +221,8 @@ public sealed class AuthenticatedApiClient
 
             new AuthenticationHeaderValue("Bearer", token);
 
+        request.Headers.TryAddWithoutValidation("X-Correlation-ID", Guid.NewGuid().ToString("N"));
+
         using var response = await _httpClient.SendAsync(
 
             request,
@@ -230,13 +233,7 @@ public sealed class AuthenticatedApiClient
 
         {
 
-            throw new HttpRequestException(
-
-                $"API request failed with status code {(int)response.StatusCode}.",
-
-                null,
-
-                response.StatusCode);
+            throw await CreateApiExceptionAsync(response, cancellationToken);
 
         }
 
@@ -252,6 +249,52 @@ public sealed class AuthenticatedApiClient
 
             cancellationToken: cancellationToken);
 
+    }
+
+    private static async Task<ApiRequestException> CreateApiExceptionAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        string? traceId = response.Headers.TryGetValues("X-Correlation-ID", out var values)
+            ? values.FirstOrDefault()
+            : null;
+        string message = response.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized => "Your session has expired. Sign in again to continue.",
+            HttpStatusCode.Forbidden => "You do not have permission to perform this action.",
+            HttpStatusCode.NotFound => "The requested information could not be found.",
+            HttpStatusCode.RequestEntityTooLarge => "The selected document is larger than the permitted size.",
+            HttpStatusCode.TooManyRequests => "Too many requests. Wait a moment and try again.",
+            _ when (int)response.StatusCode >= 500 => "The service could not complete your request. Please try again later.",
+            _ => "The request could not be completed. Check the information and try again."
+        };
+
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            var root = document.RootElement;
+            if (root.TryGetProperty("traceId", out var trace) && trace.ValueKind == JsonValueKind.String)
+                traceId = trace.GetString() ?? traceId;
+            if ((int)response.StatusCode < 500 && root.TryGetProperty("detail", out var detail) &&
+                detail.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(detail.GetString()))
+                message = detail.GetString()!;
+            if ((int)response.StatusCode < 500 && root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
+            {
+                var fieldMessages = errors.EnumerateObject()
+                    .SelectMany(property => property.Value.ValueKind == JsonValueKind.Array
+                        ? property.Value.EnumerateArray().Where(value => value.ValueKind == JsonValueKind.String)
+                            .Select(value => $"{property.Name}: {value.GetString()}")
+                        : Enumerable.Empty<string>())
+                    .Take(8)
+                    .ToArray();
+                if (fieldMessages.Length > 0) message = string.Join(" ", fieldMessages);
+            }
+        }
+        catch (JsonException) { }
+        catch (IOException) { }
+
+        return new ApiRequestException(response.StatusCode, message, traceId);
     }
 
 }

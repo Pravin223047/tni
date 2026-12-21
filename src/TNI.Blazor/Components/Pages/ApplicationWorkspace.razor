@@ -1,4 +1,5 @@
 @page "/applications/{ApplicationId:guid}"
+@implements IDisposable
 
 @layout TNI.Blazor.Components.Layout.DashboardLayout
 
@@ -9,6 +10,7 @@
 @using System.Net
 @using TNI.Blazor.Models.Applications
 @using TNI.Blazor.Services.Applications
+@using TNI.Blazor.Services.Authentication
 
 @inject MyApplicationsService ApplicationsService
 @inject ILogger<ApplicationWorkspace> Logger
@@ -41,7 +43,7 @@
     {
         <div class="rounded-3xl border border-rose-200 bg-rose-50 px-6 py-10 text-center" role="alert">
             <p class="font-semibold text-rose-800">@_error</p>
-            <button type="button" class="mt-4 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white" @onclick="LoadAsync">
+            <button type="button" class="mt-4 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white" @onclick="RetryLoadAsync">
                 Try again
             </button>
         </div>
@@ -54,6 +56,47 @@
                 @_documentActionMessage
             </p>
         }
+        <section class="rounded-3xl border border-blue-100 bg-white p-5 shadow-sm sm:p-6" aria-live="polite">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-blue-700">Review progress</p>
+                    <h2 class="mt-1 text-lg font-bold text-slate-900">@WorkflowHeadline</h2>
+                    <p class="mt-1 text-sm text-slate-600">@WorkflowDescription</p>
+                </div>
+                <button type="button" class="min-h-10 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        disabled="@_isWorkflowRunning" @onclick="RefreshStatusAsync">Refresh status</button>
+            </div>
+            @if (_reviewStatus is not null)
+            {
+                <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <StatusTile Label="Assessment" Value="@AssessmentLabel" />
+                    <StatusTile Label="PDF reports" Value="@_reviewStatus.ReportGenerationStatus" />
+                    <StatusTile Label="Employee email" Value="@_reviewStatus.EmployeeEmailStatus" />
+                    <StatusTile Label="HR notification" Value="@_reviewStatus.HrEmailStatus" />
+                </div>
+                @if (!_reviewStatus.DispatchWorkerEnabled)
+                {
+                    <p class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">Report delivery is not enabled in this environment. Contact support; do not resubmit the application.</p>
+                }
+                @if (_reviewStatus.EmployeeEmailStatus == "Sent")
+                {
+                    <p class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Your employee report email has been sent successfully.</p>
+                }
+                @if (_reviewStatus.HrEmailStatus == "Sent")
+                {
+                    <p class="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">The HR notification has been sent.</p>
+                }
+                @if (_reviewStatus.Documents.Any(x => !x.IsAnalyzed))
+                {
+                    <p class="mt-3 text-sm text-amber-800" role="status">Some documents still need analysis. <a href="/documents" class="font-semibold underline">Open Documents</a> to review or replace files.</p>
+                }
+            }
+            @if (!string.IsNullOrWhiteSpace(_workflowMessage))
+            {
+                <p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="alert">@_workflowMessage</p>
+            }
+        </section>
+
         <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="space-y-5">
                 <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
@@ -97,10 +140,6 @@
                                                 @onclick="() => DownloadAsync(document)">
                                             Download
                                         </button>
-                                        <button type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                                @onclick="() => AnalyzeAsync(document)">
-                                            Analyze
-                                        </button>
                                     </div>
                                 </article>
                             }
@@ -112,11 +151,7 @@
             <aside class="space-y-5">
                 <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm">
                     <h2 class="text-lg font-bold text-slate-900">Policy assessment</h2>
-                    <button type="button" disabled="@_isAssessing"
-                            class="mt-4 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
-                            @onclick="AssessAsync">
-                        @(_isAssessing ? "Assessing…" : "Run assessment")
-                    </button>
+                    <p class="mt-2 text-sm text-slate-600">Assessment runs automatically after the required documents have been analyzed.</p>
                     @if (_assessment is not null)
                     {
                         <div class="mt-4 space-y-3">
@@ -155,48 +190,155 @@
     private TNI.Blazor.Models.Applications.ApplicationDetails? _application;
     private IReadOnlyList<ApplicationDocumentItem> _documents = [];
     private ApplicationAssessmentResult? _assessment;
+    private EmployeeReviewStatus? _reviewStatus;
     private bool _isLoading = true;
     private bool _isAssessing;
+    private bool _isWorkflowRunning;
     private string? _error;
     private string? _documentActionMessage;
+    private string? _workflowMessage;
+    private CancellationTokenSource? _pollingCts;
 
-    protected override Task OnParametersSetAsync() => LoadAsync();
+    private string AssessmentLabel => _assessment is null ? "Waiting" :
+        _assessment.RequiresManualReview ? "Under Review" :
+        _assessment.IsWithinPolicy ? "Passed (preliminary)" : "Failed (preliminary)";
 
-    private async Task LoadAsync()
+    private string WorkflowHeadline => _reviewStatus?.EmployeeEmailStatus == "Sent"
+        ? "Review email sent" : _assessment is not null ? "Assessment completed" :
+        _isWorkflowRunning ? "Processing your application" : "Application received";
+
+    private string WorkflowDescription => _reviewStatus?.EmployeeEmailStatus == "Sent"
+        ? "Your employee report has been emailed. HR notification status is shown separately."
+        : _workflowMessage ?? "Documents are being checked and your review will continue automatically.";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _pollingCts?.Cancel();
+        _pollingCts?.Dispose();
+        _pollingCts = new CancellationTokenSource();
+        await LoadAndProcessAsync(_pollingCts.Token);
+    }
+
+    private Task RetryLoadAsync() => LoadAndProcessAsync(CancellationToken.None);
+
+    private async Task LoadAndProcessAsync(CancellationToken ct)
     {
         _isLoading = true;
         _error = null;
         try
         {
-            _application = await ApplicationsService.GetApplicationDetailsAsync(ApplicationId);
-            _documents = await ApplicationsService.GetDocumentsAsync(ApplicationId);
+            _application = await ApplicationsService.GetApplicationDetailsAsync(ApplicationId, ct);
+            _documents = await ApplicationsService.GetDocumentsAsync(ApplicationId, ct);
+            await RunAutomaticWorkflowAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (UnauthorizedAccessException)
+        {
+            _error = "Your session has expired. Sign in again to continue.";
         }
         catch (Exception exception)
         {
-            Logger.LogError(exception, "Failed to load application {ApplicationId}", ApplicationId);
-            _error = "We could not load this application.";
+            Logger.LogError("Unable to load employee application workspace. ExceptionType={ExceptionType} ApplicationId={ApplicationId}", exception.GetType().Name, ApplicationId);
+            _error = "We could not load this application. Refresh the page or contact support if the problem continues.";
         }
-        finally
+        finally { _isLoading = false; }
+    }
+
+    private async Task RunAutomaticWorkflowAsync(CancellationToken ct)
+    {
+        if (_isWorkflowRunning) return;
+        _isWorkflowRunning = true;
+        _workflowMessage = null;
+        try
         {
-            _isLoading = false;
+            _reviewStatus = await ApplicationsService.GetReviewStatusAsync(ApplicationId, ct);
+            _assessment = _reviewStatus.Assessment;
+
+            var requiredDocumentTypes = new[] { 1, 2, 3, 4 };
+            var presentTypes = _reviewStatus.Documents.Select(x => x.DocumentType).ToHashSet();
+            var missingTypes = requiredDocumentTypes.Where(x => !presentTypes.Contains(x)).ToArray();
+            if (missingTypes.Length > 0)
+            {
+                _workflowMessage = "Your application is saved, but one or more required documents are missing. Upload the missing documents to continue.";
+                return;
+            }
+
+            foreach (var document in _reviewStatus.Documents.Where(x => !x.IsAnalyzed))
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    await ApplicationsService.AnalyzeDocumentAsync(ApplicationId, document.DocumentId, ct);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    Logger.LogError("Document analysis failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId} DocumentId={DocumentId}", exception.GetType().Name, ApplicationId, document.DocumentId);
+                    _workflowMessage = "A document could not be analyzed. Your application is saved; refresh this page to retry processing.";
+                    await RefreshStatusCoreAsync(ct);
+                    return;
+                }
+            }
+
+            await RefreshStatusCoreAsync(ct);
+            if (_reviewStatus.Documents.Any(x => !x.IsAnalyzed))
+            {
+                _workflowMessage = "Document analysis is still incomplete. Refresh this page to continue.";
+                return;
+            }
+
+            if (_assessment is null || _reviewStatus.DispatchStatus == "NotQueued")
+            {
+                _isAssessing = true;
+                try { _assessment = await ApplicationsService.AssessAsync(ApplicationId, ct); }
+                finally { _isAssessing = false; }
+                await RefreshStatusCoreAsync(ct);
+            }
+
+            // Poll the durable backend status; the assessment/dispatch operations are idempotent by evidence fingerprint and assessment ID.
+            for (var attempt = 0; attempt < 30 && !ct.IsCancellationRequested; attempt++)
+            {
+                if (_reviewStatus.EmployeeEmailStatus == "Sent" && _reviewStatus.HrEmailStatus == "Sent") break;
+                if (_reviewStatus.DispatchStatus == "Failed" || _reviewStatus.ReportGenerationStatus == "Failed") break;
+                await Task.Delay(TimeSpan.FromSeconds(3), ct);
+                await RefreshStatusCoreAsync(ct);
+            }
+
+            if (_reviewStatus.DispatchStatus == "Failed" || _reviewStatus.ReportGenerationStatus == "Failed" ||
+                _reviewStatus.EmployeeEmailStatus == "Failed" || _reviewStatus.HrEmailStatus == "Failed")
+                _workflowMessage = "Your assessment is saved, but report processing or delivery needs attention. Your application has not been lost; contact support with the reference information if the status does not recover.";
+            else if (_reviewStatus.EmployeeEmailStatus != "Sent")
+                _workflowMessage = "Your assessment is saved. Report delivery is still processing; this page will retain the latest status when refreshed.";
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (UnauthorizedAccessException)
+        {
+            _workflowMessage = "Your session has expired. Sign in again to view the latest application status.";
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError("Automatic application workflow failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId}", exception.GetType().Name, ApplicationId);
+            _workflowMessage = exception is ApiRequestException apiError
+                ? $"{apiError.UserMessage} Reference: {apiError.TraceId ?? "not available"}."
+                : "We saved your application, but could not complete the next processing step. Refresh this page to retry.";
+        }
+        finally { _isWorkflowRunning = false; }
+    }
+
+    private async Task RefreshStatusAsync()
+    {
+        try { await RefreshStatusCoreAsync(CancellationToken.None); }
+        catch (Exception exception)
+        {
+            Logger.LogError("Employee review status refresh failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId}", exception.GetType().Name, ApplicationId);
+            _workflowMessage = "Status could not be refreshed. Please try again.";
         }
     }
 
-    private async Task AssessAsync()
+    private async Task RefreshStatusCoreAsync(CancellationToken ct)
     {
-        _isAssessing = true;
-        try
-        {
-            _assessment = await ApplicationsService.AssessAsync(ApplicationId);
-        }
-        catch (Exception exception)
-        {
-            Logger.LogError(exception, "Failed to assess application {ApplicationId}", ApplicationId);
-        }
-        finally
-        {
-            _isAssessing = false;
-        }
+        _reviewStatus = await ApplicationsService.GetReviewStatusAsync(ApplicationId, ct);
+        _assessment = _reviewStatus.Assessment;
+        _documents = await ApplicationsService.GetDocumentsAsync(ApplicationId, ct);
     }
 
     private async Task DownloadAsync(ApplicationDocumentItem document)
@@ -209,57 +351,32 @@
         }
         catch (Exception exception)
         {
-            Logger.LogError(exception, "Failed to download document {DocumentId}", document.DocumentId);
-            _documentActionMessage = DocumentActionError(exception);
-        }
-    }
-
-    private async Task AnalyzeAsync(ApplicationDocumentItem document)
-    {
-        _documentActionMessage = null;
-        try
-        {
-            await ApplicationsService.AnalyzeDocumentAsync(ApplicationId, document.DocumentId);
-            _documents = await ApplicationsService.GetDocumentsAsync(ApplicationId);
-        }
-        catch (Exception exception)
-        {
-            Logger.LogError(exception, "Failed to analyze document {DocumentId}", document.DocumentId);
+            Logger.LogError("Employee document download failed. ExceptionType={ExceptionType} DocumentId={DocumentId}", exception.GetType().Name, document.DocumentId);
             _documentActionMessage = DocumentActionError(exception);
         }
     }
 
     private static string DocumentActionError(Exception exception) =>
-        exception is HttpRequestException
-        {
-            StatusCode: HttpStatusCode.Gone
-        }
-            ? "This document file is no longer available. Upload a replacement document before analyzing or downloading it."
-            : "The document could not be processed. Please try again.";
+        exception is HttpRequestException { StatusCode: HttpStatusCode.Gone }
+            ? "This document file is no longer available. Upload a replacement document before downloading it."
+            : "The document could not be downloaded. Please try again.";
 
     private static string DocumentName(int type) => type switch
     {
-        1 => "Scholarship approval",
-        2 => "Bank statement",
-        3 => "Payment receipt",
-        4 => "Exam certificate",
-        _ => "Document"
+        1 => "Scholarship approval", 2 => "Bank statement", 3 => "Payment receipt", 4 => "Exam certificate", _ => "Document"
     };
 
     private static string VerificationName(int status) => status switch
     {
-        1 => "Pending",
-        2 => "Processing",
-        3 => "Verified",
-        4 => "Rejected",
-        5 => "Requires review",
-        6 => "Failed",
-        _ => "Unknown"
+        1 => "Pending", 2 => "Processing", 3 => "Verified", 4 => "Rejected", 5 => "Requires review", 6 => "Failed", _ => "Unknown"
     };
 
-    private static string FormatDate(DateTime value) =>
-        value.ToLocalTime().ToString("dd MMM yyyy");
+    private static string FormatDate(DateTime value) => value.ToLocalTime().ToString("dd MMM yyyy");
+    private static string FormatAmount(decimal value) => value.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"));
 
-    private static string FormatAmount(decimal value) =>
-        value.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"));
+    public void Dispose()
+    {
+        _pollingCts?.Cancel();
+        _pollingCts?.Dispose();
+    }
 }

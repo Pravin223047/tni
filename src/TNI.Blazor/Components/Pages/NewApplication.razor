@@ -10,6 +10,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using TNI.Blazor.Models.Applications
 @using TNI.Blazor.Services.Applications
+@using TNI.Blazor.Services.Authentication
 
 @inject MyApplicationsService ApplicationsService
 @inject NavigationManager Navigation
@@ -827,6 +828,7 @@
         SubmitError = null;
         SubmitSuccess = null;
         IsSubmitting = true;
+        Guid? createdApplicationId = null;
 
         try
         {
@@ -847,6 +849,7 @@
                     Application.TaxAmount,
                     Application.ActualAmountPaid,
                     Application.PaymentNotes?.Trim()));
+            createdApplicationId = applicationId;
 
             for (var index = 0; index < SelectedFiles.Length; index++)
             {
@@ -878,18 +881,20 @@
                 $"/applications/{applicationId}",
                 forceLoad: false);
         }
-        catch (Exception exception) when (
-            exception is HttpRequestException
-                or UnauthorizedAccessException
-                or InvalidDataException
-                or InvalidOperationException
-                or IOException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             Logger.LogError(
-                exception,
-                "Failed to submit a TNI application.");
-            SubmitError =
-                "We could not submit the application. Please review the details and try again.";
+                "Failed to submit a TNI application. ExceptionType={ExceptionType}",
+                exception.GetType().Name);
+            SubmitError = exception is ApiRequestException apiError
+                ? $"{apiError.UserMessage} Reference: {apiError.TraceId ?? "not available"}."
+                : "We could not complete submission. Please review the details and try again.";
+            if (createdApplicationId.HasValue)
+            {
+                Logger.LogWarning("Application submission was partial; opening saved application for recovery. ApplicationId={ApplicationId}", createdApplicationId.Value);
+                Navigation.NavigateTo($"/applications/{createdApplicationId.Value}");
+                return;
+            }
         }
         finally
         {

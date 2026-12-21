@@ -103,6 +103,13 @@ public sealed class MyApplicationsService
                 "The document upload API returned an empty response.");
     }
 
+    public async Task<EmployeeReviewStatus> GetReviewStatusAsync(Guid applicationId, CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAsync<EmployeeReviewStatus>(
+            $"api/applications/{applicationId}/review-status", cancellationToken)
+            ?? throw new InvalidDataException("The review status API returned an empty response.");
+    }
+
     public async Task<ApplicationAssessmentResult> AssessAsync(
         Guid applicationId,
         CancellationToken cancellationToken = default)
