@@ -202,7 +202,9 @@ public sealed class TniApplicationRepositoryTests
         context.Users.Add(new ApplicationUser
         {
             Id = employeeUserId,
-            EmployeeId = "YASH-EMP-001",
+            // EmployeeId is unique in the Identity test database. Derive it from
+            // the user ID so multiple test employees can coexist in one fixture.
+            EmployeeId = $"TEST-{employeeUserId:N}",
             FullName = "Test Employee",
             Email = email,
             NormalizedEmail = email.ToUpperInvariant(),
