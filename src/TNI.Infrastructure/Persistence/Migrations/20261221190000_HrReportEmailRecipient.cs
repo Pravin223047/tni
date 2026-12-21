@@ -1,13 +1,9 @@
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using TNI.Infrastructure.Persistence.Context;
 
 #nullable disable
 
 namespace TNI.Infrastructure.Persistence.Migrations;
 
-[DbContext(typeof(TNIIntelligenceDbContext))]
-[Migration("20261221190000_HrReportEmailRecipient")]
 public partial class HrReportEmailRecipient : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)

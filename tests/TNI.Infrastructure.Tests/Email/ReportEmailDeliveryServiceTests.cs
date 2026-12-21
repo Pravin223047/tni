@@ -46,15 +46,11 @@ public sealed class ReportEmailDeliveryServiceTests
     }
 
     [Fact]
-    public async Task HrReport_SendsOnlyToConfiguredAuthorizedHrRecipients()
+    public async Task HrReport_SendsOnlyToConfiguredHrRecipient()
     {
-        await using var fixture = await Fixture.CreateAsync();
+        await using var fixture = await Fixture.CreateAsync("hr@example.test");
         var bytes = "%PDF-synthetic-hr"u8.ToArray();
         var report = await fixture.AddReportAsync(TniReportType.HR, bytes);
-        fixture.Recipients.Hr =
-        [
-            new ReportEmailRecipient(fixture.HrUserId, "hr@example.test", true)
-        ];
         fixture.Storage.Files[report.StorageKey] = bytes;
 
         await fixture.Service.SendReportsAsync(fixture.AssessmentId);
@@ -94,7 +90,9 @@ public sealed class ReportEmailDeliveryServiceTests
         fixture.Storage.Files[report.StorageKey] = bytes;
         fixture.Sender.FailNext = true;
 
-        await Assert.ThrowsAsync<IOException>(() => fixture.Service.SendReportsAsync(fixture.AssessmentId));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Service.SendReportsAsync(fixture.AssessmentId));
+        Assert.Equal("SmtpOrDeliveryFailed", exception.Message);
         await fixture.Service.SendReportsAsync(fixture.AssessmentId);
 
         Assert.Single(fixture.Sender.Messages);
@@ -111,10 +109,12 @@ public sealed class ReportEmailDeliveryServiceTests
         await using var fixture = await Fixture.CreateAsync();
         var bytes = "%PDF-employee"u8.ToArray();
         var report = await fixture.AddReportAsync(TniReportType.Employee, bytes);
-        fixture.Recipients.Employee = new ReportEmailRecipient(fixture.EmployeeUserId, null, false);
+        fixture.Recipients.Employee = new ReportEmailRecipient(fixture.EmployeeUserId, "employee@example.test", false);
         fixture.Storage.Files[report.StorageKey] = bytes;
 
-        await fixture.Service.SendReportsAsync(fixture.AssessmentId);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Service.SendReportsAsync(fixture.AssessmentId));
+        Assert.Contains("RecipientUnavailable", exception.Message);
 
         Assert.Empty(fixture.Sender.Messages);
         var delivery = await fixture.Db.TniReportEmailDeliveries
@@ -199,7 +199,7 @@ public sealed class ReportEmailDeliveryServiceTests
 
         await fixture.Service.SendReportsAsync(fixture.AssessmentId);
 
-        var hrMessage = Assert.Single(fixture.Sender.Messages.Where(x => x.ReportType == TniReportType.HR));
+        var hrMessage = Assert.Single(fixture.Sender.Messages, x => x.ReportType == TniReportType.HR);
         Assert.Equal("pravin.kshirsagar@yash.com", hrMessage.Recipient);
         var hrDelivery = await fixture.Db.TniReportEmailDeliveries.AsNoTracking()
             .SingleAsync(x => x.ReportId == hrReport.Id);

@@ -151,10 +151,18 @@ public sealed class ReportEmailDeliveryService(
 
         try
         {
-            await using var stream = await storage.OpenReadAsync(report.StorageKey, ct);
-            using var memory = new MemoryStream();
-            await stream.CopyToAsync(memory, ct);
-            var bytes = memory.ToArray();
+            byte[] bytes;
+            try
+            {
+                await using var stream = await storage.OpenReadAsync(report.StorageKey, ct);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory, ct);
+                bytes = memory.ToArray();
+            }
+            catch (IOException ex)
+            {
+                throw new InvalidOperationException("AttachmentStorageFailed", ex);
+            }
 
             var maxBytes = configuration.GetValue<long>(
                 "ReportEmail:MaxAttachmentBytes", DefaultMaxAttachmentBytes);
@@ -267,9 +275,9 @@ public sealed class ReportEmailDeliveryService(
         OperationCanceledException => "Cancelled",
         _ when ex.Message.Contains("Missing email setting", StringComparison.OrdinalIgnoreCase) ||
                ex.Message.Contains("SmtpPort is invalid", StringComparison.OrdinalIgnoreCase) => "SmtpConfigurationMissing",
+        _ when ex.Message == "AttachmentStorageFailed" => "AttachmentStorageFailed",
         MailKit.Security.AuthenticationException => "SmtpAuthenticationFailed",
         MailKit.Net.Smtp.SmtpCommandException smtp when smtp.StatusCode is MailKit.Net.Smtp.SmtpStatusCode.AuthenticationRequired or MailKit.Net.Smtp.SmtpStatusCode.AuthenticationMechanismTooWeak => "SmtpAuthenticationFailed",
-        IOException => "AttachmentStorageFailed",
         _ when ex.Message == "ReportAttachmentInvalid" => "AttachmentInvalid",
         _ when ex.Message == "ReportAttachmentIntegrityFailed" => "AttachmentIntegrityFailed",
         _ when ex.Message.Contains("NoAuthorizedHrRecipientsConfigured", StringComparison.Ordinal) => "HrRecipientUnavailable",
