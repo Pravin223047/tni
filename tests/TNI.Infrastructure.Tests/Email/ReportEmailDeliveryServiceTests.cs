@@ -40,7 +40,7 @@ public sealed class ReportEmailDeliveryServiceTests
         Assert.Contains("Learning &amp; Development team", sent.HtmlBody);
         Assert.Contains("Thanking you", sent.PlainTextBody);
         Assert.Contains("TNI Intelligence", sent.HtmlBody);
-        Assert.Contains("align=\\"right\\"", sent.HtmlBody);
+        Assert.Contains("align=\"right\"", sent.HtmlBody);
         Assert.Contains("cid:yash-logo", sent.HtmlBody);
     }
 
@@ -63,7 +63,7 @@ public sealed class ReportEmailDeliveryServiceTests
         Assert.Equal("tni-report-hr.pdf", sent.AttachmentFileName);
         Assert.Equal(TniReportType.HR, sent.ReportType);
         Assert.Contains("TNI Intelligence", sent.HtmlBody);
-        Assert.Contains("align=\\"right\\"", sent.HtmlBody);
+        Assert.Contains("align=\"right\"", sent.HtmlBody);
         Assert.Contains("cid:yash-logo", sent.HtmlBody);
         Assert.DoesNotContain(fixture.Sender.Messages, x => x.Recipient == "employee@example.test");
     }
