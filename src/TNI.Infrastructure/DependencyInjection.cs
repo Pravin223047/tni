@@ -10,6 +10,7 @@ using Microsoft.Extensions.Hosting;
 using TNI.Application.Abstractions.Authentication;
 using TNI.Application.Abstractions.Documents;
 using TNI.Application.Abstractions.Email;
+using MediatR;
 using TNI.Application.Abstractions.Identity;
 using TNI.Application.Abstractions.Persistence;
 using TNI.Application.Abstractions.Reports;
@@ -74,6 +75,10 @@ public static class DependencyInjection
         services.AddScoped<IReportEmailRecipientProvider, ReportEmailRecipientProvider>();
         services.AddScoped<IReportEmailDeliveryService, ReportEmailDeliveryService>();
         services.AddScoped<ITniReportEmailDeliveryRepository, TniReportEmailDeliveryRepository>();
+        services.AddScoped<ITniReportDispatchJobRepository, TniReportDispatchJobRepository>();
+        services.AddScoped<TNI.Application.Abstractions.Reports.IReportDispatchQueue, ReportDispatchQueue>();
+        services.AddScoped<INotificationHandler<TNI.Application.Features.Assessment.Events.AssessmentCompletedNotification>, AssessmentCompletedReportDispatchHandler>();
+        services.Configure<ReportDispatchOptions>(configuration.GetSection(ReportDispatchOptions.SectionName));
         services.AddScoped<IEmployeeLoginService, EmployeeLoginService>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<
@@ -224,6 +229,7 @@ public static class DependencyInjection
         QuestPDF.Settings.License = LicenseType.Community;
 
         services.AddHostedService<DocumentVerificationRetryWorker>();
+        services.AddHostedService<ReportDispatchWorker>();
         return services;
     }
 }

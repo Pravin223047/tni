@@ -894,6 +894,37 @@ namespace TNI.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
+
+            modelBuilder.Entity("TNI.Domain.Entities.TniReportDispatchJob", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedNever().HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("AssessmentId").HasColumnType("uniqueidentifier");
+                    b.Property<int>("AttemptCount").HasColumnType("int");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("CompletedAtUtc").HasColumnType("datetime2");
+                    b.Property<string>("LastErrorCode").HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<DateTime>("NextAttemptAtUtc").HasColumnType("datetime2");
+                    b.Property<int>("Status").HasColumnType("int");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ApplicationId");
+                    b.HasIndex("AssessmentId").IsUnique();
+                    b.HasIndex("Status", "NextAttemptAtUtc", "UpdatedAtUtc");
+                    b.ToTable("TniReportDispatchJobs", (string)null);
+                });
+
+
+            modelBuilder.Entity("TNI.Domain.Entities.TniReportDispatchJob", b =>
+                {
+                    b.HasOne("TNI.Domain.Entities.TniApplication", null)
+                        .WithMany().HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("TNI.Domain.Entities.TniApplicationAssessment", null)
+                        .WithMany().HasForeignKey("AssessmentId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
             #pragma warning restore 612, 618
         }
     }

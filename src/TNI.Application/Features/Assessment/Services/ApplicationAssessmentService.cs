@@ -5,6 +5,8 @@ using System.Text;
 using System.Text.Json;
 
 using System.Text.RegularExpressions;
+using MediatR;
+using TNI.Application.Features.Assessment.Events;
 
 using TNI.Application.Abstractions.Identity;
 
@@ -52,6 +54,8 @@ public sealed class ApplicationAssessmentService
 
     private readonly IPolicyEvaluator _policyEvaluator;
 
+    private readonly IPublisher _publisher;
+
     public ApplicationAssessmentService(
 
         ITniApplicationRepository applicationRepository,
@@ -66,7 +70,9 @@ public sealed class ApplicationAssessmentService
 
         ICurrentEmployeeService currentEmployeeService,
 
-        IPolicyEvaluator policyEvaluator)
+        IPolicyEvaluator policyEvaluator,
+
+        IPublisher publisher)
 
     {
 
@@ -83,6 +89,8 @@ public sealed class ApplicationAssessmentService
         _currentEmployeeService = currentEmployeeService;
 
         _policyEvaluator = policyEvaluator;
+
+        _publisher = publisher;
 
     }
 
@@ -355,6 +363,10 @@ public sealed class ApplicationAssessmentService
         if (existingSnapshot is not null)
 
         {
+
+            await _publisher.Publish(
+                new AssessmentCompletedNotification(existingSnapshot.Id, applicationId),
+                cancellationToken);
 
             return DeserializeAssessment(existingSnapshot.AssessmentJson);
 
@@ -679,6 +691,10 @@ public sealed class ApplicationAssessmentService
                 "The assessment snapshot could not be saved or retrieved.");
 
         }
+
+        await _publisher.Publish(
+            new AssessmentCompletedNotification(savedSnapshot.Id, applicationId),
+            cancellationToken);
 
         return DeserializeAssessment(savedSnapshot.AssessmentJson);
 
