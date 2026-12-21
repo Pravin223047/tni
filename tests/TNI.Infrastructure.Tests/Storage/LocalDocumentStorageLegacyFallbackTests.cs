@@ -1,5 +1,6 @@
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using TNI.Application.Abstractions.Storage;
 using TNI.Infrastructure.Storage;
 
 namespace TNI.Infrastructure.Tests.Storage;
@@ -97,14 +98,35 @@ public sealed class LocalDocumentStorageLegacyFallbackTests
     [InlineData("local-documents/../escape")]
     [InlineData("reports/../escape.pdf")]
     [InlineData("documents//bad")]
-    [InlineData("documents/a/b")]
-    public async Task LegacyFallback_RejectsTraversalAndNestedLegacyKeys(string key)
+    public async Task LegacyFallback_RejectsTraversalAndMalformedKeys(string key)
     {
         var root = CreateRoot();
         try
         {
             var service = new LocalDocumentStorageService(new TestEnvironment(root));
             await Assert.ThrowsAsync<ArgumentException>(() => service.OpenReadAsync(key));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public async Task OpenRead_DoesNotUseLegacyFallbackForNestedKeys()
+    {
+        var root = CreateRoot();
+        try
+        {
+            var service = new LocalDocumentStorageService(new TestEnvironment(root));
+            var nestedLegacyFile = Path.Combine(
+                root,
+                "App_Data",
+                "TniDocuments",
+                "a",
+                "b");
+            Directory.CreateDirectory(Path.GetDirectoryName(nestedLegacyFile)!);
+            await File.WriteAllTextAsync(nestedLegacyFile, "legacy-content");
+
+            await Assert.ThrowsAsync<DocumentStorageNotFoundException>(
+                () => service.OpenReadAsync("documents/a/b"));
         }
         finally { Directory.Delete(root, true); }
     }
