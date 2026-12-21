@@ -67,7 +67,8 @@ public sealed class LocalDocumentStorageService : IDocumentStorageService
         if (maxAllowedBytes <= 0)
             throw new ArgumentOutOfRangeException(nameof(maxAllowedBytes));
 
-        var filePath = GetFilePath(storageKey);
+        // All new writes use the namespaced path. Legacy fallback is read/delete only.
+        var filePath = GetNamespacedFilePath(storageKey);
         Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
 
         var tempPath = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -130,12 +131,18 @@ public sealed class LocalDocumentStorageService : IDocumentStorageService
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var filePath = GetFilePath(storageKey);
+
+        var namespacedPath = GetNamespacedFilePath(storageKey);
+        var selectedPath = File.Exists(namespacedPath)
+            ? namespacedPath
+            : GetLegacyFallbackPath(storageKey) is { } legacyPath && File.Exists(legacyPath)
+                ? legacyPath
+                : namespacedPath;
 
         try
         {
             Stream stream = new FileStream(
-                filePath,
+                selectedPath,
                 FileMode.Open,
                 FileAccess.Read,
                 FileShare.Read,
@@ -159,18 +166,60 @@ public sealed class LocalDocumentStorageService : IDocumentStorageService
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var filePath = GetFilePath(storageKey);
 
-        if (File.Exists(filePath))
-            File.Delete(filePath);
+        var namespacedPath = GetNamespacedFilePath(storageKey);
+        if (File.Exists(namespacedPath))
+            File.Delete(namespacedPath);
+
+        // Remove the legacy copy too, if present, so it cannot reappear as a fallback
+        // after the newer namespaced copy is deleted.
+        var legacyPath = GetLegacyFallbackPath(storageKey);
+        if (legacyPath is not null && File.Exists(legacyPath))
+            File.Delete(legacyPath);
 
         return Task.CompletedTask;
     }
 
-    public bool Contains(string storageKey) =>
-        File.Exists(GetFilePath(storageKey));
+    public bool Contains(string storageKey)
+    {
+        var namespacedPath = GetNamespacedFilePath(storageKey);
+        if (File.Exists(namespacedPath))
+            return true;
 
-    private string GetFilePath(string storageKey)
+        var legacyPath = GetLegacyFallbackPath(storageKey);
+        return legacyPath is not null && File.Exists(legacyPath);
+    }
+
+    private string GetNamespacedFilePath(string storageKey)
+    {
+        var segments = ValidateAndGetSegments(storageKey);
+        var candidate = Path.GetFullPath(Path.Combine(
+            new[] { _storageRoot }.Concat(segments).ToArray()));
+
+        EnsureInsideStorageRoot(candidate, storageKey);
+        return candidate;
+    }
+
+    /// <summary>
+    /// Compatibility path for files written by the previous implementation,
+    /// which stripped documents/ or local-documents/ before saving.
+    /// Only one-segment legacy keys are eligible for fallback.
+    /// </summary>
+    private string? GetLegacyFallbackPath(string storageKey)
+    {
+        var segments = ValidateAndGetSegments(storageKey);
+        if (segments.Length != 2 ||
+            (segments[0] != "documents" && segments[0] != "local-documents"))
+        {
+            return null;
+        }
+
+        var candidate = Path.GetFullPath(Path.Combine(_storageRoot, segments[1]));
+        EnsureInsideStorageRoot(candidate, storageKey);
+        return candidate;
+    }
+
+    private static string[] ValidateAndGetSegments(string storageKey)
     {
         if (string.IsNullOrWhiteSpace(storageKey) ||
             storageKey.Length > MaximumStorageKeyLength)
@@ -178,31 +227,17 @@ public sealed class LocalDocumentStorageService : IDocumentStorageService
             throw InvalidStorageKey();
         }
 
-        // Prefixes are retained as real folders beneath the local storage root.
         var allowedPrefixes = new[]
         {
-            "local-documents/",
-            "documents/",
-            "reports/"
+            "local-documents",
+            "documents",
+            "reports"
         };
 
-        var prefix = allowedPrefixes.FirstOrDefault(value =>
-            storageKey.StartsWith(value, StringComparison.Ordinal));
-
-        if (prefix is null)
-            throw InvalidStorageKey();
-
         var segments = storageKey.Split('/');
-        if (segments.Length < 2 ||
-            !string.Equals(
-                string.Join('/', segments.Take(1)) + "/",
-                prefix,
-                StringComparison.Ordinal))
-        {
+        if (segments.Length < 2 || !allowedPrefixes.Contains(segments[0], StringComparer.Ordinal))
             throw InvalidStorageKey();
-        }
 
-        // Validate every segment, including the prefix segment.
         foreach (var segment in segments)
         {
             if (string.IsNullOrWhiteSpace(segment) ||
@@ -218,18 +253,17 @@ public sealed class LocalDocumentStorageService : IDocumentStorageService
             }
         }
 
-        var candidate = Path.GetFullPath(Path.Combine(
-            new[] { _storageRoot }.Concat(segments).ToArray()));
+        return segments;
+    }
 
-        // Require a descendant, not the root itself. Use OS-appropriate comparison.
+    private void EnsureInsideStorageRoot(string candidate, string storageKey)
+    {
         if (!candidate.StartsWith(
                 _storageRootWithSeparator,
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
         {
             throw InvalidStorageKey();
         }
-
-        return candidate;
     }
 
     private static ArgumentException InvalidStorageKey() =>
