@@ -38,6 +38,8 @@ public class TNIIntelligenceDbContext
 
     public DbSet<TniReportGeneration> TniReportGenerations => Set<TniReportGeneration>();
 
+    public DbSet<TniReportEmailDelivery> TniReportEmailDeliveries => Set<TniReportEmailDelivery>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

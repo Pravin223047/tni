@@ -70,6 +70,10 @@ public static class DependencyInjection
         services.AddScoped<ICompanyEmailValidator, CompanyEmailValidator>();
         services.AddScoped<IEmployeeIdentityService, EmployeeIdentityService>();
         services.AddScoped<IEmailSender, MailKitEmailSender>();
+        services.AddScoped<IReportEmailSender, MailKitReportEmailSender>();
+        services.AddScoped<IReportEmailRecipientProvider, ReportEmailRecipientProvider>();
+        services.AddScoped<IReportEmailDeliveryService, ReportEmailDeliveryService>();
+        services.AddScoped<ITniReportEmailDeliveryRepository, TniReportEmailDeliveryRepository>();
         services.AddScoped<IEmployeeLoginService, EmployeeLoginService>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<

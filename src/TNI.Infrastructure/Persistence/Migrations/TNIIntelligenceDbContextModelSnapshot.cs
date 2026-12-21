@@ -863,7 +863,38 @@ namespace TNI.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Documents");
                 });
-#pragma warning restore 612, 618
+
+            modelBuilder.Entity("TNI.Domain.Entities.TniReportEmailDelivery", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ReportId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("RecipientUserId").HasColumnType("uniqueidentifier");
+                    b.Property<int>("ReportType").HasColumnType("int");
+                    b.Property<int>("Status").HasColumnType("int");
+                    b.Property<int>("AttemptCount").HasColumnType("int");
+                    b.Property<string>("MessageId").IsRequired().HasMaxLength(180).HasColumnType("nvarchar(180)");
+                    b.Property<string>("LastErrorCode").HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("SentAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("RecipientUserId");
+                    b.HasIndex("Status", "UpdatedAtUtc");
+                    b.HasIndex("ReportId", "RecipientUserId").IsUnique();
+                    b.ToTable("TniReportEmailDeliveries", (string)null);
+                });
+
+            modelBuilder.Entity("TNI.Domain.Entities.TniReportEmailDelivery", b =>
+                {
+                    b.HasOne("TNI.Domain.Entities.TniApplicationReport", null)
+                        .WithMany().HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("TNI.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany().HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
+            #pragma warning restore 612, 618
         }
     }
 }

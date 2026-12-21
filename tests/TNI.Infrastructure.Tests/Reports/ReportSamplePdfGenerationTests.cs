@@ -26,6 +26,8 @@ public sealed class ReportSamplePdfGenerationTests
             return;
         }
 
+        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
         var provider = new SyntheticProvider();
         var generator = new ApplicationReportPdfGenerator(
             provider,
