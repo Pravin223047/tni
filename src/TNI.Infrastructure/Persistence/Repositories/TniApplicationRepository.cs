@@ -30,6 +30,32 @@ public sealed class TniApplicationRepository : ITniApplicationRepository
             .AddAsync(application, cancellationToken);
     }
 
+    public async Task<TniApplication?> GetByEmployeeAndIdempotencyKeyAsync(Guid employeeUserId, Guid idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        return await _context.TniApplications.AsNoTracking().FirstOrDefaultAsync(
+            x => x.EmployeeUserId == employeeUserId && x.IdempotencyKey == idempotencyKey, cancellationToken);
+    }
+
+    public async Task<TniApplication?> AddOrGetByIdempotencyAsync(TniApplication application, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+        await _context.TniApplications.AddAsync(application, cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+            return application;
+        }
+        catch (DbUpdateException)
+        {
+            _context.Entry(application).State = EntityState.Detached;
+            var winner = await _context.TniApplications.AsNoTracking().FirstOrDefaultAsync(
+                x => x.EmployeeUserId == application.EmployeeUserId && x.IdempotencyKey == application.IdempotencyKey,
+                cancellationToken);
+            if (winner is not null) return winner;
+            throw;
+        }
+    }
+
     /// <summary>
     /// Retrieves an application by its unique identifier.
     /// Includes its associated documents.

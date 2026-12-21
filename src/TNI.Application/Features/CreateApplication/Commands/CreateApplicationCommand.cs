@@ -19,6 +19,7 @@ public sealed record CreateApplicationCommand(
     decimal DiscountAmount,
     decimal TaxAmount,
     decimal ActualAmountPaid,
-    string? PaymentNotes
+    string? PaymentNotes,
+    Guid? IdempotencyKey = null
 ) : IRequest<Guid>;
  

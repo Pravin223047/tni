@@ -88,9 +88,47 @@ public sealed class TniApplicationRepositoryTests
         Assert.Null(result);
     }
 
+    [Fact]
+    public async Task AddOrGetByIdempotencyAsync_RepeatedKey_ReturnsExistingApplication()
+    {
+        await using var fixture = new TestDatabaseFixture();
+        var repository = new TniApplicationRepository(fixture.Context);
+        var employeeId = Guid.NewGuid();
+        var key = Guid.NewGuid();
+        await AddEmployeeAsync(fixture.Context, employeeId);
+        var first = CreateApplication(employeeId, "TNI-2026-IDEMP-001", key, new string('A', 64));
+        var duplicate = CreateApplication(employeeId, "TNI-2026-IDEMP-002", key, new string('A', 64));
+
+        var created = await repository.AddOrGetByIdempotencyAsync(first);
+        var recovered = await repository.AddOrGetByIdempotencyAsync(duplicate);
+
+        Assert.NotNull(created);
+        Assert.NotNull(recovered);
+        Assert.Equal(created.Id, recovered.Id);
+        Assert.Equal(1, await fixture.Context.TniApplications.CountAsync(x => x.EmployeeUserId == employeeId));
+    }
+
+    [Fact]
+    public async Task GetByEmployeeAndIdempotencyKeyAsync_DoesNotReturnAnotherEmployeesApplication()
+    {
+        await using var fixture = new TestDatabaseFixture();
+        var repository = new TniApplicationRepository(fixture.Context);
+        var employeeId = Guid.NewGuid();
+        var key = Guid.NewGuid();
+        await AddEmployeeAsync(fixture.Context, employeeId);
+        var application = CreateApplication(employeeId, "TNI-2026-IDEMP-003", key, new string('B', 64));
+        await repository.AddOrGetByIdempotencyAsync(application);
+
+        var result = await repository.GetByEmployeeAndIdempotencyKeyAsync(Guid.NewGuid(), key);
+
+        Assert.Null(result);
+    }
+
     private static TniApplication CreateApplication(
         Guid? employeeUserId = null,
-        string applicationNumber = "TNI-2026-TEST-001")
+        string applicationNumber = "TNI-2026-TEST-001",
+        Guid? idempotencyKey = null,
+        string? requestFingerprint = null)
     {
         return TniApplication.Create(
             employeeUserId ?? Guid.NewGuid(),
@@ -110,7 +148,9 @@ public sealed class TniApplicationRepositoryTests
             500m,
             0m,
             4500m,
-            "Partner discount applied");
+            "Partner discount applied",
+            idempotencyKey,
+            requestFingerprint);
     }
 
     private static async Task AddEmployeeAsync(

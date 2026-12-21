@@ -204,6 +204,9 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("EmployeeUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("IdempotencyKey").HasColumnType("uniqueidentifier");
+                    b.Property<string>("RequestFingerprint").HasMaxLength(64).HasColumnType("nvarchar(64)");
+
                     b.Property<string>("ExamCode")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -260,6 +263,7 @@ namespace TNI.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("EmployeeUserId");
+                    b.HasIndex("EmployeeUserId", "IdempotencyKey").IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
 
                     b.HasIndex("ReviewedBy");
 
@@ -335,6 +339,9 @@ namespace TNI.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
+
+                    b.Property<Guid?>("AnalysisLeaseId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTime?>("AnalysisLeaseExpiresAtUtc").HasColumnType("datetime2");
 
                     b.Property<DateTime?>("LastFailureAt")
                         .HasColumnType("datetime2");

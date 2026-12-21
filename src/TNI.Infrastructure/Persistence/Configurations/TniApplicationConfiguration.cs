@@ -38,6 +38,10 @@ public class TniApplicationConfiguration
 
             .HasMaxLength(50);
 
+        builder.Property(x => x.RequestFingerprint).HasMaxLength(64);
+        builder.HasIndex(x => new { x.EmployeeUserId, x.IdempotencyKey })
+            .IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
+
         builder.Property(x => x.Status)
 
             .HasConversion<int>()

@@ -216,6 +216,26 @@ public sealed class TniApplicationDocumentRepository
         return latestVersion ?? 0;
     }
 
+    public async Task<bool> TryAcquireAnalysisLeaseAsync(Guid documentId, Guid leaseId, DateTime nowUtc, DateTime expiresAtUtc, CancellationToken cancellationToken = default)
+    {
+        if (documentId == Guid.Empty || leaseId == Guid.Empty || expiresAtUtc <= nowUtc) throw new ArgumentException("A valid document analysis lease is required.");
+        var affected = await _context.TniApplicationDocuments
+            .Where(x => x.Id == documentId && (x.AnalysisLeaseId == null || x.AnalysisLeaseExpiresAtUtc <= nowUtc))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.AnalysisLeaseId, leaseId)
+                .SetProperty(x => x.AnalysisLeaseExpiresAtUtc, expiresAtUtc), cancellationToken);
+        return affected == 1;
+    }
+
+    public async Task ReleaseAnalysisLeaseAsync(Guid documentId, Guid leaseId, CancellationToken cancellationToken = default)
+    {
+        await _context.TniApplicationDocuments
+            .Where(x => x.Id == documentId && x.AnalysisLeaseId == leaseId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.AnalysisLeaseId, (Guid?)null)
+                .SetProperty(x => x.AnalysisLeaseExpiresAtUtc, (DateTime?)null), cancellationToken);
+    }
+
     /// <summary>
     /// Retrieves failed documents that are eligible for automatic retry.
     /// </summary>

@@ -69,7 +69,7 @@
             @if (_reviewStatus is not null)
             {
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <StatusTile Label="Assessment" Value="@AssessmentLabel" />
+                    <StatusTile Label="Assessment" Value="@AssessmentDisplayLabel" />
                     <StatusTile Label="PDF reports" Value="@_reviewStatus.ReportGenerationStatus" />
                     <StatusTile Label="Employee email" Value="@_reviewStatus.EmployeeEmailStatus" />
                     <StatusTile Label="HR notification" Value="@_reviewStatus.HrEmailStatus" />
@@ -202,6 +202,7 @@
     private string AssessmentLabel => _assessment is null ? "Waiting" :
         _assessment.RequiresManualReview ? "Under Review" :
         _assessment.IsWithinPolicy ? "Passed (preliminary)" : "Failed (preliminary)";
+    private string AssessmentDisplayLabel => _isAssessing ? "Analyzing" : AssessmentLabel;
 
     private string WorkflowHeadline => _reviewStatus?.EmployeeEmailStatus == "Sent"
         ? "Review email sent" : _assessment is not null ? "Assessment completed" :

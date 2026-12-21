@@ -7,6 +7,8 @@ public sealed class CreateApplicationCommandValidator
 {
     public CreateApplicationCommandValidator()
     {
+        RuleFor(x => x.IdempotencyKey).Must(key => key is null || key != Guid.Empty)
+            .WithMessage("A valid submission key is required.");
         RuleFor(x => x.CertificationName)
             .NotEmpty()
             .MaximumLength(200);

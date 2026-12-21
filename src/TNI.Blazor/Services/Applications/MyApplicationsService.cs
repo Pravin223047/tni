@@ -1,3 +1,4 @@
+using TNI.Blazor.Services.Authentication;
 using TNI.Blazor.Models.Applications;
 using TNI.Blazor.Services.Authentication;
 
@@ -52,6 +53,22 @@ public sealed class MyApplicationsService
             ?? throw new InvalidDataException(
                 "The application API returned an empty response.");
     }
+
+    public async Task<Guid?> GetBySubmissionKeyAsync(Guid key, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _apiClient.GetAsync<SubmissionRecoveryResponse>(
+                $"api/applications/by-submission-key/{key:D}", cancellationToken);
+            return result?.ApplicationId;
+        }
+        catch (ApiRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    private sealed record SubmissionRecoveryResponse(Guid ApplicationId);
 
     public async Task<IReadOnlyList<ApplicationDocumentItem>> GetDocumentsAsync(
         Guid applicationId,

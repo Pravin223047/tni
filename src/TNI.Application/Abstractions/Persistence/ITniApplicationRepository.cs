@@ -5,8 +5,11 @@ namespace TNI.Application.Abstractions.Persistence;
 public interface ITniApplicationRepository
 {
     Task AddAsync(TniApplication application, CancellationToken cancellationToken = default);
+    Task<TniApplication?> AddOrGetByIdempotencyAsync(TniApplication application, CancellationToken cancellationToken = default);
 
     Task<TniApplication?> GetByIdAsync(Guid applicationId, CancellationToken cancellationToken = default);
+
+    Task<TniApplication?> GetByEmployeeAndIdempotencyKeyAsync(Guid employeeUserId, Guid idempotencyKey, CancellationToken cancellationToken = default);
 
     Task<TniApplication?> GetByApplicationNumberAsync(string applicationNumber, CancellationToken cancellationToken = default);
 

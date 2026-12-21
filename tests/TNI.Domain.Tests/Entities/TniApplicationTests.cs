@@ -72,6 +72,27 @@ public class TniApplicationTests
 
     [Fact]
 
+    [Fact]
+    public void Create_WithIdempotencyMetadata_PersistsKeyAndFingerprint()
+    {
+        var key = Guid.NewGuid();
+        var fingerprint = new string('A', 64);
+        var application = TniApplication.Create(
+            EmployeeUserId, "YASH1001", "TNI-2026-IDEMPOTENT", "AZ-204", "Microsoft", "AZ-204",
+            "Cloud Certification", new DateTime(2026, 12, 15), "Passed", 20000m, "SCH-2026-001",
+            new DateTime(2026, 11, 1), "Sponsorship", 20000m, 0m, 0m, 20000m, null, key, fingerprint);
+        Assert.Equal(key, application.IdempotencyKey);
+        Assert.Equal(fingerprint, application.RequestFingerprint);
+    }
+
+    [Fact]
+    public void Create_WithoutIdempotencyMetadata_RemainsBackwardCompatible()
+    {
+        var application = CreateValidApplication();
+        Assert.Null(application.IdempotencyKey);
+        Assert.Null(application.RequestFingerprint);
+    }
+
     public void Create_WithValidData_ShouldCreateApplication()
 
     {

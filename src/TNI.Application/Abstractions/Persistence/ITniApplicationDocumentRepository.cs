@@ -53,6 +53,9 @@ public interface ITniApplicationDocumentRepository
         int batchSize,
         CancellationToken cancellationToken = default);
 
+    Task<bool> TryAcquireAnalysisLeaseAsync(Guid documentId, Guid leaseId, DateTime nowUtc, DateTime expiresAtUtc, CancellationToken cancellationToken = default);
+    Task ReleaseAnalysisLeaseAsync(Guid documentId, Guid leaseId, CancellationToken cancellationToken = default);
+
     Task<bool> TryClaimDocumentForRetryAsync(
         Guid documentId,
         DateTime utcNow,

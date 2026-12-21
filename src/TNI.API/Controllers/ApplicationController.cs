@@ -33,10 +33,12 @@ namespace TNI.API.Controllers;
 public sealed class ApplicationsController : ControllerBase
 {
     private readonly ISender _sender;
+    private readonly TNI.Application.Abstractions.Persistence.ITniApplicationRepository _applications;
 
-    public ApplicationsController(ISender sender)
+    public ApplicationsController(ISender sender, TNI.Application.Abstractions.Persistence.ITniApplicationRepository applications)
     {
         _sender = sender;
+        _applications = applications;
     }
 
     [HttpPost]
@@ -56,6 +58,10 @@ public sealed class ApplicationsController : ControllerBase
                     Message = "Application submitted successfully.",
                     ApplicationId = applicationId
                 });
+        }
+        catch (TNI.Application.Features.CreateApplication.Commands.IdempotencyKeyConflictException)
+        {
+            return Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Submission key conflict", Detail = "This submission key was already used with different details. Start a new claim or recover the saved claim." });
         }
         catch (ValidationException exception)
         {
@@ -77,6 +83,15 @@ public sealed class ApplicationsController : ControllerBase
 
             return BadRequest(problem);
         }
+    }
+
+    [HttpGet("by-submission-key/{idempotencyKey:guid}")]
+    public async Task<IActionResult> GetBySubmissionKey(Guid idempotencyKey, CancellationToken cancellationToken)
+    {
+        var employeeId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(employeeId, out var userId)) return Unauthorized();
+        var application = await _applications.GetByEmployeeAndIdempotencyKeyAsync(userId, idempotencyKey, cancellationToken);
+        return application is null ? NotFound() : Ok(new { applicationId = application.Id });
     }
 
     [HttpGet("my-applications")]
@@ -327,6 +342,10 @@ public sealed class ApplicationsController : ControllerBase
         catch (DocumentStorageNotFoundException)
         {
             return DocumentStorageUnavailable();
+        }
+        catch (TNI.Application.Features.DocumentIntelligence.Commands.AnalyzeApplicationDocument.DocumentAnalysisInProgressException)
+        {
+            return Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Document analysis in progress", Detail = "This document is already being analyzed. Refresh the application status shortly." });
         }
     }
 

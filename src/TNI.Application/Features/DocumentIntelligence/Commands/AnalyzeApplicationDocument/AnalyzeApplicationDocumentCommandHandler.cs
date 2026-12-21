@@ -174,205 +174,217 @@ public sealed class AnalyzeApplicationDocumentCommandHandler
 
         }
 
-        var extractionPurpose =
-
-            document.DocumentType == TniDocumentType.ExamPaymentReceipt
-
-                ? DocumentExtractionPurpose.Receipt
-
-                : DocumentExtractionPurpose.Layout;
-
-        await using var documentStream =
-
-            await _documentStorageService.OpenReadAsync(
-
-                document.StorageKey,
-
-                cancellationToken);
-
-        // Stage 1: Extract raw document content.
-
-        var extractionResult =
-
-            await _documentContentExtractor.ExtractAsync(
-
-                documentStream,
-
-                extractionPurpose,
-
-                cancellationToken);
-
-        var extractedContent = extractionResult.Content;
-
-        // Stage 2: Interpret extracted content semantically.
-
-        var semanticResult =
-
-            await _documentSemanticExtractor.ExtractAsync(
-
-                document.DocumentType,
-
-                extractedContent,
-
-                cancellationToken);
-
-        // Preserve original OCR content and replace only the fields
-
-        // used by the normalizer with validated semantic fields.
-
-        var semanticContent = extractedContent with
-
+        var leaseId = Guid.NewGuid();
+        var leaseNow = DateTime.UtcNow;
+        var acquired = await _documentRepository.TryAcquireAnalysisLeaseAsync(
+            document.Id, leaseId, leaseNow, leaseNow.AddHours(2), cancellationToken);
+        if (!acquired)
         {
+            var existingExtraction = await _extractionRepository.GetLatestByDocumentIdAsync(document.Id, cancellationToken);
+            if (existingExtraction is not null)
+                return new AnalyzeApplicationDocumentResult(existingExtraction.Id, document.Id, existingExtraction.ModelId, 0, 0, 0, existingExtraction.AnalyzedAt);
+            throw new DocumentAnalysisInProgressException();
+        }
 
-            Fields = semanticResult.Fields
+        try
+        {
+            var extractionPurpose =
 
-                .Select(field => new DocumentContentField
+                document.DocumentType == TniDocumentType.ExamPaymentReceipt
 
-                {
+                    ? DocumentExtractionPurpose.Receipt
 
-                    Name = field.Name,
+                    : DocumentExtractionPurpose.Layout;
 
-                    Value = field.Value ?? string.Empty,
+            await using var documentStream =
 
-                    Confidence = field.Confidence,
+                await _documentStorageService.OpenReadAsync(
 
-                    PageNumber = field.PageNumber
+                    document.StorageKey,
 
-                })
+                    cancellationToken);
 
-                .ToList()
+            // Stage 1: Extract raw document content.
 
-        };
+            var extractionResult =
 
-        // Create raw extraction record.
+                await _documentContentExtractor.ExtractAsync(
 
-        var extraction = TniDocumentExtraction.Create(
+                    documentStream,
 
-            document.Id,
+                    extractionPurpose,
 
-            extractionResult.ModelId,
+                    cancellationToken);
 
-            extractedContent.Text,
+            var extractedContent = extractionResult.Content;
 
-            JsonSerializer.Serialize(
+            // Stage 2: Interpret extracted content semantically.
 
-                extractedContent.Fields,
+            var semanticResult =
 
-                JsonOptions),
+                await _documentSemanticExtractor.ExtractAsync(
 
-            JsonSerializer.Serialize(
+                    document.DocumentType,
 
-                extractedContent.Pages,
+                    extractedContent,
 
-                JsonOptions),
+                    cancellationToken);
 
-            JsonSerializer.Serialize(
+            // Preserve original OCR content and replace only the fields
 
-                extractedContent.Tables,
+            // used by the normalizer with validated semantic fields.
 
-                JsonOptions));
-
-        // Create semantic extraction record linked to the raw extraction.
-
-        var semanticExtraction =
-
-            TniSemanticDocumentExtraction.Create(
-
-                extraction.Id,
-
-                document.DocumentType,
-
-                semanticResult.ProviderName,
-
-                semanticResult.ModelId,
-
-                JsonSerializer.Serialize(
-
-                    semanticResult.Fields,
-
-                    JsonOptions),
-
-                semanticResult.OverallConfidence);
-
-        // Stage 3: Normalize using semantic fields.
-
-        var normalizedData = _documentDataNormalizer.Normalize(
-
-            document.DocumentType,
-
-            semanticContent);
-
-        var normalizedExtraction =
-
-            TniNormalizedDocumentExtraction.Create(
-
-                extraction.Id,
-
-                normalizedData.DocumentType,
-
-                JsonSerializer.Serialize(
-
-                    normalizedData,
-
-                    JsonOptions),
-
-                JsonSerializer.Serialize(
-
-                    normalizedData.MissingFields,
-
-                    JsonOptions),
-
-                normalizedData.OverallConfidence);
-
-        // Persist all three records atomically.
-
-        await _unitOfWork.ExecuteInTransactionAsync(
-
-            async transactionCancellationToken =>
+            var semanticContent = extractedContent with
 
             {
 
-                await _extractionRepository.AddAsync(
+                Fields = semanticResult.Fields
 
-                    extraction,
+                    .Select(field => new DocumentContentField
 
-                    transactionCancellationToken);
+                    {
 
-                await _semanticExtractionRepository.AddAsync(
+                        Name = field.Name,
 
-                    semanticExtraction,
+                        Value = field.Value ?? string.Empty,
 
-                    transactionCancellationToken);
+                        Confidence = field.Confidence,
 
-                await _normalizedExtractionRepository.AddAsync(
+                        PageNumber = field.PageNumber
 
-                    normalizedExtraction,
+                    })
 
-                    transactionCancellationToken);
+                    .ToList()
 
-                await _unitOfWork.SaveChangesAsync(
+            };
 
-                    transactionCancellationToken);
+            // Create raw extraction record.
 
-            },
+            var extraction = TniDocumentExtraction.Create(
 
-            cancellationToken);
+                document.Id,
 
-        return new AnalyzeApplicationDocumentResult(
+                extractionResult.ModelId,
 
-            extraction.Id,
+                extractedContent.Text,
 
-            document.Id,
+                JsonSerializer.Serialize(
 
-            extractionResult.ModelId,
+                    extractedContent.Fields,
 
-            extractedContent.Fields.Count,
+                    JsonOptions),
 
-            extractedContent.Pages.Count,
+                JsonSerializer.Serialize(
 
-            extractedContent.Tables.Count,
+                    extractedContent.Pages,
 
-            extraction.AnalyzedAt);
+                    JsonOptions),
+
+                JsonSerializer.Serialize(
+
+                    extractedContent.Tables,
+
+                    JsonOptions));
+
+            // Create semantic extraction record linked to the raw extraction.
+
+            var semanticExtraction =
+
+                TniSemanticDocumentExtraction.Create(
+
+                    extraction.Id,
+
+                    document.DocumentType,
+
+                    semanticResult.ProviderName,
+
+                    semanticResult.ModelId,
+
+                    JsonSerializer.Serialize(
+
+                        semanticResult.Fields,
+
+                        JsonOptions),
+
+                    semanticResult.OverallConfidence);
+
+            // Stage 3: Normalize using semantic fields.
+
+            var normalizedData = _documentDataNormalizer.Normalize(
+
+                document.DocumentType,
+
+                semanticContent);
+
+            var normalizedExtraction =
+
+                TniNormalizedDocumentExtraction.Create(
+
+                    extraction.Id,
+
+                    normalizedData.DocumentType,
+
+                    JsonSerializer.Serialize(
+
+                        normalizedData,
+
+                        JsonOptions),
+
+                    JsonSerializer.Serialize(
+
+                        normalizedData.MissingFields,
+
+                        JsonOptions),
+
+                    normalizedData.OverallConfidence);
+
+            // Persist all three records atomically.
+
+            await _unitOfWork.ExecuteInTransactionAsync(
+
+                async transactionCancellationToken =>
+
+                {
+
+                    await _extractionRepository.AddAsync(
+
+                        extraction,
+
+                        transactionCancellationToken);
+
+                    await _semanticExtractionRepository.AddAsync(
+
+                        semanticExtraction,
+
+                        transactionCancellationToken);
+
+                    await _normalizedExtractionRepository.AddAsync(
+
+                        normalizedExtraction,
+
+                        transactionCancellationToken);
+
+                    await _unitOfWork.SaveChangesAsync(
+
+                        transactionCancellationToken);
+
+                },
+
+                cancellationToken);
+
+            return new AnalyzeApplicationDocumentResult(
+                extraction.Id,
+                document.Id,
+                extractionResult.ModelId,
+                extractedContent.Fields.Count,
+                extractedContent.Pages.Count,
+                extractedContent.Tables.Count,
+                extraction.AnalyzedAt);
+        }
+        finally
+        {
+            await _documentRepository.ReleaseAnalysisLeaseAsync(document.Id, leaseId, CancellationToken.None);
+        }
 
     }
 

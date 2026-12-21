@@ -135,6 +135,8 @@ public class TniApplicationDocumentConfiguration
         .HasMaxLength(2000);
 
         builder.Property(d => d.NextRetryAt);
+        builder.Property(d => d.AnalysisLeaseId);
+        builder.Property(d => d.AnalysisLeaseExpiresAtUtc);
 
         // Efficient application document lookup
 

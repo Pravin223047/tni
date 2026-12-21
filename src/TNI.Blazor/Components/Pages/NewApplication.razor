@@ -16,6 +16,7 @@
 @inject MyApplicationsService ApplicationsService
 @inject NavigationManager Navigation
 @inject ILogger<NewApplication> Logger
+@inject IJSRuntime JS
 
 <PageTitle>Claim Reimbursement | TNI Intelligence</PageTitle>
 
@@ -498,7 +499,7 @@
                 else
                 {
                     <button type="button"
-                            disabled="@IsSubmitting"
+                            disabled="@(IsSubmitting || !_submissionKeyReady)"
                             @onclick="SubmitApplicationAsync"
                             class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
                         @if (IsSubmitting)
@@ -633,6 +634,9 @@
     private string? SubmitSuccess { get; set; }
 
     private bool IsSubmitting { get; set; }
+    private Guid _submissionKey;
+    private bool _submissionKeyReady;
+    private const string SubmissionKeyStorageName = "tni.claim-reimbursement.submission-key";
 
     private string[] CurrentStepFieldNames => CurrentStep switch
     {
@@ -652,6 +656,36 @@
         ApplicationEditContext = new EditContext(Application);
         ValidationMessages = new ValidationMessageStore(ApplicationEditContext);
         ApplicationEditContext.OnFieldChanged += ValidateChangedField;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var stored = await JS.InvokeAsync<string?>("localStorage.getItem", SubmissionKeyStorageName);
+            if (!Guid.TryParse(stored, out _submissionKey) || _submissionKey == Guid.Empty)
+            {
+                _submissionKey = Guid.NewGuid();
+                await JS.InvokeVoidAsync("localStorage.setItem", SubmissionKeyStorageName, _submissionKey.ToString("D"));
+            }
+            _submissionKeyReady = true;
+            var recovered = await ApplicationsService.GetBySubmissionKeyAsync(_submissionKey);
+            if (recovered.HasValue)
+                Navigation.NavigateTo($"/applications/{recovered.Value}");
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning("Submission recovery lookup failed. ExceptionType={ExceptionType}", exception.GetType().Name);
+            if (_submissionKey == Guid.Empty)
+            {
+                _submissionKey = Guid.NewGuid();
+                try { await JS.InvokeVoidAsync("localStorage.setItem", SubmissionKeyStorageName, _submissionKey.ToString("D")); }
+                catch (Exception storageException) { Logger.LogWarning("Browser submission recovery storage is unavailable. ExceptionType={ExceptionType}", storageException.GetType().Name); }
+            }
+            _submissionKeyReady = true;
+        }
+        StateHasChanged();
     }
 
     private void ValidateChangedField(object? sender, FieldChangedEventArgs args)
@@ -849,11 +883,15 @@
                     Application.DiscountAmount,
                     Application.TaxAmount,
                     Application.ActualAmountPaid,
-                    Application.PaymentNotes?.Trim()));
+                    Application.PaymentNotes?.Trim(),
+                    _submissionKey));
             createdApplicationId = applicationId;
 
+            var existingDocuments = await ApplicationsService.GetDocumentsAsync(applicationId);
+            var uploadedTypes = existingDocuments.Where(x => x.IsCurrent).Select(x => x.DocumentType).ToHashSet();
             for (var index = 0; index < SelectedFiles.Length; index++)
             {
+                if (uploadedTypes.Contains(index + 1)) continue;
                 var file = SelectedFiles[index];
                 if (file is null)
                 {
@@ -871,8 +909,9 @@
                     false);
             }
 
+            await JS.InvokeVoidAsync("localStorage.removeItem", SubmissionKeyStorageName);
             SubmitSuccess =
-                "Application and all supporting documents were submitted successfully.";
+                "Claim Reimbursement and all supporting documents were submitted successfully.";
             Logger.LogInformation(
                 "Employee submitted TNI application {ApplicationId}.",
                 applicationId);

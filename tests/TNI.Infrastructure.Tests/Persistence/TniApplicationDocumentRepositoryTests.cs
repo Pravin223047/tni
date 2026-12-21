@@ -342,6 +342,33 @@ public sealed class TniApplicationDocumentRepositoryTests
 
     }
 
+    [Fact]
+    public async Task TryAcquireAnalysisLeaseAsync_ConcurrentClaim_ShouldOnlyAcquireOnce()
+    {
+        await using var fixture = new TestDatabaseFixture();
+        var document = await CreateDocumentAsync(fixture.Context);
+        var repository = new TniApplicationDocumentRepository(fixture.Context);
+        var now = DateTime.UtcNow;
+
+        var first = await repository.TryAcquireAnalysisLeaseAsync(document.Id, Guid.NewGuid(), now, now.AddMinutes(5));
+        var second = await repository.TryAcquireAnalysisLeaseAsync(document.Id, Guid.NewGuid(), now, now.AddMinutes(5));
+
+        Assert.True(first);
+        Assert.False(second);
+    }
+
+    [Fact]
+    public async Task TryAcquireAnalysisLeaseAsync_ExpiredLease_CanBeRecovered()
+    {
+        await using var fixture = new TestDatabaseFixture();
+        var document = await CreateDocumentAsync(fixture.Context);
+        var repository = new TniApplicationDocumentRepository(fixture.Context);
+        var now = DateTime.UtcNow;
+
+        Assert.True(await repository.TryAcquireAnalysisLeaseAsync(document.Id, Guid.NewGuid(), now.AddHours(-3), now.AddHours(-2)));
+        Assert.True(await repository.TryAcquireAnalysisLeaseAsync(document.Id, Guid.NewGuid(), now, now.AddHours(2)));
+    }
+
     private static async Task<TniApplicationDocument> CreateFailedDocumentAsync(
 
         TNIIntelligenceDbContext context,

@@ -12,6 +12,8 @@ public class TniApplication
     public string EmployeeId { get; private set; } = string.Empty;
     // Application information
     public string ApplicationNumber { get; private set; } = string.Empty;
+    public Guid? IdempotencyKey { get; private set; }
+    public string? RequestFingerprint { get; private set; }
     public TniApplicationStatus Status { get; private set; }
     // Certification information
     public string CertificationName { get; private set; } = string.Empty;
@@ -82,7 +84,9 @@ public class TniApplication
 
         decimal actualAmountPaid,
 
-        string? paymentNotes)
+        string? paymentNotes,
+        Guid? idempotencyKey = null,
+        string? requestFingerprint = null)
 
     {
         // Employee validation
@@ -143,6 +147,8 @@ public class TniApplication
             EmployeeUserId = employeeUserId,
             EmployeeId = employeeId.Trim(),
             ApplicationNumber = applicationNumber.Trim(),
+            IdempotencyKey = idempotencyKey,
+            RequestFingerprint = requestFingerprint,
             Status = TniApplicationStatus.Submitted,
             CertificationName = certificationName.Trim(),
             Provider = provider.Trim(),

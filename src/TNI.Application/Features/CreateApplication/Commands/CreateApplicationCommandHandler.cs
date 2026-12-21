@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using MediatR;
 using TNI.Application.Abstractions.Persistence;
 using TNI.Domain.Entities;
@@ -27,6 +30,20 @@ public sealed class CreateApplicationCommandHandler
     {
         var employee = await _currentEmployeeService.GetCurrentEmployeeAsync(
             cancellationToken);
+        var fingerprint = CreateFingerprint(request);
+        if (request.IdempotencyKey is Guid existingKey)
+        {
+            if (existingKey == Guid.Empty)
+                throw new ArgumentException("A valid idempotency key is required.", nameof(request.IdempotencyKey));
+            var existing = await _repository.GetByEmployeeAndIdempotencyKeyAsync(employee.UserId, existingKey, cancellationToken);
+            if (existing is not null)
+            {
+                if (!string.Equals(existing.RequestFingerprint, fingerprint, StringComparison.Ordinal))
+                    throw new IdempotencyKeyConflictException();
+                return existing.Id;
+            }
+        }
+
         var applicationNumber = $"TNI-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"
             .ToUpperInvariant();
         var application = TniApplication.Create(
@@ -47,10 +64,33 @@ public sealed class CreateApplicationCommandHandler
             request.DiscountAmount,
             request.TaxAmount,
             request.ActualAmountPaid,
-            request.PaymentNotes);
+            request.PaymentNotes,
+            request.IdempotencyKey,
+            request.IdempotencyKey.HasValue ? fingerprint : null);
+        if (request.IdempotencyKey.HasValue)
+        {
+            // Infrastructure handles the unique-index race; the Application layer owns the business conflict.
+            var persisted = await _repository.AddOrGetByIdempotencyAsync(application, cancellationToken);
+            if (persisted is null || !string.Equals(persisted.RequestFingerprint, fingerprint, StringComparison.Ordinal))
+                throw new IdempotencyKeyConflictException();
+            return persisted.Id;
+        }
+
         await _repository.AddAsync(application, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return application.Id;
+    }
+
+    private static string CreateFingerprint(CreateApplicationCommand request)
+    {
+        var canonical = JsonSerializer.Serialize(new
+        {
+            request.CertificationName, request.Provider, request.ExamCode, request.Category,
+            request.ExamDate, request.Result, request.ApprovedAmount, request.ApprovalReference,
+            request.ApprovalDate, request.SponsorshipNotes, request.OriginalExamFee,
+            request.DiscountAmount, request.TaxAmount, request.ActualAmountPaid, request.PaymentNotes
+        });
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
     }
 }
  

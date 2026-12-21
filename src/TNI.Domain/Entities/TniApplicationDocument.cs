@@ -35,6 +35,8 @@ public class TniApplicationDocument
     public DateTime? LastFailureAt { get; private set; }
     public string? LastFailureReason { get; private set; }
     public DateTime? NextRetryAt { get; private set; }
+    public Guid? AnalysisLeaseId { get; private set; }
+    public DateTime? AnalysisLeaseExpiresAtUtc { get; private set; }
     // Audit information
     public DateTime UploadedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }

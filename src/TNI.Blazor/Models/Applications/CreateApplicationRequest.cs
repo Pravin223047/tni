@@ -17,4 +17,5 @@ public sealed record CreateApplicationRequest(
     decimal DiscountAmount,
     decimal TaxAmount,
     decimal ActualAmountPaid,
-    string? PaymentNotes);
+    string? PaymentNotes,
+    Guid? IdempotencyKey = null);
