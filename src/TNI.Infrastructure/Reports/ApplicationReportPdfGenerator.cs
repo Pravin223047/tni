@@ -1,5 +1,6 @@
 
 using Microsoft.Extensions.Options;
+using QuestPDF.Fluent;
 using TNI.Application.Abstractions.Reports;
 using TNI.Infrastructure.Configuration;
 using TNI.Infrastructure.Reports.Documents;
