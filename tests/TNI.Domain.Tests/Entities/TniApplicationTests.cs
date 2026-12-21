@@ -71,8 +71,6 @@ public class TniApplicationTests
     // -----------------------------------------
 
     [Fact]
-
-    [Fact]
     public void Create_WithIdempotencyMetadata_PersistsKeyAndFingerprint()
     {
         var key = Guid.NewGuid();

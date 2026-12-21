@@ -999,4 +999,3 @@ public sealed partial class AddSubmissionIdempotencyAndAnalysisLeases
 #pragma warning restore 612, 618
         }
     }
-}
