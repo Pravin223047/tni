@@ -275,6 +275,7 @@ public sealed class ReportEmailDeliveryService(
         OperationCanceledException => "Cancelled",
         _ when ex.Message.Contains("Missing email setting", StringComparison.OrdinalIgnoreCase) ||
                ex.Message.Contains("SmtpPort is invalid", StringComparison.OrdinalIgnoreCase) => "SmtpConfigurationMissing",
+        _ when ex.Message == "SmtpAuthenticationFailed" => "SmtpAuthenticationFailed",
         _ when ex.Message == "AttachmentStorageFailed" => "AttachmentStorageFailed",
         MailKit.Security.AuthenticationException => "SmtpAuthenticationFailed",
         MailKit.Net.Smtp.SmtpCommandException smtp when smtp.StatusCode is MailKit.Net.Smtp.SmtpStatusCode.AuthenticationRequired or MailKit.Net.Smtp.SmtpStatusCode.AuthenticationMechanismTooWeak => "SmtpAuthenticationFailed",

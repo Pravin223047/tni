@@ -52,7 +52,14 @@ public sealed class MailKitReportEmailSender(IConfiguration configuration) : IRe
         using var client = new SmtpClient();
         await client.ConnectAsync(host, port,
             startTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, ct);
-        await client.AuthenticateAsync(senderEmail, password, ct);
+        try
+        {
+            await client.AuthenticateAsync(senderEmail, password, ct);
+        }
+        catch (SmtpProtocolException ex)
+        {
+            throw new InvalidOperationException("SmtpAuthenticationFailed", ex);
+        }
         await client.SendAsync(
             FormatOptions.Default,
             new SmtpSendRequest(mime),

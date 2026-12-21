@@ -104,6 +104,29 @@ public sealed class ReportEmailDeliveryServiceTests
     }
 
     [Fact]
+    public async Task SmtpAuthenticationDisconnect_IsReportedAsAuthenticationFailure()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var bytes = "%PDF-employee"u8.ToArray();
+        var report = await fixture.AddReportAsync(TniReportType.Employee, bytes);
+        fixture.Recipients.Employee = new ReportEmailRecipient(fixture.EmployeeUserId, "employee@example.test", true);
+        fixture.Storage.Files[report.StorageKey] = bytes;
+        fixture.Sender.FailWith = new InvalidOperationException(
+            "SmtpAuthenticationFailed",
+            new IOException("Synthetic SMTP server disconnect during authentication."));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Service.SendReportsAsync(fixture.AssessmentId));
+
+        Assert.Equal("SmtpAuthenticationFailed", exception.Message);
+        var delivery = await fixture.Db.TniReportEmailDeliveries
+            .AsNoTracking()
+            .SingleAsync();
+        Assert.Equal(TniReportEmailDeliveryStatus.Failed, delivery.Status);
+        Assert.Equal("SmtpAuthenticationFailed", delivery.LastErrorCode);
+    }
+
+    [Fact]
     public async Task MissingOrUnverifiedRecipient_IsNotSentAndDeliveryIsMarkedFailed()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -368,9 +391,15 @@ public sealed class ReportEmailDeliveryServiceTests
     {
         public List<ReportEmailMessage> Messages { get; } = [];
         public bool FailNext { get; set; }
+        public Exception? FailWith { get; set; }
 
         public Task SendReportAsync(ReportEmailMessage message, CancellationToken ct = default)
         {
+            if (FailWith is { } failure)
+            {
+                FailWith = null;
+                throw failure;
+            }
             if (FailNext)
             {
                 FailNext = false;
