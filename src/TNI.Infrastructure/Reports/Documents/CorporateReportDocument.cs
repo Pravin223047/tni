@@ -57,7 +57,7 @@ internal sealed class CorporateReportDocument : IDocument
             page.MarginTop(28);
             page.MarginBottom(34);
             page.DefaultTextStyle(style =>
-                style.FontFamily("Arial").FontSize(9).FontColor(Colors.Grey.Darken4));
+                style.FontFamily("Lato").FontSize(9).FontColor(Colors.Grey.Darken4));
 
             page.Header().Element(ComposeHeader);
             page.Content().PaddingTop(18).Element(ComposeBody);
