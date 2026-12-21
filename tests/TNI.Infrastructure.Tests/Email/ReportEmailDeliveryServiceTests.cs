@@ -91,7 +91,9 @@ public sealed class ReportEmailDeliveryServiceTests
         await fixture.Service.SendReportsAsync(fixture.AssessmentId);
 
         Assert.Single(fixture.Sender.Messages);
-        var delivery = await fixture.Db.TniReportEmailDeliveries.SingleAsync();
+        var delivery = await fixture.Db.TniReportEmailDeliveries
+            .AsNoTracking()
+            .SingleAsync();
         Assert.Equal(TniReportEmailDeliveryStatus.Sent, delivery.Status);
         Assert.Equal(2, delivery.AttemptCount);
     }
@@ -108,7 +110,9 @@ public sealed class ReportEmailDeliveryServiceTests
         await fixture.Service.SendReportsAsync(fixture.AssessmentId);
 
         Assert.Empty(fixture.Sender.Messages);
-        var delivery = await fixture.Db.TniReportEmailDeliveries.SingleAsync();
+        var delivery = await fixture.Db.TniReportEmailDeliveries
+            .AsNoTracking()
+            .SingleAsync();
         Assert.Equal(TniReportEmailDeliveryStatus.Failed, delivery.Status);
     }
 
