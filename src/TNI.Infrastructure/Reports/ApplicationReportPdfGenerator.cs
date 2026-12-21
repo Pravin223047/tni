@@ -1,65 +1,42 @@
+
 using Microsoft.Extensions.Options;
-using QuestPDF.Fluent;
 using TNI.Application.Abstractions.Reports;
 using TNI.Infrastructure.Configuration;
 using TNI.Infrastructure.Reports.Documents;
 
 namespace TNI.Infrastructure.Reports;
 
-/// <summary>
-/// Generates separate employee and HR PDFs from audience-specific data
-/// supplied by IApplicationReportDataProvider.
-/// </summary>
 public sealed class ApplicationReportPdfGenerator : IApplicationReportGenerator
 {
-    private readonly IApplicationReportDataProvider _dataProvider;
+    private readonly IApplicationReportDataProvider _provider;
     private readonly TniReportBrandingOptions _branding;
 
     public ApplicationReportPdfGenerator(
-        IApplicationReportDataProvider dataProvider,
+        IApplicationReportDataProvider provider,
         IOptions<TniReportBrandingOptions> branding)
+    { _provider = provider; _branding = branding.Value; }
+
+    public async Task<byte[]> GenerateEmployeeReportAsync(Guid assessmentId, CancellationToken cancellationToken = default)
     {
-        _dataProvider = dataProvider
-            ?? throw new ArgumentNullException(nameof(dataProvider));
-        _branding = branding?.Value
-            ?? throw new ArgumentNullException(nameof(branding));
+        cancellationToken.ThrowIfCancellationRequested();
+        var data = await _provider.GetEmployeeReportDataAsync(assessmentId, cancellationToken);
+        return new CorporateReportDocument(data, _branding, LoadLogo()).GeneratePdf();
     }
 
-    public async Task<byte[]> GenerateEmployeeReportAsync(
-        Guid assessmentId,
-        CancellationToken cancellationToken = default)
+    public async Task<byte[]> GenerateHrReportAsync(Guid assessmentId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-
-        var data = await _dataProvider.GetEmployeeReportDataAsync(
-            assessmentId,
-            cancellationToken);
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var document = new CorporateReportDocument(data, _branding);
-        var pdf = document.GeneratePdf();
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return pdf;
+        var data = await _provider.GetHrReportDataAsync(assessmentId, cancellationToken);
+        return new CorporateReportDocument(data, _branding, LoadLogo()).GeneratePdf();
     }
 
-    public async Task<byte[]> GenerateHrReportAsync(
-        Guid assessmentId,
-        CancellationToken cancellationToken = default)
+    private byte[]? LoadLogo()
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var data = await _dataProvider.GetHrReportDataAsync(
-            assessmentId,
-            cancellationToken);
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var document = new CorporateReportDocument(data, _branding);
-        var pdf = document.GeneratePdf();
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return pdf;
+        var assembly = typeof(ApplicationReportPdfGenerator).Assembly;
+        using var stream = assembly.GetManifestResourceStream(_branding.LogoResourceName);
+        if (stream is null) return null;
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
     }
 }

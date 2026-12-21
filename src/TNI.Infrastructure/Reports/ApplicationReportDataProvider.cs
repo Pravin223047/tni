@@ -35,6 +35,7 @@ public sealed class ApplicationReportDataProvider
         {
             Application = source.Application,
             IsWithinPolicy = source.Assessment.IsWithinPolicy,
+            RequiresManualReview = source.Assessment.RequiresManualReview,
             DocumentsAnalyzed = source.Assessment.DocumentsAnalyzed,
             DocumentsMissing = source.Assessment.DocumentsMissing,
             Findings = source.Assessment.Findings

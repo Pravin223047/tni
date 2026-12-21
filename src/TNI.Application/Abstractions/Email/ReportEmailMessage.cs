@@ -1,3 +1,4 @@
+
 using TNI.Domain.Enums;
 
 namespace TNI.Application.Abstractions.Email;
@@ -11,4 +12,5 @@ public sealed record ReportEmailMessage(
     byte[] AttachmentBytes,
     string AttachmentSha256,
     string MessageId,
-    TniReportType ReportType);
+    TniReportType ReportType,
+    string? PlainTextBody = null);

@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using TNI.Application.Abstractions.Email;
 using TNI.Application.Abstractions.Persistence;
 using TNI.Application.Abstractions.Storage;
+using TNI.Application.Abstractions.Reports;
+using TNI.Application.Features.Reports.Models;
 using TNI.Domain.Entities;
 using TNI.Domain.Enums;
 using TNI.Infrastructure.Persistence.Context;
@@ -34,6 +36,9 @@ public sealed class ReportEmailDeliveryServiceTests
         Assert.Equal(bytes, sent.AttachmentBytes);
         Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), sent.AttachmentSha256);
         Assert.Equal(TniReportType.Employee, sent.ReportType);
+        Assert.StartsWith("Passed - Application Review", sent.Subject);
+        Assert.Contains("Learning &amp; Development team", sent.HtmlBody);
+        Assert.Contains("Thanking you", sent.PlainTextBody);
     }
 
     [Fact]
@@ -107,6 +112,43 @@ public sealed class ReportEmailDeliveryServiceTests
         Assert.Equal(TniReportEmailDeliveryStatus.Failed, delivery.Status);
     }
 
+
+    [Fact]
+    public async Task EmployeeReport_FailedOutcomeIncludesTwoDayInstructionAndFindings()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var bytes = "%PDF-synthetic-failed"u8.ToArray();
+        var report = await fixture.AddReportAsync(TniReportType.Employee, bytes);
+        fixture.Recipients.Employee = new ReportEmailRecipient(fixture.EmployeeUserId, "employee@example.test", true);
+        fixture.Storage.Files[report.StorageKey] = bytes;
+        fixture.ReportData.EmployeeData = new EmployeeApplicationReportData
+        {
+            Application = new ApplicationReportData
+            {
+                EmployeeName = "Synthetic Employee", EmployeeId = "SYN-001",
+                ApplicationNumber = "SYN-APP-001", CertificationName = "Synthetic Certification",
+                AssessedAt = DateTime.UtcNow
+            },
+            IsWithinPolicy = false, DocumentsAnalyzed = 1, DocumentsMissing = 1,
+            Findings = [new EmployeeReportFindingData("Missing evidence", "Please upload the required invoice.", TNI.Application.Features.Assessment.Models.AssessmentFindingSeverity.Warning)]
+        };
+        await fixture.Service.SendReportsAsync(fixture.AssessmentId);
+        var message = Assert.Single(fixture.Sender.Messages);
+        Assert.StartsWith("Failed - Application Review", message.Subject);
+        Assert.Contains("within 2 days", message.HtmlBody);
+        Assert.Contains("Please upload the required invoice.", message.HtmlBody);
+        Assert.Contains("within 2 days", message.PlainTextBody);
+    }
+
+    [Fact]
+    public void YashLogo_IsEmbeddedAsInfrastructureResource()
+    {
+        using var stream = typeof(ReportEmailDeliveryService).Assembly
+            .GetManifestResourceStream("TNI.Infrastructure.Assets.yash-logo.jpg");
+        Assert.NotNull(stream);
+        Assert.True(stream!.Length > 1000);
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly SqliteConnection _connection;
@@ -116,6 +158,7 @@ public sealed class ReportEmailDeliveryServiceTests
         public Guid EmployeeUserId { get; } = Guid.NewGuid();
         public Guid HrUserId { get; } = Guid.NewGuid();
         public FakeRecipients Recipients { get; } = new();
+        public FakeReportDataProvider ReportData { get; } = new();
         public FakeStorage Storage { get; } = new();
         public FakeSender Sender { get; } = new();
         public ReportEmailDeliveryService Service { get; }
@@ -137,7 +180,8 @@ public sealed class ReportEmailDeliveryServiceTests
                 Sender,
                 Storage,
                 configuration,
-                NullLogger<ReportEmailDeliveryService>.Instance);
+                NullLogger<ReportEmailDeliveryService>.Instance,
+                ReportData);
         }
 
         public static async Task<Fixture> CreateAsync()
@@ -173,6 +217,25 @@ public sealed class ReportEmailDeliveryServiceTests
             await Db.DisposeAsync();
             await _connection.DisposeAsync();
         }
+    }
+
+    private sealed class FakeReportDataProvider : IApplicationReportDataProvider
+    {
+        public EmployeeApplicationReportData EmployeeData { get; set; } = new()
+        {
+            Application = new ApplicationReportData
+            {
+                EmployeeName = "Synthetic Employee", EmployeeId = "SYN-001",
+                ApplicationNumber = "SYN-APP-001", CertificationName = "Synthetic Certification",
+                AssessedAt = DateTime.UtcNow, ApprovedAmount = 1000m, ActualAmountPaid = 900m
+            },
+            IsWithinPolicy = true, DocumentsAnalyzed = 2, DocumentsMissing = 0
+        };
+
+        public Task<EmployeeApplicationReportData> GetEmployeeReportDataAsync(Guid id, CancellationToken ct = default) =>
+            Task.FromResult(EmployeeData);
+        public Task<HrApplicationReportData> GetHrReportDataAsync(Guid id, CancellationToken ct = default) =>
+            Task.FromResult(new HrApplicationReportData());
     }
 
     private sealed class FakeRecipients : IReportEmailRecipientProvider

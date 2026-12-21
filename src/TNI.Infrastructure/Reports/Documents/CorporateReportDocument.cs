@@ -1,3 +1,4 @@
+
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -6,44 +7,25 @@ using TNI.Infrastructure.Configuration;
 
 namespace TNI.Infrastructure.Reports.Documents;
 
-/// <summary>
-/// Shared A4 corporate-letter layout. Employee and HR content are composed
-/// from different DTO types so HR-only fields cannot accidentally appear in
-/// the employee document.
-/// </summary>
 internal sealed class CorporateReportDocument : IDocument
 {
     private readonly EmployeeApplicationReportData? _employee;
     private readonly HrApplicationReportData? _hr;
     private readonly TniReportBrandingOptions _branding;
-    private readonly bool _isHr;
+    private readonly byte[]? _logo;
+    private bool IsHr => _hr is not null;
 
-    public CorporateReportDocument(
-        EmployeeApplicationReportData data,
-        TniReportBrandingOptions branding)
-    {
-        _employee = data ?? throw new ArgumentNullException(nameof(data));
-        _branding = branding ?? throw new ArgumentNullException(nameof(branding));
-    }
+    public CorporateReportDocument(EmployeeApplicationReportData data, TniReportBrandingOptions branding, byte[]? logo)
+    { _employee = data ?? throw new ArgumentNullException(nameof(data)); _branding = branding; _logo = logo; }
 
-    public CorporateReportDocument(
-        HrApplicationReportData data,
-        TniReportBrandingOptions branding)
-    {
-        _hr = data ?? throw new ArgumentNullException(nameof(data));
-        _branding = branding ?? throw new ArgumentNullException(nameof(branding));
-        _isHr = true;
-    }
+    public CorporateReportDocument(HrApplicationReportData data, TniReportBrandingOptions branding, byte[]? logo)
+    { _hr = data ?? throw new ArgumentNullException(nameof(data)); _branding = branding; _logo = logo; }
 
     public DocumentMetadata GetMetadata() => new()
     {
-        Title = _isHr
-            ? "Internal HR Assessment Report"
-            : "Employee Assessment Report",
-        Author = _branding.OrganizationName,
-        Subject = _isHr
-            ? "Confidential internal assessment"
-            : "Employee application assessment"
+        Title = IsHr ? "Internal HR Assessment Letter" : "Employee Application Review Letter",
+        Author = _branding.CompanyName,
+        Subject = IsHr ? "Confidential HR review" : "Learning and Development application review"
     };
 
     public DocumentSettings GetSettings() => DocumentSettings.Default;
@@ -53,340 +35,203 @@ internal sealed class CorporateReportDocument : IDocument
         container.Page(page =>
         {
             page.Size(PageSizes.A4);
-            page.MarginHorizontal(42);
-            page.MarginTop(28);
-            page.MarginBottom(34);
-            page.DefaultTextStyle(style =>
-                style.FontFamily("Lato").FontSize(9).FontColor(Colors.Grey.Darken4));
-
-            page.Header().Element(ComposeHeader);
-            page.Content().PaddingTop(18).Element(ComposeBody);
-            page.Footer().Element(ComposeFooter);
+            page.MarginHorizontal(43);
+            page.MarginTop(27);
+            page.MarginBottom(38);
+            page.DefaultTextStyle(x => x.FontFamily("Lato").FontSize(9).FontColor(Colors.Grey.Darken4));
+            page.Header().Element(Header);
+            page.Content().PaddingTop(16).Element(Body);
+            page.Footer().Element(Footer);
         });
     }
 
-    private void ComposeHeader(IContainer container)
+    private void Header(IContainer c)
     {
-        container.Column(column =>
+        c.Column(col =>
         {
-            column.Item().Row(row =>
-            {
-                row.RelativeItem().Column(left =>
-                {
-                    left.Item().Text(_branding.OrganizationName)
-                        .FontSize(17).Bold().FontColor(Colors.Blue.Darken3);
-                    left.Item().Text(_branding.DepartmentName)
-                        .FontSize(8).FontColor(Colors.Grey.Darken1);
-                });
-
-                row.ConstantItem(145).AlignRight().AlignMiddle()
-                    .Text(_isHr ? "INTERNAL HR REPORT" : "EMPLOYEE REPORT")
-                    .FontSize(8).Bold().FontColor(Colors.Blue.Darken3);
-            });
-
-            column.Item().PaddingTop(9).Height(3)
-                .Background(Colors.Blue.Darken3);
-
-            column.Item().PaddingTop(10)
-                .Text(_isHr ? "Confidential — HR use only" : "Assessment communication")
-                .FontSize(8).Italic().FontColor(Colors.Grey.Darken1);
+            col.Item().AlignCenter().Text(_branding.OrganizationName)
+                .FontSize(19).Bold().FontColor(Colors.Blue.Darken3);
+            col.Item().AlignCenter().Text(_branding.DepartmentName)
+                .FontSize(9).FontColor(Colors.Grey.Darken1);
+            if (_logo is { Length: > 0 })
+                col.Item().PaddingTop(5).Height(43).AlignCenter().Image(_logo).FitArea();
+            col.Item().PaddingTop(6).Height(2.5f).Background(Colors.Blue.Darken3);
+            col.Item().PaddingTop(5).AlignRight()
+                .Text(IsHr ? "CONFIDENTIAL — INTERNAL HR COMMUNICATION" : "LEARNING & DEVELOPMENT")
+                .FontSize(7).Bold().FontColor(Colors.Blue.Darken3);
         });
     }
 
-    private void ComposeBody(IContainer container)
+    private void Body(IContainer c)
     {
-        var application = _isHr ? _hr!.Application : _employee!.Application;
-
-        container.Column(column =>
+        var a = IsHr ? _hr!.Application : _employee!.Application;
+        c.Column(col =>
         {
-            column.Spacing(10);
-
-            column.Item().AlignCenter()
-                .Text(_isHr
-                    ? "Application Assessment — HR Review"
-                    : "Application Assessment Letter")
+            col.Spacing(8);
+            col.Item().AlignCenter().Text(IsHr ? "Application Review — HR Letter" : "Learning & Development Application Review")
                 .FontSize(13).Bold().Underline();
-
-            column.Item().Element(c => ComposeEmployeeDetails(c, application));
-
-            column.Item().Text(text =>
+            col.Item().Element(x => EmployeeDetails(x, a));
+            col.Item().Text(t =>
             {
-                text.Span("Subject: ").Bold();
-                text.Span(_isHr
-                    ? $"Internal assessment review — {application.ApplicationNumber}"
-                    : $"Assessment update — {application.CertificationName}");
+                t.Span("Subject: ").Bold();
+                t.Span(IsHr ? $"Internal review — {a.ApplicationNumber}" : $"{_employee!.Outcome} — Application Review");
+                if (!IsHr && !string.IsNullOrWhiteSpace(a.CertificationName))
+                    t.Span($" | {a.CertificationName}");
             });
-
-            column.Item().Text($"Dear {application.EmployeeName},");
-
-            if (_isHr)
-            {
-                ComposeHrContent(column);
-            }
-            else
-            {
-                ComposeEmployeeContent(column);
-            }
-
-            column.Item().PaddingTop(8).Text("Thank you,");
-            column.Item().Text(_branding.OrganizationName).Bold();
-            column.Item().Text(_branding.AuthorizedSignatoryName).Bold();
-            column.Item().Text(_branding.AuthorizedSignatoryTitle)
-                .FontColor(Colors.Grey.Darken1);
+            col.Item().Text($"Dear {a.EmployeeName},");
+            if (IsHr) HrContent(col); else EmployeeContent(col);
+            col.Item().PaddingTop(8).Text("Thanking you,");
+            col.Item().Text(_branding.DepartmentName).Bold();
+            col.Item().Text(_branding.CompanyName).Bold();
+            if (!string.IsNullOrWhiteSpace(_branding.AuthorizedSignatoryName))
+                col.Item().PaddingTop(7).Text(_branding.AuthorizedSignatoryName).Bold();
+            if (!string.IsNullOrWhiteSpace(_branding.AuthorizedSignatoryTitle))
+                col.Item().Text(_branding.AuthorizedSignatoryTitle).FontColor(Colors.Grey.Darken1);
         });
     }
 
-    private static void ComposeEmployeeDetails(
-        IContainer container,
-        ApplicationReportData application)
+    private void EmployeeDetails(IContainer c, ApplicationReportData a)
     {
-        container.Border(1).BorderColor(Colors.Grey.Lighten2)
-            .Padding(9).Table(table =>
-            {
-                table.ColumnsDefinition(columns =>
-                {
-                    columns.RelativeColumn(1);
-                    columns.RelativeColumn(2);
-                    columns.RelativeColumn(1);
-                    columns.RelativeColumn(2);
-                });
-
-                DetailCell(table, "Employee", application.EmployeeName);
-                DetailCell(table, "Employee ID", application.EmployeeId);
-                DetailCell(table, "Application", application.ApplicationNumber);
-                DetailCell(table, "Issue date", DateTime.UtcNow.ToString("dd MMM yyyy"));
-                DetailCell(table, "Certification", application.CertificationName);
-                DetailCell(table, "Provider", application.Provider);
-                DetailCell(table, "Exam code", application.ExamCode);
-                DetailCell(table, "Exam date", application.ExamDate?.ToString("dd MMM yyyy") ?? "Not provided");
-            });
-    }
-
-    private static void DetailCell(
-        TableDescriptor table,
-        string label,
-        string value)
-    {
-        table.Cell().PaddingVertical(3).Text(label)
-            .FontSize(8).Bold().FontColor(Colors.Grey.Darken1);
-        table.Cell().ColumnSpan(1).PaddingVertical(3).Text(value);
-    }
-
-    private void ComposeEmployeeContent(ColumnDescriptor column)
-    {
-        var data = _employee!;
-
-        column.Item().Text(
-            "Your application assessment has been completed using the information and supporting documents submitted with your application.");
-
-        column.Item().Background(
-                data.IsWithinPolicy ? Colors.Green.Lighten5 : Colors.Orange.Lighten5)
-            .Padding(9).Column(summary =>
-            {
-                summary.Item().Text("Assessment summary").Bold();
-                summary.Item().Text(data.IsWithinPolicy
-                    ? "The assessment indicates that the application is within the evaluated policy criteria."
-                    : "The assessment identified items that may require further review.");
-                summary.Item().Text(
-                    $"Documents reviewed: {data.DocumentsAnalyzed}    " +
-                    $"Items requiring submission: {data.DocumentsMissing}");
-            });
-
-        if (data.Application.ApprovedAmount.HasValue ||
-            data.Application.ActualAmountPaid.HasValue)
+        c.Column(col =>
         {
-            column.Item().Text("Application financial details").Bold();
-            column.Item().Text(
-                $"Approved amount: {FormatAmount(data.Application.ApprovedAmount)}");
-            column.Item().Text(
-                $"Actual amount paid: {FormatAmount(data.Application.ActualAmountPaid)}");
-        }
-
-        if (data.Findings.Count > 0)
-        {
-            column.Item().Text("Assessment findings").Bold();
-            column.Item().Table(table =>
+            col.Item().Text(a.EmployeeName).Bold().FontSize(10);
+            Detail(col, "Designation", a.Designation);
+            Detail(col, "Employee ID", a.EmployeeId);
+            Detail(col, "Location", a.Location);
+            Detail(col, "Date of Issue", a.AssessedAt.ToLocalTime().ToString("dd/MM/yyyy"));
+            col.Item().Text(_branding.CompanyName);
+            col.Item().PaddingTop(3).LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten2);
+            col.Item().PaddingTop(3).Text(t =>
             {
-                table.ColumnsDefinition(columns =>
-                {
-                    columns.RelativeColumn(1);
-                    columns.RelativeColumn(3);
-                });
-
-                table.Header(header =>
-                {
-                    header.Cell().Element(HeaderCell).Text("Area");
-                    header.Cell().Element(HeaderCell).Text("Details");
-                });
-
-                foreach (var finding in data.Findings)
-                {
-                    table.Cell().Element(BodyCell).Text(finding.Category);
-                    table.Cell().Element(BodyCell).Text(finding.Message);
-                }
+                t.Span("Application: ").Bold(); t.Span(a.ApplicationNumber);
+                t.Span("     Certification: ").Bold(); t.Span(a.CertificationName);
             });
-        }
-
-        column.Item().Text("Next steps").Bold();
-        column.Item().Text(data.DocumentsMissing > 0
-            ? "Please review the items listed above and provide the requested supporting information through the TNI application process. The application may be reviewed again after resubmission."
-            : "Please retain this communication for your records. If additional information is required, the Learning & Development team will contact you.");
-
-        column.Item().Text(_branding.EmployeeClosingText);
-    }
-
-    private void ComposeHrContent(ColumnDescriptor column)
-    {
-        var data = _hr!;
-
-        column.Item().Text(
-            "This internal report presents the persisted assessment snapshot for review by an authorized HR reviewer.");
-
-        column.Item().Background(Colors.Blue.Lighten5).Padding(9).Column(summary =>
-        {
-            summary.Item().Text("Assessment summary").Bold();
-            summary.Item().Text(
-                $"Policy version: {data.PolicyVersion}");
-            summary.Item().Text(
-                $"Policy evaluation: {(data.IsWithinPolicy ? "Within evaluated criteria" : "Outside evaluated criteria")}");
-            summary.Item().Text(
-                $"Manual review required: {(data.RequiresManualReview ? "Yes" : "No")}");
-            summary.Item().Text(
-                $"Documents analyzed: {data.DocumentsAnalyzed}; missing: {data.DocumentsMissing}");
-            summary.Item().Text(
-                $"Individual cost: {FormatAmount(data.IndividualCost)}");
-            summary.Item().Text(
-                $"Retention period: {(data.RetentionPeriodMonths.HasValue ? $"{data.RetentionPeriodMonths} months" : "Not specified")}");
-            if (!string.IsNullOrWhiteSpace(data.RetentionDecision))
-                summary.Item().Text($"Retention assessment: {data.RetentionDecision}");
         });
+    }
 
-        column.Item().Text("Detailed assessment findings").Bold();
-        if (data.Findings.Count == 0)
+    private static void Detail(ColumnDescriptor c, string label, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+            c.Item().Text(t => { t.Span(label + ": ").Bold(); t.Span(value); });
+    }
+
+    private void EmployeeContent(ColumnDescriptor col)
+    {
+        var d = _employee!;
+        var a = d.Application;
+        col.Item().Text($"We are writing to provide an update on the review of your application for {a.CertificationName}. The Learning & Development team has reviewed the information and supporting documents submitted with your application. The assessment outcome and the observations recorded during the review are provided below for your reference.");
+        col.Item().Background(d.Outcome == "Passed" ? Colors.Green.Lighten5 :
+                d.Outcome == "Failed" ? Colors.Red.Lighten5 : Colors.Orange.Lighten5)
+            .Padding(9).Column(box =>
+            {
+                box.Item().Text($"Assessment status: {d.Outcome}").Bold().FontSize(11);
+                box.Item().Text($"Documents reviewed: {d.DocumentsAnalyzed} | Documents requiring submission: {d.DocumentsMissing}");
+            });
+
+        if (d.Outcome == "Passed")
         {
-            column.Item().Text("No assessment findings were recorded.");
+            col.Item().Text($"The information and documents submitted with your application have met the evaluated assessment criteria. Your application details have been forwarded to the Learning & Development team for the next stage of verification. Once the team completes its confirmation, you will receive a separate email notification. You may then submit your reimbursement claim in accordance with the applicable company process. The amount approved for this application is {Money(a.ApprovedAmount)} and the actual amount paid recorded is {Money(a.ActualAmountPaid)}.");
+        }
+        else if (d.Outcome == "Failed")
+        {
+            col.Item().Text("The review identified one or more items that do not currently meet the required assessment criteria. Please refer to the findings below for the reason(s), including any missing or inconsistent information. Update the application details and upload the corrected or missing supporting documents within 2 days of receiving this communication. The application can be reviewed again after the required updates have been submitted.");
         }
         else
         {
-            column.Item().Table(table =>
-            {
-                table.ColumnsDefinition(columns =>
-                {
-                    columns.RelativeColumn(1.1f);
-                    columns.RelativeColumn(1);
-                    columns.RelativeColumn(3);
-                    columns.RelativeColumn(1.1f);
-                });
-
-                table.Header(header =>
-                {
-                    header.Cell().Element(HeaderCell).Text("Category");
-                    header.Cell().Element(HeaderCell).Text("Severity");
-                    header.Cell().Element(HeaderCell).Text("Finding");
-                    header.Cell().Element(HeaderCell).Text("Reference");
-                });
-
-                foreach (var finding in data.Findings)
-                {
-                    table.Cell().Element(BodyCell).Text(finding.Category);
-                    table.Cell().Element(BodyCell).Text(finding.Severity.ToString());
-                    table.Cell().Element(BodyCell).Text(finding.Message);
-                    table.Cell().Element(BodyCell).Text(
-                        finding.DocumentId?.ToString() ?? "—");
-                }
-            });
+            col.Item().Text("The initial assessment has identified information that requires additional review by the Learning & Development team. This status is not a final approval or rejection. The team will review the outstanding points and contact you if clarification or further documents are required. Please wait for the team's confirmation before proceeding with a reimbursement claim.");
         }
 
-        column.Item().Text("Policy rule findings").Bold();
-        if (data.PolicyFindings.Count == 0)
-        {
-            column.Item().Text("No policy-rule findings were recorded.");
-        }
+        col.Item().Text("Assessment findings").Bold().FontSize(10);
+        if (d.Findings.Count == 0) col.Item().Text("No employee-facing findings were recorded.");
         else
         {
-            column.Item().Table(table =>
-            {
-                table.ColumnsDefinition(columns =>
+            foreach (var f in d.Findings)
+                col.Item().PaddingBottom(3).Column(x =>
                 {
-                    columns.RelativeColumn(1.2f);
-                    columns.RelativeColumn(1.3f);
-                    columns.RelativeColumn(1);
-                    columns.RelativeColumn(3);
+                    x.Item().Text(f.Category).Bold();
+                    x.Item().Text(f.Message);
                 });
-
-                table.Header(header =>
-                {
-                    header.Cell().Element(HeaderCell).Text("Rule");
-                    header.Cell().Element(HeaderCell).Text("Code");
-                    header.Cell().Element(HeaderCell).Text("Severity");
-                    header.Cell().Element(HeaderCell).Text("Details");
-                });
-
-                foreach (var finding in data.PolicyFindings)
-                {
-                    table.Cell().Element(BodyCell).Text(finding.Rule);
-                    table.Cell().Element(BodyCell).Text(finding.Code);
-                    table.Cell().Element(BodyCell).Text(finding.Severity.ToString());
-                    table.Cell().Element(BodyCell).Text(finding.Message);
-                }
-            });
         }
-
-        column.Item().Background(Colors.Orange.Lighten4).Padding(10).Column(notice =>
-        {
-            notice.Item().Text("AI assessment — advisory only").Bold();
-            notice.Item().Text(data.DecisionAuthorityNotice);
-        });
-
-        column.Item().Text("HR review and decision").Bold();
-        column.Item().Text(
-            "Final decision: ______________________________________________");
-        column.Item().Text(
-            "Reviewed by: __________________________  Date: ______________");
-        column.Item().Text(
-            "HR comments: __________________________________________________");
+        col.Item().Text(d.DocumentsMissing > 0
+            ? "Required next step: Please update the application and provide the missing information within 2 days."
+            : "Please retain this letter for your records. Any subsequent reimbursement remains subject to the Learning & Development team's confirmation and the applicable company process.");
+        col.Item().Text(_branding.EmployeeClosingText);
+        col.Item().Text("This assessment communication is based on the information available at the time of review. It does not replace the organization's final reimbursement authorization.");
     }
 
-    private void ComposeFooter(IContainer container)
+    private void HrContent(ColumnDescriptor col)
     {
-        container.BorderTop(1).BorderColor(Colors.Grey.Lighten2)
-            .PaddingTop(6).Row(row =>
+        var d = _hr!;
+        col.Item().Text("This internal letter records the assessment snapshot for review by an authorized HR reviewer. The findings below are intended to support a consistent human review and must be considered alongside the application record and applicable policy.");
+        col.Item().Background(Colors.Blue.Lighten5).Padding(9).Column(box =>
+        {
+            box.Item().Text("Assessment summary").Bold();
+            box.Item().Text($"Policy version: {d.PolicyVersion}");
+            box.Item().Text($"Policy evaluation: {(d.IsWithinPolicy ? "Within evaluated criteria" : "Outside evaluated criteria")}");
+            box.Item().Text($"Manual review required: {(d.RequiresManualReview ? "Yes" : "No")}");
+            box.Item().Text($"Documents analyzed: {d.DocumentsAnalyzed}; missing: {d.DocumentsMissing}");
+            box.Item().Text($"Individual cost: {Money(d.IndividualCost)}");
+            box.Item().Text($"Retention period: {(d.RetentionPeriodMonths.HasValue ? $"{d.RetentionPeriodMonths} months" : "Not specified")}");
+            if (!string.IsNullOrWhiteSpace(d.RetentionDecision)) box.Item().Text($"Retention assessment: {d.RetentionDecision}");
+        });
+        col.Item().Text("Detailed assessment findings").Bold();
+        if (d.Findings.Count == 0) col.Item().Text("No assessment findings were recorded.");
+        else col.Item().Table(t =>
+        {
+            t.ColumnsDefinition(x => { x.RelativeColumn(1); x.RelativeColumn(1); x.RelativeColumn(3); x.RelativeColumn(1.2f); });
+            t.Header(h => { h.Cell().Element(Head).Text("Category"); h.Cell().Element(Head).Text("Severity"); h.Cell().Element(Head).Text("Finding"); h.Cell().Element(Head).Text("Reference"); });
+            foreach (var f in d.Findings)
             {
-                row.RelativeItem().Column(left =>
-                {
-                    left.Item().Text(_branding.FooterText)
-                        .FontSize(7).FontColor(Colors.Grey.Darken1);
-                    if (_isHr)
-                    {
-                        left.Item().Text("CONFIDENTIAL — for authorized HR recipients only.")
-                            .FontSize(7).Bold().FontColor(Colors.Red.Darken2);
-                    }
-                });
-
-                row.ConstantItem(65).AlignRight().Text(text =>
-                {
-                    text.Span("Page ").FontSize(7);
-                    text.CurrentPageNumber().FontSize(7);
-                    text.Span(" of ").FontSize(7);
-                    text.TotalPages().FontSize(7);
-                });
-            });
+                t.Cell().Element(Cell).Text(f.Category);
+                t.Cell().Element(Cell).Text(f.Severity.ToString());
+                t.Cell().Element(Cell).Text(f.Message);
+                t.Cell().Element(Cell).Text(f.DocumentId?.ToString() ?? "—");
+            }
+        });
+        col.Item().Text("Policy rule findings").Bold();
+        if (d.PolicyFindings.Count == 0) col.Item().Text("No policy-rule findings were recorded.");
+        else col.Item().Table(t =>
+        {
+            t.ColumnsDefinition(x => { x.RelativeColumn(1.2f); x.RelativeColumn(1.2f); x.RelativeColumn(1); x.RelativeColumn(3); });
+            t.Header(h => { h.Cell().Element(Head).Text("Rule"); h.Cell().Element(Head).Text("Code"); h.Cell().Element(Head).Text("Severity"); h.Cell().Element(Head).Text("Details"); });
+            foreach (var f in d.PolicyFindings)
+            {
+                t.Cell().Element(Cell).Text(f.Rule); t.Cell().Element(Cell).Text(f.Code);
+                t.Cell().Element(Cell).Text(f.Severity.ToString()); t.Cell().Element(Cell).Text(f.Message);
+            }
+        });
+        col.Item().Background(Colors.Orange.Lighten4).Padding(9).Column(n =>
+        {
+            n.Item().Text("AI assessment — advisory only").Bold();
+            n.Item().Text(d.DecisionAuthorityNotice);
+        });
+        col.Item().Text("HR review and decision").Bold();
+        col.Item().Text("Final decision: ______________________________________________");
+        col.Item().Text("Reviewed by: __________________________  Date: ______________");
+        col.Item().Text("HR comments: __________________________________________________");
     }
 
-    private static IContainer HeaderCell(IContainer container) =>
-        container.Background(Colors.Blue.Darken3)
-            .Padding(5)
-            .DefaultTextStyle(style => style
-                .FontColor(Colors.White)
-                .FontSize(8)
-                .Bold());
+    private void Footer(IContainer c)
+    {
+        c.BorderTop(1).BorderColor(Colors.Grey.Lighten2).PaddingTop(5).Row(r =>
+        {
+            r.RelativeItem().Column(x =>
+            {
+                x.Item().Text(_branding.FooterText).FontSize(7).FontColor(Colors.Grey.Darken1);
+                if (IsHr) x.Item().Text("CONFIDENTIAL — for authorized HR recipients only.")
+                    .FontSize(7).Bold().FontColor(Colors.Red.Darken2);
+            });
+            r.ConstantItem(65).AlignRight().Text(t =>
+            {
+                t.Span("Page ").FontSize(7); t.CurrentPageNumber().FontSize(7);
+                t.Span(" of ").FontSize(7); t.TotalPages().FontSize(7);
+            });
+        });
+    }
 
-    private static IContainer BodyCell(IContainer container) =>
-        container.BorderBottom(0.5f)
-            .BorderColor(Colors.Grey.Lighten2)
-            .Padding(5)
-            .DefaultTextStyle(style => style.FontSize(8));
-
-    private static string FormatAmount(decimal? amount) =>
-        amount.HasValue ? $"INR {amount.Value:N2}" : "Not provided";
+    private static IContainer Head(IContainer c) => c.Background(Colors.Blue.Darken3).Padding(5)
+        .DefaultTextStyle(x => x.FontColor(Colors.White).FontSize(8).Bold());
+    private static IContainer Cell(IContainer c) => c.BorderBottom(.5f).BorderColor(Colors.Grey.Lighten2)
+        .Padding(5).DefaultTextStyle(x => x.FontSize(8));
+    private static string Money(decimal? v) => v.HasValue ? $"INR {v.Value:N2}" : "not available";
 }
