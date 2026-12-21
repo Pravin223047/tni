@@ -91,6 +91,7 @@ public class TniApplicationTests
         Assert.Null(application.RequestFingerprint);
     }
 
+    [Fact]
     public void Create_WithValidData_ShouldCreateApplication()
 
     {
