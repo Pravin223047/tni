@@ -1,0 +1,794 @@
+using TNI.Domain.Entities;
+
+using TNI.Domain.Enums;
+
+using Xunit;
+
+namespace TNI.Domain.Tests.Entities;
+
+public class TniApplicationTests
+
+{
+
+    private static readonly Guid EmployeeUserId =
+
+        Guid.NewGuid();
+
+    private static readonly Guid ReviewerId =
+
+        Guid.NewGuid();
+
+    private static TniApplication CreateValidApplication()
+
+    {
+
+        return TniApplication.Create(
+
+            employeeUserId: EmployeeUserId,
+
+            employeeId: "YASH1001",
+
+            applicationNumber: "TNI-2026-0001",
+
+            certificationName: "AZ-204",
+
+            provider: "Microsoft",
+
+            examCode: "AZ-204",
+
+            category: "Cloud Certification",
+
+            examDate: new DateTime(2026, 12, 15),
+
+            result: "Passed",
+
+            approvedAmount: 20000m,
+
+            approvalReference: "SCH-2026-001",
+
+            approvalDate: new DateTime(2026, 11, 1),
+
+            scholarshipNotes: "Approved scholarship",
+
+            originalExamFee: 20000m,
+
+            discountAmount: 5000m,
+
+            taxAmount: 2700m,
+
+            actualAmountPaid: 17700m,
+
+            paymentNotes: "Discount applied"
+
+        );
+
+    }
+
+    // -----------------------------------------
+
+    // Application Creation Tests
+
+    // -----------------------------------------
+
+    [Fact]
+
+    public void Create_WithValidData_ShouldCreateApplication()
+
+    {
+
+        // Act
+
+        var application = CreateValidApplication();
+
+        // Assert
+
+        Assert.NotEqual(Guid.Empty, application.Id);
+
+        Assert.Equal(EmployeeUserId, application.EmployeeUserId);
+
+        Assert.Equal("YASH1001", application.EmployeeId);
+
+        Assert.Equal("TNI-2026-0001", application.ApplicationNumber);
+
+        Assert.Equal("AZ-204", application.CertificationName);
+
+        Assert.Equal("Microsoft", application.Provider);
+
+        Assert.Equal(TniApplicationStatus.Submitted, application.Status);
+
+        Assert.Equal(20000m, application.ApprovedAmount);
+
+        Assert.Equal(17700m, application.ActualAmountPaid);
+
+    }
+
+    [Fact]
+
+    public void Create_WithEmptyEmployeeUserId_ShouldThrowException()
+
+    {
+
+        Assert.Throws<ArgumentException>(() =>
+
+            TniApplication.Create(
+
+                Guid.Empty,
+
+                "YASH1001",
+
+                "TNI-2026-0001",
+
+                "AZ-204",
+
+                "Microsoft",
+
+                "AZ-204",
+
+                "Cloud Certification",
+
+                new DateTime(2026, 12, 15),
+
+                "Passed",
+
+                20000m,
+
+                "SCH-2026-001",
+
+                new DateTime(2026, 11, 1),
+
+                null,
+
+                20000m,
+
+                5000m,
+
+                2700m,
+
+                17700m,
+
+                null
+
+            ));
+
+    }
+
+    [Fact]
+
+    public void Create_WithEmptyEmployeeId_ShouldThrowException()
+
+    {
+
+        Assert.Throws<ArgumentException>(() =>
+
+            TniApplication.Create(
+
+                EmployeeUserId,
+
+                "",
+
+                "TNI-2026-0001",
+
+                "AZ-204",
+
+                "Microsoft",
+
+                "AZ-204",
+
+                "Cloud Certification",
+
+                new DateTime(2026, 12, 15),
+
+                "Passed",
+
+                20000m,
+
+                "SCH-2026-001",
+
+                new DateTime(2026, 11, 1),
+
+                null,
+
+                20000m,
+
+                5000m,
+
+                2700m,
+
+                17700m,
+
+                null
+
+            ));
+
+    }
+
+    [Fact]
+
+    public void Create_WithZeroApprovedAmount_ShouldThrowException()
+
+    {
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+
+            TniApplication.Create(
+
+                EmployeeUserId,
+
+                "YASH1001",
+
+                "TNI-2026-0001",
+
+                "AZ-204",
+
+                "Microsoft",
+
+                "AZ-204",
+
+                "Cloud Certification",
+
+                new DateTime(2026, 12, 15),
+
+                "Passed",
+
+                0m,
+
+                "SCH-2026-001",
+
+                new DateTime(2026, 11, 1),
+
+                null,
+
+                20000m,
+
+                5000m,
+
+                2700m,
+
+                17700m,
+
+                null
+
+            ));
+
+    }
+
+    [Fact]
+
+    public void Create_WithDiscountGreaterThanOriginalFee_ShouldThrowException()
+
+    {
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+
+            TniApplication.Create(
+
+                EmployeeUserId,
+
+                "YASH1001",
+
+                "TNI-2026-0001",
+
+                "AZ-204",
+
+                "Microsoft",
+
+                "AZ-204",
+
+                "Cloud Certification",
+
+                new DateTime(2026, 12, 15),
+
+                "Passed",
+
+                20000m,
+
+                "SCH-2026-001",
+
+                new DateTime(2026, 11, 1),
+
+                null,
+
+                20000m,
+
+                25000m,
+
+                2700m,
+
+                17700m,
+
+                null
+
+            ));
+
+    }
+
+    [Fact]
+
+    public void Create_WithNegativeTax_ShouldThrowException()
+
+    {
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+
+            TniApplication.Create(
+
+                EmployeeUserId,
+
+                "YASH1001",
+
+                "TNI-2026-0001",
+
+                "AZ-204",
+
+                "Microsoft",
+
+                "AZ-204",
+
+                "Cloud Certification",
+
+                new DateTime(2026, 12, 15),
+
+                "Passed",
+
+                20000m,
+
+                "SCH-2026-001",
+
+                new DateTime(2026, 11, 1),
+
+                null,
+
+                20000m,
+
+                5000m,
+
+                -100m,
+
+                17700m,
+
+                null
+
+            ));
+
+    }
+
+    [Fact]
+
+    public void Create_WithZeroActualAmountPaid_ShouldThrowException()
+
+    {
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+
+            TniApplication.Create(
+
+                EmployeeUserId,
+
+                "YASH1001",
+
+                "TNI-2026-0001",
+
+                "AZ-204",
+
+                "Microsoft",
+
+                "AZ-204",
+
+                "Cloud Certification",
+
+                new DateTime(2026, 12, 15),
+
+                "Passed",
+
+                20000m,
+
+                "SCH-2026-001",
+
+                new DateTime(2026, 11, 1),
+
+                null,
+
+                20000m,
+
+                5000m,
+
+                2700m,
+
+                0m,
+
+                null
+
+            ));
+
+    }
+
+    // -----------------------------------------
+
+    // Review Workflow Tests
+
+    // -----------------------------------------
+
+    [Fact]
+
+    public void StartReview_WhenSubmitted_ShouldMoveToUnderReview()
+
+    {
+
+        // Arrange
+
+        var application = CreateValidApplication();
+
+        // Act
+
+        application.StartReview();
+
+        // Assert
+
+        Assert.Equal(
+
+            TniApplicationStatus.UnderReview,
+
+            application.Status);
+
+    }
+
+    [Fact]
+
+    public void StartReview_WhenNotSubmitted_ShouldThrowException()
+
+    {
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        Assert.Throws<InvalidOperationException>(() =>
+
+            application.StartReview());
+
+    }
+
+    [Fact]
+
+    public void RequestInformation_WhenUnderReview_ShouldUpdateStatusAndReviewer()
+
+    {
+
+        // Arrange
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        // Act
+
+        application.RequestInformation(
+
+            ReviewerId,
+
+            "Please upload a clearer payment receipt.");
+
+        // Assert
+
+        Assert.Equal(
+
+            TniApplicationStatus.InformationRequested,
+
+            application.Status);
+
+        Assert.Equal(
+
+            ReviewerId,
+
+            application.ReviewedBy);
+
+        Assert.Equal(
+
+            "Please upload a clearer payment receipt.",
+
+            application.ReviewerComments);
+
+        Assert.NotNull(application.ReviewedAt);
+
+    }
+
+    [Fact]
+
+    public void RequestInformation_WithEmptyReviewerId_ShouldThrowException()
+
+    {
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        Assert.Throws<ArgumentException>(() =>
+
+            application.RequestInformation(
+
+                Guid.Empty,
+
+                "Please provide additional information."));
+
+    }
+
+    [Fact]
+
+    public void RequestInformation_WithEmptyComments_ShouldThrowException()
+
+    {
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        Assert.Throws<ArgumentException>(() =>
+
+            application.RequestInformation(
+
+                ReviewerId,
+
+                " "));
+
+    }
+
+    [Fact]
+
+    public void Resubmit_WhenInformationRequested_ShouldMoveToSubmitted()
+
+    {
+
+        // Arrange
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        application.RequestInformation(
+
+            ReviewerId,
+
+            "Please provide additional documents.");
+
+        // Act
+
+        application.Resubmit();
+
+        // Assert
+
+        Assert.Equal(
+
+            TniApplicationStatus.Submitted,
+
+            application.Status);
+
+        Assert.Null(application.ReviewerComments);
+
+        Assert.Null(application.ReviewedBy);
+
+        Assert.Null(application.ReviewedAt);
+
+    }
+
+    [Fact]
+
+    public void Resubmit_WhenNotInformationRequested_ShouldThrowException()
+
+    {
+
+        var application = CreateValidApplication();
+
+        Assert.Throws<InvalidOperationException>(() =>
+
+            application.Resubmit());
+
+    }
+
+    // -----------------------------------------
+
+    // Approval Tests
+
+    // -----------------------------------------
+
+    [Fact]
+
+    public void Approve_WhenUnderReview_ShouldApproveApplication()
+
+    {
+
+        // Arrange
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        // Act
+
+        application.Approve(
+
+            ReviewerId,
+
+            "All documents verified successfully.");
+
+        // Assert
+
+        Assert.Equal(
+
+            TniApplicationStatus.Approved,
+
+            application.Status);
+
+        Assert.Equal(ReviewerId, application.ReviewedBy);
+
+        Assert.Equal(
+
+            "All documents verified successfully.",
+
+            application.ReviewerComments);
+
+        Assert.NotNull(application.ReviewedAt);
+
+    }
+
+    [Fact]
+
+    public void Approve_WhenNotUnderReview_ShouldThrowException()
+
+    {
+
+        var application = CreateValidApplication();
+
+        Assert.Throws<InvalidOperationException>(() =>
+
+            application.Approve(ReviewerId));
+
+    }
+
+    [Fact]
+
+    public void Approve_WithEmptyReviewerId_ShouldThrowException()
+
+    {
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        Assert.Throws<ArgumentException>(() =>
+
+            application.Approve(Guid.Empty));
+
+    }
+
+    // -----------------------------------------
+
+    // Rejection Tests
+
+    // -----------------------------------------
+
+    [Fact]
+
+    public void Reject_WhenUnderReview_ShouldRejectApplication()
+
+    {
+
+        // Arrange
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        // Act
+
+        application.Reject(
+
+            ReviewerId,
+
+            "Payment receipt does not match the bank statement.");
+
+        // Assert
+
+        Assert.Equal(
+
+            TniApplicationStatus.Rejected,
+
+            application.Status);
+
+        Assert.Equal(ReviewerId, application.ReviewedBy);
+
+        Assert.Equal(
+
+            "Payment receipt does not match the bank statement.",
+
+            application.ReviewerComments);
+
+        Assert.NotNull(application.ReviewedAt);
+
+    }
+
+    [Fact]
+
+    public void Reject_WithEmptyComments_ShouldThrowException()
+
+    {
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        Assert.Throws<ArgumentException>(() =>
+
+            application.Reject(ReviewerId, " "));
+
+    }
+
+    [Fact]
+
+    public void Reject_WhenNotUnderReview_ShouldThrowException()
+
+    {
+
+        var application = CreateValidApplication();
+
+        Assert.Throws<InvalidOperationException>(() =>
+
+            application.Reject(
+
+                ReviewerId,
+
+                "Invalid application."));
+
+    }
+
+    // -----------------------------------------
+
+    // Terminal State Tests
+
+    // -----------------------------------------
+
+    [Fact]
+
+    public void ApprovedApplication_CannotBeRejected()
+
+    {
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        application.Approve(ReviewerId);
+
+        Assert.Throws<InvalidOperationException>(() =>
+
+            application.Reject(
+
+                ReviewerId,
+
+                "Attempt to reject approved application."));
+
+    }
+
+    [Fact]
+
+    public void RejectedApplication_CannotBeApproved()
+
+    {
+
+        var application = CreateValidApplication();
+
+        application.StartReview();
+
+        application.Reject(
+
+            ReviewerId,
+
+            "Invalid payment evidence.");
+
+        Assert.Throws<InvalidOperationException>(() =>
+
+            application.Approve(ReviewerId));
+
+    }
+
+}
+ 

@@ -1,0 +1,228 @@
+using System.Security.Claims;
+
+using Microsoft.AspNetCore.Authentication;
+
+using Microsoft.AspNetCore.Authentication.Cookies;
+
+using Microsoft.AspNetCore.Antiforgery;
+
+using Microsoft.Extensions.Caching.Memory;
+
+using TNI.Blazor.Models.Authentication;
+
+using TNI.Blazor.Services.Authentication;
+
+namespace TNI.Blazor.Endpoints;
+
+public static class AuthenticationEndpoints
+
+{
+
+    private const string SessionKeyPrefix = "TNI:Session:";
+
+    public static IEndpointRouteBuilder MapAuthenticationEndpoints(
+
+        this IEndpointRouteBuilder endpoints)
+
+    {
+
+        endpoints.MapPost("/auth/session/login", LoginAsync);
+
+        endpoints.MapPost("/auth/session/logout", LogoutAsync);
+
+        return endpoints;
+
+    }
+
+    private static async Task<IResult> LoginAsync(
+
+        HttpContext context,
+
+        IAntiforgery antiforgery,
+
+        AuthApiService authApiService,
+
+        IMemoryCache cache)
+
+    {
+
+        await antiforgery.ValidateRequestAsync(context);
+
+        var form = await context.Request.ReadFormAsync(
+
+            context.RequestAborted);
+
+        var email = form["Email"].ToString().Trim();
+
+        var password = form["Password"].ToString();
+
+        if (string.IsNullOrWhiteSpace(email) ||
+
+            string.IsNullOrWhiteSpace(password))
+
+        {
+
+            return Results.Redirect("/login?error=invalid");
+
+        }
+
+        try
+
+        {
+
+            var response = await authApiService.LoginAsync(
+
+                new LoginRequest
+
+                {
+
+                    Email = email,
+
+                    Password = password
+
+                },
+
+                context.RequestAborted);
+
+            if (string.IsNullOrWhiteSpace(response.AccessToken) ||
+
+                string.IsNullOrWhiteSpace(response.UserId))
+
+            {
+
+                return Results.Redirect("/login?error=invalid");
+
+            }
+
+            // Store the JWT on the server, never in browser storage.
+
+            var sessionId = Guid.NewGuid().ToString("N");
+
+            cache.Set(
+
+                $"{SessionKeyPrefix}{sessionId}",
+
+                response.AccessToken,
+
+                TimeSpan.FromMinutes(30));
+
+            var claims = new List<Claim>
+
+            {
+
+                new(
+
+                    ClaimTypes.NameIdentifier,
+
+                    response.UserId),
+
+                new(
+
+                    ClaimTypes.Name,
+
+                    response.FullName),
+
+                new(
+
+                    ClaimTypes.Email,
+
+                    response.Email),
+
+                new(
+
+                    "EmployeeId",
+
+                    response.EmployeeId),
+
+                new(
+
+                    "TniSessionId",
+
+                    sessionId)
+
+            };
+
+            foreach (var role in response.Roles.Distinct())
+
+            {
+
+                claims.Add(new Claim(ClaimTypes.Role, role));
+
+            }
+
+            var identity = new ClaimsIdentity(
+
+                claims,
+
+                CookieAuthenticationDefaults.AuthenticationScheme);
+
+            var principal = new ClaimsPrincipal(identity);
+
+            var properties = new AuthenticationProperties
+
+            {
+
+                IsPersistent = false,
+
+                AllowRefresh = true,
+
+                ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(30)
+
+            };
+
+            await context.SignInAsync(
+
+                CookieAuthenticationDefaults.AuthenticationScheme,
+
+                principal,
+
+                properties);
+
+            return Results.Redirect("/dashboard");
+
+        }
+
+        catch (Exception)
+
+        {
+
+            // Do not expose internal API or authentication errors.
+
+            return Results.Redirect("/login?error=invalid");
+
+        }
+
+    }
+
+    private static async Task<IResult> LogoutAsync(
+
+        HttpContext context,
+
+        IAntiforgery antiforgery,
+
+        IMemoryCache cache)
+
+    {
+
+        await antiforgery.ValidateRequestAsync(context);
+
+        var sessionId = context.User.FindFirst("TniSessionId")?.Value;
+
+        if (!string.IsNullOrWhiteSpace(sessionId))
+
+        {
+
+            cache.Remove($"{SessionKeyPrefix}{sessionId}");
+
+        }
+
+        await context.SignOutAsync(
+
+            CookieAuthenticationDefaults.AuthenticationScheme);
+
+        return Results.Redirect("/login");
+
+    }
+
+}
+ 

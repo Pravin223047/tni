@@ -1,0 +1,1003 @@
+@page "/new-application"
+
+@layout TNI.Blazor.Components.Layout.DashboardLayout
+
+@attribute [Authorize]
+
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using TNI.Blazor.Models.Applications
+@using TNI.Blazor.Services.Applications
+
+@inject MyApplicationsService ApplicationsService
+@inject NavigationManager Navigation
+@inject ILogger<NewApplication> Logger
+
+<PageTitle>New TNI Application | TNI Intelligence</PageTitle>
+
+<div class="w-full">
+    <header class="mb-6 rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 backdrop-blur-sm sm:p-8">
+        <a href="/dashboard"
+           class="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200">
+            <span aria-hidden="true">←</span>
+            Back to Dashboard
+        </a>
+
+        <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">
+                    Employee Workspace
+                </p>
+                <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                    New TNI Application
+                </h1>
+                <p class="mt-2 text-sm text-slate-600 sm:text-base">
+                    Complete the application details and supporting documents, then review your information.
+                </p>
+            </div>
+            <div class="rounded-xl border border-blue-100 bg-blue-50/80 px-4 py-3 md:shrink-0">
+                <p class="text-xs font-semibold text-blue-700">APPLICATION TYPE</p>
+                <p class="mt-1 text-sm font-bold text-slate-800">
+                    Training &amp; Certification
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <section aria-label="Application progress"
+             class="mb-6 rounded-2xl border border-white/80 bg-white/90 p-5 shadow-sm backdrop-blur-sm">
+        <div class="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">
+                    Step @(CurrentStep + 1) of @StepCount
+                </p>
+                <h2 class="mt-1 text-lg font-bold text-slate-900">@StepLabels[CurrentStep]</h2>
+            </div>
+            <p class="text-sm text-slate-500">Required fields must be complete and valid before you can continue.</p>
+        </div>
+        <ol class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            @for (var index = 0; index < StepLabels.Length; index++)
+            {
+                var stepIndex = index;
+                var isCurrent = stepIndex == CurrentStep;
+                var isComplete = stepIndex < CurrentStep;
+                <li aria-current="@(isCurrent ? "step" : null)"
+                    class="flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2 @(isCurrent ? "border-blue-300 bg-blue-50" : isComplete ? "border-emerald-200 bg-emerald-50/70" : "border-slate-200 bg-white/70")">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold @(isCurrent ? "bg-blue-600 text-white" : isComplete ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500")">
+                        @if (isComplete)
+                        {
+                            <span aria-label="Completed">✓</span>
+                        }
+                        else
+                        {
+                            @(stepIndex + 1)
+                        }
+                    </span>
+                    <span class="truncate text-xs font-semibold @(isCurrent ? "text-blue-900" : isComplete ? "text-emerald-900" : "text-slate-600")">
+                        @StepLabels[stepIndex]
+                    </span>
+                </li>
+            }
+        </ol>
+    </section>
+
+    <EditForm EditContext="@ApplicationEditContext"
+              OnSubmit="@HandleStepSubmit"
+              class="w-full"
+              FormName="NewTniApplication">
+
+        <div class="w-full space-y-5">
+            @if (CurrentStep == 0)
+            {
+                <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+                    <div class="flex items-center gap-3 border-b border-blue-100 px-5 py-4 sm:px-6">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 font-bold text-blue-700">
+                            01
+                        </span>
+                        <div>
+                            <h2 class="font-bold text-slate-900">Certification Details</h2>
+                            <p class="text-sm text-slate-600">Information about your examination</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                        <div>
+                            <label for="CertificationName" class="form-label">Certification Name *</label>
+                            <InputText id="CertificationName"
+                                       @bind-Value="Application.CertificationName"
+                                       class="form-input"
+                                       placeholder="e.g. Microsoft Azure Developer Associate" />
+                            <ValidationMessage For="@(() => Application.CertificationName)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="Provider" class="form-label">Certification Provider *</label>
+                            <InputText id="Provider"
+                                       @bind-Value="Application.Provider"
+                                       class="form-input"
+                                       placeholder="e.g. Microsoft, AWS, Google" />
+                            <ValidationMessage For="@(() => Application.Provider)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="ExamCode" class="form-label">Exam Name / Code *</label>
+                            <InputText id="ExamCode"
+                                       @bind-Value="Application.ExamCode"
+                                       class="form-input"
+                                       placeholder="e.g. AZ-204" />
+                            <ValidationMessage For="@(() => Application.ExamCode)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="Category" class="form-label">Certification Category *</label>
+                            <InputSelect id="Category"
+                                         @bind-Value="Application.Category"
+                                         class="form-input">
+                                <option value="">Select category</option>
+                                <option value="Cloud Computing">Cloud Computing</option>
+                                <option value="Artificial Intelligence">Artificial Intelligence</option>
+                                <option value="Development">Development</option>
+                                <option value="Data &amp; Analytics">Data &amp; Analytics</option>
+                                <option value="Cybersecurity">Cybersecurity</option>
+                                <option value="Other">Other</option>
+                            </InputSelect>
+                            <ValidationMessage For="@(() => Application.Category)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="ExamDate" class="form-label">Exam Date *</label>
+                            <InputDate id="ExamDate"
+                                       @bind-Value="Application.ExamDate"
+                                       class="form-input" />
+                            <ValidationMessage For="@(() => Application.ExamDate)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="Result" class="form-label">Certification Result *</label>
+                            <InputSelect id="Result"
+                                         @bind-Value="Application.Result"
+                                         class="form-input">
+                                <option value="">Select result</option>
+                                <option value="Passed">Passed</option>
+                                <option value="Failed">Failed</option>
+                            </InputSelect>
+                            <ValidationMessage For="@(() => Application.Result)" class="validation-message" />
+                        </div>
+                    </div>
+                </section>
+            }
+
+            @if (CurrentStep == 1)
+            {
+                <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+                    <div class="flex items-center gap-3 border-b border-blue-100 px-5 py-4 sm:px-6">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 font-bold text-indigo-700">
+                            02
+                        </span>
+                        <div>
+                            <h2 class="font-bold text-slate-900">Scholarship Approval Details</h2>
+                            <p class="text-sm text-slate-600">Details from your company approval letter</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                        <div>
+                            <label for="ApprovedAmount" class="form-label">Approved Scholarship Amount (₹) *</label>
+                            <InputNumber id="ApprovedAmount"
+                                         @bind-Value="Application.ApprovedAmount"
+                                         class="form-input"
+                                         min="0"
+                                         step="0.01" />
+                            <ValidationMessage For="@(() => Application.ApprovedAmount)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="ApprovalReference" class="form-label">Approval Reference Number *</label>
+                            <InputText id="ApprovalReference"
+                                       @bind-Value="Application.ApprovalReference"
+                                       class="form-input"
+                                       placeholder="Enter approval reference" />
+                            <ValidationMessage For="@(() => Application.ApprovalReference)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="ApprovalDate" class="form-label">Approval Date *</label>
+                            <InputDate id="ApprovalDate"
+                                       @bind-Value="Application.ApprovalDate"
+                                       class="form-input" />
+                            <ValidationMessage For="@(() => Application.ApprovalDate)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="ScholarshipNotes" class="form-label">Approval / Scholarship Notes</label>
+                            <InputText id="ScholarshipNotes"
+                                       @bind-Value="Application.ScholarshipNotes"
+                                       class="form-input"
+                                       placeholder="Optional additional information" />
+                        </div>
+                    </div>
+                </section>
+            }
+
+            @if (CurrentStep == 2)
+            {
+                <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+                    <div class="flex items-center gap-3 border-b border-blue-100 px-5 py-4 sm:px-6">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 font-bold text-emerald-700">
+                            03
+                        </span>
+                        <div>
+                            <h2 class="font-bold text-slate-900">Payment Details</h2>
+                            <p class="text-sm text-slate-600">Enter the actual amount paid to the exam provider</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                        <div>
+                            <label for="OriginalExamFee" class="form-label">Original Exam Fee (₹) *</label>
+                            <InputNumber id="OriginalExamFee"
+                                         @bind-Value="Application.OriginalExamFee"
+                                         class="form-input"
+                                         min="0"
+                                         step="0.01" />
+                            <ValidationMessage For="@(() => Application.OriginalExamFee)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="DiscountAmount" class="form-label">Discount / Coupon Amount (₹)</label>
+                            <InputNumber id="DiscountAmount"
+                                         @bind-Value="Application.DiscountAmount"
+                                         class="form-input"
+                                         min="0"
+                                         step="0.01" />
+                            <ValidationMessage For="@(() => Application.DiscountAmount)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="TaxAmount" class="form-label">Tax Amount (₹)</label>
+                            <InputNumber id="TaxAmount"
+                                         @bind-Value="Application.TaxAmount"
+                                         class="form-input"
+                                         min="0"
+                                         step="0.01" />
+                            <ValidationMessage For="@(() => Application.TaxAmount)" class="validation-message" />
+                        </div>
+                        <div>
+                            <label for="ActualAmountPaid" class="form-label">Actual Amount Paid (₹) *</label>
+                            <InputNumber id="ActualAmountPaid"
+                                         @bind-Value="Application.ActualAmountPaid"
+                                         class="form-input"
+                                         min="0"
+                                         step="0.01" />
+                            <ValidationMessage For="@(() => Application.ActualAmountPaid)" class="validation-message" />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="PaymentNotes" class="form-label">Payment / Discount Explanation</label>
+                            <InputTextArea id="PaymentNotes"
+                                           @bind-Value="Application.PaymentNotes"
+                                           class="form-input min-h-24"
+                                           placeholder="Mention partner discounts, promotional offers or other payment details." />
+                        </div>
+                        <div class="rounded-xl border border-blue-100 bg-blue-50/80 p-4 sm:col-span-2">
+                            <p class="text-sm font-semibold text-blue-900">Important payment information</p>
+                            <p class="mt-1 text-sm leading-6 text-blue-800">
+                                Enter the actual amount debited from your bank account.
+                                A discounted payment may be lower than the approved scholarship amount.
+                                The verification process will compare your declared values with the uploaded evidence and applicable company policy.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+            }
+
+            @if (CurrentStep == 3)
+            {
+                <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+                    <div class="flex items-center gap-3 border-b border-blue-100 px-5 py-4 sm:px-6">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 font-bold text-amber-700">
+                            04
+                        </span>
+                        <div>
+                            <h2 class="font-bold text-slate-900">Required Documents</h2>
+                            <p class="text-sm text-slate-600">Upload all four supporting annexures</p>
+                        </div>
+                    </div>
+                    <div class="p-5 sm:p-6">
+                        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50/80 p-4">
+                            <p class="text-sm font-semibold text-amber-900">Document requirements</p>
+                            <p class="mt-1 text-sm text-amber-800">
+                                Accepted formats: PDF, JPG, JPEG and PNG. Maximum file size: 10 MB per document.
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div class="upload-card">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="text-sm font-bold text-slate-800">1. Scholarship Approval Letter *</p>
+                                        <p class="mt-1 text-xs text-slate-500">Company-issued scholarship approval evidence.</p>
+                                    </div>
+                                    <span class="text-lg font-semibold text-blue-600">01</span>
+                                </div>
+                                <InputFile id="ApprovalLetter"
+                                           OnChange="@(e => HandleFile(e, 0))"
+                                           accept=".pdf,.jpg,.jpeg,.png"
+                                           class="mt-4 block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100" />
+                                <p class="mt-3 text-xs @FileColor(0)">@FileStatus(0)</p>
+                            </div>
+
+                            <div class="upload-card">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="text-sm font-bold text-slate-800">2. Bank Statement *</p>
+                                        <p class="mt-1 text-xs text-slate-500">Statement showing the relevant payment debit.</p>
+                                    </div>
+                                    <span class="text-lg font-semibold text-blue-600">02</span>
+                                </div>
+                                <InputFile id="BankStatement"
+                                           OnChange="@(e => HandleFile(e, 1))"
+                                           accept=".pdf,.jpg,.jpeg,.png"
+                                           class="mt-4 block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100" />
+                                <p class="mt-3 text-xs @FileColor(1)">@FileStatus(1)</p>
+                            </div>
+
+                            <div class="upload-card">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="text-sm font-bold text-slate-800">3. Exam Provider Payment Receipt *</p>
+                                        <p class="mt-1 text-xs text-slate-500">Official receipt showing exam payment details.</p>
+                                    </div>
+                                    <span class="text-lg font-semibold text-blue-600">03</span>
+                                </div>
+                                <InputFile id="PaymentReceipt"
+                                           OnChange="@(e => HandleFile(e, 2))"
+                                           accept=".pdf,.jpg,.jpeg,.png"
+                                           class="mt-4 block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100" />
+                                <p class="mt-3 text-xs @FileColor(2)">@FileStatus(2)</p>
+                            </div>
+
+                            <div class="upload-card">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="text-sm font-bold text-slate-800">4. Actual Exam Certificate *</p>
+                                        <p class="mt-1 text-xs text-slate-500">Certificate issued after completing the examination.</p>
+                                    </div>
+                                    <span class="text-lg font-semibold text-blue-600">04</span>
+                                </div>
+                                <InputFile id="ExamCertificate"
+                                           OnChange="@(e => HandleFile(e, 3))"
+                                           accept=".pdf,.jpg,.jpeg,.png"
+                                           class="mt-4 block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100" />
+                                <p class="mt-3 text-xs @FileColor(3)">@FileStatus(3)</p>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-lg shadow-slate-900/5 backdrop-blur-sm sm:p-6">
+                    <h2 class="font-bold text-slate-900">Applicant Declaration</h2>
+                    <p class="mt-2 text-sm leading-6 text-slate-600">
+                        Confirm that the information and supporting documents supplied are accurate and belong to your application.
+                    </p>
+                    <div class="mt-5 flex items-start gap-3">
+                        <InputCheckbox id="ConfirmDeclaration"
+                                       @bind-Value="Application.ConfirmDeclaration"
+                                       class="mt-1 h-4 w-4 accent-blue-600" />
+                        <div>
+                            <label for="ConfirmDeclaration" class="text-sm leading-6 text-slate-700">
+                                I confirm that the information provided is accurate and that the uploaded documents are genuine to the best of my knowledge. I understand that the application is subject to company policy and authorized review.
+                            </label>
+                            <ValidationMessage For="@(() => Application.ConfirmDeclaration)" class="validation-message" />
+                        </div>
+                    </div>
+                </section>
+            }
+
+            @if (CurrentStep == 4)
+            {
+                <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+                    <div class="border-b border-blue-100 px-5 py-4 sm:px-6">
+                        <h2 class="font-bold text-slate-900">Review your application</h2>
+                        <p class="mt-1 text-sm text-slate-600">Check your details and supporting documents before submission.</p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-x-8 gap-y-6 p-5 sm:grid-cols-2 sm:p-6">
+                        <div>
+                            <h3 class="mb-2 text-sm font-bold text-blue-800">Certification</h3>
+                            <div class="space-y-1 text-sm">
+                                @ReviewRow("Certification", Application.CertificationName)
+                                @ReviewRow("Provider", Application.Provider)
+                                @ReviewRow("Exam name / code", Application.ExamCode)
+                                @ReviewRow("Category", Application.Category)
+                                @ReviewRow("Exam date", Application.ExamDate?.ToString("d"))
+                                @ReviewRow("Result", Application.Result)
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="mb-2 text-sm font-bold text-blue-800">Scholarship approval</h3>
+                            <div class="space-y-1 text-sm">
+                                @ReviewRow("Approved amount", Money(Application.ApprovedAmount))
+                                @ReviewRow("Approval reference", Application.ApprovalReference)
+                                @ReviewRow("Approval date", Application.ApprovalDate?.ToString("d"))
+                                @ReviewRow("Notes", Application.ScholarshipNotes)
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="mb-2 text-sm font-bold text-blue-800">Payment</h3>
+                            <div class="space-y-1 text-sm">
+                                @ReviewRow("Original exam fee", Money(Application.OriginalExamFee))
+                                @ReviewRow("Discount", Money(Application.DiscountAmount))
+                                @ReviewRow("Tax", Money(Application.TaxAmount))
+                                @ReviewRow("Actual amount paid", Money(Application.ActualAmountPaid))
+                                @ReviewRow("Payment notes", Application.PaymentNotes)
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="mb-2 text-sm font-bold text-blue-800">Documents</h3>
+                            <div class="space-y-1 text-sm">
+                                @for (var index = 0; index < DocumentNames.Length; index++)
+                                {
+                                    @ReviewRow(DocumentNames[index], SelectedFiles[index]?.Name)
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(SubmitError))
+                    {
+                        <div class="mx-5 mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:mx-6 sm:mb-6"
+                             role="alert">
+                            <p class="text-sm font-semibold text-rose-900">@SubmitError</p>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(SubmitSuccess))
+                    {
+                        <div class="mx-5 mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:mx-6 sm:mb-6"
+                             role="status">
+                            <p class="text-sm font-semibold text-emerald-900">@SubmitSuccess</p>
+                        </div>
+                    }
+                </section>
+            }
+
+            @if (CurrentStep == 3 && SelectedFiles.Any(file => file is null))
+            {
+                <p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    Select all four required documents to continue.
+                </p>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(FileError))
+            {
+                <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
+                     role="alert">
+                    @FileError
+                </div>
+            }
+
+            <ValidationSummary class="validation-summary" />
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                @if (CurrentStep == 0)
+                {
+                    <a href="/dashboard"
+                       class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 text-center font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200">
+                        <span aria-hidden="true">←</span>
+                        Back to Dashboard
+                    </a>
+                }
+                else
+                {
+                    <button type="button"
+                            @onclick="GoToPreviousStep"
+                            class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-6 py-3 font-semibold text-blue-700 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        <span aria-hidden="true">←</span>
+                        Back
+                    </button>
+                }
+
+                @if (CurrentStep < ReviewStep)
+                {
+                    <button type="submit"
+                            disabled="@(!CanContinueCurrentStep)"
+                            class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
+                        @(CurrentStep == DocumentStep ? "Review Application" : "Next")
+                        <span aria-hidden="true">→</span>
+                    </button>
+                }
+                else
+                {
+                    <button type="button"
+                            disabled="@IsSubmitting"
+                            @onclick="SubmitApplicationAsync"
+                            class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
+                        @if (IsSubmitting)
+                        {
+                            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
+                            <span>Submitting…</span>
+                        }
+                        else
+                        {
+                            <span>Submit Application</span>
+                        }
+                    </button>
+                }
+            </div>
+        </div>
+    </EditForm>
+
+</div>
+
+<style>
+    .form-label {
+        display: block;
+        margin-bottom: 0.375rem;
+        color: #334155;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .form-input {
+        display: block;
+        width: 100%;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.625rem;
+        padding: 0.6875rem 0.875rem;
+        background: rgba(255, 255, 255, 0.9);
+        color: #0f172a;
+        font-size: 0.875rem;
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .form-input:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+    }
+
+    .upload-card {
+        border: 1px solid #dbeafe;
+        border-radius: 1rem;
+        padding: 1.25rem;
+        background: rgba(255, 255, 255, 0.85);
+    }
+
+    .validation-message,
+    .validation-summary {
+        display: block;
+        margin-top: 0.375rem;
+        color: #be123c;
+        font-size: 0.75rem;
+    }
+</style>
+
+@code {
+    private const long MaxFileSize = 10 * 1024 * 1024;
+    private const int DocumentStep = 3;
+    private const int ReviewStep = 4;
+    private const int StepCount = 5;
+
+    private readonly string[] DocumentNames =
+    [
+        "Scholarship Approval Letter",
+        "Bank Statement",
+        "Exam Payment Receipt",
+        "Exam Certificate"
+    ];
+
+    private static readonly string[] StepLabels =
+    [
+        "Certification",
+        "Approval",
+        "Payment",
+        "Documents",
+        "Review & Submit"
+    ];
+
+    private static readonly string[] CertificationFieldNames =
+    [
+        nameof(TniApplicationModel.CertificationName),
+        nameof(TniApplicationModel.Provider),
+        nameof(TniApplicationModel.ExamCode),
+        nameof(TniApplicationModel.Category),
+        nameof(TniApplicationModel.ExamDate),
+        nameof(TniApplicationModel.Result)
+    ];
+
+    private static readonly string[] ApprovalFieldNames =
+    [
+        nameof(TniApplicationModel.ApprovedAmount),
+        nameof(TniApplicationModel.ApprovalReference),
+        nameof(TniApplicationModel.ApprovalDate),
+        nameof(TniApplicationModel.ScholarshipNotes)
+    ];
+
+    private static readonly string[] PaymentFieldNames =
+    [
+        nameof(TniApplicationModel.OriginalExamFee),
+        nameof(TniApplicationModel.DiscountAmount),
+        nameof(TniApplicationModel.TaxAmount),
+        nameof(TniApplicationModel.ActualAmountPaid),
+        nameof(TniApplicationModel.PaymentNotes)
+    ];
+
+    private static readonly string[] DeclarationFieldNames =
+    [
+        nameof(TniApplicationModel.ConfirmDeclaration)
+    ];
+
+    private readonly SelectedFileModel?[] SelectedFiles = new SelectedFileModel?[4];
+
+    private TniApplicationModel Application { get; set; } = new();
+
+    private EditContext ApplicationEditContext { get; set; } = default!;
+
+    private ValidationMessageStore ValidationMessages { get; set; } = default!;
+
+    private int CurrentStep { get; set; }
+
+    private string? FileError { get; set; }
+
+    private string? SubmitError { get; set; }
+
+    private string? SubmitSuccess { get; set; }
+
+    private bool IsSubmitting { get; set; }
+
+    private string[] CurrentStepFieldNames => CurrentStep switch
+    {
+        0 => CertificationFieldNames,
+        1 => ApprovalFieldNames,
+        2 => PaymentFieldNames,
+        3 => DeclarationFieldNames,
+        _ => []
+    };
+
+    private bool CanContinueCurrentStep =>
+        CurrentStepFieldNames.All(IsPropertyValid)
+        && (CurrentStep != DocumentStep || SelectedFiles.All(file => file is not null));
+
+    protected override void OnInitialized()
+    {
+        ApplicationEditContext = new EditContext(Application);
+        ValidationMessages = new ValidationMessageStore(ApplicationEditContext);
+        ApplicationEditContext.OnFieldChanged += ValidateChangedField;
+    }
+
+    private void ValidateChangedField(object? sender, FieldChangedEventArgs args)
+    {
+        ValidationMessages.Clear(args.FieldIdentifier);
+
+        var property = GetApplicationProperty(args.FieldIdentifier.FieldName);
+        var results = new List<ValidationResult>();
+        var context = new ValidationContext(Application)
+        {
+            MemberName = property.Name
+        };
+
+        if (!Validator.TryValidateProperty(property.GetValue(Application), context, results))
+        {
+            foreach (var result in results)
+            {
+                ValidationMessages.Add(
+                    args.FieldIdentifier,
+                    result.ErrorMessage ?? "The value is invalid.");
+            }
+        }
+
+        ApplicationEditContext.NotifyValidationStateChanged();
+    }
+
+    private bool IsPropertyValid(string propertyName)
+    {
+        var property = GetApplicationProperty(propertyName);
+        var context = new ValidationContext(Application)
+        {
+            MemberName = property.Name
+        };
+
+        return Validator.TryValidateProperty(
+            property.GetValue(Application),
+            context,
+            new List<ValidationResult>());
+    }
+
+    private static PropertyInfo GetApplicationProperty(string propertyName)
+    {
+        return typeof(TniApplicationModel).GetProperty(propertyName)
+            ?? throw new InvalidOperationException($"Application field '{propertyName}' was not found.");
+    }
+
+    private void HandleStepSubmit(EditContext editContext)
+    {
+        if (!ValidateCurrentStep())
+        {
+            return;
+        }
+
+        if (CurrentStep < ReviewStep)
+        {
+            CurrentStep++;
+            FileError = null;
+        }
+    }
+
+    private bool ValidateCurrentStep()
+    {
+        var isValid = true;
+
+        foreach (var propertyName in CurrentStepFieldNames)
+        {
+            var property = GetApplicationProperty(propertyName);
+            var field = new FieldIdentifier(Application, propertyName);
+            var results = new List<ValidationResult>();
+            var context = new ValidationContext(Application)
+            {
+                MemberName = property.Name
+            };
+
+            ValidationMessages.Clear(field);
+            if (!Validator.TryValidateProperty(property.GetValue(Application), context, results))
+            {
+                isValid = false;
+                foreach (var result in results)
+                {
+                    ValidationMessages.Add(
+                        field,
+                        result.ErrorMessage ?? "The value is invalid.");
+                }
+            }
+        }
+
+        if (CurrentStep == DocumentStep)
+        {
+            var missingDocuments = Enumerable.Range(0, SelectedFiles.Length)
+                .Where(index => SelectedFiles[index] is null)
+                .Select(index => DocumentNames[index])
+                .ToArray();
+
+            FileError = missingDocuments.Length == 0
+                ? null
+                : $"Please select all required documents: {string.Join(", ", missingDocuments)}.";
+            isValid &= missingDocuments.Length == 0;
+        }
+
+        ApplicationEditContext.NotifyValidationStateChanged();
+        return isValid;
+    }
+
+    private void GoToPreviousStep()
+    {
+        if (CurrentStep > 0)
+        {
+            ClearCurrentStepValidation();
+            CurrentStep--;
+            FileError = null;
+        }
+    }
+
+    private void ClearCurrentStepValidation()
+    {
+        foreach (var propertyName in CurrentStepFieldNames)
+        {
+            ValidationMessages.Clear(new FieldIdentifier(Application, propertyName));
+        }
+
+        ApplicationEditContext.NotifyValidationStateChanged();
+    }
+
+    private async Task HandleFile(InputFileChangeEventArgs args, int index)
+    {
+        FileError = null;
+
+        var file = args.File;
+        if (file.Size <= 0 || file.Size > MaxFileSize)
+        {
+            SelectedFiles[index] = null;
+            FileError = $"{DocumentNames[index]} must be a valid file up to 10 MB.";
+            return;
+        }
+
+        var extension = Path.GetExtension(file.Name).ToLowerInvariant();
+        var allowedExtensions = new[] { ".pdf", ".jpg", ".jpeg", ".png" };
+        if (!allowedExtensions.Contains(extension))
+        {
+            SelectedFiles[index] = null;
+            FileError = "Only PDF, JPG, JPEG and PNG files are accepted.";
+            return;
+        }
+
+        try
+        {
+            await using var source = file.OpenReadStream(MaxFileSize);
+            using var buffer = new MemoryStream();
+            await source.CopyToAsync(buffer);
+            SelectedFiles[index] = new SelectedFileModel(
+                file.Name,
+                file.ContentType,
+                buffer.ToArray());
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(
+                exception,
+                "Failed to read selected document {DocumentName}.",
+                DocumentNames[index]);
+            SelectedFiles[index] = null;
+            FileError =
+                $"We could not read {DocumentNames[index]}. Please select the file again.";
+        }
+    }
+
+    private async Task SubmitApplicationAsync()
+    {
+        if (IsSubmitting)
+        {
+            return;
+        }
+
+        SubmitError = null;
+        SubmitSuccess = null;
+        IsSubmitting = true;
+
+        try
+        {
+            var applicationId = await ApplicationsService.CreateApplicationAsync(
+                new CreateApplicationRequest(
+                    Application.CertificationName.Trim(),
+                    Application.Provider.Trim(),
+                    Application.ExamCode.Trim(),
+                    Application.Category,
+                    DateOnly.FromDateTime(Application.ExamDate!.Value),
+                    Application.Result,
+                    Application.ApprovedAmount,
+                    Application.ApprovalReference.Trim(),
+                    DateOnly.FromDateTime(Application.ApprovalDate!.Value),
+                    Application.ScholarshipNotes?.Trim(),
+                    Application.OriginalExamFee,
+                    Application.DiscountAmount,
+                    Application.TaxAmount,
+                    Application.ActualAmountPaid,
+                    Application.PaymentNotes?.Trim()));
+
+            for (var index = 0; index < SelectedFiles.Length; index++)
+            {
+                var file = SelectedFiles[index];
+                if (file is null)
+                {
+                    throw new InvalidOperationException(
+                        $"Required document '{DocumentNames[index]}' is missing.");
+                }
+
+                await using var stream = new MemoryStream(file.Content);
+                await ApplicationsService.UploadDocumentAsync(
+                    applicationId,
+                    index + 1,
+                    file.Name,
+                    file.ContentType,
+                    stream,
+                    false);
+            }
+
+            SubmitSuccess =
+                "Application and all supporting documents were submitted successfully.";
+            Logger.LogInformation(
+                "Employee submitted TNI application {ApplicationId}.",
+                applicationId);
+
+            await Task.Delay(500);
+            Navigation.NavigateTo(
+                $"/applications/{applicationId}",
+                forceLoad: false);
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException
+                or UnauthorizedAccessException
+                or InvalidDataException
+                or InvalidOperationException
+                or IOException)
+        {
+            Logger.LogError(
+                exception,
+                "Failed to submit a TNI application.");
+            SubmitError =
+                "We could not submit the application. Please review the details and try again.";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    private string FileStatus(int index)
+    {
+        return SelectedFiles[index] is { } file
+            ? $"Selected: {file.Name} ({FormatSize(file.Size)})"
+            : "No document selected";
+    }
+
+    private string FileColor(int index)
+    {
+        return SelectedFiles[index] is null
+            ? "text-slate-500"
+            : "text-emerald-700";
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        return $"{bytes / 1024d / 1024d:0.00} MB";
+    }
+
+    private sealed record SelectedFileModel(
+        string Name,
+        string ContentType,
+        byte[] Content)
+    {
+        public long Size => Content.LongLength;
+    }
+
+    private static string Money(decimal amount)
+    {
+        return amount.ToString(
+            "C2",
+            System.Globalization.CultureInfo.GetCultureInfo("en-IN"));
+    }
+
+    private RenderFragment ReviewRow(string label, string? value) => builder =>
+    {
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "class", "flex justify-between gap-4 border-b border-slate-100 py-2");
+        builder.OpenElement(2, "span");
+        builder.AddAttribute(3, "class", "text-slate-500");
+        builder.AddContent(4, label);
+        builder.CloseElement();
+        builder.OpenElement(5, "span");
+        builder.AddAttribute(6, "class", "break-words text-right font-semibold text-slate-800");
+        builder.AddContent(7, string.IsNullOrWhiteSpace(value) ? "—" : value);
+        builder.CloseElement();
+        builder.CloseElement();
+    };
+
+    private sealed class TniApplicationModel
+    {
+        [Required(ErrorMessage = "Certification name is required.")]
+        [StringLength(200)]
+        public string CertificationName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Certification provider is required.")]
+        [StringLength(150)]
+        public string Provider { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Exam name or code is required.")]
+        [StringLength(100)]
+        public string ExamCode { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Select a certification category.")]
+        public string Category { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Exam date is required.")]
+        public DateTime? ExamDate { get; set; }
+
+        [Required(ErrorMessage = "Select the certification result.")]
+        public string Result { get; set; } = string.Empty;
+
+        [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter a valid approved amount.")]
+        public decimal ApprovedAmount { get; set; }
+
+        [Required(ErrorMessage = "Approval reference is required.")]
+        [StringLength(100)]
+        public string ApprovalReference { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Approval date is required.")]
+        public DateTime? ApprovalDate { get; set; }
+
+        [StringLength(500)]
+        public string? ScholarshipNotes { get; set; }
+
+        [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter a valid original exam fee.")]
+        public decimal OriginalExamFee { get; set; }
+
+        [Range(typeof(decimal), "0", "999999999", ErrorMessage = "Discount cannot be negative.")]
+        public decimal DiscountAmount { get; set; }
+
+        [Range(typeof(decimal), "0", "999999999", ErrorMessage = "Tax cannot be negative.")]
+        public decimal TaxAmount { get; set; }
+
+        [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter the actual amount paid.")]
+        public decimal ActualAmountPaid { get; set; }
+
+        [StringLength(1000)]
+        public string? PaymentNotes { get; set; }
+
+        [Range(typeof(bool), "true", "true", ErrorMessage = "You must accept the declaration.")]
+        public bool ConfirmDeclaration { get; set; }
+    }
+}

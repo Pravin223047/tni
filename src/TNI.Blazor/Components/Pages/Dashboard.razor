@@ -1,0 +1,340 @@
+@page "/dashboard"
+
+@layout TNI.Blazor.Components.Layout.DashboardLayout
+
+@attribute [Authorize]
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using TNI.Blazor.Models.Applications
+@using TNI.Blazor.Services.Applications
+
+@inject MyApplicationsService MyApplicationsService
+@inject ILogger<Dashboard> Logger
+
+<PageTitle>Employee Dashboard | TNI Intelligence</PageTitle>
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        @{
+            var displayName = auth.User.FindFirst(ClaimTypes.Name)?.Value;
+            var employeeId = auth.User.FindFirst("EmployeeId")?.Value;
+            var email = auth.User.FindFirst(ClaimTypes.Email)?.Value;
+            var initials = string.IsNullOrWhiteSpace(displayName)
+                ? "?"
+                : string.Concat(
+                    displayName
+                        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                        .Take(2)
+                        .Select(part => part[0]))
+                    .ToUpperInvariant();
+        }
+
+        <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_18rem] 2xl:grid-cols-[minmax(0,1fr)_19rem]">
+            <div class="min-w-0 space-y-5">
+                <section id="dashboard"
+                         class="relative isolate flex h-48 scroll-mt-24 items-center overflow-hidden rounded-3xl bg-[#031d51] shadow-xl shadow-blue-950/10 sm:h-52">
+                    <img src="/title-background.png"
+                         alt=""
+                         aria-hidden="true"
+                         class="absolute inset-0 h-full w-full object-contain object-right" />
+                    <div class="absolute inset-0 bg-gradient-to-r from-[#031d51]/90 via-[#052b67]/65 to-transparent"></div>
+                    <div class="relative z-10 max-w-[68%] px-4 py-3 text-white sm:max-w-xl sm:px-8 sm:py-9">
+                        <p class="text-xs font-medium text-blue-100 sm:text-sm">
+                            Welcome back,
+                        </p>
+                        <h2 class="mt-1 break-words text-base font-bold leading-tight tracking-tight sm:text-3xl">
+                            @if (!string.IsNullOrWhiteSpace(displayName))
+                            {
+                                @displayName
+                            }
+                            else
+                            {
+                                <span>Employee</span>
+                            }
+                            <span aria-hidden="true"> 👋</span>
+                        </h2>
+                        <p class="mt-2 hidden max-w-md text-sm leading-6 text-blue-50 sm:block sm:text-base">
+                            Manage your training, certification and TNI reimbursement applications in one place.
+                        </p>
+                        <p class="sr-only">
+                            YASH Technologies — More than what you think
+                        </p>
+                    </div>
+                </section>
+
+                <section id="certifications" aria-label="Application statistics" class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                    <div class="rounded-2xl border border-blue-100/90 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:p-5">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" />
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold text-slate-700 sm:text-sm">Total Applications</p>
+                                <p class="mt-1 text-xl font-bold text-slate-900">@GetStatValue(TotalApplications)</p>
+                            </div>
+                        </div>
+                        <p class="mt-3 text-xs text-slate-500">Applications on your account</p>
+                    </div>
+
+                    <div class="rounded-2xl border border-amber-100/90 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:p-5">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9" stroke-width="1.8" />
+                                    <path stroke-linecap="round" stroke-width="1.8" d="M12 7v5l3 2" />
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold text-slate-700 sm:text-sm">Under Review</p>
+                                <p class="mt-1 text-xl font-bold text-slate-900">@GetStatValue(UnderReviewApplications)</p>
+                            </div>
+                        </div>
+                        <p class="mt-3 text-xs text-slate-500">Currently under review</p>
+                    </div>
+
+                    <div class="rounded-2xl border border-emerald-100/90 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:p-5">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m5 12 4 4L19 6" />
+                                    <circle cx="12" cy="12" r="9" stroke-width="1.8" />
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold text-slate-700 sm:text-sm">Approved</p>
+                                <p class="mt-1 text-xl font-bold text-slate-900">@GetStatValue(ApprovedApplications)</p>
+                            </div>
+                        </div>
+                        <p class="mt-3 text-xs text-slate-500">Approved applications</p>
+                    </div>
+
+                    <div class="rounded-2xl border border-rose-100/90 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:p-5">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9" stroke-width="1.8" />
+                                    <path stroke-linecap="round" stroke-width="1.8" d="m9 9 6 6m0-6-6 6" />
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold text-slate-700 sm:text-sm">Rejected</p>
+                                <p class="mt-1 text-xl font-bold text-slate-900">@GetStatValue(RejectedApplications)</p>
+                            </div>
+                        </div>
+                        <p class="mt-3 text-xs text-slate-500">Rejected applications</p>
+                    </div>
+                </section>
+
+                <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div id="new-application"
+                         class="scroll-mt-24 rounded-3xl bg-gradient-to-br from-blue-800 via-blue-700 to-blue-600 p-6 text-white shadow-xl shadow-blue-900/15 sm:p-7">
+                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15">
+                            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 3h7l5 5v12a1 1 0 0 1-1 1H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 3v5h5M12 12v6m-3-3h6" />
+                            </svg>
+                        </div>
+                        <h3 class="mt-4 text-xl font-bold">
+                            Start a New TNI Application
+                        </h3>
+                        <p class="mt-2 text-sm leading-6 text-blue-100">
+                            Submit a training or certification reimbursement application with the required documents.
+                        </p>
+                        <a href="/new-application"
+                           class="mt-5 inline-flex rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-200">
+                            Start Application
+                            <span class="ml-2" aria-hidden="true">→</span>
+                        </a>
+                    </div>
+
+                    <section id="quick-actions" class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-lg shadow-slate-900/5 backdrop-blur-sm sm:p-6">
+                        <h3 class="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
+                            <svg class="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 8h8M8 12h8M8 16h4" />
+                            </svg>
+                            Quick Actions
+                        </h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <a href="#applications"
+                               class="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-center text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                                <svg class="h-5 w-5 text-blue-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14 3v5h5M9 13h6M9 17h6" />
+                                </svg>
+                                My Applications
+                            </a>
+                            <a href="#documents"
+                               class="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-center text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                                <svg class="h-5 w-5 text-blue-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 16V4m0 0L8 8m4-4 4 4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" />
+                                </svg>
+                                Upload Documents
+                            </a>
+                            <a href="#certifications"
+                               class="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-center text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                                <svg class="h-5 w-5 text-blue-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
+                                </svg>
+                                Certification Details
+                            </a>
+                            <a href="#resources"
+                               class="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-center text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                                <svg class="h-5 w-5 text-blue-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 5.5A2.5 2.5 0 0 1 5.5 3H12v18H5.5A2.5 2.5 0 0 0 3 23V5.5Zm18 0A2.5 2.5 0 0 0 18.5 3H12v18h6.5a2.5 2.5 0 0 1 2.5 2V5.5Z" />
+                                </svg>
+                                View Policy
+                            </a>
+                        </div>
+                    </section>
+                </section>
+
+                <MyApplicationsList Applications="@_applications"
+                                    IsLoading="@_isLoading"
+                                    ErrorMessage="@_loadError"
+                                    OnRetry="@LoadApplicationsAsync" />
+            </div>
+
+            <aside class="min-w-0 space-y-5">
+                <section id="employee-profile"
+                         class="scroll-mt-24 rounded-3xl border border-white/80 bg-white/90 p-5 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+                    <h3 class="text-lg font-bold text-slate-900">Employee Profile</h3>
+                    <div class="mt-4 flex items-center gap-3">
+                        <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-700">
+                            @initials
+                        </span>
+                        <div class="min-w-0">
+                            <p class="truncate font-semibold text-slate-900">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
+                        </div>
+                    </div>
+                    <dl class="mt-4 divide-y divide-blue-50 text-xs">
+                        <div class="flex gap-2 py-2.5">
+                            <dt class="w-20 shrink-0 font-medium text-slate-500">Email</dt>
+                            <dd class="min-w-0 break-all text-slate-800">@(string.IsNullOrWhiteSpace(email) ? "—" : email)</dd>
+                        </div>
+                        <div class="flex gap-2 py-2.5">
+                            <dt class="w-20 shrink-0 font-medium text-slate-500">Organization</dt>
+                            <dd class="text-slate-800">Yash Technologies</dd>
+                        </div>
+                        <div class="flex gap-2 py-2.5">
+                            <dt class="w-20 shrink-0 font-medium text-slate-500">Employee ID</dt>
+                            <dd class="break-words text-slate-800">@(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section id="notifications"
+                         class="scroll-mt-24 rounded-3xl border border-white/80 bg-white/90 p-5 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="flex items-center gap-2 text-lg font-bold text-slate-900">
+                            <svg class="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
+                            </svg>
+                            Notifications
+                        </h3>
+                    </div>
+                    <div class="py-7 text-center">
+                        <svg class="mx-auto h-10 w-10 text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
+                        </svg>
+                        <p class="mt-3 text-sm font-semibold text-slate-700">No new notifications</p>
+                        <p class="mx-auto mt-1 max-w-xs text-xs leading-5 text-slate-500">
+                            Application updates and announcements will appear here when available.
+                        </p>
+                    </div>
+                </section>
+
+                <section id="resources"
+                         class="scroll-mt-24 rounded-3xl border border-white/80 bg-white/90 p-5 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+                    <h3 class="flex items-center gap-2 text-lg font-bold text-slate-900">
+                        <svg class="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 5.5A2.5 2.5 0 0 1 5.5 3H12v18H5.5A2.5 2.5 0 0 0 3 23V5.5Zm18 0A2.5 2.5 0 0 0 18.5 3H12v18h6.5a2.5 2.5 0 0 1 2.5 2V5.5Z" />
+                        </svg>
+                        Resources &amp; Guides
+                    </h3>
+                    <div id="documents" class="mt-4 space-y-2">
+                        <div class="flex items-center justify-between gap-2 rounded-xl border border-blue-50 bg-blue-50/50 px-3 py-2.5">
+                            <span class="text-xs font-medium text-slate-700">TNI Policy Document</span>
+                            <span class="shrink-0 text-[11px] text-slate-500">Not available</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 rounded-xl border border-blue-50 bg-blue-50/50 px-3 py-2.5">
+                            <span class="text-xs font-medium text-slate-700">Reimbursement Guidelines</span>
+                            <span class="shrink-0 text-[11px] text-slate-500">Not available</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 rounded-xl border border-blue-50 bg-blue-50/50 px-3 py-2.5">
+                            <span class="text-xs font-medium text-slate-700">FAQ — TNI Program</span>
+                            <span class="shrink-0 text-[11px] text-slate-500">Not available</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="help-support"
+                         class="scroll-mt-24 rounded-3xl border border-blue-100 bg-blue-50/80 p-5">
+                    <h3 class="text-sm font-bold text-slate-900">Help &amp; Support</h3>
+                    <p class="mt-2 text-xs leading-5 text-slate-600">
+                        Contact your company administrator for assistance with your account or TNI applications.
+                    </p>
+                </section>
+            </aside>
+        </div>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private IReadOnlyList<MyApplicationSummary> _applications =
+        Array.Empty<MyApplicationSummary>();
+    private bool _isLoading = true;
+    private string? _loadError;
+
+    private int TotalApplications => _applications.Count;
+
+    private int UnderReviewApplications =>
+        CountApplicationsWithStatus("UnderReview");
+
+    private int ApprovedApplications =>
+        CountApplicationsWithStatus("Approved");
+
+    private int RejectedApplications =>
+        CountApplicationsWithStatus("Rejected");
+
+    protected override Task OnInitializedAsync() => LoadApplicationsAsync();
+
+    private async Task LoadApplicationsAsync()
+    {
+        _isLoading = true;
+        _loadError = null;
+
+        try
+        {
+            _applications =
+                await MyApplicationsService.GetMyApplicationsAsync();
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException
+                or UnauthorizedAccessException
+                or InvalidDataException
+                or System.Text.Json.JsonException)
+        {
+            Logger.LogError(exception, "Failed to load the employee's applications.");
+            _loadError = "We couldn't load your applications. Please try again.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private int CountApplicationsWithStatus(string status) =>
+        _applications.Count(application =>
+            string.Equals(
+                application.Status,
+                status,
+                StringComparison.OrdinalIgnoreCase));
+
+    private string GetStatValue(int value) =>
+        _isLoading || _loadError is not null ? "—" : value.ToString();
+}

@@ -1,0 +1,44 @@
+@page "/policy"
+
+@layout TNI.Blazor.Components.Layout.DashboardLayout
+
+@attribute [Authorize]
+
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>TNI Policy | TNI Intelligence</PageTitle>
+
+<div class="space-y-5">
+    <section class="rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl sm:px-8">
+        <h1 class="text-2xl font-bold sm:text-3xl">TNI Policy Guide</h1>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-blue-100">A concise employee guide to the training and certification reimbursement process.</p>
+    </section>
+
+    <section class="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <article class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wide text-blue-700">1 · Eligibility</p>
+            <h2 class="mt-2 text-lg font-bold text-slate-900">Complete sponsorship first</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-600">Use the issued sponsorship letter as confirmation that upstream prerequisites were completed.</p>
+        </article>
+        <article class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wide text-blue-700">2 · Submission</p>
+            <h2 class="mt-2 text-lg font-bold text-slate-900">Submit valid evidence</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-600">Provide the certificate or marksheet, payment proof and approved L&amp;D communication within policy timelines.</p>
+        </article>
+        <article class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wide text-blue-700">3 · Recovery</p>
+            <h2 class="mt-2 text-lg font-bold text-slate-900">Retention may apply</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-600">Recovery and retention periods are calculated for eligible permanent YASH India employees based on individual cost.</p>
+        </article>
+    </section>
+
+    <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
+        <h2 class="text-lg font-bold text-slate-900">Required supporting documents</h2>
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-slate-700">Scholarship approval letter</div>
+            <div class="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-slate-700">Bank statement showing payment</div>
+            <div class="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-slate-700">Exam provider payment receipt</div>
+            <div class="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-slate-700">Actual exam certificate</div>
+        </div>
+    </section>
+</div>

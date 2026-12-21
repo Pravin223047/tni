@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/node_modules/
+.vs/
+*.user
+*.suo
+
+src/TNI.API/App_Data/
+src/**/appsettings.Development.json
+
+.github/modernize/.memory/
+.github/modernize/assessment/reports/
+.github/modernize/reports/

@@ -1,0 +1,139 @@
+using TNI.Domain.Entities;
+using TNI.Infrastructure.Identity;
+using TNI.Infrastructure.Persistence.Context;
+using TNI.Infrastructure.Persistence.Repositories;
+
+namespace TNI.Infrastructure.Tests.Persistence;
+
+public sealed class TniApplicationRepositoryTests
+{
+    [Fact]
+    public async Task AddAsync_And_GetByIdAsync_ShouldReturnApplication()
+    {
+        // Arrange
+        await using var fixture = new TestDatabaseFixture();
+        var repository = new TniApplicationRepository(fixture.Context);
+        var application = CreateApplication();
+        await AddEmployeeAsync(fixture.Context, application.EmployeeUserId);
+        // Act
+        await repository.AddAsync(application);
+        await fixture.Context.SaveChangesAsync();
+        var result = await repository.GetByIdAsync(application.Id);
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(application.Id, result.Id);
+        Assert.Equal(application.ApplicationNumber, result.ApplicationNumber);
+        Assert.Equal(application.EmployeeUserId, result.EmployeeUserId);
+    }
+
+    [Fact]
+    public async Task GetByApplicationNumberAsync_ShouldReturnMatchingApplication()
+    {
+        // Arrange
+        await using var fixture = new TestDatabaseFixture();
+        var repository = new TniApplicationRepository(fixture.Context);
+        var application = CreateApplication();
+        await AddEmployeeAsync(fixture.Context, application.EmployeeUserId);
+        await repository.AddAsync(application);
+        await fixture.Context.SaveChangesAsync();
+        // Act
+        var result = await repository.GetByApplicationNumberAsync(
+            application.ApplicationNumber);
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(
+            application.ApplicationNumber,
+            result.ApplicationNumber);
+    }
+
+    [Fact]
+    public async Task GetByEmployeeUserIdAsync_ShouldReturnEmployeeApplications()
+    {
+        // Arrange
+        await using var fixture = new TestDatabaseFixture();
+        var repository = new TniApplicationRepository(fixture.Context);
+        var employeeUserId = Guid.NewGuid();
+        var firstApplication = CreateApplication(
+            employeeUserId,
+            "TNI-2026-001");
+        var secondApplication = CreateApplication(
+            employeeUserId,
+            "TNI-2026-002");
+        await AddEmployeeAsync(fixture.Context, employeeUserId);
+        await repository.AddAsync(firstApplication);
+        await repository.AddAsync(secondApplication);
+        await fixture.Context.SaveChangesAsync();
+        // Act
+        var results = await repository.GetByEmployeeUserIdAsync(
+            employeeUserId);
+        // Assert
+        Assert.NotNull(results);
+        Assert.Equal(2, results.Count);
+        Assert.All(
+            results,
+            application =>
+                Assert.Equal(employeeUserId, application.EmployeeUserId));
+    }
+
+    [Fact]
+
+    public async Task GetByIdAsync_WhenApplicationDoesNotExist_ShouldReturnNull()
+    {
+        // Arrange
+        await using var fixture = new TestDatabaseFixture();
+        var repository = new TniApplicationRepository(fixture.Context);
+        // Act
+        var result = await repository.GetByIdAsync(Guid.NewGuid());
+        // Assert
+        Assert.Null(result);
+    }
+
+    private static TniApplication CreateApplication(
+        Guid? employeeUserId = null,
+        string applicationNumber = "TNI-2026-TEST-001")
+    {
+        return TniApplication.Create(
+            employeeUserId ?? Guid.NewGuid(),
+            "YASH-EMP-001",
+            applicationNumber,
+            "Microsoft Azure Developer Associate",
+            "Microsoft",
+            "AZ-204",
+            "Cloud Computing",
+            new DateTime(2026, 12, 1),
+            "Passed",
+            5000m,
+            "SCH-2026-001",
+            new DateTime(2026, 11, 1),
+            "Approved certification scholarship",
+            5000m,
+            500m,
+            0m,
+            4500m,
+            "Partner discount applied");
+    }
+
+    private static async Task AddEmployeeAsync(
+        TNIIntelligenceDbContext context,
+        Guid employeeUserId)
+    {
+        var email = $"{employeeUserId:N}@example.com";
+
+        context.Users.Add(new ApplicationUser
+        {
+            Id = employeeUserId,
+            EmployeeId = "YASH-EMP-001",
+            FullName = "Test Employee",
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            UserName = email,
+            NormalizedUserName = email.ToUpperInvariant(),
+            EmailConfirmed = true,
+            IsCompanyEmailVerified = true
+        });
+
+        await context.SaveChangesAsync();
+    }
+
+}
+ 

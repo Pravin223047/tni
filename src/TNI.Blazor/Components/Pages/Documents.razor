@@ -1,0 +1,264 @@
+@page "/documents"
+
+@layout TNI.Blazor.Components.Layout.DashboardLayout
+
+@attribute [Authorize]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.JSInterop
+@using System.Net
+@using TNI.Blazor.Models.Applications
+@using TNI.Blazor.Services.Applications
+
+@inject MyApplicationsService ApplicationsService
+@inject ILogger<Documents> Logger
+@inject IJSRuntime JS
+
+<PageTitle>Documents | TNI Intelligence</PageTitle>
+
+<div class="space-y-5">
+    <section class="rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl sm:px-8">
+        <h1 class="text-2xl font-bold sm:text-3xl">Application Documents</h1>
+        <p class="mt-2 text-sm text-blue-100">Manage uploads, replacements and document verification.</p>
+    </section>
+
+    @if (_isLoading)
+    {
+        <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading documents…</div>
+    }
+    else
+    {
+        <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
+            <label for="application-select" class="form-label">Application</label>
+            <select id="application-select" class="form-input" value="@_selectedApplicationId" @onchange="SelectedApplicationChanged">
+                <option value="">Select an application</option>
+                @foreach (var application in _applications)
+                {
+                    <option value="@application.Id">@application.ApplicationNumber — @application.CertificationName</option>
+                }
+            </select>
+        </section>
+
+        @if (_selectedApplicationId != Guid.Empty)
+        {
+            <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Current documents</h2>
+                        <p class="mt-1 text-sm text-slate-500">Replace a document only when correction or resubmission is required.</p>
+                    </div>
+                    <a href="/applications/@_selectedApplicationId" class="text-sm font-semibold text-blue-700">View application</a>
+                </div>
+
+                @if (_documents.Count == 0)
+                {
+                    <p class="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No documents have been uploaded.</p>
+                }
+                else
+                {
+                    <div class="mt-4 divide-y divide-slate-100">
+                        @foreach (var document in _documents)
+                        {
+                            <article class="grid grid-cols-1 gap-3 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+                                <div>
+                                    <p class="font-semibold text-slate-900">@DocumentName(document.DocumentType)</p>
+                                    <p class="mt-1 break-words text-sm text-slate-600">@document.OriginalFileName</p>
+                                    <p class="mt-1 text-xs text-slate-500">Version @document.VersionNumber · @VerificationName(document.VerificationStatus) · Uploaded @document.UploadedAt.ToLocalTime().ToString("dd MMM yyyy")</p>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700" @onclick="() => DownloadAsync(document)">Download</button>
+                                    <button type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700" @onclick="() => AnalyzeAsync(document)">Analyze</button>
+                                    @if (document.IsPendingReplacement)
+                                    {
+                                        <button type="button" class="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700" @onclick="() => ActivateAsync(document)">Activate</button>
+                                        <button type="button" class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700" @onclick="() => CancelAsync(document)">Cancel</button>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
+                <h2 class="text-lg font-bold text-slate-900">Upload a replacement</h2>
+                <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
+                    <div>
+                        <label for="document-type" class="form-label">Document type</label>
+                        <select id="document-type" class="form-input" @bind="_documentType">
+                            <option value="1">Scholarship approval letter</option>
+                            <option value="2">Bank statement</option>
+                            <option value="3">Exam payment receipt</option>
+                            <option value="4">Exam certificate</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="replacement-file" class="form-label">Replacement file</label>
+                        <InputFile id="replacement-file" OnChange="FileSelected" accept=".pdf,.jpg,.jpeg,.png" class="form-input" />
+                    </div>
+                    <button type="button" disabled="@(_selectedFile is null || _isUploading)"
+                            class="min-h-11 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                            @onclick="UploadReplacementAsync">
+                        @(_isUploading ? "Uploading…" : "Upload")
+                    </button>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_message))
+                {
+                    <p class="mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-800">@_message</p>
+                }
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private IReadOnlyList<MyApplicationSummary> _applications = [];
+    private IReadOnlyList<ApplicationDocumentItem> _documents = [];
+    private Guid _selectedApplicationId;
+    private int _documentType = 1;
+    private IBrowserFile? _selectedFile;
+    private bool _isLoading = true;
+    private bool _isUploading;
+    private string? _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _applications = await ApplicationsService.GetMyApplicationsAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to load applications for document workspace");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task SelectedApplicationChanged(ChangeEventArgs args)
+    {
+        _selectedApplicationId = Guid.TryParse(args.Value?.ToString(), out var id) ? id : Guid.Empty;
+        _documents = [];
+        if (_selectedApplicationId != Guid.Empty)
+        {
+            await LoadDocumentsAsync();
+        }
+    }
+
+    private async Task LoadDocumentsAsync()
+    {
+        _documents = await ApplicationsService.GetDocumentsAsync(_selectedApplicationId);
+    }
+
+    private Task FileSelected(InputFileChangeEventArgs args)
+    {
+        _selectedFile = args.File;
+        _message = null;
+        return Task.CompletedTask;
+    }
+
+    private async Task UploadReplacementAsync()
+    {
+        if (_selectedFile is null || _selectedApplicationId == Guid.Empty)
+        {
+            return;
+        }
+        _isUploading = true;
+        _message = null;
+        try
+        {
+            await using var stream = _selectedFile.OpenReadStream(10 * 1024 * 1024);
+            await ApplicationsService.UploadDocumentAsync(
+                _selectedApplicationId,
+                _documentType,
+                _selectedFile.Name,
+                _selectedFile.ContentType,
+                stream,
+                true);
+            _selectedFile = null;
+            _message = "Replacement uploaded successfully.";
+            await LoadDocumentsAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to upload replacement document");
+            _message = "The replacement could not be uploaded.";
+        }
+        finally
+        {
+            _isUploading = false;
+        }
+    }
+
+    private async Task DownloadAsync(ApplicationDocumentItem document)
+    {
+        _message = null;
+        try
+        {
+            var bytes = await ApplicationsService.DownloadDocumentAsync(_selectedApplicationId, document.DocumentId);
+            await JS.InvokeVoidAsync("downloadTniDocument", document.OriginalFileName, Convert.ToBase64String(bytes));
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to download document {DocumentId}", document.DocumentId);
+            _message = DocumentActionError(exception);
+        }
+    }
+
+    private async Task AnalyzeAsync(ApplicationDocumentItem document)
+    {
+        _message = null;
+        try
+        {
+            await ApplicationsService.AnalyzeDocumentAsync(_selectedApplicationId, document.DocumentId);
+            await LoadDocumentsAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to analyze document {DocumentId}", document.DocumentId);
+            _message = DocumentActionError(exception);
+        }
+    }
+
+    private async Task ActivateAsync(ApplicationDocumentItem document)
+    {
+        await ApplicationsService.ActivateReplacementAsync(_selectedApplicationId, document.DocumentId);
+        await LoadDocumentsAsync();
+    }
+
+    private async Task CancelAsync(ApplicationDocumentItem document)
+    {
+        await ApplicationsService.CancelReplacementAsync(_selectedApplicationId, document.DocumentId);
+        await LoadDocumentsAsync();
+    }
+
+    private static string DocumentName(int type) => type switch
+    {
+        1 => "Scholarship approval letter",
+        2 => "Bank statement",
+        3 => "Exam payment receipt",
+        4 => "Exam certificate",
+        _ => "Document"
+    };
+
+    private static string VerificationName(int status) => status switch
+    {
+        1 => "Pending",
+        2 => "Processing",
+        3 => "Verified",
+        4 => "Rejected",
+        5 => "Requires review",
+        6 => "Failed",
+        _ => "Unknown"
+    };
+
+    private static string DocumentActionError(Exception exception) =>
+        exception is HttpRequestException
+        {
+            StatusCode: HttpStatusCode.Gone
+        }
+            ? "This document file is no longer available. Upload a replacement document before analyzing or downloading it."
+            : "The document could not be processed. Please try again.";
+}

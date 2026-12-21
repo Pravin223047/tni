@@ -1,0 +1,265 @@
+@page "/applications/{ApplicationId:guid}"
+
+@layout TNI.Blazor.Components.Layout.DashboardLayout
+
+@attribute [Authorize]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.JSInterop
+@using System.Net
+@using TNI.Blazor.Models.Applications
+@using TNI.Blazor.Services.Applications
+
+@inject MyApplicationsService ApplicationsService
+@inject ILogger<ApplicationWorkspace> Logger
+@inject IJSRuntime JS
+
+<PageTitle>@(_application?.ApplicationNumber ?? "Application") | TNI Intelligence</PageTitle>
+
+<div class="space-y-5">
+    <section class="rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl sm:px-8">
+        <a href="/applications" class="text-sm font-medium text-blue-100 hover:text-white">← All applications</a>
+        <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-blue-200">Application workspace</p>
+                <h1 class="mt-2 text-2xl font-bold sm:text-3xl">@(_application?.ApplicationNumber ?? "Application details")</h1>
+            </div>
+            @if (_application is not null)
+            {
+                <ApplicationStatusBadge Status="@_application.Status" />
+            }
+        </div>
+    </section>
+
+    @if (_isLoading)
+    {
+        <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">
+            Loading application…
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="rounded-3xl border border-rose-200 bg-rose-50 px-6 py-10 text-center" role="alert">
+            <p class="font-semibold text-rose-800">@_error</p>
+            <button type="button" class="mt-4 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white" @onclick="LoadAsync">
+                Try again
+            </button>
+        </div>
+    }
+    else if (_application is not null)
+    {
+        @if (!string.IsNullOrWhiteSpace(_documentActionMessage))
+        {
+            <p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
+                @_documentActionMessage
+            </p>
+        }
+        <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div class="space-y-5">
+                <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
+                    <h2 class="text-lg font-bold text-slate-900">Certification & payment</h2>
+                    <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <DetailItem Label="Certification" Value="@_application.CertificationName" />
+                        <DetailItem Label="Provider" Value="@_application.Provider" />
+                        <DetailItem Label="Exam code" Value="@_application.ExamCode" />
+                        <DetailItem Label="Category" Value="@_application.Category" />
+                        <DetailItem Label="Exam date" Value="@FormatDate(_application.ExamDate)" />
+                        <DetailItem Label="Result" Value="@_application.Result" />
+                        <DetailItem Label="Approved amount" Value="@FormatAmount(_application.ApprovedAmount)" />
+                        <DetailItem Label="Amount paid" Value="@FormatAmount(_application.ActualAmountPaid)" />
+                    </dl>
+                </section>
+
+                <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Supporting documents</h2>
+                            <p class="mt-1 text-sm text-slate-500">Current and replacement documents</p>
+                        </div>
+                        <a href="/documents" class="text-sm font-semibold text-blue-700 hover:text-blue-900">Manage</a>
+                    </div>
+                    @if (_documents.Count == 0)
+                    {
+                        <p class="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No documents are available yet.</p>
+                    }
+                    else
+                    {
+                        <div class="mt-4 divide-y divide-slate-100">
+                            @foreach (var document in _documents)
+                            {
+                                <article class="flex flex-wrap items-center justify-between gap-3 py-4">
+                                    <div class="min-w-0">
+                                        <p class="break-words text-sm font-semibold text-slate-900">@document.OriginalFileName</p>
+                                        <p class="mt-1 text-xs text-slate-500">@DocumentName(document.DocumentType) · Version @document.VersionNumber · @VerificationName(document.VerificationStatus)</p>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button type="button" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                                                @onclick="() => DownloadAsync(document)">
+                                            Download
+                                        </button>
+                                        <button type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                                @onclick="() => AnalyzeAsync(document)">
+                                            Analyze
+                                        </button>
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                </section>
+            </div>
+
+            <aside class="space-y-5">
+                <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm">
+                    <h2 class="text-lg font-bold text-slate-900">Policy assessment</h2>
+                    <button type="button" disabled="@_isAssessing"
+                            class="mt-4 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                            @onclick="AssessAsync">
+                        @(_isAssessing ? "Assessing…" : "Run assessment")
+                    </button>
+                    @if (_assessment is not null)
+                    {
+                        <div class="mt-4 space-y-3">
+                            <div class="rounded-xl @( _assessment.IsWithinPolicy ? "bg-emerald-50" : "bg-rose-50") p-4">
+                                <p class="text-xs font-semibold uppercase tracking-wide @(_assessment.IsWithinPolicy ? "text-emerald-700" : "text-rose-700")">
+                                    Policy status
+                                </p>
+                                <p class="mt-1 font-bold text-slate-900">@(_assessment.IsWithinPolicy ? "Within policy" : "Exceptions found")</p>
+                            </div>
+                            @if (_assessment.PolicyEvaluation.RetentionPeriodMonths.HasValue)
+                            {
+                                <p class="text-sm text-slate-700">Retention: <strong>@_assessment.PolicyEvaluation.RetentionPeriodMonths months</strong></p>
+                            }
+                            @if (_assessment.PolicyEvaluation.IndividualCost.HasValue)
+                            {
+                                <p class="text-sm text-slate-700">Individual cost: <strong>@FormatAmount(_assessment.PolicyEvaluation.IndividualCost.Value)</strong></p>
+                            }
+                            @foreach (var finding in _assessment.Findings)
+                            {
+                                <div class="rounded-xl border border-slate-200 p-3">
+                                    <p class="text-xs font-bold text-slate-800">@finding.Code</p>
+                                    <p class="mt-1 text-xs text-slate-600">@finding.Description</p>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid ApplicationId { get; set; }
+
+    private TNI.Blazor.Models.Applications.ApplicationDetails? _application;
+    private IReadOnlyList<ApplicationDocumentItem> _documents = [];
+    private ApplicationAssessmentResult? _assessment;
+    private bool _isLoading = true;
+    private bool _isAssessing;
+    private string? _error;
+    private string? _documentActionMessage;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _error = null;
+        try
+        {
+            _application = await ApplicationsService.GetApplicationDetailsAsync(ApplicationId);
+            _documents = await ApplicationsService.GetDocumentsAsync(ApplicationId);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to load application {ApplicationId}", ApplicationId);
+            _error = "We could not load this application.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task AssessAsync()
+    {
+        _isAssessing = true;
+        try
+        {
+            _assessment = await ApplicationsService.AssessAsync(ApplicationId);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to assess application {ApplicationId}", ApplicationId);
+        }
+        finally
+        {
+            _isAssessing = false;
+        }
+    }
+
+    private async Task DownloadAsync(ApplicationDocumentItem document)
+    {
+        _documentActionMessage = null;
+        try
+        {
+            var bytes = await ApplicationsService.DownloadDocumentAsync(ApplicationId, document.DocumentId);
+            await JS.InvokeVoidAsync("downloadTniDocument", document.OriginalFileName, Convert.ToBase64String(bytes));
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to download document {DocumentId}", document.DocumentId);
+            _documentActionMessage = DocumentActionError(exception);
+        }
+    }
+
+    private async Task AnalyzeAsync(ApplicationDocumentItem document)
+    {
+        _documentActionMessage = null;
+        try
+        {
+            await ApplicationsService.AnalyzeDocumentAsync(ApplicationId, document.DocumentId);
+            _documents = await ApplicationsService.GetDocumentsAsync(ApplicationId);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to analyze document {DocumentId}", document.DocumentId);
+            _documentActionMessage = DocumentActionError(exception);
+        }
+    }
+
+    private static string DocumentActionError(Exception exception) =>
+        exception is HttpRequestException
+        {
+            StatusCode: HttpStatusCode.Gone
+        }
+            ? "This document file is no longer available. Upload a replacement document before analyzing or downloading it."
+            : "The document could not be processed. Please try again.";
+
+    private static string DocumentName(int type) => type switch
+    {
+        1 => "Scholarship approval",
+        2 => "Bank statement",
+        3 => "Payment receipt",
+        4 => "Exam certificate",
+        _ => "Document"
+    };
+
+    private static string VerificationName(int status) => status switch
+    {
+        1 => "Pending",
+        2 => "Processing",
+        3 => "Verified",
+        4 => "Rejected",
+        5 => "Requires review",
+        6 => "Failed",
+        _ => "Unknown"
+    };
+
+    private static string FormatDate(DateTime value) =>
+        value.ToLocalTime().ToString("dd MMM yyyy");
+
+    private static string FormatAmount(decimal value) =>
+        value.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"));
+}

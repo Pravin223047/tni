@@ -1,0 +1,91 @@
+@page "/login"
+
+@using Microsoft.AspNetCore.Components.Forms
+
+<PageTitle>Employee Login | TNI Intelligence</PageTitle>
+
+<div class="flex min-h-screen items-center justify-center px-4 py-6 sm:px-6 sm:py-8"
+     style="background-image: url('/background.png'); background-size: cover; background-position: center;">
+    <section class="w-full max-w-xl rounded-3xl border border-white/80 bg-white/90 p-6 shadow-2xl shadow-slate-900/10 backdrop-blur-sm sm:p-10">
+        <header class="mb-8 text-center">
+            <div class="mb-2 grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-center sm:grid-cols-[5rem_minmax(0,1fr)_5rem]">
+                <img src="/yash-logo.jpg"
+                     alt="Yash Technologies"
+                     class="h-9 w-14 object-contain sm:h-12 sm:w-20" />
+                <span class="text-center text-lg font-bold tracking-tight text-slate-900 sm:text-xl">TNI Intelligence</span>
+                <span aria-hidden="true"></span>
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                Welcome back
+            </h1>
+            <p class="mt-2 text-sm text-slate-600">
+                Sign in using your registered company credentials.
+            </p>
+        </header>
+
+        @if (Error == "invalid")
+        {
+            <div class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+                 role="alert"
+                 aria-live="assertive">
+                <p class="font-semibold">Login unsuccessful</p>
+                <p class="mt-1 text-rose-700">
+                    Invalid credentials or account verification required. Please check your details and try again.
+                </p>
+            </div>
+        }
+
+        <form method="post"
+              action="/auth/session/login"
+              class="space-y-5">
+            <AntiforgeryToken />
+
+            <div>
+                <label for="Email" class="mb-1.5 block text-sm font-semibold text-slate-700">
+                    Company Email
+                </label>
+                <input id="Email"
+                       name="Email"
+                       type="email"
+                       required
+                       maxlength="256"
+                       autocomplete="username"
+                       placeholder="employee@yash.com"
+                       class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+            </div>
+
+            <div>
+                <label for="Password" class="mb-1.5 block text-sm font-semibold text-slate-700">
+                    Password
+                </label>
+                <input id="Password"
+                       name="Password"
+                       type="password"
+                       required
+                       autocomplete="current-password"
+                       placeholder="Enter your password"
+                       class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+            </div>
+
+            <button type="submit"
+                    class="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200">
+                Sign in
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6-6 6 6-6 6" />
+                </svg>
+            </button>
+        </form>
+
+        <p class="mt-5 text-center text-sm text-slate-600">
+            Don't have an account?
+            <a href="/register" class="font-semibold text-blue-700 underline-offset-4 hover:underline">
+                Create account
+            </a>
+        </p>
+    </section>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+}

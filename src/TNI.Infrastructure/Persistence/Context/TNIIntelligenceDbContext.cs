@@ -1,0 +1,61 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using TNI.Domain.Entities;
+using TNI.Infrastructure.Identity;
+
+using TNI.Infrastructure.Persistence.Configurations;
+
+namespace TNI.Infrastructure.Persistence.Context;
+
+public class TNIIntelligenceDbContext
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
+{
+    public TNIIntelligenceDbContext(
+        DbContextOptions<TNIIntelligenceDbContext> options)
+        : base(options) { }
+
+    // TNI application tables
+    public DbSet<TniApplication> TniApplications =>
+        Set<TniApplication>();
+
+    public DbSet<TniApplicationDocument> TniApplicationDocuments =>
+        Set<TniApplicationDocument>();
+
+    public DbSet<TniDocumentExtraction> TniDocumentExtractions =>
+        Set<TniDocumentExtraction>();
+
+    public DbSet<TniNormalizedDocumentExtraction> TniNormalizedDocumentExtractions =>
+        Set<TniNormalizedDocumentExtraction>();
+
+    public DbSet<TniSemanticDocumentExtraction> TniSemanticDocumentExtractions => Set<TniSemanticDocumentExtraction>();
+
+    public DbSet<TniApplicationAssessment> TniApplicationAssessments =>
+        Set<TniApplicationAssessment>();
+
+    public DbSet<TniApplicationReport> TniApplicationReports =>
+        Set<TniApplicationReport>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        // Employee identity configuration
+        builder.Entity<ApplicationUser>(entity =>
+        {
+            entity.Property(x => x.EmployeeId)
+                .HasMaxLength(50);
+
+            entity.Property(x => x.FullName)
+                .HasMaxLength(150);
+
+            entity.HasIndex(x => x.EmployeeId)
+                .IsUnique()
+                .HasFilter("[EmployeeId] IS NOT NULL AND [EmployeeId] <> ''");
+        });
+
+        // Apply all IEntityTypeConfiguration classes
+        // from the Infrastructure assembly.
+        builder.ApplyConfigurationsFromAssembly(
+            typeof(TNIIntelligenceDbContext).Assembly);
+    }
+}

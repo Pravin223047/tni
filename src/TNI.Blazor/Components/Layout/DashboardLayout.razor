@@ -1,0 +1,195 @@
+@inherits LayoutComponentBase
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject NavigationManager Navigation
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        @{
+            var displayName = auth.User.FindFirst(ClaimTypes.Name)?.Value;
+            var employeeId = auth.User.FindFirst("EmployeeId")?.Value;
+            var initials = string.IsNullOrWhiteSpace(displayName)
+                ? "?"
+                : string.Concat(
+                    displayName
+                        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                        .Take(2)
+                        .Select(part => part[0]))
+                    .ToUpperInvariant();
+            var currentPage = Navigation.ToBaseRelativePath(Navigation.Uri)
+                .Split('?', '#')[0]
+                .Trim('/');
+            var isDashboardPage = currentPage.Equals("dashboard", StringComparison.OrdinalIgnoreCase);
+            var isApplicationsPage = currentPage.Equals("applications", StringComparison.OrdinalIgnoreCase);
+            var isNewApplicationPage = currentPage.Equals("new-application", StringComparison.OrdinalIgnoreCase);
+            var isDocumentsPage = currentPage.Equals("documents", StringComparison.OrdinalIgnoreCase);
+            var isPolicyPage = currentPage.Equals("policy", StringComparison.OrdinalIgnoreCase);
+            var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);
+        }
+
+        <div class="min-h-screen max-w-full overflow-x-hidden bg-cover bg-center bg-fixed"
+             style="background-image: url('/background.png');">
+            <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:flex">
+                <a href="/dashboard" class="mb-9 flex items-center gap-3 px-2">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500 shadow-lg shadow-blue-950/30">
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m12 3 9 5-9 5-9-5 9-5Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m3 12 9 5 9-5M3 16l9 5 9-5" />
+                        </svg>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-sm font-bold leading-tight">TNI Intelligence</span>
+                        <span class="block text-xs text-blue-200">Employee Portal</span>
+                    </span>
+                </a>
+
+                <nav aria-label="Dashboard navigation" class="flex-1 space-y-1">
+                    <a href="/dashboard"
+                       aria-current="@(isDashboardPage ? "page" : null)"
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition @(isDashboardPage ? "bg-blue-600 text-white shadow-lg shadow-blue-950/20" : "text-slate-200 hover:bg-white/10 hover:text-white")">
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z" />
+                        </svg>
+                        Dashboard
+                    </a>
+                    <a href="/applications"
+                       aria-current="@(isApplicationsPage ? "page" : null)"
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isApplicationsPage ? "bg-blue-600 text-white shadow-lg shadow-blue-950/20" : "text-slate-200 hover:bg-white/10 hover:text-white")">
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14 3v5h5M9 13h6M9 17h6" />
+                        </svg>
+                        My Applications
+                    </a>
+                    <a href="/new-application"
+                       aria-current="@(isNewApplicationPage ? "page" : null)"
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isNewApplicationPage ? "bg-blue-600 text-white shadow-lg shadow-blue-950/20" : "text-slate-200 hover:bg-white/10 hover:text-white")">
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 5v14m-7-7h14" />
+                            <circle cx="12" cy="12" r="9" stroke-width="1.8" />
+                        </svg>
+                        New TNI Application
+                    </a>
+                    <a href="/applications"
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10 hover:text-white">
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
+                        </svg>
+                        Applications
+                    </a>
+                    <a href="/documents"
+                       aria-current="@(isDocumentsPage ? "page" : null)"
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isDocumentsPage ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white")">
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+                        </svg>
+                        Documents
+                    </a>
+                    <a href="/policy"
+                       aria-current="@(isPolicyPage ? "page" : null)"
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10 hover:text-white">
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3 5 6v5c0 5 2.9 8.7 7 10 4.1-1.3 7-5 7-10V6l-7-3Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m9 12 2 2 4-4" />
+                        </svg>
+                        Policy
+                    </a>
+                    <a href="/support"
+                       aria-current="@(isSupportPage ? "page" : null)"
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isSupportPage ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white")">
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke-width="1.8" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.6 9a2.5 2.5 0 1 1 4.2 1.8c-1.1 1-1.8 1.4-1.8 3M12 17h.01" />
+                        </svg>
+                        Help &amp; Support
+                    </a>
+                </nav>
+
+                <div class="mt-6 border-t border-white/10 px-2 pt-5">
+                    <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
+                    <p class="mt-1 truncate text-xs text-slate-400">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
+                </div>
+            </aside>
+
+            <div class="min-h-screen min-w-0 overflow-x-hidden lg:pl-60">
+                <header class="sticky top-0 z-30 border-b border-white/70 bg-white/80 backdrop-blur-md">
+                    <div class="mx-auto flex min-h-16 w-full max-w-[1600px] min-w-0 items-center gap-3 px-3 sm:px-6 lg:px-8">
+                        <img src="/yash-logo.jpg"
+                             alt="Yash Technologies"
+                             class="h-9 w-14 shrink-0 object-contain sm:h-10 sm:w-16" />
+                        <label class="relative hidden min-w-0 max-w-xl flex-1 md:block">
+                            <span class="sr-only">Search applications, certifications and documents</span>
+                            <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                 fill="none"
+                                 viewBox="0 0 24 24"
+                                 stroke="currentColor"
+                                 aria-hidden="true">
+                                <circle cx="11" cy="11" r="7" stroke-width="1.8" />
+                                <path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" />
+                            </svg>
+                            <input type="search"
+                                   disabled
+                                   placeholder="Search applications, certifications, documents..."
+                                   class="h-10 w-full rounded-xl border border-blue-100 bg-white/70 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed" />
+                        </label>
+
+                        <div class="ml-auto flex items-center gap-2 sm:gap-4">
+                            <a href="/dashboard#notifications"
+                               aria-label="View notifications"
+                               class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
+                                </svg>
+                            </a>
+                            <a href="/dashboard#employee-profile"
+                               class="flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                                    @initials
+                                </span>
+                                <span class="hidden min-w-0 sm:block">
+                                    <span class="block max-w-40 truncate text-sm font-semibold text-slate-800">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</span>
+                                    <span class="block max-w-40 truncate text-xs text-slate-500">ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</span>
+                                </span>
+                            </a>
+                            <form method="post" action="/auth/session/logout">
+                                <AntiforgeryToken />
+                                <button type="submit"
+                                        class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-4 focus:ring-rose-100">
+                                    Sign out
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </header>
+
+                <nav aria-label="Dashboard navigation"
+                     class="mx-auto grid w-full max-w-[1600px] min-w-0 grid-cols-2 gap-2 border-b border-white/70 bg-white/55 px-3 py-3 [&>*]:min-w-0 [&>*]:truncate sm:grid-cols-4 sm:px-6 lg:hidden">
+                    <a href="/dashboard"
+                       aria-current="@(isDashboardPage ? "page" : null)"
+                       class="rounded-lg px-3 py-2 text-center text-xs font-semibold transition @(isDashboardPage ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-white/80")">
+                        Dashboard
+                    </a>
+                    <a href="/applications"
+                       aria-current="@(isApplicationsPage ? "page" : null)"
+                       class="rounded-lg px-3 py-2 text-center text-xs font-medium transition @(isApplicationsPage ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-white/80")">
+                        My Applications
+                    </a>
+                    <a href="/new-application"
+                       aria-current="@(isNewApplicationPage ? "page" : null)"
+                       class="rounded-lg px-3 py-2 text-center text-xs font-medium transition @(isNewApplicationPage ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-white/80")">
+                        New TNI Application
+                    </a>
+                    <a href="/documents" class="rounded-lg px-3 py-2 text-center text-xs font-medium text-slate-700 hover:bg-white/80">Documents</a>
+                    <a href="/policy" class="rounded-lg px-3 py-2 text-center text-xs font-medium text-slate-700 hover:bg-white/80">Policy</a>
+                    <a href="/support" class="rounded-lg px-3 py-2 text-center text-xs font-medium text-slate-700 hover:bg-white/80">Help &amp; Support</a>
+                </nav>
+
+                <main class="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+                    @Body
+                </main>
+            </div>
+        </div>
+    </Authorized>
+</AuthorizeView>

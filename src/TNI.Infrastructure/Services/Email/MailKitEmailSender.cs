@@ -1,0 +1,141 @@
+using MailKit.Net.Smtp;
+
+using MailKit.Security;
+
+using MimeKit;
+
+using Microsoft.Extensions.Configuration;
+
+using TNI.Application.Abstractions.Email;
+
+namespace TNI.Infrastructure.Services.Email;
+
+public sealed class MailKitEmailSender : IEmailSender
+
+{
+
+    private readonly IConfiguration _configuration;
+
+    public MailKitEmailSender(IConfiguration configuration)
+
+    {
+
+        _configuration = configuration;
+
+    }
+
+    public async Task SendVerificationEmailAsync(
+
+        string recipient,
+
+        string verificationUrl,
+
+        CancellationToken cancellationToken)
+
+    {
+
+        var senderEmail =
+            _configuration["EmailSettings:SenderEmail"] ?? string.Empty;
+
+        var password =
+            _configuration["EmailSettings:Password"] ?? string.Empty;
+
+        var host =
+            _configuration["EmailSettings:SmtpServer"] ?? string.Empty;
+
+        var port = _configuration.GetValue<int>("EmailSettings:SmtpPort");
+
+        var senderName = _configuration["EmailSettings:SenderName"];
+
+        var useStartTls = _configuration.GetValue<bool>(
+            "EmailSettings:UseStartTLS");
+
+        var missingSettings = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(senderEmail))
+        {
+            missingSettings.Add("EmailSettings:SenderEmail");
+        }
+
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            missingSettings.Add("EmailSettings:Password");
+        }
+
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            missingSettings.Add("EmailSettings:SmtpServer");
+        }
+
+        if (port is < 1 or > 65535)
+        {
+            missingSettings.Add("EmailSettings:SmtpPort");
+        }
+
+        if (missingSettings.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Email settings are incomplete or invalid: {string.Join(", ", missingSettings)}.");
+        }
+
+        var message = new MimeMessage();
+
+        message.From.Add(new MailboxAddress(senderName, senderEmail));
+
+        message.To.Add(MailboxAddress.Parse(recipient));
+
+        message.Subject = "Verify your TNI Intelligence account";
+
+        message.Body = new BodyBuilder
+
+        {
+
+            HtmlBody = $"""
+                <h2>Welcome to TNI Intelligence</h2>
+                <p>Please verify your company email address.</p>
+                <p>
+                <a href="{System.Net.WebUtility.HtmlEncode(verificationUrl)}">
+                                        Verify Email Address
+                </a>
+                </p>
+                <p>This verification link expires in 15 minutes.</p>
+                """
+
+        }.ToMessageBody();
+
+        using var client = new SmtpClient();
+
+        await client.ConnectAsync(
+
+            host,
+
+            port,
+
+            useStartTls
+                ? SecureSocketOptions.StartTls
+                : SecureSocketOptions.None,
+
+            cancellationToken);
+
+        await client.AuthenticateAsync(
+
+            senderEmail,
+
+            password,
+
+            cancellationToken);
+
+        await client.SendAsync(
+            FormatOptions.Default,
+            new SmtpSendRequest(message),
+            cancellationToken);
+
+        await client.DisconnectAsync(
+
+            true,
+
+            cancellationToken);
+
+    }
+
+}

@@ -1,0 +1,164 @@
+using TNI.Blazor.Models.Applications;
+using TNI.Blazor.Services.Authentication;
+
+using System.Net.Http.Headers;
+
+namespace TNI.Blazor.Services.Applications;
+
+public sealed class MyApplicationsService
+{
+    private readonly AuthenticatedApiClient _apiClient;
+
+    public MyApplicationsService(AuthenticatedApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
+    public async Task<IReadOnlyList<MyApplicationSummary>> GetMyApplicationsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var applications = await _apiClient.GetAsync<List<MyApplicationSummary>>(
+            "api/applications/my-applications",
+            cancellationToken);
+
+        return applications
+            ?? throw new InvalidDataException(
+                "The applications API returned an empty response.");
+    }
+
+    public async Task<ApplicationDetails> GetApplicationDetailsAsync(
+        Guid applicationId,
+        CancellationToken cancellationToken = default)
+    {
+        var application = await _apiClient.GetAsync<ApplicationDetails>(
+            $"api/applications/{applicationId}",
+            cancellationToken);
+
+        return application
+            ?? throw new InvalidDataException(
+                "The application details API returned an empty response.");
+    }
+
+    public async Task<Guid> CreateApplicationAsync(
+        CreateApplicationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await _apiClient.PostAsync<CreateApplicationRequest, CreateApplicationResponse>(
+            "api/applications",
+            request,
+            cancellationToken);
+
+        return response?.ApplicationId
+            ?? throw new InvalidDataException(
+                "The application API returned an empty response.");
+    }
+
+    public async Task<IReadOnlyList<ApplicationDocumentItem>> GetDocumentsAsync(
+        Guid applicationId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAsync<List<ApplicationDocumentItem>>(
+            $"api/applications/{applicationId}/documents",
+            cancellationToken)
+            ?? throw new InvalidDataException(
+                "The documents API returned an empty response.");
+    }
+
+    public async Task<IReadOnlyList<ApplicationDocumentHistoryItem>> GetDocumentHistoryAsync(
+        Guid applicationId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAsync<List<ApplicationDocumentHistoryItem>>(
+            $"api/applications/{applicationId}/documents/history",
+            cancellationToken)
+            ?? throw new InvalidDataException(
+                "The document history API returned an empty response.");
+    }
+
+    public async Task<DocumentUploadResponse> UploadDocumentAsync(
+        Guid applicationId,
+        int documentType,
+        string fileName,
+        string contentType,
+        Stream content,
+        bool confirmReplacement,
+        CancellationToken cancellationToken = default)
+    {
+        using var multipart = new MultipartFormDataContent();
+        multipart.Add(new StringContent(documentType.ToString()), "DocumentType");
+        multipart.Add(new StringContent(confirmReplacement.ToString()), "ConfirmReplacement");
+        using var fileContent = new StreamContent(content);
+        fileContent.Headers.ContentType =
+            new MediaTypeHeaderValue(
+                string.IsNullOrWhiteSpace(contentType)
+                    ? "application/octet-stream"
+                    : contentType);
+        multipart.Add(fileContent, "File", fileName);
+
+        return await _apiClient.PostMultipartAsync<DocumentUploadResponse>(
+            $"api/applications/{applicationId}/documents",
+            multipart,
+            cancellationToken)
+            ?? throw new InvalidDataException(
+                "The document upload API returned an empty response.");
+    }
+
+    public async Task<ApplicationAssessmentResult> AssessAsync(
+        Guid applicationId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.PostAsync<object, ApplicationAssessmentResult>(
+            $"api/applications/{applicationId}/assessment",
+            new { },
+            cancellationToken)
+            ?? throw new InvalidDataException(
+                "The assessment API returned an empty response.");
+    }
+
+    public async Task<AnalyzeDocumentResponse> AnalyzeDocumentAsync(
+        Guid applicationId,
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.PostAsync<object, AnalyzeDocumentResponse>(
+            $"api/applications/{applicationId}/documents/{documentId}/analyze",
+            new { },
+            cancellationToken)
+            ?? throw new InvalidDataException(
+                "The document analysis API returned an empty response.");
+    }
+
+    public async Task ActivateReplacementAsync(
+        Guid applicationId,
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        await _apiClient.PostAsync<object, object>(
+            $"api/applications/{applicationId}/documents/{documentId}/activate",
+            new { },
+            cancellationToken);
+    }
+
+    public async Task CancelReplacementAsync(
+        Guid applicationId,
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        await _apiClient.PostAsync<object, object>(
+            $"api/applications/{applicationId}/documents/{documentId}/cancel-replacement",
+            new { },
+            cancellationToken);
+    }
+
+    public async Task<byte[]> DownloadDocumentAsync(
+        Guid applicationId,
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.DownloadAsync(
+            $"api/applications/{applicationId}/documents/{documentId}/download",
+            cancellationToken)
+            ?? throw new InvalidDataException(
+                "The document download API returned an empty response.");
+    }
+}

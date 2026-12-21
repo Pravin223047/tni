@@ -1,0 +1,344 @@
+using TNI.Domain.Enums;
+using System.Collections.Generic;
+
+namespace TNI.Domain.Entities;
+
+public class TniApplication
+{
+    // Primary key
+    public Guid Id { get; private set; }
+    // Employee information
+    public Guid EmployeeUserId { get; private set; }
+    public string EmployeeId { get; private set; } = string.Empty;
+    // Application information
+    public string ApplicationNumber { get; private set; } = string.Empty;
+    public TniApplicationStatus Status { get; private set; }
+    // Certification information
+    public string CertificationName { get; private set; } = string.Empty;
+    public string Provider { get; private set; } = string.Empty;
+    public string ExamCode { get; private set; } = string.Empty;
+    public string Category { get; private set; } = string.Empty;
+    public DateTime ExamDate { get; private set; }
+    public string Result { get; private set; } = string.Empty;
+    // Scholarship approval information
+    public decimal ApprovedAmount { get; private set; }
+    public string ApprovalReference { get; private set; } = string.Empty;
+    public DateTime ApprovalDate { get; private set; }
+    public string? ScholarshipNotes { get; private set; }
+    // Payment information
+    public decimal OriginalExamFee { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public decimal TaxAmount { get; private set; }
+    public decimal ActualAmountPaid { get; private set; }
+    public string? PaymentNotes { get; private set; }
+    // Review information
+    public string? ReviewerComments { get; private set; }
+    public Guid? ReviewedBy { get; private set; }
+    public DateTime? ReviewedAt { get; private set; }
+    // Audit information
+    public DateTime CreatedAt { get; private set; }
+    public DateTime UpdatedAt { get; private set; }
+    //Application documents navigation property
+    public ICollection<TniApplicationDocument> Documents { get; private set; } = new List<TniApplicationDocument>();
+    // Required by Entity Framework Core
+    private TniApplication()
+    {
+    }
+
+    // Factory method
+    public static TniApplication Create(
+
+        Guid employeeUserId,
+
+        string employeeId,
+
+        string applicationNumber,
+
+        string certificationName,
+
+        string provider,
+
+        string examCode,
+
+        string category,
+
+        DateTime examDate,
+
+        string result,
+
+        decimal approvedAmount,
+
+        string approvalReference,
+
+        DateTime approvalDate,
+
+        string? scholarshipNotes,
+
+        decimal originalExamFee,
+
+        decimal discountAmount,
+
+        decimal taxAmount,
+
+        decimal actualAmountPaid,
+
+        string? paymentNotes)
+
+    {
+        // Employee validation
+        if (employeeUserId == Guid.Empty)
+            throw new ArgumentException(
+                "A valid employee user ID is required.",
+                nameof(employeeUserId));
+        Required(employeeId, nameof(employeeId));
+        Required(applicationNumber, nameof(applicationNumber));
+
+        // Certification validation
+        Required(certificationName, nameof(certificationName));
+        Required(provider, nameof(provider));
+        Required(examCode, nameof(examCode));
+        Required(category, nameof(category));
+        Required(result, nameof(result));
+
+        // Scholarship validation
+        if (approvedAmount <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(approvedAmount),
+                "Approved scholarship amount must be greater than zero.");
+        Required(approvalReference, nameof(approvalReference));
+        if (approvalDate == default)
+            throw new ArgumentException(
+                "A valid approval date is required.",
+                nameof(approvalDate));
+
+        // Payment validation
+        if (originalExamFee <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(originalExamFee),
+                "Original examination fee must be greater than zero.");
+        if (discountAmount < 0 || discountAmount > originalExamFee)
+            throw new ArgumentOutOfRangeException(
+                nameof(discountAmount),
+                "Discount must be between zero and the original examination fee.");
+
+        if (taxAmount < 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(taxAmount),
+                "Tax amount cannot be negative.");
+
+        if (actualAmountPaid <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(actualAmountPaid),
+                "Actual amount paid must be greater than zero.");
+
+        // Date validation
+        if (examDate == default)
+            throw new ArgumentException(
+                "A valid examination date is required.",
+                nameof(examDate));
+        var now = DateTime.UtcNow;
+        return new TniApplication
+        {
+            Id = Guid.NewGuid(),
+            EmployeeUserId = employeeUserId,
+            EmployeeId = employeeId.Trim(),
+            ApplicationNumber = applicationNumber.Trim(),
+            Status = TniApplicationStatus.Submitted,
+            CertificationName = certificationName.Trim(),
+            Provider = provider.Trim(),
+            ExamCode = examCode.Trim(),
+            Category = category.Trim(),
+            ExamDate = examDate,
+            Result = result.Trim(),
+            ApprovedAmount = approvedAmount,
+            ApprovalReference = approvalReference.Trim(),
+            ApprovalDate = approvalDate,
+            ScholarshipNotes = NormalizeOptional(scholarshipNotes),
+            OriginalExamFee = originalExamFee,
+            DiscountAmount = discountAmount,
+            TaxAmount = taxAmount,
+            ActualAmountPaid = actualAmountPaid,
+            PaymentNotes = NormalizeOptional(paymentNotes),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+    }
+
+    // Move submitted application into review
+
+    public void StartReview()
+
+    {
+
+        if (Status != TniApplicationStatus.Submitted)
+
+            throw new InvalidOperationException(
+
+                "Only submitted applications can enter review.");
+
+        Status = TniApplicationStatus.UnderReview;
+
+        UpdatedAt = DateTime.UtcNow;
+
+    }
+
+    // Request additional information from employee
+
+    public void RequestInformation(
+
+        Guid reviewerId,
+
+        string comments)
+
+    {
+
+        EnsureReviewer(reviewerId);
+
+        if (Status != TniApplicationStatus.UnderReview)
+
+            throw new InvalidOperationException(
+
+                "Only applications under review can request information.");
+
+        Required(comments, nameof(comments));
+
+        Status = TniApplicationStatus.InformationRequested;
+
+        ReviewerComments = comments.Trim();
+
+        ReviewedBy = reviewerId;
+
+        ReviewedAt = DateTime.UtcNow;
+
+        UpdatedAt = DateTime.UtcNow;
+
+    }
+
+    // Employee resubmits requested information
+
+    public void Resubmit()
+
+    {
+
+        if (Status != TniApplicationStatus.InformationRequested)
+
+            throw new InvalidOperationException(
+
+                "Only applications awaiting information can be resubmitted.");
+
+        Status = TniApplicationStatus.Submitted;
+
+        ReviewerComments = null;
+
+        ReviewedBy = null;
+
+        ReviewedAt = null;
+
+        UpdatedAt = DateTime.UtcNow;
+
+    }
+
+    // Approve application
+
+    public void Approve(
+
+        Guid reviewerId,
+
+        string? comments = null)
+
+    {
+
+        EnsureReviewer(reviewerId);
+
+        if (Status != TniApplicationStatus.UnderReview)
+
+            throw new InvalidOperationException(
+
+                "Only applications under review can be approved.");
+
+        Status = TniApplicationStatus.Approved;
+
+        ReviewerComments = NormalizeOptional(comments);
+
+        ReviewedBy = reviewerId;
+
+        ReviewedAt = DateTime.UtcNow;
+
+        UpdatedAt = DateTime.UtcNow;
+
+    }
+
+    // Reject application
+
+    public void Reject(
+
+        Guid reviewerId,
+
+        string comments)
+
+    {
+
+        EnsureReviewer(reviewerId);
+
+        Required(comments, nameof(comments));
+
+        if (Status != TniApplicationStatus.UnderReview)
+
+            throw new InvalidOperationException(
+
+                "Only applications under review can be rejected.");
+
+        Status = TniApplicationStatus.Rejected;
+
+        ReviewerComments = comments.Trim();
+
+        ReviewedBy = reviewerId;
+
+        ReviewedAt = DateTime.UtcNow;
+
+        UpdatedAt = DateTime.UtcNow;
+
+    }
+
+    // Ensure reviewer identity is valid
+
+    private static void EnsureReviewer(Guid reviewerId)
+
+    {
+
+        if (reviewerId == Guid.Empty)
+
+            throw new ArgumentException(
+
+                "A valid reviewer ID is required.",
+
+                nameof(reviewerId));
+
+    }
+
+    // Validate required strings
+
+    private static void Required(string? value, string parameterName)
+
+    {
+
+        if (string.IsNullOrWhiteSpace(value))
+
+            throw new ArgumentException(
+
+                $"{parameterName} is required.",
+
+                parameterName);
+
+    }
+
+    // Normalize optional strings
+
+    private static string? NormalizeOptional(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+}
+ 

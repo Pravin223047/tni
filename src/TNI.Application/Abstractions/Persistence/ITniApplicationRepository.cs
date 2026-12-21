@@ -1,0 +1,14 @@
+using TNI.Domain.Entities;
+
+namespace TNI.Application.Abstractions.Persistence;
+
+public interface ITniApplicationRepository
+{
+    Task AddAsync(TniApplication application, CancellationToken cancellationToken = default);
+
+    Task<TniApplication?> GetByIdAsync(Guid applicationId, CancellationToken cancellationToken = default);
+
+    Task<TniApplication?> GetByApplicationNumberAsync(string applicationNumber, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<TniApplication>> GetByEmployeeUserIdAsync(Guid employeeUserId, CancellationToken cancellationToken = default);
+}

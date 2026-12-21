@@ -1,0 +1,21 @@
+﻿@page "/"
+
+@attribute [AllowAnonymous]
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>TNI Intelligence</PageTitle>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        Navigation.NavigateTo(
+            state.User.Identity?.IsAuthenticated == true ? "/dashboard" : "/login",
+            replace: true);
+    }
+}

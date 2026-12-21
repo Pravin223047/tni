@@ -1,0 +1,145 @@
+@page "/applications"
+
+@layout TNI.Blazor.Components.Layout.DashboardLayout
+
+@attribute [Authorize]
+
+@using Microsoft.AspNetCore.Authorization
+@using System.Text.Json
+@using TNI.Blazor.Models.Applications
+@using TNI.Blazor.Services.Applications
+
+@inject MyApplicationsService MyApplicationsService
+@inject ILogger<Applications> Logger
+
+<PageTitle>My Applications | TNI Intelligence</PageTitle>
+
+<div class="space-y-5">
+    <section class="relative isolate overflow-hidden rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl shadow-blue-950/10 sm:px-8 sm:py-9">
+        <div class="absolute inset-0 bg-gradient-to-r from-[#031d51]/95 via-[#052b67]/80 to-blue-700/50"></div>
+        <div class="relative z-10 flex flex-wrap items-end justify-between gap-5">
+            <div class="max-w-2xl">
+                <a href="/dashboard"
+                   class="inline-flex items-center gap-2 text-sm font-medium text-blue-100 transition hover:text-white focus:outline-none focus:ring-4 focus:ring-blue-300/30">
+                    <span aria-hidden="true">←</span>
+                    Dashboard
+                </a>
+                <h1 class="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">My Applications</h1>
+                <p class="mt-2 text-sm leading-6 text-blue-100 sm:text-base">
+                    Review the status and details of your training and certification applications.
+                </p>
+            </div>
+            <a href="/new-application"
+               class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-200">
+                <span aria-hidden="true">+</span>
+                New application
+            </a>
+        </div>
+    </section>
+
+    <MyApplicationsList Applications="@_applications"
+                        IsLoading="@_isLoading"
+                        ErrorMessage="@_loadError"
+                        OnRetry="@LoadApplicationsAsync"
+                        Title="All Applications"
+                        Description="Select an application number to view its full details."
+                        ShowViewAllLink="false"
+                        OnApplicationSelected="@ShowApplicationDetailsAsync" />
+</div>
+
+<ApplicationDetailsModal IsOpen="@_isDetailsOpen"
+                         IsLoading="@_isDetailsLoading"
+                         ErrorMessage="@_detailsError"
+                         Application="@_selectedApplication"
+                         OnClose="@CloseApplicationDetails" />
+
+@code {
+    private IReadOnlyList<MyApplicationSummary> _applications =
+        Array.Empty<MyApplicationSummary>();
+    private TNI.Blazor.Models.Applications.ApplicationDetails? _selectedApplication;
+    private bool _isLoading = true;
+    private bool _isDetailsOpen;
+    private bool _isDetailsLoading;
+    private string? _loadError;
+    private string? _detailsError;
+    private int _detailsRequestVersion;
+
+    protected override Task OnInitializedAsync() => LoadApplicationsAsync();
+
+    private async Task LoadApplicationsAsync()
+    {
+        _isLoading = true;
+        _loadError = null;
+
+        try
+        {
+            _applications = await MyApplicationsService.GetMyApplicationsAsync();
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException
+                or UnauthorizedAccessException
+                or InvalidDataException
+                or JsonException)
+        {
+            Logger.LogError(exception, "Failed to load the employee's applications.");
+            _loadError = "We couldn't load your applications. Please try again.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ShowApplicationDetailsAsync(
+        MyApplicationSummary application)
+    {
+        var requestVersion = ++_detailsRequestVersion;
+        _isDetailsOpen = true;
+        _isDetailsLoading = true;
+        _detailsError = null;
+        _selectedApplication = null;
+
+        try
+        {
+            var details = await MyApplicationsService.GetApplicationDetailsAsync(
+                application.Id);
+            if (requestVersion == _detailsRequestVersion)
+            {
+                _selectedApplication = details;
+            }
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException
+                or UnauthorizedAccessException
+                or InvalidDataException
+                or JsonException)
+        {
+            Logger.LogError(
+                exception,
+                "Failed to load details for application {ApplicationId}.",
+                application.Id);
+            if (requestVersion == _detailsRequestVersion)
+            {
+                _detailsError =
+                    "We couldn't load this application's details. Please try again.";
+            }
+        }
+        finally
+        {
+            if (requestVersion == _detailsRequestVersion)
+            {
+                _isDetailsLoading = false;
+            }
+        }
+    }
+
+    private Task CloseApplicationDetails()
+    {
+        _detailsRequestVersion++;
+        _isDetailsOpen = false;
+        _isDetailsLoading = false;
+        _detailsError = null;
+        _selectedApplication = null;
+        return Task.CompletedTask;
+    }
+}

@@ -1,0 +1,14 @@
+<div class="min-w-0">
+    <dt class="text-xs font-medium text-slate-500">@Label</dt>
+    <dd class="mt-1 break-words text-sm text-slate-800">
+        @(string.IsNullOrWhiteSpace(Value) ? "—" : Value)
+    </dd>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Value { get; set; }
+}

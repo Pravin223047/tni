@@ -1,0 +1,269 @@
+@page "/register"
+
+@using System.ComponentModel.DataAnnotations
+@using TNI.Blazor.Models.Authentication
+@using TNI.Blazor.Services.Authentication
+
+@inject AuthApiService AuthService
+@inject ILogger<Register> Logger
+
+<PageTitle>Employee Registration | TNI Intelligence</PageTitle>
+
+<div class="flex min-h-screen items-center justify-center px-4 py-6 sm:px-6 sm:py-8"
+     style="background-image: url('/background.png'); background-size: cover; background-position: center;">
+    <section class="w-full max-w-4xl rounded-3xl border border-white/80 bg-white/90 p-6 shadow-2xl shadow-slate-900/10 backdrop-blur-sm sm:p-10">
+        <header class="mb-8 text-center">
+            <div class="mb-2 grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-center sm:grid-cols-[5rem_minmax(0,1fr)_5rem]">
+                <img src="/yash-logo.jpg"
+                     alt="Yash Technologies"
+                     class="h-9 w-14 object-contain sm:h-12 sm:w-20" />
+                <span class="text-center text-lg font-bold tracking-tight text-slate-900 sm:text-xl">TNI Intelligence</span>
+                <span aria-hidden="true"></span>
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                Create Your Account
+            </h1>
+            <p class="mt-2 text-sm text-slate-600">
+                Register using your official Yash Technologies email.
+            </p>
+        </header>
+
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <div class="@MessageClasses mb-5 rounded-xl border px-4 py-3 text-sm"
+                 role="alert"
+                 aria-live="assertive">
+                @_message
+            </div>
+        }
+
+        <EditForm Model="_form"
+                  FormName="EmployeeRegistration"
+                  OnValidSubmit="HandleRegisterAsync"
+                  aria-busy="@_isLoading">
+            <DataAnnotationsValidator />
+
+            <div class="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">
+                <div>
+                    <label for="EmployeeId" class="mb-1.5 block text-sm font-semibold text-slate-700">
+                        Employee ID <span class="text-blue-700" aria-hidden="true">*</span>
+                    </label>
+                    <InputText id="EmployeeId"
+                               @bind-Value="_form.EmployeeId"
+                               autocomplete="username"
+                               placeholder="Enter employee ID"
+                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                    <ValidationMessage For="@(() => _form.EmployeeId)"
+                                       class="mt-1 block text-xs text-rose-700" />
+                </div>
+
+                <div>
+                    <label for="Email" class="mb-1.5 block text-sm font-semibold text-slate-700">
+                        Company Email <span class="text-blue-700" aria-hidden="true">*</span>
+                    </label>
+                    <InputText id="Email"
+                               @bind-Value="_form.Email"
+                               type="email"
+                               autocomplete="email"
+                               placeholder="employee@yash.com"
+                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                    <ValidationMessage For="@(() => _form.Email)"
+                                       class="mt-1 block text-xs text-rose-700" />
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label for="FullName" class="mb-1.5 block text-sm font-semibold text-slate-700">
+                        Full Name <span class="text-blue-700" aria-hidden="true">*</span>
+                    </label>
+                    <InputText id="FullName"
+                               @bind-Value="_form.FullName"
+                               autocomplete="name"
+                               placeholder="Enter your full name"
+                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                    <ValidationMessage For="@(() => _form.FullName)"
+                                       class="mt-1 block text-xs text-rose-700" />
+                </div>
+
+                <div>
+                    <label for="Password" class="mb-1.5 block text-sm font-semibold text-slate-700">
+                        Password <span class="text-blue-700" aria-hidden="true">*</span>
+                    </label>
+                    <div class="relative">
+                        <InputText id="Password"
+                                   @bind-Value="_form.Password"
+                                   type="@(_showPassword ? "text" : "password")"
+                                   autocomplete="new-password"
+                                   placeholder="Create a password"
+                                   class="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                        <button type="button"
+                                class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 transition hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
+                                aria-label="@(_showPassword ? "Hide password" : "Show password")"
+                                @onclick="TogglePasswordVisibility">
+                            @if (_showPassword)
+                            {
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                    <path d="M3 3l18 18" />
+                                    <path d="M10.6 10.6a2 2 0 002.8 2.8" />
+                                    <path d="M9.9 5.2A10.7 10.7 0 0112 5c5.2 0 8.5 4.7 9.5 7-.4.9-1.2 2.1-2.3 3.2M6.2 6.2C3.9 7.6 2.8 9.5 2.5 12c.5 1.1 3.8 7 9.5 7 1.1 0 2.1-.2 3-.6" />
+                                </svg>
+                            }
+                            else
+                            {
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                    <path d="M2.5 12s3.3-7 9.5-7 9.5 7 9.5 7-3.3 7-9.5 7-9.5-7-9.5-7z" />
+                                    <circle cx="12" cy="12" r="2.5" />
+                                </svg>
+                            }
+                        </button>
+                    </div>
+                    <ValidationMessage For="@(() => _form.Password)"
+                                       class="mt-1 block text-xs text-rose-700" />
+                </div>
+
+                <div>
+                    <label for="ConfirmPassword" class="mb-1.5 block text-sm font-semibold text-slate-700">
+                        Confirm Password <span class="text-blue-700" aria-hidden="true">*</span>
+                    </label>
+                    <div class="relative">
+                        <InputText id="ConfirmPassword"
+                                   @bind-Value="_form.ConfirmPassword"
+                                   type="@(_showConfirmPassword ? "text" : "password")"
+                                   autocomplete="new-password"
+                                   placeholder="Confirm your password"
+                                   class="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                        <button type="button"
+                                class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 transition hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
+                                aria-label="@(_showConfirmPassword ? "Hide confirmation password" : "Show confirmation password")"
+                                @onclick="ToggleConfirmPasswordVisibility">
+                            @if (_showConfirmPassword)
+                            {
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                    <path d="M3 3l18 18" />
+                                    <path d="M10.6 10.6a2 2 0 002.8 2.8" />
+                                    <path d="M9.9 5.2A10.7 10.7 0 0112 5c5.2 0 8.5 4.7 9.5 7-.4.9-1.2 2.1-2.3 3.2M6.2 6.2C3.9 7.6 2.8 9.5 2.5 12c.5 1.1 3.8 7 9.5 7 1.1 0 2.1-.2 3-.6" />
+                                </svg>
+                            }
+                            else
+                            {
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                    <path d="M2.5 12s3.3-7 9.5-7 9.5 7 9.5 7-3.3 7-9.5 7-9.5-7-9.5-7z" />
+                                    <circle cx="12" cy="12" r="2.5" />
+                                </svg>
+                            }
+                        </button>
+                    </div>
+                    <ValidationMessage For="@(() => _form.ConfirmPassword)"
+                                       class="mt-1 block text-xs text-rose-700" />
+                </div>
+            </div>
+
+            <button type="submit"
+                    disabled="@_isLoading"
+                    class="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-65">
+                @if (_isLoading)
+                {
+                    <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.4 0 0 5.4 0 12h4z" />
+                    </svg>
+                    <span>Registering...</span>
+                }
+                else
+                {
+                    <span>Register Account</span>
+                }
+            </button>
+        </EditForm>
+
+        <p class="mt-5 text-center text-sm text-slate-600">
+            Already have an account?
+            <a href="/login" class="font-semibold text-blue-700 underline-offset-4 hover:underline">
+                Sign in
+            </a>
+        </p>
+    </section>
+</div>
+
+@code {
+    private RegistrationForm _form = new();
+    private bool _isLoading;
+    private bool _showPassword;
+    private bool _showConfirmPassword;
+    private bool _isSuccess;
+    private string _message = string.Empty;
+
+    private string MessageClasses => _isSuccess
+        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+        : "border-rose-200 bg-rose-50 text-rose-800";
+
+    private void TogglePasswordVisibility() => _showPassword = !_showPassword;
+
+    private void ToggleConfirmPasswordVisibility() =>
+        _showConfirmPassword = !_showConfirmPassword;
+
+    private async Task HandleRegisterAsync()
+    {
+        _message = string.Empty;
+        _isSuccess = false;
+
+        try
+        {
+            _isLoading = true;
+            var request = new RegisterRequest
+            {
+                EmployeeId = _form.EmployeeId.Trim(),
+                FullName = _form.FullName.Trim(),
+                Email = _form.Email.Trim(),
+                Password = _form.Password
+            };
+
+            var result = await AuthService.RegisterAsync(request);
+            _message = result.Message
+                ?? "Registration successful. An email verification link has been sent to your registered company email.";
+            _isSuccess = true;
+            _form = new RegistrationForm();
+        }
+        catch (InvalidOperationException exception)
+        {
+            _message = exception.Message;
+        }
+        catch (HttpRequestException exception)
+        {
+            Logger.LogWarning(exception, "The registration API could not be reached.");
+            _message = "We couldn't reach the registration service. Please try again.";
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Unexpected error while registering an employee.");
+            _message = "Registration couldn't be completed. Please try again.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private sealed class RegistrationForm
+    {
+        [Required(ErrorMessage = "Employee ID is required.")]
+        public string EmployeeId { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Full name is required.")]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Company email is required.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        [RegularExpression(
+            @"(?i)^[^@\s]+@yash\.com$",
+            ErrorMessage = "Use your official @yash.com email address.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Password is required.")]
+        [MinLength(8, ErrorMessage = "Password must contain at least 8 characters.")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please confirm your password.")]
+        [Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}
