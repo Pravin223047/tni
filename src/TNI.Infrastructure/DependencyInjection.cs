@@ -12,6 +12,7 @@ using TNI.Application.Abstractions.Documents;
 using TNI.Application.Abstractions.Email;
 using TNI.Application.Abstractions.Identity;
 using TNI.Application.Abstractions.Persistence;
+using TNI.Application.Abstractions.Reports;
 using TNI.Application.Abstractions.Storage;
 using TNI.Application.Abstractions.Verification;
 using TNI.Application.Features.DocumentIntelligence.Services;
@@ -20,6 +21,7 @@ using TNI.Infrastructure.Identity;
 using TNI.Infrastructure.Persistence;
 using TNI.Infrastructure.Persistence.Context;
 using TNI.Infrastructure.Persistence.Repositories;
+using TNI.Infrastructure.Reports;
 using TNI.Infrastructure.Services.Authentication;
 using TNI.Infrastructure.Services.Documents;
 using TNI.Infrastructure.Services.Email;
@@ -28,7 +30,6 @@ using TNI.Infrastructure.Storage;
 using TNI.Infrastructure.Validators;
 using TNI.Application.Abstractions.Policy;
 using TNI.Application.Features.Policy.Services;
-
 using QuestPDF.Infrastructure;
 
 namespace TNI.Infrastructure;
@@ -200,6 +201,9 @@ public static class DependencyInjection
         services.AddScoped<
             ITniApplicationReportRepository,
             TniApplicationReportRepository>();
+        services.AddScoped<
+            IApplicationReportDataProvider,
+            ApplicationReportDataProvider>();
 
         QuestPDF.Settings.License = LicenseType.Community;
 
