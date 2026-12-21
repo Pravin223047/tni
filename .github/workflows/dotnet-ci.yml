@@ -1,0 +1,70 @@
+name: TNI Intelligence CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tni-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and unit tests (.NET 9)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Set up Node.js for Blazor Tailwind build
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/TNI.Blazor/package-lock.json
+
+      - name: Install Blazor CSS dependencies
+        working-directory: src/TNI.Blazor
+        run: npm ci
+
+      - name: Restore solution
+        run: dotnet restore TNI.Intelligence.sln
+
+      - name: Build solution
+        run: dotnet build TNI.Intelligence.sln --configuration Release --no-restore
+
+      - name: Test Domain
+        run: dotnet test tests/TNI.Domain.Tests/TNI.Domain.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=domain.trx" --results-directory TestResults/Domain
+
+      - name: Test Application
+        run: dotnet test tests/TNI.Application.Tests/TNI.Application.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=application.trx" --results-directory TestResults/Application
+
+      - name: Test Infrastructure
+        run: dotnet test tests/TNI.Infrastructure.Tests/TNI.Infrastructure.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=infrastructure.trx" --results-directory TestResults/Infrastructure
+
+      - name: Test API
+        run: dotnet test tests/TNI.API.Tests/TNI.API.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=api.trx" --results-directory TestResults/API
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tni-test-results
+          path: TestResults/**/*.trx
+          if-no-files-found: ignore
+          retention-days: 14
