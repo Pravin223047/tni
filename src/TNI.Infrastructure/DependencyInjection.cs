@@ -204,6 +204,12 @@ public static class DependencyInjection
         services.AddScoped<
             IApplicationReportDataProvider,
             ApplicationReportDataProvider>();
+        services.Configure<TniReportBrandingOptions>(
+            configuration.GetSection(
+                TniReportBrandingOptions.SectionName));
+        services.AddScoped<
+            IApplicationReportGenerator,
+            ApplicationReportPdfGenerator>();
 
         QuestPDF.Settings.License = LicenseType.Community;
 
