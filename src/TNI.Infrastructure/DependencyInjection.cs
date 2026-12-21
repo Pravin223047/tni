@@ -213,6 +213,9 @@ public static class DependencyInjection
         services.AddScoped<
             IApplicationReportGenerator,
             ApplicationReportPdfGenerator>();
+        services.AddScoped<
+            IApplicationReportOrchestrator,
+            ApplicationReportOrchestrator>();
 
         QuestPDF.Settings.License = LicenseType.Community;
 

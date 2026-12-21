@@ -11,3 +11,5 @@ src/**/appsettings.Development.json
 .github/modernize/.memory/
 .github/modernize/assessment/reports/
 .github/modernize/reports/
+
+artifacts/report-samples/
