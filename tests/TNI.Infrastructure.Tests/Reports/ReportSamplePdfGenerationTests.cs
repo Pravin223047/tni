@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Options;
 using TNI.Application.Abstractions.Reports;
+using TNI.Application.Features.Assessment.Models;
+using TNI.Application.Features.Policy.Models;
 using TNI.Application.Features.Reports.Models;
 using TNI.Domain.Enums;
 using TNI.Infrastructure.Configuration;
