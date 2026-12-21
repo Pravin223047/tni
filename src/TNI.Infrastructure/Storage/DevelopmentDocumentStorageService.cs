@@ -21,14 +21,22 @@ public sealed class DevelopmentDocumentStorageService : IDocumentStorageService
         CancellationToken cancellationToken = default) =>
         _localStorage.SaveAsync(content, maxAllowedBytes, cancellationToken);
 
+    public Task<StoredDocumentResult> SaveAtAsync(Stream content, string storageKey, long maxAllowedBytes, string contentType, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(storageKey);
+        // Deterministic report artifacts are local in Development, matching the existing local document mode.
+        if (storageKey.StartsWith("reports/", StringComparison.Ordinal))
+            return _localStorage.SaveAtAsync(content, storageKey, maxAllowedBytes, contentType, cancellationToken);
+        throw new ArgumentException("Deterministic SaveAtAsync is reserved for report keys.", nameof(storageKey));
+    }
+
     public Task<Stream> OpenReadAsync(
         string storageKey,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(storageKey);
-        if (storageKey.StartsWith(
-            "local-documents/",
-            StringComparison.Ordinal))
+        if (storageKey.StartsWith("reports/", StringComparison.Ordinal) ||
+            storageKey.StartsWith("local-documents/", StringComparison.Ordinal))
         {
             return _localStorage.OpenReadAsync(storageKey, cancellationToken);
         }
@@ -46,7 +54,8 @@ public sealed class DevelopmentDocumentStorageService : IDocumentStorageService
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(storageKey);
-        if (storageKey.StartsWith(
+        if (storageKey.StartsWith("reports/", StringComparison.Ordinal) ||
+            storageKey.StartsWith(
             "local-documents/",
             StringComparison.Ordinal) ||
             _localStorage.Contains(storageKey))

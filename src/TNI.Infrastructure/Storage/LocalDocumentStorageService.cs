@@ -18,75 +18,45 @@ public sealed class LocalDocumentStorageService : IDocumentStorageService
         Directory.CreateDirectory(_storageRoot);
     }
 
-    public async Task<StoredDocumentResult> SaveAsync(
-        Stream content,
-        long maxAllowedBytes,
-        CancellationToken cancellationToken = default)
+    public Task<StoredDocumentResult> SaveAsync(Stream content, long maxAllowedBytes, CancellationToken cancellationToken = default) =>
+        SaveCoreAsync(content, $"local-documents/{Guid.NewGuid():N}", maxAllowedBytes, cancellationToken);
+
+    public Task<StoredDocumentResult> SaveAtAsync(Stream content, string storageKey, long maxAllowedBytes, string contentType, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(contentType)) throw new ArgumentException("Content type is required.", nameof(contentType));
+        return SaveCoreAsync(content, storageKey, maxAllowedBytes, cancellationToken);
+    }
+
+    private async Task<StoredDocumentResult> SaveCoreAsync(Stream content, string storageKey, long maxAllowedBytes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
-        if (!content.CanRead)
-        {
-            throw new ArgumentException(
-                "The document stream must be readable.",
-                nameof(content));
-        }
-
-        if (maxAllowedBytes <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxAllowedBytes));
-        }
-
-        var storageKey = $"local-documents/{Guid.NewGuid():N}";
+        if (!content.CanRead) throw new ArgumentException("The document stream must be readable.", nameof(content));
+        if (maxAllowedBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maxAllowedBytes));
         var filePath = GetFilePath(storageKey);
         Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
-
-        await using var output = new FileStream(
-            filePath,
-            FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None,
-            81920,
-            FileOptions.Asynchronous);
-
-        using var hash =
-            IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = new byte[81920];
-        long totalBytes = 0;
-        while (true)
+        var tempPath = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[81920]; long totalBytes = 0;
+        try
         {
-            var bytesRead = await content.ReadAsync(
-                buffer.AsMemory(0, buffer.Length),
-                cancellationToken);
-            if (bytesRead == 0)
+            await using (var output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
-                break;
+                while (true)
+                {
+                    var bytesRead = await content.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken);
+                    if (bytesRead == 0) break;
+                    totalBytes += bytesRead;
+                    if (totalBytes > maxAllowedBytes) throw new InvalidOperationException($"Document exceeds the maximum allowed size of {maxAllowedBytes} bytes.");
+                    hash.AppendData(buffer, 0, bytesRead);
+                    await output.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+                }
+                if (totalBytes == 0) throw new InvalidOperationException("Empty documents cannot be uploaded.");
+                await output.FlushAsync(cancellationToken);
             }
-
-            totalBytes += bytesRead;
-            if (totalBytes > maxAllowedBytes)
-            {
-                throw new InvalidOperationException(
-                    $"Document exceeds the maximum allowed size of {maxAllowedBytes} bytes.");
-            }
-
-            hash.AppendData(buffer, 0, bytesRead);
-            await output.WriteAsync(
-                buffer.AsMemory(0, bytesRead),
-                cancellationToken);
+            File.Move(tempPath, filePath, overwrite: true);
+            return new StoredDocumentResult(storageKey, totalBytes, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
         }
-
-        if (totalBytes == 0)
-        {
-            throw new InvalidOperationException(
-                "Empty documents cannot be uploaded.");
-        }
-
-        var sha256Hash =
-            Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-        return new StoredDocumentResult(
-            storageKey,
-            totalBytes,
-            sha256Hash);
+        finally { if (File.Exists(tempPath)) File.Delete(tempPath); }
     }
 
     public Task<Stream> OpenReadAsync(
@@ -139,15 +109,8 @@ public sealed class LocalDocumentStorageService : IDocumentStorageService
                 nameof(storageKey));
         }
 
-        var prefix = storageKey.StartsWith(
-            "local-documents/",
-            StringComparison.Ordinal)
-                ? "local-documents/"
-                : storageKey.StartsWith(
-                    "documents/",
-                    StringComparison.Ordinal)
-                    ? "documents/"
-                    : null;
+        var prefix = new[] { "local-documents/", "documents/", "reports/" }
+            .FirstOrDefault(value => storageKey.StartsWith(value, StringComparison.Ordinal));
         if (prefix is null)
         {
             throw new ArgumentException(

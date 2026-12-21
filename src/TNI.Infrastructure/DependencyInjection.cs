@@ -202,6 +202,9 @@ public static class DependencyInjection
             ITniApplicationReportRepository,
             TniApplicationReportRepository>();
         services.AddScoped<
+            ITniReportGenerationRepository,
+            TniReportGenerationRepository>();
+        services.AddScoped<
             IApplicationReportDataProvider,
             ApplicationReportDataProvider>();
         services.Configure<TniReportBrandingOptions>(

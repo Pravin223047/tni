@@ -36,6 +36,8 @@ public class TNIIntelligenceDbContext
     public DbSet<TniApplicationReport> TniApplicationReports =>
         Set<TniApplicationReport>();
 
+    public DbSet<TniReportGeneration> TniReportGenerations => Set<TniReportGeneration>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
