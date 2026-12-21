@@ -35,21 +35,89 @@ public sealed class ReportEmailDeliveryService(
         var employeeReport = reports.SingleOrDefault(x => x.ReportType == TniReportType.Employee);
         var hrReport = reports.SingleOrDefault(x => x.ReportType == TniReportType.HR);
 
+
+        var failures = new List<string>();
+
+        // Resolve and create both audiences independently before sending either.
+        ReportEmailRecipient? employeeRecipient = null;
+        IReadOnlyList<ReportEmailRecipient> hrRecipients = [];
+
         if (employeeReport is not null)
         {
-            var employeeRecipient = await recipients.GetEmployeeRecipientAsync(employeeReport.ApplicationId, ct);
-            await DeliverAsync(employeeReport, employeeRecipient, ct);
+            try
+            {
+                employeeRecipient = await recipients.GetEmployeeRecipientAsync(employeeReport.ApplicationId, ct);
+                await deliveries.GetOrCreateAsync(employeeReport.Id, employeeRecipient.UserId, employeeReport.ReportType, ct);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Could not resolve employee report recipient. AssessmentId={AssessmentId} ErrorCode=RecipientUnavailable", assessmentId);
+                failures.Add("RecipientUnavailable");
+            }
+        }
+        else
+        {
+            failures.Add("EmployeeReportMissing");
         }
 
         if (hrReport is not null)
         {
-            var hrRecipients = await recipients.GetAuthorizedHrRecipientsAsync(ct);
-            if (hrRecipients.Count == 0)
-                throw new InvalidOperationException("NoAuthorizedHrRecipientsConfigured");
-
-            foreach (var recipient in hrRecipients)
-                await DeliverAsync(hrReport, recipient, ct);
+            try
+            {
+                hrRecipients = await recipients.GetAuthorizedHrRecipientsAsync(ct);
+                foreach (var recipient in hrRecipients)
+                    await deliveries.GetOrCreateAsync(hrReport.Id, recipient.UserId, hrReport.ReportType, ct);
+                if (hrRecipients.Count == 0)
+                {
+                    logger.LogError("No HR recipients are assigned to configured role. AssessmentId={AssessmentId} RoleName={RoleName} ErrorCode=HrRecipientUnavailable",
+                        assessmentId, configuration["ReportEmail:HrRoleName"] ?? "HRReviewer");
+                    failures.Add("HrRecipientUnavailable");
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Could not resolve HR recipients. AssessmentId={AssessmentId} ErrorCode=HrRecipientUnavailable", assessmentId);
+                failures.Add("HrRecipientUnavailable");
+            }
         }
+        else
+        {
+            failures.Add("HrReportMissing");
+        }
+
+        // A recipient's failure must not prevent the other audience from being attempted.
+        if (employeeReport is not null && employeeRecipient is not null)
+        {
+            if (!employeeRecipient.IsEligible || string.IsNullOrWhiteSpace(employeeRecipient.Email))
+                failures.Add("RecipientUnavailable");
+            try { await DeliverAsync(employeeReport, employeeRecipient, ct); }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Employee report delivery failed independently. AssessmentId={AssessmentId} ErrorCode={ErrorCode}",
+                    assessmentId, Classify(ex));
+                failures.Add(Classify(ex));
+            }
+        }
+
+        if (hrReport is not null)
+        {
+            foreach (var recipient in hrRecipients)
+            {
+                if (!recipient.IsEligible || string.IsNullOrWhiteSpace(recipient.Email))
+                    failures.Add("HrRecipientUnavailable");
+                try { await DeliverAsync(hrReport, recipient, ct); }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "HR report delivery failed independently. AssessmentId={AssessmentId} RecipientUserId={RecipientUserId} ErrorCode={ErrorCode}",
+                        assessmentId, recipient.UserId, Classify(ex));
+                    failures.Add(Classify(ex));
+                }
+            }
+        }
+
+        if (failures.Count > 0)
+            throw new InvalidOperationException(string.Join("|", failures.Distinct()));
+
     }
 
     private async Task DeliverAsync(
@@ -194,10 +262,15 @@ public sealed class ReportEmailDeliveryService(
 
     private static string Classify(Exception ex) => ex switch
     {
-        IOException => "AttachmentStorageFailed",
         OperationCanceledException => "Cancelled",
+        _ when ex.Message.Contains("Missing email setting", StringComparison.OrdinalIgnoreCase) ||
+               ex.Message.Contains("SmtpPort is invalid", StringComparison.OrdinalIgnoreCase) => "SmtpConfigurationMissing",
+        MailKit.Security.AuthenticationException => "SmtpAuthenticationFailed",
+        MailKit.Net.Smtp.SmtpCommandException smtp when smtp.StatusCode is MailKit.Net.Smtp.SmtpStatusCode.AuthenticationRequired or MailKit.Net.Smtp.SmtpStatusCode.AuthenticationMechanismTooWeak => "SmtpAuthenticationFailed",
+        IOException => "AttachmentStorageFailed",
         _ when ex.Message == "ReportAttachmentInvalid" => "AttachmentInvalid",
         _ when ex.Message == "ReportAttachmentIntegrityFailed" => "AttachmentIntegrityFailed",
-        _ => "EmailDeliveryFailed"
+        _ when ex.Message.Contains("NoAuthorizedHrRecipientsConfigured", StringComparison.Ordinal) => "HrRecipientUnavailable",
+        _ => "SmtpOrDeliveryFailed"
     };
 }

@@ -102,7 +102,12 @@ public sealed class ReportDispatchWorker(
         }
         catch (Exception ex)
         {
-            var code = ex.Message == "ReportCompletionGateNotSatisfied" ? "ReportCompletionGateNotSatisfied" : "ReportDispatchFailed";
+            var code = ex.Message.Contains("HrRecipientUnavailable", StringComparison.Ordinal) ? "HrRecipientUnavailable" :
+                ex.Message.Contains("SmtpAuthenticationFailed", StringComparison.Ordinal) ? "SmtpAuthenticationFailed" :
+                ex.Message.Contains("SmtpConfigurationMissing", StringComparison.Ordinal) ? "SmtpConfigurationMissing" :
+                ex.Message.Contains("RecipientUnavailable", StringComparison.Ordinal) ? "RecipientUnavailable" :
+                ex.Message == "ReportCompletionGateNotSatisfied" ? "ReportCompletionGateNotSatisfied" :
+                "ReportDispatchFailed";
             await SafeFailAsync(jobs, job.Id, code, job.AttemptCount, ct);
             logger.LogError(ex, "Assessment report dispatch failed. AssessmentId={AssessmentId} ErrorCode={ErrorCode} Attempt={Attempt}",
                 job.AssessmentId, code, job.AttemptCount);

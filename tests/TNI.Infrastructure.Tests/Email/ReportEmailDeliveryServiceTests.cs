@@ -159,6 +159,46 @@ public sealed class ReportEmailDeliveryServiceTests
         Assert.True(stream!.Length > 1000);
     }
 
+
+    [Fact]
+    public async Task EmployeeSmtpFailure_DoesNotPreventHrDelivery()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var employeeBytes = "%PDF-employee"u8.ToArray();
+        var hrBytes = "%PDF-hr"u8.ToArray();
+        var employeeReport = await fixture.AddReportAsync(TniReportType.Employee, employeeBytes);
+        var hrReport = await fixture.AddReportAsync(TniReportType.HR, hrBytes);
+        fixture.Storage.Files[employeeReport.StorageKey] = employeeBytes;
+        fixture.Storage.Files[hrReport.StorageKey] = hrBytes;
+        fixture.Recipients.Employee = new ReportEmailRecipient(fixture.EmployeeUserId, "employee@example.test", true);
+        fixture.Recipients.Hr = [new ReportEmailRecipient(fixture.HrUserId, "hr@example.test", true)];
+        fixture.Sender.FailNext = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.SendReportsAsync(fixture.AssessmentId));
+
+        var deliveries = await fixture.Db.TniReportEmailDeliveries.AsNoTracking().OrderBy(x => x.ReportType).ToListAsync();
+        Assert.Equal(2, deliveries.Count);
+        Assert.Equal(TniReportEmailDeliveryStatus.Failed, deliveries.Single(x => x.ReportType == TniReportType.Employee).Status);
+        Assert.Equal(TniReportEmailDeliveryStatus.Sent, deliveries.Single(x => x.ReportType == TniReportType.HR).Status);
+        Assert.Single(fixture.Sender.Messages);
+        Assert.Equal(TniReportType.HR, fixture.Sender.Messages[0].ReportType);
+    }
+
+    [Fact]
+    public async Task MissingHrRecipients_ReportsSpecificDiagnosticAfterEmployeeAttempt()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var employeeBytes = "%PDF-employee"u8.ToArray();
+        var employeeReport = await fixture.AddReportAsync(TniReportType.Employee, employeeBytes);
+        await fixture.AddReportAsync(TniReportType.HR, "%PDF-hr"u8.ToArray());
+        fixture.Storage.Files[employeeReport.StorageKey] = employeeBytes;
+        fixture.Recipients.Employee = new ReportEmailRecipient(fixture.EmployeeUserId, "employee@example.test", true);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.SendReportsAsync(fixture.AssessmentId));
+        Assert.Contains("HrRecipientUnavailable", ex.Message);
+        Assert.Single(fixture.Sender.Messages);
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly SqliteConnection _connection;
