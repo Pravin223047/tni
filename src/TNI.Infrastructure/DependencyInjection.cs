@@ -27,6 +27,7 @@ using TNI.Infrastructure.Services.Authentication;
 using TNI.Infrastructure.Services.Documents;
 using TNI.Infrastructure.Services.Email;
 using TNI.Infrastructure.Services.Verification;
+using TNI.Infrastructure.Services.Submissions;
 using TNI.Infrastructure.Storage;
 using TNI.Infrastructure.Validators;
 using TNI.Application.Abstractions.Policy;
@@ -229,6 +230,7 @@ public static class DependencyInjection
         QuestPDF.Settings.License = LicenseType.Community;
 
         services.AddHostedService<DocumentVerificationRetryWorker>();
+        services.AddHostedService<IncompleteSubmissionMonitorWorker>();
         services.AddHostedService<ReportDispatchWorker>();
         return services;
     }

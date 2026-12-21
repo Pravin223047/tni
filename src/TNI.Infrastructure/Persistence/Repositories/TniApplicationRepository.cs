@@ -107,5 +107,30 @@ public sealed class TniApplicationRepository : ITniApplicationRepository
             .OrderByDescending(application => application.CreatedAt)
             .ToListAsync(cancellationToken);
     }
+
+
+    /// <summary>
+    /// Returns old submitted applications that are missing one or more current required documents.
+    /// This is diagnostic only; no application or document is modified or deleted.
+    /// </summary>
+    public async Task<IReadOnlyList<TniApplication>> GetStaleIncompleteSubmissionsAsync(
+        DateTime createdBeforeUtc,
+        int batchSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (createdBeforeUtc == default)
+            throw new ArgumentException("A valid UTC cutoff is required.", nameof(createdBeforeUtc));
+        if (batchSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(batchSize));
+
+        return await _context.TniApplications
+            .AsNoTracking()
+            .Include(application => application.Documents)
+            .Where(application => application.Status == TNI.Domain.Enums.TniApplicationStatus.Submitted
+                && application.CreatedAt < createdBeforeUtc)
+            .OrderBy(application => application.CreatedAt)
+            .Take(batchSize)
+            .ToListAsync(cancellationToken);
+    }
 }
  

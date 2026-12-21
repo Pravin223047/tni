@@ -125,6 +125,45 @@ public sealed class TniApplicationRepositoryTests
         Assert.Null(result);
     }
 
+    [Fact]
+    public async Task GetStaleIncompleteSubmissionsAsync_ReturnsOnlyOldSubmittedApplications()
+    {
+        await using var fixture = new TestDatabaseFixture();
+        var repository = new TniApplicationRepository(fixture.Context);
+        var oldEmployeeId = Guid.NewGuid();
+        var recentEmployeeId = Guid.NewGuid();
+        await AddEmployeeAsync(fixture.Context, oldEmployeeId);
+        await AddEmployeeAsync(fixture.Context, recentEmployeeId);
+
+        var oldApplication = CreateApplication(oldEmployeeId, "TNI-2026-STALE-001");
+        var recentApplication = CreateApplication(recentEmployeeId, "TNI-2026-RECENT-001");
+        await repository.AddAsync(oldApplication);
+        await repository.AddAsync(recentApplication);
+        await fixture.Context.SaveChangesAsync();
+
+        var cutoff = DateTime.UtcNow.AddHours(-1);
+        await fixture.Context.TniApplications
+            .Where(application => application.Id == oldApplication.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(
+                application => application.CreatedAt, DateTime.UtcNow.AddHours(-30)));
+
+        var results = await repository.GetStaleIncompleteSubmissionsAsync(cutoff, 10);
+
+        Assert.Single(results);
+        Assert.Equal(oldApplication.Id, results[0].Id);
+        Assert.Empty(results[0].Documents);
+    }
+
+    [Fact]
+    public async Task GetStaleIncompleteSubmissionsAsync_RejectsInvalidBatchSize()
+    {
+        await using var fixture = new TestDatabaseFixture();
+        var repository = new TniApplicationRepository(fixture.Context);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            repository.GetStaleIncompleteSubmissionsAsync(DateTime.UtcNow, 0));
+    }
+
     private static TniApplication CreateApplication(
         Guid? employeeUserId = null,
         string applicationNumber = "TNI-2026-TEST-001",
