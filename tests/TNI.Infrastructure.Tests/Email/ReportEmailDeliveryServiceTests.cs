@@ -11,6 +11,7 @@ using TNI.Application.Features.Reports.Models;
 using TNI.Domain.Entities;
 using TNI.Domain.Enums;
 using TNI.Infrastructure.Persistence.Context;
+using TNI.Infrastructure.Identity;
 using TNI.Infrastructure.Persistence.Repositories;
 using TNI.Infrastructure.Services.Email;
 
@@ -185,18 +186,68 @@ public sealed class ReportEmailDeliveryServiceTests
     }
 
     [Fact]
-    public async Task MissingHrRecipients_ReportsSpecificDiagnosticAfterEmployeeAttempt()
+    public async Task ConfiguredHrEmail_SendsHrReportWithoutIdentityUser_AndPersistsNullableUserId()
     {
         await using var fixture = await Fixture.CreateAsync();
         var employeeBytes = "%PDF-employee"u8.ToArray();
+        var hrBytes = "%PDF-hr"u8.ToArray();
         var employeeReport = await fixture.AddReportAsync(TniReportType.Employee, employeeBytes);
-        await fixture.AddReportAsync(TniReportType.HR, "%PDF-hr"u8.ToArray());
+        var hrReport = await fixture.AddReportAsync(TniReportType.HR, hrBytes);
         fixture.Storage.Files[employeeReport.StorageKey] = employeeBytes;
+        fixture.Storage.Files[hrReport.StorageKey] = hrBytes;
         fixture.Recipients.Employee = new ReportEmailRecipient(fixture.EmployeeUserId, "employee@example.test", true);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.SendReportsAsync(fixture.AssessmentId));
-        Assert.Contains("HrRecipientUnavailable", ex.Message);
-        Assert.Single(fixture.Sender.Messages);
+        await fixture.Service.SendReportsAsync(fixture.AssessmentId);
+
+        var hrMessage = Assert.Single(fixture.Sender.Messages.Where(x => x.ReportType == TniReportType.HR));
+        Assert.Equal("pravin.kshirsagar@yash.com", hrMessage.Recipient);
+        var hrDelivery = await fixture.Db.TniReportEmailDeliveries.AsNoTracking()
+            .SingleAsync(x => x.ReportId == hrReport.Id);
+        Assert.Null(hrDelivery.RecipientUserId);
+        Assert.Equal("pravin.kshirsagar@yash.com", hrDelivery.RecipientEmail);
+        Assert.Equal(TniReportEmailDeliveryStatus.Sent, hrDelivery.Status);
+    }
+
+    [Fact]
+    public async Task ConfiguredHrEmail_LinksExistingIdentityUserWhenEmailMatches()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var hrBytes = "%PDF-hr"u8.ToArray();
+        var hrReport = await fixture.AddReportAsync(TniReportType.HR, hrBytes);
+        fixture.Storage.Files[hrReport.StorageKey] = hrBytes;
+        var identityUserId = Guid.NewGuid();
+        fixture.Db.Users.Add(new ApplicationUser
+        {
+            Id = identityUserId,
+            UserName = "pravin.kshirsagar@yash.com",
+            NormalizedUserName = "PRAVIN.KSHIRSAGAR@YASH.COM",
+            Email = "pravin.kshirsagar@yash.com",
+            NormalizedEmail = "PRAVIN.KSHIRSAGAR@YASH.COM",
+            EmailConfirmed = true,
+            IsCompanyEmailVerified = true
+        });
+        await fixture.Db.SaveChangesAsync();
+
+        await fixture.Service.SendReportsAsync(fixture.AssessmentId);
+
+        var delivery = await fixture.Db.TniReportEmailDeliveries.AsNoTracking().SingleAsync();
+        Assert.Equal(identityUserId, delivery.RecipientUserId);
+        Assert.Equal("pravin.kshirsagar@yash.com", delivery.RecipientEmail);
+    }
+
+    [Fact]
+    public async Task ConfiguredHrEmail_CanBeOverriddenWithoutCodeChange()
+    {
+        await using var fixture = await Fixture.CreateAsync("hr-override@example.test");
+        var hrBytes = "%PDF-hr"u8.ToArray();
+        var hrReport = await fixture.AddReportAsync(TniReportType.HR, hrBytes);
+        fixture.Storage.Files[hrReport.StorageKey] = hrBytes;
+
+        await fixture.Service.SendReportsAsync(fixture.AssessmentId);
+
+        Assert.Equal("hr-override@example.test", Assert.Single(fixture.Sender.Messages).Recipient);
+        var delivery = await fixture.Db.TniReportEmailDeliveries.AsNoTracking().SingleAsync();
+        Assert.Equal("hr-override@example.test", delivery.RecipientEmail);
     }
 
     private sealed class Fixture : IAsyncDisposable
@@ -213,14 +264,15 @@ public sealed class ReportEmailDeliveryServiceTests
         public FakeSender Sender { get; } = new();
         public ReportEmailDeliveryService Service { get; }
 
-        private Fixture(SqliteConnection connection, TNIIntelligenceDbContext db)
+        private Fixture(SqliteConnection connection, TNIIntelligenceDbContext db, string? hrEmail)
         {
             _connection = connection;
             Db = db;
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["ReportEmail:MaxAttachmentBytes"] = "15728640"
+                    ["ReportEmail:MaxAttachmentBytes"] = "15728640",
+                    ["ReportEmail:HrEmail"] = hrEmail ?? "pravin.kshirsagar@yash.com"
                 }).Build();
 
             Service = new ReportEmailDeliveryService(
@@ -234,7 +286,7 @@ public sealed class ReportEmailDeliveryServiceTests
                 ReportData);
         }
 
-        public static async Task<Fixture> CreateAsync()
+        public static async Task<Fixture> CreateAsync(string? hrEmail = null)
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
@@ -244,7 +296,7 @@ public sealed class ReportEmailDeliveryServiceTests
             var db = new TNIIntelligenceDbContext(options);
             await db.Database.EnsureCreatedAsync();
             await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF;");
-            return new Fixture(connection, db);
+            return new Fixture(connection, db, hrEmail);
         }
 
         public async Task<TniApplicationReport> AddReportAsync(TniReportType type, byte[] bytes)

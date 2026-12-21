@@ -17,7 +17,8 @@ public sealed class DevelopmentReportDispatchController(
     TNIIntelligenceDbContext db,
     TNI.Application.Abstractions.Reports.IReportDispatchQueue queue,
     ILogger<DevelopmentReportDispatchController> logger,
-    IOptions<ReportDispatchOptions> dispatchOptions) : ControllerBase
+    IOptions<ReportDispatchOptions> dispatchOptions,
+    IConfiguration configuration) : ControllerBase
 {
     [HttpPost("{assessmentId:guid}")]
     public async Task<IActionResult> Queue(Guid assessmentId, CancellationToken ct)
@@ -78,16 +79,17 @@ public sealed class DevelopmentReportDispatchController(
             .Where(x => x.AssessmentId == assessmentId).Select(x => x.Id).ToListAsync(ct);
         var deliveries = await db.TniReportEmailDeliveries.AsNoTracking()
             .Where(x => reportIds.Contains(x.ReportId))
-            .Select(x => new { ReportType = x.ReportType.ToString(), Status = x.Status.ToString(), x.AttemptCount, x.LastErrorCode, x.SentAtUtc })
+            .Select(x => new { ReportType = x.ReportType.ToString(), Status = x.Status.ToString(), x.RecipientEmail, x.RecipientUserId, x.AttemptCount, x.LastErrorCode, x.SentAtUtc })
             .ToListAsync(ct);
 
-        var hrRole = HttpContext.RequestServices.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<TNI.Infrastructure.Identity.ApplicationUser>>();
-        var hrUsers = await hrRole.GetUsersInRoleAsync("HRReviewer");
-        var eligibleHrCount = hrUsers.Count(x => x.EmailConfirmed && x.IsCompanyEmailVerified && !string.IsNullOrWhiteSpace(x.Email));
+        var hrEmail = configuration["ReportEmail:HrEmail"]?.Trim();
+        if (string.IsNullOrWhiteSpace(hrEmail)) hrEmail = "pravin.kshirsagar@yash.com";
+        var normalizedHrEmail = hrEmail.ToUpperInvariant();
+        var hrIdentityLinked = await db.Users.AsNoTracking().AnyAsync(x => x.NormalizedEmail == normalizedHrEmail, ct);
 
         return Ok(new { assessmentId, workerEnabled = dispatchOptions.Value.Enabled, job, generations,
-            deliveries, hrRecipientDiagnostic = new { assignedRoleMembers = hrUsers.Count, eligibleVerifiedRecipients = eligibleHrCount,
-                status = eligibleHrCount == 0 ? "HrRecipientUnavailable" : "EligibleRecipientsFound" } });
+            deliveries, hrRecipientDiagnostic = new { configuredEmail = hrEmail, identityUserLinked = hrIdentityLinked,
+                status = "ConfiguredRecipient" } });
     }
 
     [HttpPost("{assessmentId:guid}/retry")]

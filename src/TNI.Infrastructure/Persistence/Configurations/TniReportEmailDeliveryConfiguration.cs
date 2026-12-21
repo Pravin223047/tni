@@ -12,6 +12,7 @@ public sealed class TniReportEmailDeliveryConfiguration : IEntityTypeConfigurati
         builder.ToTable("TniReportEmailDeliveries");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.RecipientEmail).HasMaxLength(256).IsRequired();
         builder.Property(x => x.ReportType).IsRequired();
         builder.Property(x => x.Status).IsRequired();
         builder.Property(x => x.AttemptCount).IsRequired();
@@ -20,8 +21,8 @@ public sealed class TniReportEmailDeliveryConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.CreatedAtUtc).IsRequired();
         builder.Property(x => x.UpdatedAtUtc).IsRequired();
         builder.HasOne<TniApplicationReport>().WithMany().HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecipientUserId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(x => new { x.ReportId, x.RecipientUserId }).IsUnique();
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecipientUserId).OnDelete(DeleteBehavior.Restrict).IsRequired(false);
+        builder.HasIndex(x => new { x.ReportId, x.RecipientEmail, x.RecipientUserId }).IsUnique();
         builder.HasIndex(x => new { x.Status, x.UpdatedAtUtc });
     }
 }

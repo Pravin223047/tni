@@ -868,7 +868,8 @@ namespace TNI.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
                     b.Property<Guid>("ReportId").HasColumnType("uniqueidentifier");
-                    b.Property<Guid>("RecipientUserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("RecipientEmail").IsRequired().HasMaxLength(256).HasColumnType("nvarchar(256)");
+                    b.Property<Guid?>("RecipientUserId").HasColumnType("uniqueidentifier");
                     b.Property<int>("ReportType").HasColumnType("int");
                     b.Property<int>("Status").HasColumnType("int");
                     b.Property<int>("AttemptCount").HasColumnType("int");
@@ -880,7 +881,7 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
                     b.HasIndex("RecipientUserId");
                     b.HasIndex("Status", "UpdatedAtUtc");
-                    b.HasIndex("ReportId", "RecipientUserId").IsUnique();
+                    b.HasIndex("ReportId", "RecipientEmail", "RecipientUserId").IsUnique();
                     b.ToTable("TniReportEmailDeliveries", (string)null);
                 });
 
@@ -891,7 +892,7 @@ namespace TNI.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict).IsRequired();
                     b.HasOne("TNI.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany().HasForeignKey("RecipientUserId")
-                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
 

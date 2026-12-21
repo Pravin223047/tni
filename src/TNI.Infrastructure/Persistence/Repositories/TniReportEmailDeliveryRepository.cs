@@ -10,13 +10,14 @@ public sealed class TniReportEmailDeliveryRepository(TNIIntelligenceDbContext db
 {
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(15);
 
-    public async Task<TniReportEmailDelivery> GetOrCreateAsync(Guid reportId, Guid recipientUserId, TniReportType reportType, CancellationToken ct = default)
+    public async Task<TniReportEmailDelivery> GetOrCreateAsync(Guid reportId, Guid? recipientUserId, string recipientEmail, TniReportType reportType, CancellationToken ct = default)
     {
+        var normalizedEmail = recipientEmail.Trim().ToLowerInvariant();
         var existing = await db.TniReportEmailDeliveries.SingleOrDefaultAsync(
-            x => x.ReportId == reportId && x.RecipientUserId == recipientUserId, ct);
+            x => x.ReportId == reportId && x.RecipientEmail == normalizedEmail && x.RecipientUserId == recipientUserId, ct);
         if (existing is not null) return existing;
 
-        var row = TniReportEmailDelivery.Create(reportId, recipientUserId, reportType);
+        var row = TniReportEmailDelivery.Create(reportId, recipientUserId, normalizedEmail, reportType);
         db.TniReportEmailDeliveries.Add(row);
         try
         {
@@ -27,7 +28,7 @@ public sealed class TniReportEmailDeliveryRepository(TNIIntelligenceDbContext db
         {
             db.Entry(row).State = EntityState.Detached;
             var winner = await db.TniReportEmailDeliveries.SingleOrDefaultAsync(
-                x => x.ReportId == reportId && x.RecipientUserId == recipientUserId, ct);
+                x => x.ReportId == reportId && x.RecipientEmail == normalizedEmail && x.RecipientUserId == recipientUserId, ct);
             if (winner is not null) return winner;
             throw;
         }

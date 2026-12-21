@@ -40,14 +40,13 @@ public sealed class ReportEmailDeliveryService(
 
         // Resolve and create both audiences independently before sending either.
         ReportEmailRecipient? employeeRecipient = null;
-        IReadOnlyList<ReportEmailRecipient> hrRecipients = [];
 
         if (employeeReport is not null)
         {
             try
             {
                 employeeRecipient = await recipients.GetEmployeeRecipientAsync(employeeReport.ApplicationId, ct);
-                await deliveries.GetOrCreateAsync(employeeReport.Id, employeeRecipient.UserId, employeeReport.ReportType, ct);
+                await deliveries.GetOrCreateAsync(employeeReport.Id, employeeRecipient.UserId, employeeRecipient.Email ?? string.Empty, employeeReport.ReportType, ct);
             }
             catch (Exception ex)
             {
@@ -55,63 +54,64 @@ public sealed class ReportEmailDeliveryService(
                 failures.Add("RecipientUnavailable");
             }
         }
-        else
-        {
-            failures.Add("EmployeeReportMissing");
-        }
 
+        string? hrEmail = null;
+        Guid? hrUserId = null;
         if (hrReport is not null)
         {
             try
             {
-                hrRecipients = await recipients.GetAuthorizedHrRecipientsAsync(ct);
-                foreach (var recipient in hrRecipients)
-                    await deliveries.GetOrCreateAsync(hrReport.Id, recipient.UserId, hrReport.ReportType, ct);
-                if (hrRecipients.Count == 0)
-                {
-                    logger.LogError("No HR recipients are assigned to configured role. AssessmentId={AssessmentId} RoleName={RoleName} ErrorCode=HrRecipientUnavailable",
-                        assessmentId, configuration["ReportEmail:HrRoleName"] ?? "HRReviewer");
-                    failures.Add("HrRecipientUnavailable");
-                }
+                hrEmail = configuration["ReportEmail:HrEmail"]?.Trim();
+                if (string.IsNullOrWhiteSpace(hrEmail))
+                    hrEmail = "pravin.kshirsagar@yash.com";
+
+                // Link the configured mailbox to Identity only when a matching user exists.
+                var normalizedHrEmail = hrEmail.ToUpperInvariant();
+                hrUserId = await db.Users.AsNoTracking()
+                    .Where(x => x.NormalizedEmail == normalizedHrEmail)
+                    .Select(x => (Guid?)x.Id)
+                    .SingleOrDefaultAsync(ct);
+                await deliveries.GetOrCreateAsync(hrReport.Id, hrUserId, hrEmail, hrReport.ReportType, ct);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Could not resolve HR recipients. AssessmentId={AssessmentId} ErrorCode=HrRecipientUnavailable", assessmentId);
+                logger.LogError(ex, "Could not resolve configured HR email recipient. AssessmentId={AssessmentId} ErrorCode=HrRecipientUnavailable", assessmentId);
                 failures.Add("HrRecipientUnavailable");
             }
-        }
-        else
-        {
-            failures.Add("HrReportMissing");
         }
 
         // A recipient's failure must not prevent the other audience from being attempted.
         if (employeeReport is not null && employeeRecipient is not null)
         {
             if (!employeeRecipient.IsEligible || string.IsNullOrWhiteSpace(employeeRecipient.Email))
-                failures.Add("RecipientUnavailable");
-            try { await DeliverAsync(employeeReport, employeeRecipient, ct); }
-            catch (Exception ex)
             {
-                logger.LogError(ex, "Employee report delivery failed independently. AssessmentId={AssessmentId} ErrorCode={ErrorCode}",
-                    assessmentId, Classify(ex));
-                failures.Add(Classify(ex));
+                failures.Add("RecipientUnavailable");
+                if (!string.IsNullOrWhiteSpace(employeeRecipient.Email))
+                {
+                    try { await DeliverAsync(employeeReport, employeeRecipient.UserId, employeeRecipient.Email, false, ct); }
+                    catch (Exception ex) { failures.Add(Classify(ex)); }
+                }
+            }
+            else
+            {
+                try { await DeliverAsync(employeeReport, employeeRecipient.UserId, employeeRecipient.Email, true, ct); }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Employee report delivery failed independently. AssessmentId={AssessmentId} ErrorCode={ErrorCode}",
+                        assessmentId, Classify(ex));
+                    failures.Add(Classify(ex));
+                }
             }
         }
 
-        if (hrReport is not null)
+        if (hrReport is not null && !string.IsNullOrWhiteSpace(hrEmail))
         {
-            foreach (var recipient in hrRecipients)
+            try { await DeliverAsync(hrReport, hrUserId, hrEmail, true, ct); }
+            catch (Exception ex)
             {
-                if (!recipient.IsEligible || string.IsNullOrWhiteSpace(recipient.Email))
-                    failures.Add("HrRecipientUnavailable");
-                try { await DeliverAsync(hrReport, recipient, ct); }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "HR report delivery failed independently. AssessmentId={AssessmentId} RecipientUserId={RecipientUserId} ErrorCode={ErrorCode}",
-                        assessmentId, recipient.UserId, Classify(ex));
-                    failures.Add(Classify(ex));
-                }
+                logger.LogError(ex, "HR report delivery failed independently. AssessmentId={AssessmentId} RecipientEmail={RecipientEmail} ErrorCode={ErrorCode}",
+                    assessmentId, hrEmail, Classify(ex));
+                failures.Add(Classify(ex));
             }
         }
 
@@ -122,26 +122,28 @@ public sealed class ReportEmailDeliveryService(
 
     private async Task DeliverAsync(
         TNI.Domain.Entities.TniApplicationReport report,
-        ReportEmailRecipient recipient,
+        Guid? recipientUserId,
+        string recipientEmail,
+        bool recipientEligible,
         CancellationToken ct)
     {
         var row = await deliveries.GetOrCreateAsync(
-            report.Id, recipient.UserId, report.ReportType, ct);
+            report.Id, recipientUserId, recipientEmail, report.ReportType, ct);
 
         if (row.Status == TniReportEmailDeliveryStatus.Sent)
         {
             logger.LogInformation("Report email already sent. ReportId={ReportId} RecipientUserId={RecipientUserId} ReportType={ReportType}",
-                report.Id, recipient.UserId, report.ReportType);
+                report.Id, recipientUserId, report.ReportType);
             return;
         }
 
-        if (!recipient.IsEligible || string.IsNullOrWhiteSpace(recipient.Email))
+        if (!recipientEligible || string.IsNullOrWhiteSpace(recipientEmail))
         {
             if (await deliveries.TryClaimAsync(row.Id, ct))
                 await deliveries.MarkFailedAsync(row.Id, "RecipientUnavailable", ct);
             logger.LogWarning("Report email recipient unavailable. ReportId={ReportId} RecipientUserId={RecipientUserId} ReportType={ReportType}",
-                report.Id, recipient.UserId, report.ReportType);
-            return;
+                report.Id, recipientUserId, report.ReportType);
+            throw new InvalidOperationException("RecipientUnavailable");
         }
 
         if (!await deliveries.TryClaimAsync(row.Id, ct))
@@ -169,12 +171,12 @@ public sealed class ReportEmailDeliveryService(
                 ? await BuildEmployeeEmailAsync(report.AssessmentId, ct)
                 : BuildHrEmail(report.AssessmentId);
             await sender.SendReportAsync(new ReportEmailMessage(
-                recipient.Email, subject, htmlBody, $"tni-report-{audience}.pdf",
+                recipientEmail, subject, htmlBody, $"tni-report-{audience}.pdf",
                 "application/pdf", bytes, hash, row.MessageId, report.ReportType, plainBody), ct);
 
             await deliveries.MarkSentAsync(row.Id, ct);
-            logger.LogInformation("Report email sent. ReportId={ReportId} RecipientUserId={RecipientUserId} ReportType={ReportType} Sha256={Sha256}",
-                report.Id, recipient.UserId, report.ReportType, hash);
+            logger.LogInformation("Report email sent. ReportId={ReportId} RecipientUserId={RecipientUserId} RecipientEmail={RecipientEmail} ReportType={ReportType} Sha256={Sha256}",
+                report.Id, recipientUserId, recipientEmail, report.ReportType, hash);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -185,8 +187,8 @@ public sealed class ReportEmailDeliveryService(
         {
             var code = Classify(ex);
             await SafeMarkFailedAsync(row.Id, code);
-            logger.LogError(ex, "Report email delivery failed. ReportId={ReportId} RecipientUserId={RecipientUserId} ReportType={ReportType} ErrorCode={ErrorCode}",
-                report.Id, recipient.UserId, report.ReportType, code);
+            logger.LogError(ex, "Report email delivery failed. ReportId={ReportId} RecipientUserId={RecipientUserId} RecipientEmail={RecipientEmail} ReportType={ReportType} ErrorCode={ErrorCode}",
+                report.Id, recipientUserId, recipientEmail, report.ReportType, code);
             throw;
         }
     }
