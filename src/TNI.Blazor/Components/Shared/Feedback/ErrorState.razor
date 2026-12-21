@@ -1,0 +1,8 @@
+<div class="tni-error" role="alert" aria-live="assertive">
+    <strong>@Title</strong>
+    <p>@Message</p>
+</div>
+@code {
+    [Parameter] public string Title { get; set; } = "Something went wrong";
+    [Parameter] public string Message { get; set; } = "The request could not be completed. Please try again.";
+}

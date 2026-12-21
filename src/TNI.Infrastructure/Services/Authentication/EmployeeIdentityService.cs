@@ -108,4 +108,52 @@ public class EmployeeIdentityService : IEmployeeIdentityService
     }
     
 
+    public async Task<(Guid UserId, string Email, string Token)?> GeneratePasswordResetTokenAsync(
+        string email,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = await _userManager.FindByEmailAsync(email.Trim());
+        if (user is null || !user.EmailConfirmed || !user.IsCompanyEmailVerified)
+        {
+            return null;
+        }
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        return (user.Id, user.Email!, token);
+    }
+
+    public async Task<bool> ResetPasswordAsync(
+        Guid userId,
+        string token,
+        string newPassword,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null || !user.EmailConfirmed || !user.IsCompanyEmailVerified)
+        {
+            return false;
+        }
+
+        var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
+        return result.Succeeded;
+    }
+
+    public async Task<(Guid UserId, string Email, string Token)?> GenerateEmailVerificationResendTokenAsync(
+        string email,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = await _userManager.FindByEmailAsync(email.Trim());
+        if (user is null || user.EmailConfirmed || user.IsCompanyEmailVerified)
+        {
+            return null;
+        }
+
+        var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+        return (user.Id, user.Email!, token);
+    }
+
+
 }

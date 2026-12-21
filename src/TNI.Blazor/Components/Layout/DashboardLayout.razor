@@ -70,7 +70,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 5v14m-7-7h14" />
                             <circle cx="12" cy="12" r="9" stroke-width="1.8" />
                         </svg>
-                        New TNI Application
+                        Claim Reimbursement
                     </a>
                     <a href="/applications"
                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10 hover:text-white">
@@ -131,7 +131,7 @@
                             </svg>
                             <input type="search"
                                    disabled
-                                   placeholder="Search applications, certifications, documents..."
+                                   placeholder="Search coming in the next release..." aria-label="Application search currently unavailable" title="Search will be enabled in a later release"
                                    class="h-10 w-full rounded-xl border border-blue-100 bg-white/70 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed" />
                         </label>
 
@@ -179,14 +179,14 @@
                     <a href="/new-application"
                        aria-current="@(isNewApplicationPage ? "page" : null)"
                        class="rounded-lg px-3 py-2 text-center text-xs font-medium transition @(isNewApplicationPage ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-white/80")">
-                        New TNI Application
+                        Claim Reimbursement
                     </a>
                     <a href="/documents" class="rounded-lg px-3 py-2 text-center text-xs font-medium text-slate-700 hover:bg-white/80">Documents</a>
                     <a href="/policy" class="rounded-lg px-3 py-2 text-center text-xs font-medium text-slate-700 hover:bg-white/80">Policy</a>
                     <a href="/support" class="rounded-lg px-3 py-2 text-center text-xs font-medium text-slate-700 hover:bg-white/80">Help &amp; Support</a>
                 </nav>
 
-                <main class="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+                <main id="main-content" class="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
                     @Body
                 </main>
             </div>

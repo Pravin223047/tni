@@ -16,4 +16,18 @@ public interface IEmployeeIdentityService
         Guid userId,
         string token,
         CancellationToken cancellationToken);
+
+    Task<(Guid UserId, string Email, string Token)?> GeneratePasswordResetTokenAsync(
+        string email,
+        CancellationToken cancellationToken);
+
+    Task<bool> ResetPasswordAsync(
+        Guid userId,
+        string token,
+        string newPassword,
+        CancellationToken cancellationToken);
+
+    Task<(Guid UserId, string Email, string Token)?> GenerateEmailVerificationResendTokenAsync(
+        string email,
+        CancellationToken cancellationToken);
 }

@@ -154,6 +154,26 @@ public sealed class AuthApiService
 
     }
 
+    public async Task<ApiMessageResponse> ForgotPasswordAsync(EmailRequest request, CancellationToken cancellationToken = default)
+        => await PostRecoveryAsync("api/auth/forgot-password", request, cancellationToken);
+
+    public async Task<ApiMessageResponse> ResendVerificationAsync(EmailRequest request, CancellationToken cancellationToken = default)
+        => await PostRecoveryAsync("api/auth/resend-verification", request, cancellationToken);
+
+    public async Task<ApiMessageResponse> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default)
+        => await PostRecoveryAsync("api/auth/reset-password", request, cancellationToken);
+
+    private async Task<ApiMessageResponse> PostRecoveryAsync<T>(string route, T request, CancellationToken cancellationToken)
+    {
+        var response = await _httpClient.PostAsJsonAsync(route, request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(await GetErrorMessageAsync(response, "The request could not be completed", cancellationToken));
+        }
+        return await response.Content.ReadFromJsonAsync<ApiMessageResponse>(cancellationToken: cancellationToken)
+            ?? new ApiMessageResponse { Message = "If an eligible account exists, instructions will be sent shortly." };
+    }
+
     private static async Task<string> GetErrorMessageAsync(
         HttpResponseMessage response,
         string fallback,

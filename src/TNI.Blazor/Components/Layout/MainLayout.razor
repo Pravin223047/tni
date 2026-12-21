@@ -1,11 +1,11 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-<main class="min-h-screen">
+<main id="main-content" class="tni-page-shell">
     @Body
 </main>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+<div id="blazor-error-ui" data-nosnippet role="alert">
+    <span>An unexpected error occurred.</span>
+    <a href="." class="reload">Reload application</a>
+    <button type="button" class="dismiss" aria-label="Dismiss error notification">Dismiss</button>
 </div>

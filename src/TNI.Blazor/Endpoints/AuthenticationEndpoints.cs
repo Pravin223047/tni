@@ -34,6 +34,21 @@ public static class AuthenticationEndpoints
 
     }
 
+    private static bool IsLocalReturnUrl(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) ||
+            !value.StartsWith("/", StringComparison.Ordinal) ||
+            value.StartsWith("//", StringComparison.Ordinal) ||
+            value.StartsWith("/\\\\", StringComparison.Ordinal) ||
+            value.Contains('\\\\') ||
+            value.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        return Uri.TryCreate(value, UriKind.Relative, out _);
+    }
+
     private static async Task<IResult> LoginAsync(
 
         HttpContext context,
@@ -55,6 +70,8 @@ public static class AuthenticationEndpoints
         var email = form["Email"].ToString().Trim();
 
         var password = form["Password"].ToString();
+        var returnUrl = form["ReturnUrl"].ToString();
+        if (!IsLocalReturnUrl(returnUrl)) returnUrl = "/dashboard";
 
         if (string.IsNullOrWhiteSpace(email) ||
 
@@ -178,7 +195,7 @@ public static class AuthenticationEndpoints
 
                 properties);
 
-            return Results.Redirect("/dashboard");
+            return Results.Redirect(returnUrl);
 
         }
 

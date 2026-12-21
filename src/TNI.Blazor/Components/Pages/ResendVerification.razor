@@ -1,0 +1,24 @@
+@page "/resend-verification"
+@using TNI.Blazor.Models.Authentication
+@using TNI.Blazor.Services.Authentication
+@inject AuthApiService AuthApiService
+<PageTitle>Resend Verification | TNI Intelligence</PageTitle>
+<section class="tni-auth-card" aria-labelledby="resend-title">
+    <p class="tni-eyebrow">Email verification</p>
+    <h1 id="resend-title">Resend verification email</h1>
+    <p>Enter your registered company email. If verification is still required, a new link will be sent.</p>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="tni-error" role="alert">@error</div> }
+    @if (!string.IsNullOrWhiteSpace(message)) { <div class="tni-success" role="status" aria-live="polite">@message</div> }
+    <EditForm Model="model" OnValidSubmit="SubmitAsync">
+        <DataAnnotationsValidator /><ValidationSummary class="tni-validation" />
+        <label for="verification-email">Company email</label>
+        <InputText id="verification-email" class="tni-input" @bind-Value="model.Email" type="email" autocomplete="email" />
+        <ValidationMessage For="() => model.Email" />
+        <button class="tni-primary" type="submit" disabled="@busy">@(busy ? "Sending…" : "Resend verification")</button>
+    </EditForm>
+    <a href="/login">Return to sign in</a>
+</section>
+@code {
+    private EmailRequest model = new(); private bool busy; private string? error; private string? message;
+    private async Task SubmitAsync() { busy = true; error = null; message = null; try { var result = await AuthApiService.ResendVerificationAsync(model); message = result.Message; } catch (Exception) { error = "The request could not be completed. Please try again later."; } finally { busy = false; } }
+}

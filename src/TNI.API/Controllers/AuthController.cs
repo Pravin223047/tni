@@ -1,6 +1,9 @@
 using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Configuration;
+using TNI.Application.Abstractions.Email;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using TNI.Application.Features.Authentication.Commands.RegisterEmployee;
@@ -17,11 +20,22 @@ public sealed class AuthController : ControllerBase
 {
     private readonly ISender _sender;
     private readonly IEmployeeIdentityService _employeeIdentityService;
+    private readonly IEmailSender _emailSender;
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<AuthController> _logger;
 
-    public AuthController(ISender sender, IEmployeeIdentityService employeeIdentityService)
+    public AuthController(
+        ISender sender,
+        IEmployeeIdentityService employeeIdentityService,
+        IEmailSender emailSender,
+        IConfiguration configuration,
+        ILogger<AuthController> logger)
     {
         _sender = sender;
         _employeeIdentityService = employeeIdentityService;
+        _emailSender = emailSender;
+        _configuration = configuration;
+        _logger = logger;
     }
 
     [Authorize]
@@ -45,6 +59,86 @@ public sealed class AuthController : ControllerBase
             Email: User.FindFirstValue(ClaimTypes.Email));
 
         return Ok(response);
+    }
+
+
+    private const string RecoveryMessage =
+        "If an eligible account exists for that email address, instructions will be sent shortly.";
+
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting("auth-recovery")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var reset = await _employeeIdentityService.GeneratePasswordResetTokenAsync(
+                request.Email, cancellationToken);
+            if (reset is not null)
+            {
+                var baseUrl = GetHttpsBaseUrl();
+                var resetUrl = $"{baseUrl}/reset-password?userId={reset.Value.UserId}&token={Uri.EscapeDataString(reset.Value.Token)}";
+                await _emailSender.SendPasswordResetEmailAsync(
+                    reset.Value.Email, resetUrl, cancellationToken);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogError(exception, "Password recovery request could not be completed.");
+        }
+
+        return Ok(new { Message = RecoveryMessage });
+    }
+
+    [HttpPost("reset-password")]
+    [EnableRateLimiting("auth-recovery")]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var succeeded = await _employeeIdentityService.ResetPasswordAsync(
+            request.UserId, request.Token, request.NewPassword, cancellationToken);
+        return succeeded
+            ? Ok(new { Message = "Your password has been reset. You can now sign in." })
+            : BadRequest(new { Message = "The reset link is invalid or expired. Request a new password reset link." });
+    }
+
+    [HttpPost("resend-verification")]
+    [EnableRateLimiting("auth-recovery")]
+    public async Task<IActionResult> ResendVerification(
+        [FromBody] ResendVerificationRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var verification = await _employeeIdentityService.GenerateEmailVerificationResendTokenAsync(
+                request.Email, cancellationToken);
+            if (verification is not null)
+            {
+                var baseUrl = GetHttpsBaseUrl();
+                var url = $"{baseUrl}/verify-email?userId={verification.Value.UserId}&token={Uri.EscapeDataString(verification.Value.Token)}";
+                await _emailSender.SendVerificationEmailAsync(
+                    verification.Value.Email, url, cancellationToken);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogError(exception, "Verification resend request could not be completed.");
+        }
+
+        return Ok(new { Message = RecoveryMessage });
+    }
+
+    private string GetHttpsBaseUrl()
+    {
+        var value = _configuration["Verification:BaseUrl"];
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidOperationException("A valid HTTPS Verification:BaseUrl is required.");
+        }
+        return uri.ToString().TrimEnd('/');
     }
 
     [HttpPost("register")]

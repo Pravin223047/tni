@@ -11,6 +11,9 @@ using TNI.API.Contracts.Authentication;
 using TNI.API.Controllers;
 using TNI.API.Validation;
 using TNI.Application.Abstractions.Authentication;
+using TNI.Application.Abstractions.Email;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using TNI.Application.Features.CreateApplication.Commands;
 
 namespace TNI.API.Tests;
@@ -69,7 +72,10 @@ public class AuthControllerTests
     {
         var controller = new AuthController(
             null!,
-            new StubEmployeeIdentityService(confirmationStatus));
+            new StubEmployeeIdentityService(confirmationStatus),
+            new StubEmailSender(),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Verification:BaseUrl"] = "https://localhost" }).Build(),
+            NullLogger<AuthController>.Instance);
 
         var result = await controller.ConfirmEmail(
             new ConfirmEmailRequest(Guid.NewGuid(), "verification-token"),
@@ -83,11 +89,53 @@ public class AuthControllerTests
         Assert.Equal(alreadyVerified, response.RootElement.GetProperty("AlreadyVerified").GetBoolean());
     }
 
+    [Fact]
+    public async Task ForgotPassword_AlwaysReturnsGenericResponseForUnknownEmail()
+    {
+        var controller = CreateController(new ClaimsPrincipal());
+        var result = await controller.ForgotPassword(
+            new ForgotPasswordRequest("unknown@yash.com"), CancellationToken.None);
+        var ok = Assert.IsType<OkObjectResult>(result);
+        using var payload = JsonDocument.Parse(JsonSerializer.Serialize(ok.Value));
+        Assert.Contains("If an eligible account exists", payload.RootElement.GetProperty("Message").GetString());
+    }
+
+    [Fact]
+    public async Task ResendVerification_AlwaysReturnsGenericResponseForUnknownEmail()
+    {
+        var controller = CreateController(new ClaimsPrincipal());
+        var result = await controller.ResendVerification(
+            new ResendVerificationRequest("unknown@yash.com"), CancellationToken.None);
+        Assert.IsType<OkObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task ResetPassword_ReturnsBadRequestWhenTokenIsInvalid()
+    {
+        var controller = CreateController(new ClaimsPrincipal());
+        var result = await controller.ResetPassword(
+            new ResetPasswordRequest(Guid.NewGuid(), "invalid-reset-token-123456", "NewPassword!123"),
+            CancellationToken.None);
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public void RecoveryRequests_DeclareEmailValidation()
+    {
+        Assert.Contains(typeof(ForgotPasswordRequest).GetProperties(), p =>
+            p.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.EmailAddressAttribute), true).Length == 1);
+        Assert.Contains(typeof(ResendVerificationRequest).GetProperties(), p =>
+            p.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.EmailAddressAttribute), true).Length == 1);
+    }
+
     private static AuthController CreateController(ClaimsPrincipal user)
     {
         var controller = new AuthController(
             null!,
-            new StubEmployeeIdentityService(EmailConfirmationStatus.Confirmed));
+            new StubEmployeeIdentityService(EmailConfirmationStatus.Confirmed),
+            new StubEmailSender(),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Verification:BaseUrl"] = "https://localhost" }).Build(),
+            NullLogger<AuthController>.Instance);
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
@@ -119,6 +167,21 @@ public class AuthControllerTests
             string token,
             CancellationToken cancellationToken) =>
             Task.FromResult(confirmationStatus);
+
+        public Task<(Guid UserId, string Email, string Token)?> GeneratePasswordResetTokenAsync(
+            string email, CancellationToken cancellationToken) => Task.FromResult<(Guid, string, string)?>(null);
+
+        public Task<bool> ResetPasswordAsync(
+            Guid userId, string token, string newPassword, CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public Task<(Guid UserId, string Email, string Token)?> GenerateEmailVerificationResendTokenAsync(
+            string email, CancellationToken cancellationToken) => Task.FromResult<(Guid, string, string)?>(null);
+    }
+
+    private sealed class StubEmailSender : IEmailSender
+    {
+        public Task SendVerificationEmailAsync(string recipient, string verificationUrl, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task SendPasswordResetEmailAsync(string recipient, string resetUrl, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }
 

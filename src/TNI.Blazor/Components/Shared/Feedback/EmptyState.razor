@@ -1,0 +1,12 @@
+<section class="tni-feedback" aria-labelledby="empty-title">
+    <h2 id="empty-title">@Title</h2>
+    <p>@Message</p>
+    @if (!string.IsNullOrWhiteSpace(ActionHref) && !string.IsNullOrWhiteSpace(ActionText))
+    { <a class="tni-primary tni-inline-action" href="@ActionHref">@ActionText</a> }
+</section>
+@code {
+    [Parameter] public string Title { get; set; } = "Nothing to show";
+    [Parameter] public string Message { get; set; } = "There are no items to display.";
+    [Parameter] public string? ActionHref { get; set; }
+    [Parameter] public string? ActionText { get; set; }
+}

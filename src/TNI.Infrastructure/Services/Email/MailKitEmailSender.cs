@@ -138,4 +138,40 @@ public sealed class MailKitEmailSender : IEmailSender
 
     }
 
+
+    public async Task SendPasswordResetEmailAsync(
+        string recipient,
+        string resetUrl,
+        CancellationToken cancellationToken)
+    {
+        var senderEmail = _configuration["EmailSettings:SenderEmail"] ?? string.Empty;
+        var password = _configuration["EmailSettings:Password"] ?? string.Empty;
+        var host = _configuration["EmailSettings:SmtpServer"] ?? string.Empty;
+        var port = _configuration.GetValue<int>("EmailSettings:SmtpPort");
+        var senderName = _configuration["EmailSettings:SenderName"];
+        var useStartTls = _configuration.GetValue<bool>("EmailSettings:UseStartTLS");
+        if (string.IsNullOrWhiteSpace(senderEmail) || string.IsNullOrWhiteSpace(password) ||
+            string.IsNullOrWhiteSpace(host) || port is < 1 or > 65535)
+        {
+            throw new InvalidOperationException("Email settings are incomplete or invalid.");
+        }
+
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(senderName, senderEmail));
+        message.To.Add(MailboxAddress.Parse(recipient));
+        message.Subject = "Reset your TNI Intelligence password";
+        message.Body = new BodyBuilder
+        {
+            HtmlBody = $"<h2>Password reset request</h2><p>Use the secure link below to reset your password.</p><p><a href=\"{System.Net.WebUtility.HtmlEncode(resetUrl)}\">Reset password</a></p><p>This link expires in 15 minutes. If you did not request this, you can ignore this email.</p>"
+        }.ToMessageBody();
+
+        using var client = new SmtpClient();
+        await client.ConnectAsync(host, port,
+            useStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None,
+            cancellationToken);
+        await client.AuthenticateAsync(senderEmail, password, cancellationToken);
+        await client.SendAsync(FormatOptions.Default, new SmtpSendRequest(message), cancellationToken);
+        await client.DisconnectAsync(true, cancellationToken);
+    }
+
 }

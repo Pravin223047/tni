@@ -39,6 +39,7 @@
               action="/auth/session/login"
               class="space-y-5">
             <AntiforgeryToken />
+            <input type="hidden" name="ReturnUrl" value="@SafeReturnUrl" />
 
             <div>
                 <label for="Email" class="mb-1.5 block text-sm font-semibold text-slate-700">
@@ -76,6 +77,11 @@
             </button>
         </form>
 
+        <div class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm">
+            <a href="/forgot-password" class="font-semibold text-blue-700 hover:underline">Forgot password?</a>
+            <a href="/resend-verification" class="font-semibold text-blue-700 hover:underline">Resend verification email</a>
+        </div>
+
         <p class="mt-5 text-center text-sm text-slate-600">
             Don't have an account?
             <a href="/register" class="font-semibold text-blue-700 underline-offset-4 hover:underline">
@@ -88,4 +94,13 @@
 @code {
     [SupplyParameterFromQuery(Name = "error")]
     public string? Error { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    private string SafeReturnUrl =>
+        !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith("/", StringComparison.Ordinal) &&
+        !ReturnUrl.StartsWith("//", StringComparison.Ordinal) && !ReturnUrl.Contains('\\')
+            ? ReturnUrl
+            : "/dashboard";
 }
