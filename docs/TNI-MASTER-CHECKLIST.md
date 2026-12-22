@@ -90,8 +90,9 @@ Second defect found in review: the login page posts a plain HTML form to
 - [ ] Pravin: `git pull origin main`, then record actual results here:
       - `dotnet build .\TNI.Intelligence.sln -c Release`
         → expected 0 errors / 0 warnings
-      - `dotnet test .\TNI.Intelligence.sln -c Release --no-build`
-        → expected 235 passed, 0 failed (only valid after a clean build)
+      - `dotnet test .\TNI.Intelligence.sln -c Release`
+        → expected 235 passed, 0 failed. Do NOT use `--no-build` for this
+        acceptance run; tests must compile against current source
       - Run API (http://localhost:5232) and Blazor
         (http://localhost:5205), confirm dev tunnel serves the login page
 - [ ] Visual verification at 390×844 (incl. iPhone Safari), 768×1024,
@@ -100,6 +101,12 @@ Second defect found in review: the login page posts a plain HTML form to
       select filters, titles, 404
 - [ ] Regression checks: Exam Date, severity JSON, session expiry redirect,
       stepper, Claim Reimbursement, Employee/HR PDFs and emails
+- [x] ChatGPT ("TNI Intelligence Overview") reviewed this fix round
+      2026-12-22 and agreed with the root cause and both fixes; no ZIP
+      needed, fix committed directly to GitHub. Extra checks it flagged:
+      independent visibility state per confirmation field, eye button
+      type="button", value preserved on toggle, icon not overlapping text
+      or autofill at narrow widths
 - [ ] Muse live-frontend UI/UX audit on the dev-tunnel URL once it serves
       the latest build (2026-12-22 attempt: blank page, audit could not run)
 
