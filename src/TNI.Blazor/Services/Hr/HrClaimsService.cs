@@ -1,0 +1,29 @@
+using System.Globalization;
+using TNI.Blazor.Models.Hr;
+using TNI.Blazor.Services.Authentication;
+
+namespace TNI.Blazor.Services.Hr;
+
+public sealed class HrClaimsService(AuthenticatedApiClient apiClient)
+{
+    public Task<HrClaimQueueResponse?> GetQueueAsync(
+        string? search,
+        string? status,
+        string sort,
+        string direction,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new List<string>
+        {
+            $"sort={Uri.EscapeDataString(sort)}",
+            $"direction={Uri.EscapeDataString(direction)}",
+            $"page={page.ToString(CultureInfo.InvariantCulture)}",
+            $"pageSize={pageSize.ToString(CultureInfo.InvariantCulture)}"
+        };
+        if (!string.IsNullOrWhiteSpace(search)) query.Add($"search={Uri.EscapeDataString(search.Trim())}");
+        if (!string.IsNullOrWhiteSpace(status)) query.Add($"status={Uri.EscapeDataString(status)}");
+        return apiClient.GetAsync<HrClaimQueueResponse>($"api/hr/claims?{string.Join("&", query)}", cancellationToken);
+    }
+}
