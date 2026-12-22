@@ -6,6 +6,10 @@ using System.Reflection;
 using TNI.Application.Common.Behaviors;
 using TNI.Application.Abstractions.Policy;
 using TNI.Application.Features.Assessment.Services;
+using TNI.Application.Features.DocumentIntelligence;
+using TNI.Application.Features.DocumentIntelligence.Commands.AnalyzeApplicationDocument;
+using TNI.Application.Features.DocumentVerification;
+using TNI.Application.Features.DocumentVerification.Commands.VerifyApplicationDocument;
 using TNI.Application.Features.Policy.Services;
 
 
@@ -29,6 +33,19 @@ public static class DependencyInjection
         services.AddScoped<ApplicationAssessmentService>();
         services.AddScoped<IApplicationAssessmentService>(sp => sp.GetRequiredService<ApplicationAssessmentService>());
         services.AddScoped<ISystemApplicationAssessmentService>(sp => sp.GetRequiredService<ApplicationAssessmentService>());
+
+        // Share the exact MediatR handler instances with trusted internal worker contracts.
+        services.AddScoped<AnalyzeApplicationDocumentCommandHandler>();
+        services.AddScoped<IRequestHandler<AnalyzeApplicationDocumentCommand, AnalyzeApplicationDocumentResult?>>(sp =>
+            sp.GetRequiredService<AnalyzeApplicationDocumentCommandHandler>());
+        services.AddScoped<ISystemDocumentAnalysisService>(sp =>
+            sp.GetRequiredService<AnalyzeApplicationDocumentCommandHandler>());
+
+        services.AddScoped<VerifyApplicationDocumentCommandHandler>();
+        services.AddScoped<IRequestHandler<VerifyApplicationDocumentCommand, TNI.Application.Abstractions.Verification.DocumentVerificationResult?>>(sp =>
+            sp.GetRequiredService<VerifyApplicationDocumentCommandHandler>());
+        services.AddScoped<ISystemDocumentVerificationService>(sp =>
+            sp.GetRequiredService<VerifyApplicationDocumentCommandHandler>());
 
         return services;
 

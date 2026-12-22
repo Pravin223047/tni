@@ -3,8 +3,10 @@ using System.Linq;
 using System.Text.Json;
 
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 using TNI.Application.Abstractions.Documents;
+using TNI.Application.Features.DocumentIntelligence;
 
 using TNI.Application.Abstractions.Identity;
 
@@ -20,7 +22,7 @@ namespace TNI.Application.Features.DocumentIntelligence.Commands.AnalyzeApplicat
 
 public sealed class AnalyzeApplicationDocumentCommandHandler
 
-    : IRequestHandler<
+    : ISystemDocumentAnalysisService, IRequestHandler<
 
         AnalyzeApplicationDocumentCommand,
 
@@ -53,6 +55,7 @@ public sealed class AnalyzeApplicationDocumentCommandHandler
     private readonly IDocumentDataNormalizer _documentDataNormalizer;
 
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILogger<AnalyzeApplicationDocumentCommandHandler> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions =
 
@@ -80,7 +83,8 @@ public sealed class AnalyzeApplicationDocumentCommandHandler
 
         IDocumentDataNormalizer documentDataNormalizer,
 
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ILogger<AnalyzeApplicationDocumentCommandHandler> logger)
 
     {
 
@@ -105,74 +109,58 @@ public sealed class AnalyzeApplicationDocumentCommandHandler
         _documentDataNormalizer = documentDataNormalizer;
 
         _unitOfWork = unitOfWork;
+        _logger = logger;
 
     }
 
     public async Task<AnalyzeApplicationDocumentResult?> Handle(
-
         AnalyzeApplicationDocumentCommand request,
-
         CancellationToken cancellationToken)
-
     {
+        if (request.ApplicationId == Guid.Empty || request.DocumentId == Guid.Empty)
+            throw new ArgumentException("Valid application and document IDs are required.");
 
-        if (request.ApplicationId == Guid.Empty ||
-
-            request.DocumentId == Guid.Empty)
-
-        {
-
-            throw new ArgumentException(
-
-                "Valid application and document IDs are required.");
-
-        }
-
-        var employee =
-
-            await _currentEmployeeService.GetCurrentEmployeeAsync(
-
-                cancellationToken);
-
-        var application = await _applicationRepository.GetByIdAsync(
-
-            request.ApplicationId,
-
-            cancellationToken);
-
-        if (application is null ||
-
-            application.EmployeeUserId != employee.UserId)
-
-        {
-
+        var employee = await _currentEmployeeService.GetCurrentEmployeeAsync(cancellationToken);
+        var application = await _applicationRepository.GetByIdAsync(request.ApplicationId, cancellationToken);
+        if (application is null || application.EmployeeUserId != employee.UserId)
             return null;
 
-        }
-
-        var document = await _documentRepository.GetByIdAsync(
-
-            request.DocumentId,
-
-            cancellationToken);
-
-        if (document is null ||
-
-            document.ApplicationId != request.ApplicationId)
-
-        {
-
+        var document = await _documentRepository.GetByIdAsync(request.DocumentId, cancellationToken);
+        if (!IsEligibleDocument(document, request.ApplicationId))
             return null;
 
-        }
+        return await AnalyzeCoreAsync(application, document!, "Employee", $"employee:{employee.UserId:N}", cancellationToken);
+    }
 
-        if (!document.IsCurrent && !document.IsPendingReplacement)
+    // Trusted application-layer entry point. It deliberately does not resolve or impersonate a current employee.
+    public async Task<AnalyzeApplicationDocumentResult?> AnalyzeAsSystemAsync(
+        Guid applicationId, Guid documentId, string correlationId,
+        CancellationToken cancellationToken = default)
+    {
+        if (applicationId == Guid.Empty || documentId == Guid.Empty)
+            throw new ArgumentException("Valid application and document IDs are required.");
+        if (string.IsNullOrWhiteSpace(correlationId))
+            throw new ArgumentException("A correlation ID is required.", nameof(correlationId));
 
-        {
+        var application = await _applicationRepository.GetByIdAsync(applicationId, cancellationToken);
+        if (application is null) return null;
+        var document = await _documentRepository.GetByIdAsync(documentId, cancellationToken);
+        if (!IsEligibleDocument(document, applicationId)) return null;
 
-            return null;
+        return await AnalyzeCoreAsync(application, document!, "System", correlationId, cancellationToken);
+    }
 
-        }
+    private static bool IsEligibleDocument(TniApplicationDocument? document, Guid applicationId) =>
+        document is not null && document.ApplicationId == applicationId &&
+        (document.IsCurrent || document.IsPendingReplacement);
+
+    private async Task<AnalyzeApplicationDocumentResult?> AnalyzeCoreAsync(
+        TniApplication application, TniApplicationDocument document,
+        string actorRole, string correlationId, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation(
+            "Starting document analysis. ApplicationId={ApplicationId}, DocumentId={DocumentId}, EmployeeId={EmployeeId}, ActorRole={ActorRole}, CorrelationId={CorrelationId}",
+            application.Id, document.Id, application.EmployeeId, actorRole, correlationId);
 
         var leaseId = Guid.NewGuid();
         var leaseNow = DateTime.UtcNow;
