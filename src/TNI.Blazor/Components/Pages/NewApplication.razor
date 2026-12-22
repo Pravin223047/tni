@@ -60,6 +60,9 @@
             </div>
             <p class="text-sm text-slate-500">Required fields must be complete and valid before you can continue.</p>
         </div>
+        <p class="mb-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 sm:hidden">
+            Current step: <strong>@StepLabels[CurrentStep]</strong>. Your entries are not saved until you submit the claim.
+        </p>
         <ol class="grid grid-cols-5 gap-2 sm:gap-3">
             @for (var index = 0; index < StepLabels.Length; index++)
             {
@@ -199,6 +202,7 @@
                         <div>
                             <label for="ApprovedAmount" class="form-label">Approved Sponsorship Amount (₹) *</label>
                             <InputNumber id="ApprovedAmount"
+                                         placeholder="0.00"
                                          @bind-Value="Application.ApprovedAmount"
                                          class="form-input"
                                          min="0"
@@ -262,6 +266,7 @@
                         <div>
                             <label for="OriginalExamFee" class="form-label">Original Exam Fee (₹) *</label>
                             <InputNumber id="OriginalExamFee"
+                                         placeholder="0.00"
                                          @bind-Value="Application.OriginalExamFee"
                                          class="form-input"
                                          min="0"
@@ -271,6 +276,7 @@
                         <div>
                             <label for="DiscountAmount" class="form-label">Discount / Coupon Amount (₹)</label>
                             <InputNumber id="DiscountAmount"
+                                         placeholder="0.00"
                                          @bind-Value="Application.DiscountAmount"
                                          class="form-input"
                                          min="0"
@@ -280,6 +286,7 @@
                         <div>
                             <label for="TaxAmount" class="form-label">Tax Amount (₹)</label>
                             <InputNumber id="TaxAmount"
+                                         placeholder="0.00"
                                          @bind-Value="Application.TaxAmount"
                                          class="form-input"
                                          min="0"
@@ -289,6 +296,7 @@
                         <div>
                             <label for="ActualAmountPaid" class="form-label">Actual Amount Paid (₹) *</label>
                             <InputNumber id="ActualAmountPaid"
+                                         placeholder="0.00"
                                          @bind-Value="Application.ActualAmountPaid"
                                          class="form-input"
                                          min="0"
@@ -920,14 +928,14 @@
                     Application.Category,
                     DateOnly.FromDateTime(Application.ExamDate!.Value),
                     Application.Result,
-                    Application.ApprovedAmount,
+                    Application.ApprovedAmount!.Value,
                     Application.ApprovalReference.Trim(),
                     DateOnly.FromDateTime(Application.ApprovalDate!.Value),
                     Application.SponsorshipNotes?.Trim(),
-                    Application.OriginalExamFee,
-                    Application.DiscountAmount,
-                    Application.TaxAmount,
-                    Application.ActualAmountPaid,
+                    Application.OriginalExamFee!.Value,
+                    Application.DiscountAmount ?? 0m,
+                    Application.TaxAmount ?? 0m,
+                    Application.ActualAmountPaid!.Value,
                     Application.PaymentNotes?.Trim(),
                     _submissionKey));
             createdApplicationId = applicationId;
@@ -1018,9 +1026,9 @@
         public long Size => Content.LongLength;
     }
 
-    private static string Money(decimal amount)
+    private static string Money(decimal? amount)
     {
-        return amount.ToString(
+        return (amount ?? 0m).ToString(
             "C2",
             System.Globalization.CultureInfo.GetCultureInfo("en-IN"));
     }
@@ -1063,8 +1071,9 @@
         [Required(ErrorMessage = "Select the certification result.")]
         public string Result { get; set; } = string.Empty;
 
-        [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter a valid approved amount.")]
-        public decimal ApprovedAmount { get; set; }
+        [Required(ErrorMessage = "Approved amount is required.")]
+        [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter an approved amount greater than zero.")]
+        public decimal? ApprovedAmount { get; set; }
 
         [Required(ErrorMessage = "Approval reference is required.")]
         [StringLength(100)]
@@ -1076,17 +1085,19 @@
         [StringLength(500)]
         public string? SponsorshipNotes { get; set; }
 
-        [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter a valid original exam fee.")]
-        public decimal OriginalExamFee { get; set; }
+        [Required(ErrorMessage = "Original exam fee is required.")]
+        [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter an original exam fee greater than zero.")]
+        public decimal? OriginalExamFee { get; set; }
 
         [Range(typeof(decimal), "0", "999999999", ErrorMessage = "Discount cannot be negative.")]
-        public decimal DiscountAmount { get; set; }
+        public decimal? DiscountAmount { get; set; }
 
         [Range(typeof(decimal), "0", "999999999", ErrorMessage = "Tax cannot be negative.")]
-        public decimal TaxAmount { get; set; }
+        public decimal? TaxAmount { get; set; }
 
-        [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter the actual amount paid.")]
-        public decimal ActualAmountPaid { get; set; }
+        [Required(ErrorMessage = "Actual amount paid is required.")]
+        [Range(typeof(decimal), "0.01", "999999999", ErrorMessage = "Enter an actual amount paid greater than zero.")]
+        public decimal? ActualAmountPaid { get; set; }
 
         [StringLength(1000)]
         public string? PaymentNotes { get; set; }

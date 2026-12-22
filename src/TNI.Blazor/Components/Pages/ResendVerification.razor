@@ -17,7 +17,7 @@
     <EditForm Model="model" OnValidSubmit="SubmitAsync">
         <DataAnnotationsValidator /><ValidationSummary class="tni-validation" />
         <label for="verification-email">Company email</label>
-        <InputText id="verification-email" class="tni-input" @bind-Value="model.Email" type="email" autocomplete="email" />
+        <InputText id="verification-email" class="tni-input" @bind-Value="model.Email" type="email" autocomplete="email" placeholder="employee@yash.com" />
         <ValidationMessage For="() => model.Email" />
         <button class="tni-primary" type="submit" disabled="@busy">@(busy ? "Sending…" : "Resend verification")</button>
     </EditForm>

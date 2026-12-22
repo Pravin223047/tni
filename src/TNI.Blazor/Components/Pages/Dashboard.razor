@@ -36,11 +36,16 @@
             <div class="min-w-0 space-y-5">
                 <section id="dashboard"
                          class="tni-dashboard-hero relative isolate w-full scroll-mt-24 overflow-hidden rounded-3xl bg-[#031d51] shadow-xl shadow-blue-950/10">
-                    <img src="@Assets["title-background.png"]"
-                         alt="Yash Technologies campus"
-                         class="tni-dashboard-hero-image block w-full"
-                         width="2172" height="724"
-                         fetchpriority="high" decoding="async" />
+                    <div class="tni-dashboard-hero-fallback absolute inset-0 z-0" aria-hidden="true"></div>
+                    @if (!_heroImageFailed)
+                    {
+                        <img src="@Assets["title-background.png"]"
+                             alt="Yash Technologies campus"
+                             class="tni-dashboard-hero-image block w-full"
+                             width="2172" height="724"
+                             fetchpriority="high" decoding="async"
+                             @onerror="HandleHeroImageError" />
+                    }
                     <div aria-hidden="true" class="tni-dashboard-hero-overlay absolute inset-0 z-[1]"></div>
                     <div class="tni-dashboard-hero-content absolute inset-y-0 left-0 z-[2] flex w-[54%] flex-col justify-center px-4 py-2 text-white sm:px-7 sm:py-4 lg:px-9">
                         <p class="text-xs font-medium text-blue-100 sm:text-sm">
@@ -55,7 +60,10 @@
                             {
                                 <span>Employee</span>
                             }
-                            <span aria-hidden="true"> 👋</span>
+                            @if ((displayName?.Length ?? 0) <= 22)
+                            {
+                                <span aria-hidden="true"> 👋</span>
+                            }
                         </h2>
                         <p class="tni-dashboard-tagline mt-1 text-[10px] font-semibold leading-tight tracking-wide text-white sm:mt-2 sm:text-sm">
                             More than what you think
@@ -231,6 +239,8 @@
 </AuthorizeView>
 
 @code {
+    private bool _heroImageFailed;
+    private void HandleHeroImageError() => _heroImageFailed = true;
     private IReadOnlyList<MyApplicationSummary> _applications =
         Array.Empty<MyApplicationSummary>();
     private bool _isLoading = true;

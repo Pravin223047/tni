@@ -212,10 +212,10 @@ select.form-input, select.tni-input, select.tni-select {
 @media (min-width: 1024px) { .tni-mobile-menu-button, .tni-mobile-drawer, .tni-nav-overlay { display: none !important; } }
 
 /* Hero image is a real static web asset. Preserve its intrinsic 2172x724 ratio. */
-.tni-dashboard-hero { min-width:0; position:relative; line-height:normal; }
+.tni-dashboard-hero { min-width:0; position:relative; line-height:normal; aspect-ratio:2172 / 724; }
 .tni-dashboard-hero-image {
-  display:block; position:relative; z-index:0; width:100%; height:auto;
-  aspect-ratio:2172 / 724; object-fit:contain; object-position:center;
+  display:block; position:absolute; inset:0; z-index:0; width:100%; height:100%;
+  object-fit:cover; object-position:center;
 }
 .tni-dashboard-hero-overlay {
   z-index:1; background:linear-gradient(90deg,
@@ -233,4 +233,14 @@ select.form-input, select.tni-input, select.tni-select {
 }
 @media (min-width:640px) and (max-width:1023px) {
   .tni-dashboard-hero-content { width:58%; max-width:58%; }
+}
+
+/* Always paint a deliberate campus-toned fallback beneath the hero asset. */
+.tni-dashboard-hero-fallback {
+  background:
+    radial-gradient(ellipse at 78% 45%, rgb(49 116 190 / .62), transparent 38%),
+    linear-gradient(115deg, #031d51 0%, #0b3970 52%, #164f86 100%);
+}
+@media (max-width:639px) {
+  .tni-dashboard-hero { min-height:8.5rem; }
 }

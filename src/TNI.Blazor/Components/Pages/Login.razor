@@ -67,6 +67,7 @@
                        maxlength="256"
                        autocomplete="username"
                        placeholder="employee@yash.com"
+                       aria-describedby="login-email-hint"
                        class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
             </div>
 
@@ -77,7 +78,8 @@
                 <PasswordField Id="Password" Name="Password" @bind-Value="_passwordValue"
                                Autocomplete="current-password" Placeholder="Enter your password"
                                AccessibleName="password"
-                               InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                               InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /> 
+                <p id="login-password-hint" class="mt-1 text-xs text-slate-500">Enter your account password.</p>
             </div>
 
             <button type="submit"
