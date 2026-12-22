@@ -89,7 +89,6 @@
                         Password <span class="text-blue-700" aria-hidden="true">*</span>
                     </label>
                     <PasswordField Id="Password" @bind-Value="_form.Password"
-                                   ValueExpression="@(() => _form.Password)"
                                    Autocomplete="new-password" Placeholder="Create a password"
                                    AccessibleName="password"
                                    InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
@@ -102,7 +101,6 @@
                         Confirm Password <span class="text-blue-700" aria-hidden="true">*</span>
                     </label>
                     <PasswordField Id="ConfirmPassword" @bind-Value="_form.ConfirmPassword"
-                                   ValueExpression="@(() => _form.ConfirmPassword)"
                                    Autocomplete="new-password" Placeholder="Confirm your password"
                                    AccessibleName="confirmation password"
                                    InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
