@@ -37,7 +37,7 @@
         </div>
     </section>
 
-    <MyApplicationsList Applications="@_applications"
+    <MyApplicationsList SearchText="@Search" Applications="@_applications"
                         IsLoading="@_isLoading"
                         ErrorMessage="@_loadError"
                         OnRetry="@LoadApplicationsAsync"
@@ -51,12 +51,17 @@
                          IsLoading="@_isDetailsLoading"
                          ErrorMessage="@_detailsError"
                          Application="@_selectedApplication"
+                         ReviewStatus="@_selectedReviewStatus"
                          OnClose="@CloseApplicationDetails" />
 
 @code {
+    [SupplyParameterFromQuery(Name = "search")]
+    public string? Search { get; set; }
+
     private IReadOnlyList<MyApplicationSummary> _applications =
         Array.Empty<MyApplicationSummary>();
     private TNI.Blazor.Models.Applications.ApplicationDetails? _selectedApplication;
+    private EmployeeReviewStatus? _selectedReviewStatus;
     private bool _isLoading = true;
     private bool _isDetailsOpen;
     private bool _isDetailsLoading;
@@ -98,14 +103,18 @@
         _isDetailsLoading = true;
         _detailsError = null;
         _selectedApplication = null;
+        _selectedReviewStatus = null;
 
         try
         {
-            var details = await MyApplicationsService.GetApplicationDetailsAsync(
-                application.Id);
+            var details = await MyApplicationsService.GetApplicationDetailsAsync(application.Id);
+            EmployeeReviewStatus? reviewStatus = null;
+            try { reviewStatus = await MyApplicationsService.GetReviewStatusAsync(application.Id); }
+            catch (Exception statusException) { Logger.LogWarning(statusException, "Email status is unavailable for application {ApplicationId}.", application.Id); }
             if (requestVersion == _detailsRequestVersion)
             {
                 _selectedApplication = details;
+                _selectedReviewStatus = reviewStatus;
             }
         }
         catch (Exception exception) when (
@@ -140,6 +149,7 @@
         _isDetailsLoading = false;
         _detailsError = null;
         _selectedApplication = null;
+        _selectedReviewStatus = null;
         return Task.CompletedTask;
     }
 }

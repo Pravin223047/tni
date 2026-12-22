@@ -4,7 +4,7 @@
 
 <PageTitle>Employee Login | TNI Intelligence</PageTitle>
 
-<div class="flex min-h-screen items-center justify-center px-4 py-6 sm:px-6 sm:py-8"
+<div class="tni-auth-page"
      style="background-image: url('/background.png'); background-size: cover; background-position: center;">
     <section class="w-full max-w-xl rounded-3xl border border-white/80 bg-white/90 p-6 shadow-2xl shadow-slate-900/10 backdrop-blur-sm sm:p-10">
         <header class="mb-8 text-center">
@@ -59,13 +59,21 @@
                 <label for="Password" class="mb-1.5 block text-sm font-semibold text-slate-700">
                     Password
                 </label>
-                <input id="Password"
-                       name="Password"
-                       type="password"
-                       required
-                       autocomplete="current-password"
-                       placeholder="Enter your password"
-                       class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                <div class="tni-password-wrap">
+                    <input id="Password"
+                           name="Password"
+                           type="@(ShowPassword ? "text" : "password")"
+                           required
+                           autocomplete="current-password"
+                           placeholder="Enter your password"
+                           class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                    <button type="button" class="tni-password-toggle"
+                            @onclick="() => ShowPassword = !ShowPassword"
+                            aria-label="@(ShowPassword ? "Hide password" : "Show password")"
+                            aria-pressed="@ShowPassword">
+                        @(ShowPassword ? "Hide" : "Show")
+                    </button>
+                </div>
             </div>
 
             <button type="submit"
@@ -97,6 +105,8 @@
 
     [SupplyParameterFromQuery(Name = "returnUrl")]
     public string? ReturnUrl { get; set; }
+
+    private bool ShowPassword { get; set; }
 
     private string SafeReturnUrl =>
         !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith("/", StringComparison.Ordinal) &&

@@ -1,7 +1,7 @@
 @inherits LayoutComponentBase
 
 @using System.Security.Claims
-@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Authorization\n@using Microsoft.AspNetCore.Components.Web
 
 @inject NavigationManager Navigation
 
@@ -22,11 +22,11 @@
                 .Split('?', '#')[0]
                 .Trim('/');
             var isDashboardPage = currentPage.Equals("dashboard", StringComparison.OrdinalIgnoreCase);
-            var isApplicationsPage = currentPage.Equals("applications", StringComparison.OrdinalIgnoreCase);
+            var isApplicationsPage = currentPage.Equals("applications", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("applications/", StringComparison.OrdinalIgnoreCase);
             var isNewApplicationPage = currentPage.Equals("new-application", StringComparison.OrdinalIgnoreCase) || currentPage.Equals("claim-reimbursement", StringComparison.OrdinalIgnoreCase);
             var isDocumentsPage = currentPage.Equals("documents", StringComparison.OrdinalIgnoreCase);
             var isPolicyPage = currentPage.Equals("policy", StringComparison.OrdinalIgnoreCase);
-            var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);
+            var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);\n            var isResourcesPage = currentPage.Equals("resources", StringComparison.OrdinalIgnoreCase);
         }
 
         <div class="min-h-screen max-w-full overflow-x-hidden bg-cover bg-center bg-fixed"
@@ -72,13 +72,6 @@
                         </svg>
                         Claim Reimbursement
                     </a>
-                    <a href="/applications"
-                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10 hover:text-white">
-                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
-                        </svg>
-                        Applications
-                    </a>
                     <a href="/documents"
                        aria-current="@(isDocumentsPage ? "page" : null)"
                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isDocumentsPage ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white")">
@@ -89,12 +82,18 @@
                     </a>
                     <a href="/policy"
                        aria-current="@(isPolicyPage ? "page" : null)"
-                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10 hover:text-white">
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isPolicyPage ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white")">
                         <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3 5 6v5c0 5 2.9 8.7 7 10 4.1-1.3 7-5 7-10V6l-7-3Z" />
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m9 12 2 2 4-4" />
                         </svg>
                         Policy
+                    </a>
+                    <a href="/resources"
+                       aria-current="@(isResourcesPage ? "page" : null)"
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isResourcesPage ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white")">
+                        <span aria-hidden="true">▤</span>
+                        Resources
                     </a>
                     <a href="/support"
                        aria-current="@(isSupportPage ? "page" : null)"
@@ -130,9 +129,12 @@
                                 <path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" />
                             </svg>
                             <input type="search"
-                                   disabled
-                                   placeholder="Search coming in the next release..." aria-label="Application search currently unavailable" title="Search will be enabled in a later release"
-                                   class="h-10 w-full rounded-xl border border-blue-100 bg-white/70 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed" />
+                                   placeholder="Search applications..."
+                                   aria-label="Search applications"
+                                   @bind="_searchTerm"
+                                   @bind:event="oninput"
+                                   @onkeydown="HandleSearchKeyDown"
+                                   class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                         </label>
 
                         <div class="ml-auto flex items-center gap-2 sm:gap-4">
@@ -181,9 +183,14 @@
                        class="rounded-lg px-3 py-2 text-center text-xs font-medium transition @(isNewApplicationPage ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-white/80")">
                         Claim Reimbursement
                     </a>
-                    <a href="/documents" class="rounded-lg px-3 py-2 text-center text-xs font-medium text-slate-700 hover:bg-white/80">Documents</a>
-                    <a href="/policy" class="rounded-lg px-3 py-2 text-center text-xs font-medium text-slate-700 hover:bg-white/80">Policy</a>
-                    <a href="/support" class="rounded-lg px-3 py-2 text-center text-xs font-medium text-slate-700 hover:bg-white/80">Help &amp; Support</a>
+                    <a href="/documents" aria-current="@(isDocumentsPage ? "page" : null)"
+                       class="rounded-lg px-3 py-2 text-center text-xs font-medium transition @(isDocumentsPage ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-white/80")">Documents</a>
+                    <a href="/policy" aria-current="@(isPolicyPage ? "page" : null)"
+                       class="rounded-lg px-3 py-2 text-center text-xs font-medium transition @(isPolicyPage ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-white/80")">Policy</a>
+                    <a href="/resources" aria-current="@(isResourcesPage ? "page" : null)"
+                       class="rounded-lg px-3 py-2 text-center text-xs font-medium transition @(isResourcesPage ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-white/80")">Resources</a>
+                    <a href="/support" aria-current="@(isSupportPage ? "page" : null)"
+                       class="rounded-lg px-3 py-2 text-center text-xs font-medium transition @(isSupportPage ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-white/80")">Help &amp; Support</a>
                 </nav>
 
                 <main id="main-content" class="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
@@ -193,3 +200,15 @@
         </div>
     </Authorized>
 </AuthorizeView>
+
+@code {
+    private string? _searchTerm;
+
+    private void HandleSearchKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            Navigation.NavigateTo($"/applications?search={Uri.EscapeDataString(_searchTerm ?? string.Empty)}");
+        }
+    }
+}

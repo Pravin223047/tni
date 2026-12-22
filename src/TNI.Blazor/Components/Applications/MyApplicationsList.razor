@@ -1,157 +1,247 @@
 @using TNI.Blazor.Models.Applications
+@using TNI.Blazor.Services.Applications
+@inject MyApplicationsService ApplicationsService\n@inject ILogger<MyApplicationsList> Logger
 
 <section id="applications"
          class="scroll-mt-24 overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
-    <div class="flex items-center justify-between gap-3 border-b border-blue-100 px-5 py-4 sm:px-6">
-        <div>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 px-5 py-4 sm:px-6">
+        <div class="min-w-0">
             <h3 class="text-lg font-bold text-slate-900">@Title</h3>
-            <p class="mt-1 text-sm text-slate-600">
-                @Description
-            </p>
+            <p class="mt-1 text-sm text-slate-600">@Description</p>
         </div>
         @if (ShowViewAllLink)
         {
-            <a href="/applications"
-               class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-blue-700 hover:text-blue-900 focus:outline-none focus:ring-4 focus:ring-blue-100">
-                View All
-                <span aria-hidden="true">→</span>
+            <a href="/applications" class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-blue-700 hover:text-blue-900">
+                View All <span aria-hidden="true">→</span>
             </a>
         }
     </div>
 
     @if (IsLoading)
     {
-        <div class="px-5 py-10 text-center text-sm text-slate-600" role="status" aria-live="polite">
-            Loading your applications…
-        </div>
+        <LoadingState Message="Loading your applications…" />
     }
     else if (!string.IsNullOrWhiteSpace(ErrorMessage))
     {
-        <div class="px-5 py-10 text-center" role="alert">
-            <p class="font-semibold text-rose-700">@ErrorMessage</p>
-            <button type="button"
-                    class="mt-3 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200"
-                    @onclick="OnRetry">
-                Try again
-            </button>
-        </div>
+        <ErrorState Message="@ErrorMessage!" OnRetry="@OnRetry" />
     }
     else if (Applications.Count == 0)
     {
-        <div class="px-5 py-10 text-center">
-            <p class="font-semibold text-slate-800">No application records available</p>
-            <p class="mt-1 text-sm text-slate-500">Your submitted applications will appear here.</p>
-        </div>
+        <EmptyState Title="No applications yet" Message="Your submitted Claim Reimbursement applications will appear here." />
     }
     else
     {
-        <div class="hidden md:block">
-            <table class="w-full table-fixed text-left text-xs text-slate-700">
-                <thead class="bg-blue-50/80 font-semibold text-slate-800">
-                    <tr>
-                        <th scope="col" class="w-[18%] px-3 py-3">Application ID</th>
-                        <th scope="col" class="w-[32%] px-3 py-3">Certification / Training</th>
-                        <th scope="col" class="w-[18%] px-3 py-3">Provider</th>
-                        <th scope="col" class="w-[17%] px-3 py-3">Submitted On</th>
-                        <th scope="col" class="w-[15%] px-3 py-3">Status</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-blue-50">
-                    @foreach (var application in Applications)
+        <div class="grid grid-cols-1 gap-3 border-b border-blue-50 p-4 sm:grid-cols-[minmax(0,1fr)_12rem_10rem]">
+            <label class="min-w-0 text-xs font-semibold text-slate-700">
+                Search applications
+                <input class="form-input mt-1 w-full" type="search" placeholder="Application ID, certification or provider"
+                       @bind="_search" @bind:event="oninput" @bind:after="ResetPage" />
+            </label>
+            <label class="text-xs font-semibold text-slate-700">
+                Filter by status
+                <select class="form-input mt-1 w-full" @bind="_statusFilter" @bind:after="ResetPage">
+                    <option value="">All statuses</option>
+                    @foreach (var status in StatusOptions)
                     {
-                        <tr @key="application.Id">
-                            <td class="break-words px-3 py-4 font-medium text-slate-900">
+                        <option value="@status">@StatusLabel(status)</option>
+                    }
+                </select>
+            </label>
+            <label class="text-xs font-semibold text-slate-700">
+                Sort by
+                <select class="form-input mt-1 w-full" @bind="_sort" @bind:after="ResetPage">
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="id">Application ID</option>
+                    <option value="status">Status</option>
+                </select>
+            </label>
+        </div>
+
+        @if (FilteredApplications.Count == 0)
+        {
+            <EmptyState Title="No matching applications" Message="Change the search text or status filter to see more results." />
+        }
+        else
+        {
+            <div class="hidden md:block overflow-x-auto">
+                <table class="w-full table-fixed text-left text-xs text-slate-700">
+                    <thead class="bg-blue-50/80 font-semibold text-slate-800">
+                        <tr>
+                            <th scope="col" class="w-[20%] px-3 py-3">Application ID</th>
+                            <th scope="col" class="w-[27%] px-3 py-3">Certification / Training</th>
+                            <th scope="col" class="w-[16%] px-3 py-3">Provider</th>
+                            <th scope="col" class="w-[15%] px-3 py-3">Submitted On</th>
+                            <th scope="col" class="w-[12%] px-3 py-3">Status / Activity</th>
+                            <th scope="col" class="w-[10%] px-3 py-3">Email</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-blue-50">
+                        @foreach (var application in PagedApplications)
+                        {
+                            <tr @key="application.Id">
+                                <td class="px-3 py-4 font-medium text-slate-900">
+                                    @if (OnApplicationSelected.HasDelegate)
+                                    {
+                                        <button type="button" title="@application.ApplicationNumber"
+                                                class="tni-application-id tni-id-short text-left text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                @onclick="() => OnApplicationSelected.InvokeAsync(application)">
+                                            @ShortId(application.ApplicationNumber)
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="tni-application-id tni-id-short" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
+                                    }
+                                </td>
+                                <td class="break-words px-3 py-4">@application.CertificationName</td>
+                                <td class="break-words px-3 py-4">@application.Provider</td>
+                                <td class="px-3 py-4">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                <td class="px-3 py-4">
+                                    <ApplicationStatusBadge Status="@application.Status" />
+                                    <p class="mt-2 text-[10px] text-slate-500">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yy")</p>
+                                    <p class="text-[10px] text-slate-500">Current: @application.Status</p>
+                                </td>
+                                <td class="break-words px-3 py-4">@MailIndicator(application.Id)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="space-y-3 p-4 md:hidden">
+                @foreach (var application in PagedApplications)
+                {
+                    <article @key="application.Id" class="min-w-0 rounded-2xl border border-blue-100 bg-white p-4">
+                        <div class="flex min-w-0 items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-xs font-medium text-slate-500">Application ID</p>
                                 @if (OnApplicationSelected.HasDelegate)
                                 {
-                                    <button type="button"
-                                            class="text-left text-blue-700 underline decoration-blue-200 underline-offset-2 hover:text-blue-900 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                                    <button type="button" title="@application.ApplicationNumber"
+                                            class="mt-1 block max-w-full truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
                                             @onclick="() => OnApplicationSelected.InvokeAsync(application)">
-                                        @application.ApplicationNumber
+                                        @ShortId(application.ApplicationNumber)
                                     </button>
                                 }
                                 else
                                 {
-                                    @application.ApplicationNumber
+                                    <span class="mt-1 block max-w-full truncate font-semibold text-slate-900" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                 }
-                            </td>
-                            <td class="break-words px-3 py-4">@application.CertificationName</td>
-                            <td class="break-words px-3 py-4">@application.Provider</td>
-                            <td class="px-3 py-4">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
-                            <td class="px-3 py-4">
-                                <ApplicationStatusBadge Status="@application.Status" />
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                            </div>
+                            <ApplicationStatusBadge Status="@application.Status" />
+                        </div>
+                        <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                            <div class="min-w-0"><dt class="text-xs font-medium text-slate-500">Certification / Training</dt><dd class="mt-1 break-words text-slate-800">@application.CertificationName</dd></div>
+                            <div class="min-w-0"><dt class="text-xs font-medium text-slate-500">Provider</dt><dd class="mt-1 break-words text-slate-800">@application.Provider</dd></div>
+                            <div><dt class="text-xs font-medium text-slate-500">Submitted On</dt><dd class="mt-1 text-slate-800">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</dd></div>
+                            <div><dt class="text-xs font-medium text-slate-500">Email notification</dt><dd class="mt-1 break-words">@MailIndicator(application.Id)</dd></div>
+                            <div class="col-span-2 border-t border-slate-100 pt-2"><dt class="text-xs font-medium text-slate-500">Activity</dt><dd class="mt-1 text-xs text-slate-700">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy") · Current status: @application.Status</dd></div>
+                        </dl>
+                    </article>
+                }
+            </div>
 
-        <div class="space-y-3 p-4 md:hidden">
-            @foreach (var application in Applications)
-            {
-                <article @key="application.Id" class="rounded-2xl border border-blue-100 bg-white p-4">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="text-xs font-medium text-slate-500">Application ID</p>
-                            @if (OnApplicationSelected.HasDelegate)
-                            {
-                                <button type="button"
-                                        class="mt-1 break-words text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2 hover:text-blue-900 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                                        @onclick="() => OnApplicationSelected.InvokeAsync(application)">
-                                    @application.ApplicationNumber
-                                </button>
-                            }
-                            else
-                            {
-                                <p class="mt-1 break-words font-semibold text-slate-900">@application.ApplicationNumber</p>
-                            }
-                        </div>
-                        <ApplicationStatusBadge Status="@application.Status" />
-                    </div>
-                    <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
-                        <div class="min-w-0">
-                            <dt class="text-xs font-medium text-slate-500">Certification / Training</dt>
-                            <dd class="mt-1 break-words text-slate-800">@application.CertificationName</dd>
-                        </div>
-                        <div class="min-w-0">
-                            <dt class="text-xs font-medium text-slate-500">Provider</dt>
-                            <dd class="mt-1 break-words text-slate-800">@application.Provider</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-medium text-slate-500">Submitted On</dt>
-                            <dd class="mt-1 text-slate-800">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</dd>
-                        </div>
-                    </dl>
-                </article>
-            }
-        </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-blue-50 px-4 py-3 text-sm">
+                <p class="text-slate-600">Showing @FirstItem–@LastItem of @FilteredApplications.Count</p>
+                <div class="flex items-center gap-2">
+                    <label class="text-xs text-slate-600">Rows
+                        <select class="form-input ml-1 inline-block w-20" @bind="_pageSize" @bind:after="ResetPage">
+                            <option value="5">5</option><option value="10">10</option><option value="20">20</option>
+                        </select>
+                    </label>
+                    <button type="button" class="rounded-lg border px-3 py-2 disabled:opacity-40" disabled="@(_page <= 1)" @onclick="PreviousPage">Previous</button>
+                    <span class="text-xs text-slate-600">Page @_page / @TotalPages</span>
+                    <button type="button" class="rounded-lg border px-3 py-2 disabled:opacity-40" disabled="@(_page >= TotalPages)" @onclick="NextPage">Next</button>
+                </div>
+            </div>
+        }
     }
 </section>
 
 @code {
-    [Parameter]
-    public string Title { get; set; } = "Recent Applications";
+    [Parameter] public string Title { get; set; } = "Recent Applications";
+    [Parameter] public string? SearchText { get; set; }
+    [Parameter] public string Description { get; set; } = "Track the progress of your submitted applications.";
+    [Parameter] public bool ShowViewAllLink { get; set; } = true;
+    [Parameter, EditorRequired] public IReadOnlyList<MyApplicationSummary> Applications { get; set; } = Array.Empty<MyApplicationSummary>();
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback<MyApplicationSummary> OnApplicationSelected { get; set; }
 
-    [Parameter]
-    public string Description { get; set; } =
-        "Track the progress of your submitted applications.";
+    private string _search = string.Empty;
+    private string _statusFilter = string.Empty;
+    private string _sort = "newest";
+    private int _page = 1;
+    private int _pageSize = 5;
+    private readonly Dictionary<Guid, EmployeeReviewStatus> _mailStatuses = [];
+    private readonly HashSet<Guid> _loadedStatusIds = [];
 
-    [Parameter]
-    public bool ShowViewAllLink { get; set; } = true;
+    private static readonly string[] StatusOptions = ["Draft", "Submitted", "UnderReview", "InformationRequested", "Approved", "Rejected"];
 
-    [Parameter, EditorRequired]
-    public IReadOnlyList<MyApplicationSummary> Applications { get; set; } =
-        Array.Empty<MyApplicationSummary>();
+    private IReadOnlyList<MyApplicationSummary> FilteredApplications
+    {
+        get
+        {
+            IEnumerable<MyApplicationSummary> query = Applications;
+            if (!string.IsNullOrWhiteSpace(_search))
+                query = query.Where(x => x.ApplicationNumber.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                    || x.CertificationName.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                    || x.Provider.Contains(_search, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(_statusFilter))
+                query = query.Where(x => Normalize(x.Status) == _statusFilter);
+            query = _sort switch
+            {
+                "oldest" => query.OrderBy(x => x.CreatedAt),
+                "id" => query.OrderBy(x => x.ApplicationNumber, StringComparer.OrdinalIgnoreCase),
+                "status" => query.OrderBy(x => x.Status).ThenByDescending(x => x.CreatedAt),
+                _ => query.OrderByDescending(x => x.CreatedAt)
+            };
+            return query.ToList();
+        }
+    }
+    private IReadOnlyList<MyApplicationSummary> PagedApplications => FilteredApplications.Skip((_page - 1) * _pageSize).Take(_pageSize).ToList();
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredApplications.Count / (double)_pageSize));
+    private int FirstItem => FilteredApplications.Count == 0 ? 0 : ((_page - 1) * _pageSize) + 1;
+    private int LastItem => Math.Min(_page * _pageSize, FilteredApplications.Count);
 
-    [Parameter]
-    public bool IsLoading { get; set; }
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(SearchText) && _search != SearchText)
+        {
+            _search = SearchText;
+            _page = 1;
+        }
+        _page = Math.Min(_page, TotalPages);
+        foreach (var application in Applications.Where(x => !_loadedStatusIds.Contains(x.Id)).Take(20))
+        {
+            _loadedStatusIds.Add(application.Id);
+            try { _mailStatuses[application.Id] = await ApplicationsService.GetReviewStatusAsync(application.Id); }
+            catch (Exception exception)
+            {
+                Logger.LogWarning(exception, "Email delivery status is unavailable for application {ApplicationId}.", application.Id);
+            }
+        }
+    }
 
-    [Parameter]
-    public string? ErrorMessage { get; set; }
-
-    [Parameter]
-    public EventCallback OnRetry { get; set; }
-
-    [Parameter]
-    public EventCallback<MyApplicationSummary> OnApplicationSelected { get; set; }
+    private void ResetPage() => _page = 1;
+    private void PreviousPage() => _page = Math.Max(1, _page - 1);
+    private void NextPage() => _page = Math.Min(TotalPages, _page + 1);
+    private string MailIndicator(Guid id)
+    {
+        if (!_mailStatuses.TryGetValue(id, out var status))
+            return "Unavailable";
+        var employee = status.EmployeeEmailStatus;
+        var hr = status.HrEmailStatus;
+        return $"✉ Employee: {employee} · HR: {hr}";
+    }
+    private static string ShortId(string value) => value.Length <= 18 ? value : value[..10] + "…" + value[^5..];
+    private static string Normalize(string value) => value.Replace("_", "").Replace(" ", "").ToLowerInvariant() switch
+    {
+        "underreview" => "UnderReview", "informationrequested" => "InformationRequested",
+        "draft" => "Draft", "submitted" => "Submitted", "approved" => "Approved", "rejected" => "Rejected",
+        _ => value
+    };
+    private static string StatusLabel(string value) => value switch { "UnderReview" => "Under Review", "InformationRequested" => "Information Requested", _ => value };
 }

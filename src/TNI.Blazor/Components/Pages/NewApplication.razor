@@ -18,7 +18,7 @@
 @inject ILogger<NewApplication> Logger
 @inject IJSRuntime JS
 
-<PageTitle>Claim Reimbursement | TNI Intelligence</PageTitle>
+<PageTitle>@($"{StepPageTitle} | TNI Intelligence")</PageTitle>
 
 <div class="w-full">
     <header class="mb-6 rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 backdrop-blur-sm sm:p-8">
@@ -78,7 +78,7 @@
                             @(stepIndex + 1)
                         }
                     </span>
-                    <span class="truncate text-xs font-semibold @(isCurrent ? "text-blue-900" : isComplete ? "text-emerald-900" : "text-slate-600")">
+                    <span class="tni-step-label text-xs font-semibold @(isCurrent ? "text-blue-900" : isComplete ? "text-emerald-900" : "text-slate-600")">
                         @StepLabels[stepIndex]
                     </span>
                 </li>
@@ -624,6 +624,15 @@
     private EditContext ApplicationEditContext { get; set; } = default!;
 
     private ValidationMessageStore ValidationMessages { get; set; } = default!;
+
+    private string StepPageTitle => CurrentStep switch
+    {
+        0 => "Claim Reimbursement — Certification Details",
+        1 => "Claim Reimbursement — Sponsorship Details",
+        2 => "Claim Reimbursement — Payment Details",
+        3 => "Claim Reimbursement — Documents",
+        _ => "Claim Reimbursement — Review"
+    };
 
     private int CurrentStep { get; set; }
 

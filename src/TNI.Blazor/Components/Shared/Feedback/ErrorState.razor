@@ -1,8 +1,13 @@
 <div class="tni-error" role="alert" aria-live="assertive">
     <strong>@Title</strong>
     <p>@Message</p>
+    @if (OnRetry.HasDelegate)
+    {
+        <button type="button" class="tni-button tni-button-secondary mt-3" @onclick="OnRetry">Try again</button>
+    }
 </div>
 @code {
     [Parameter] public string Title { get; set; } = "Something went wrong";
     [Parameter] public string Message { get; set; } = "The request could not be completed. Please try again.";
+    [Parameter] public EventCallback OnRetry { get; set; }
 }

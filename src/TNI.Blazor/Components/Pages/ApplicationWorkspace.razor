@@ -95,6 +95,22 @@
             {
                 <p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="alert">@_workflowMessage</p>
             }
+            <section class="mt-5 rounded-2xl border border-blue-100 p-4" aria-label="Application activity timeline">
+                <h3 class="font-semibold text-slate-900">Activity timeline</h3>
+                <ol class="tni-timeline mt-4 text-sm">
+                    <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Application created</p><p class="text-xs text-slate-500">@_application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Current status: @_application.Status</p><p class="text-xs text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    @if (_reviewStatus?.EmployeeEmailSentAtUtc is not null)
+                    {
+                        <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Employee report email sent</p><p class="text-xs text-slate-500">@_reviewStatus.EmployeeEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    }
+                    @if (_reviewStatus?.HrEmailSentAtUtc is not null)
+                    {
+                        <li class="tni-timeline-item"><p class="font-semibold text-slate-900">HR notification sent</p><p class="text-xs text-slate-500">@_reviewStatus.HrEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    }
+                </ol>
+                <p class="mt-2 text-xs text-slate-500">Only timestamps exposed by the current application and report-delivery APIs are shown. Full HR action history requires a backend audit-events endpoint.</p>
+            </section>
         </section>
 
         <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">

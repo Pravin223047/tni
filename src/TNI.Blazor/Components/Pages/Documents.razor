@@ -26,6 +26,10 @@
     {
         <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading documents…</div>
     }
+    else if (!string.IsNullOrWhiteSpace(_loadError))
+    {
+        <ErrorState Message="@_loadError" />
+    }
     else
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
@@ -120,6 +124,7 @@
     private bool _isLoading = true;
     private bool _isUploading;
     private string? _message;
+    private string? _loadError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -130,6 +135,7 @@
         catch (Exception exception)
         {
             Logger.LogError(exception, "Failed to load applications for document workspace");
+            _loadError = "We couldn't load your applications. Please refresh and try again.";
         }
         finally
         {
