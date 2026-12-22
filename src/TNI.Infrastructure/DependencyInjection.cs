@@ -1,4 +1,4 @@
-using Azure.AI.DocumentIntelligence;
+﻿using Azure.AI.DocumentIntelligence;
 using Azure.Core;
 using Azure.Identity;
 using Azure.Storage.Blobs;
@@ -27,6 +27,8 @@ using TNI.Infrastructure.Services.Authentication;
 using TNI.Infrastructure.Services.Documents;
 using TNI.Infrastructure.Services.Email;
 using TNI.Infrastructure.Services.Verification;
+using TNI.Infrastructure.Services.Processing;
+using TNI.Application.Abstractions.Processing;
 using TNI.Infrastructure.Services.Submissions;
 using TNI.Infrastructure.Storage;
 using TNI.Infrastructure.Validators;
@@ -231,6 +233,8 @@ public static class DependencyInjection
 
         QuestPDF.Settings.License = LicenseType.Community;
 
+        services.AddScoped<IApplicationProcessingJobProcessor, ApplicationProcessingJobProcessor>();
+        services.AddHostedService<TniApplicationProcessingWorker>();
         services.AddHostedService<DocumentVerificationRetryWorker>();
         services.AddHostedService<IncompleteSubmissionMonitorWorker>();
         services.AddHostedService<ReportDispatchWorker>();
