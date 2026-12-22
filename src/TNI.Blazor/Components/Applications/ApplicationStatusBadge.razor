@@ -1,4 +1,4 @@
-<span class="tni-status-badge @CssClass" title="@Tooltip" aria-label="Application status: @DisplayStatus">
+<span class="tni-status-badge @CssClass" title="@Tooltip" aria-label="Application status: @AccessibleStatus">
     @DisplayStatus
 </span>
 
@@ -13,15 +13,19 @@
         "draft" => "Draft",
         "submitted" => "Submitted",
         "underreview" or "processing" => "Under Review",
-        "documentreviewrequired" => "Document Review Required",
+        "documentreviewrequired" => "Review Required",
         "informationrequested" or "requireschanges" or "needsinformation" => "Information Requested",
         "approved" => "Approved",
         "rejected" => "Rejected",
         _ => string.IsNullOrWhiteSpace(Status) ? "Status unavailable" : Status.Trim()
     };
 
+    private string AccessibleStatus => NormalizedStatus == "documentreviewrequired"
+        ? "Document Review Required"
+        : DisplayStatus;
+
     private string Tooltip => NormalizedStatus == "documentreviewrequired"
-        ? "Manual document verification required. No action is needed from the employee."
+        ? "Document Review Required — manual document verification is required. No action is needed from the employee."
         : DisplayStatus;
 
     private string CssClass => NormalizedStatus switch
