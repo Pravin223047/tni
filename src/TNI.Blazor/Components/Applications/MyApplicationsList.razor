@@ -66,24 +66,24 @@
         }
         else
         {
-            <div class="hidden md:block overflow-x-auto">
-                <table class="w-full table-fixed text-left text-xs text-slate-700">
+            <div class="tni-applications-table-wrap hidden lg:block w-full min-w-0 overflow-x-auto">
+                <table class="tni-applications-table w-full min-w-[980px] table-fixed text-left text-xs text-slate-700">
                     <thead class="bg-blue-50/80 font-semibold text-slate-800">
                         <tr>
-                            <th scope="col" class="w-[20%] px-3 py-3">Application ID</th>
-                            <th scope="col" class="w-[27%] px-3 py-3">Certification / Training</th>
-                            <th scope="col" class="w-[16%] px-3 py-3">Provider</th>
-                            <th scope="col" class="w-[15%] px-3 py-3">Submitted On</th>
-                            <th scope="col" class="w-[12%] px-3 py-3">Status / Activity</th>
-                            <th scope="col" class="w-[10%] px-3 py-3">Email</th>
-                            <th scope="col" class="w-[15%] px-3 py-3">Claim / approval</th>
+                            <th scope="col" class="w-[16%] px-4 py-3">Application ID</th>
+                            <th scope="col" class="w-[20%] px-4 py-3">Certification / Training</th>
+                            <th scope="col" class="w-[12%] px-4 py-3">Provider</th>
+                            <th scope="col" class="w-[12%] px-4 py-3">Submitted On</th>
+                            <th scope="col" class="w-[14%] px-4 py-3">Status / Activity</th>
+                            <th scope="col" class="w-[12%] px-4 py-3">Email</th>
+                            <th scope="col" class="w-[14%] px-4 py-3">Claim / approval</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-blue-50">
                         @foreach (var application in PagedApplications)
                         {
                             <tr @key="application.Id">
-                                <td class="px-3 py-4 font-medium text-slate-900">
+                                <td class="px-4 py-4 font-medium text-slate-900">
                                     @if (OnApplicationSelected.HasDelegate)
                                     {
                                         <button type="button" title="@application.ApplicationNumber"
@@ -97,23 +97,23 @@
                                         <span class="tni-application-id tni-id-short" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                     }
                                 </td>
-                                <td class="break-words px-3 py-4">@application.CertificationName</td>
-                                <td class="break-words px-3 py-4">@application.Provider</td>
-                                <td class="px-3 py-4">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
-                                <td class="px-3 py-4">
+                                <td class="break-words px-4 py-4">@application.CertificationName</td>
+                                <td class="break-words px-4 py-4">@application.Provider</td>
+                                <td class="whitespace-nowrap px-4 py-4">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                <td class="px-4 py-4">
                                     <ApplicationStatusBadge Status="@application.Status" />
                                     <p class="mt-2 text-[10px] text-slate-500">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yy")</p>
                                     <p class="text-[10px] text-slate-500">Current: @application.Status</p>
                                 </td>
-                                <td class="break-words px-3 py-4">@MailIndicator(application.Id)</td>
-                                <td class="px-3 py-4"><p class="font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</p><p class="mt-1 break-all text-[10px] text-slate-500">Ref: @application.ApprovalReference</p></td>
+                                <td class="px-4 py-4"><span class="tni-mail-indicator max-w-full">@MailIndicator(application.Id)</span></td>
+                                <td class="px-4 py-4"><p class="whitespace-nowrap font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</p><p class="mt-1 break-all text-[10px] text-slate-500">Ref: @application.ApprovalReference</p></td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
 
-            <div class="space-y-3 p-4 md:hidden">
+            <div class="space-y-3 p-4 lg:hidden">
                 @foreach (var application in PagedApplications)
                 {
                     <article @key="application.Id" class="min-w-0 rounded-2xl border border-blue-100 bg-white p-4">
@@ -148,18 +148,19 @@
                 }
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-blue-50 px-4 py-3 text-sm">
-                <p class="text-slate-600">Showing @FirstItem–@LastItem of @FilteredApplications.Count</p>
-                <div class="flex items-center gap-2">
-                    <label class="text-xs text-slate-600">Rows
-                        <select class="form-input ml-1 inline-block w-20" @bind="_pageSize" @bind:after="ResetPage">
+            <div class="tni-pagination border-t border-blue-100 px-4 py-3 sm:px-5">
+                <p class="tni-pagination-summary text-sm text-slate-600">Showing <span class="font-semibold text-slate-800">@FirstItem–@LastItem</span> of @FilteredApplications.Count</p>
+                <nav class="tni-pagination-controls" aria-label="Application list pagination">
+                    <label class="tni-rows-control text-xs font-medium text-slate-600">
+                        Rows
+                        <select class="form-input tni-rows-select" aria-label="Rows per page" @bind="_pageSize" @bind:after="ResetPage">
                             <option value="5">5</option><option value="10">10</option><option value="20">20</option>
                         </select>
                     </label>
-                    <button type="button" class="rounded-lg border px-3 py-2 disabled:opacity-40" disabled="@(_page <= 1)" @onclick="PreviousPage">Previous</button>
-                    <span class="text-xs text-slate-600">Page @_page / @TotalPages</span>
-                    <button type="button" class="rounded-lg border px-3 py-2 disabled:opacity-40" disabled="@(_page >= TotalPages)" @onclick="NextPage">Next</button>
-                </div>
+                    <button type="button" class="tni-page-button" disabled="@(_page <= 1)" aria-label="Previous page" @onclick="PreviousPage">Previous</button>
+                    <span class="tni-page-indicator" aria-live="polite">Page @_page of @TotalPages</span>
+                    <button type="button" class="tni-page-button" disabled="@(_page >= TotalPages)" aria-label="Next page" @onclick="NextPage">Next</button>
+                </nav>
             </div>
         }
     }

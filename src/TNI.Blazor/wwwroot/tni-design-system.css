@@ -243,3 +243,60 @@ select.form-input, select.tni-input, select.tni-select {
 @media (max-width:639px) {
   .tni-dashboard-hero { min-height:8.5rem; }
 }
+
+
+/* Dashboard and application-list layout refinements (responsive at 390/768/1440). */
+.tni-stat-grid { grid-auto-rows: 1fr; align-items: stretch; }
+.tni-stat-card { display: flex; min-height: 8.75rem; flex-direction: column; }
+.tni-stat-label { min-height: 2.5rem; line-height: 1.25rem; }
+.tni-stat-description { margin-top: auto; padding-top: .65rem; line-height: 1.35; }
+.tni-dashboard-aside { display: flex; flex-direction: column; align-self: stretch; }
+.tni-dashboard-aside > section { width: 100%; }
+.tni-quick-actions { height: 100%; }
+.tni-quick-action { min-height: 6rem; overflow-wrap: anywhere; }
+.tni-applications-table-wrap { width: 100%; max-width: 100%; }
+.tni-applications-table { border-collapse: separate; border-spacing: 0; }
+.tni-applications-table th { white-space: nowrap; font-size: .7rem; letter-spacing: .01em; }
+.tni-applications-table td { vertical-align: top; line-height: 1.45; }
+.tni-applications-table td:nth-child(5) { overflow-wrap: anywhere; }
+.tni-applications-table td:nth-child(6) { overflow-wrap: anywhere; }
+.tni-mail-indicator { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid #bfdbfe; background: #eff6ff; padding: .3rem .55rem; color: #1e40af; font-size: .68rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.tni-pagination { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
+.tni-pagination-summary { flex: 1 1 12rem; min-width: 0; }
+.tni-pagination-controls { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
+.tni-rows-control { display: inline-flex; min-height: 2.5rem; align-items: center; gap: .5rem; white-space: nowrap; }
+.tni-rows-select { width: 4.5rem; min-height: 2.5rem !important; height: 2.5rem !important; margin: 0 !important; }
+.tni-page-button { display: inline-flex; min-height: 2.5rem; min-width: 4.5rem; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: .65rem; background: #fff; padding: .5rem .8rem; color: #1e3a8a; font-size: .78rem; font-weight: 650; line-height: 1; transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+.tni-page-button:hover:not(:disabled) { border-color: #93c5fd; background: #eff6ff; }
+.tni-page-button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
+.tni-page-button:disabled { cursor: not-allowed; border-color: #e2e8f0; background: #f8fafc; color: #94a3b8; opacity: 1; }
+.tni-page-indicator { display: inline-flex; min-height: 2.5rem; min-width: 5.25rem; align-items: center; justify-content: center; padding: 0 .25rem; color: #475569; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+#main-content { min-width: 0; }
+#main-content > * { min-width: 0; max-width: 100%; }
+#main-content :where(h1,h2,h3,p,dd,dt,span,a,button,label) { overflow-wrap: anywhere; }
+#main-content :where(input,select,textarea) { min-width: 0; max-width: 100%; }
+@media (max-width: 639px) {
+  .tni-stat-card:last-child { grid-column: 1 / -1; }
+  .tni-stat-card { min-height: 8rem; }
+  .tni-stat-label { min-height: 2rem; }
+  .tni-pagination { align-items: stretch; }
+  .tni-pagination-summary { flex-basis: 100%; }
+  .tni-pagination-controls { display: grid; width: 100%; grid-template-columns: auto auto minmax(4.5rem,1fr) auto; gap: .4rem; }
+  .tni-rows-control { gap: .35rem; font-size: .7rem; }
+  .tni-rows-select { width: 3.65rem; padding-left: .5rem !important; padding-right: 1.35rem !important; }
+  .tni-page-button { min-width: 0; padding-inline: .55rem; font-size: .72rem; }
+  .tni-page-indicator { min-width: 0; font-size: .7rem; }
+  .tni-quick-actions { padding: 1.1rem; }
+  .tni-quick-action { min-height: 5.5rem; padding: .7rem .45rem; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .tni-dashboard-aside { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+  .tni-dashboard-aside > section { min-width: 0; }
+}
+@media (min-width: 1024px) {
+  .tni-pagination { flex-wrap: nowrap; }
+  .tni-pagination-controls { flex-wrap: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tni-page-button { transition: none; }
+}
