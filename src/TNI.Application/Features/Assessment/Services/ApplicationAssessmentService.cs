@@ -28,7 +28,7 @@ namespace TNI.Application.Features.Assessment.Services;
 
 public sealed class ApplicationAssessmentService
 
-    : IApplicationAssessmentService
+    : IApplicationAssessmentService, ISystemApplicationAssessmentService
 
 {
 
@@ -113,26 +113,31 @@ public sealed class ApplicationAssessmentService
         }
 
         var employee = await _currentEmployeeService
-
             .GetCurrentEmployeeAsync(cancellationToken);
 
-        var application = await _applicationRepository.GetByIdAsync(
+        var application = await _applicationRepository.GetByIdAsync(applicationId, cancellationToken);
+        if (application is null || application.EmployeeUserId != employee.UserId)
+            throw new KeyNotFoundException("The requested application was not found.");
 
-            applicationId,
+        return await AssessCoreAsync(application, employee.EmployeeId, "Employee", string.Empty, cancellationToken);
+    }
 
-            cancellationToken);
+    // Trusted internal entry point for durable workers. Never exposed by an HTTP endpoint.
+    public async Task<ApplicationAssessmentResult> AssessAsSystemAsync(
+        Guid applicationId, string correlationId, CancellationToken cancellationToken = default)
+    {
+        if (applicationId == Guid.Empty) throw new ArgumentException("A valid application ID is required.", nameof(applicationId));
+        var application = await _applicationRepository.GetByIdAsync(applicationId, cancellationToken)
+            ?? throw new KeyNotFoundException("The requested application was not found.");
+        if (string.IsNullOrWhiteSpace(correlationId))
+            throw new ArgumentException("A correlation ID is required for system assessment.", nameof(correlationId));
+        return await AssessCoreAsync(application, application.EmployeeId, "System", correlationId.Trim(), cancellationToken);
+    }
 
-        if (application is null ||
-
-            application.EmployeeUserId != employee.UserId)
-
-        {
-
-            throw new KeyNotFoundException(
-
-                "The requested application was not found.");
-
-        }
+    private async Task<ApplicationAssessmentResult> AssessCoreAsync(
+        TniApplication application, string employeeId, string actorRole, string correlationId, CancellationToken cancellationToken)
+    {
+        var applicationId = application.Id;
 
         var findings = new List<AssessmentFinding>();
 
@@ -340,7 +345,7 @@ public sealed class ApplicationAssessmentService
 
             application,
 
-            employee.EmployeeId,
+            employeeId,
 
             extractionReferences);
 
@@ -363,7 +368,7 @@ public sealed class ApplicationAssessmentService
         {
 
             await _publisher.Publish(
-                new AssessmentCompletedNotification(existingSnapshot.Id, applicationId),
+                new AssessmentCompletedNotification(existingSnapshot.Id, applicationId, actorRole, correlationId),
                 cancellationToken);
 
             return DeserializeAssessment(existingSnapshot.AssessmentJson);
@@ -456,7 +461,7 @@ public sealed class ApplicationAssessmentService
 
         ValidateEmployeeIdentity(
 
-            employee.EmployeeId,
+            employeeId,
 
             application.EmployeeId,
 
@@ -691,7 +696,7 @@ public sealed class ApplicationAssessmentService
         }
 
         await _publisher.Publish(
-            new AssessmentCompletedNotification(savedSnapshot.Id, applicationId),
+            new AssessmentCompletedNotification(savedSnapshot.Id, applicationId, actorRole, correlationId),
             cancellationToken);
 
         return DeserializeAssessment(savedSnapshot.AssessmentJson);

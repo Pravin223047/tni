@@ -73,7 +73,21 @@ public sealed class PolicyEvaluatorTests
             services,
             service => service.ServiceType == typeof(IApplicationAssessmentService));
 
-        Assert.Equal(typeof(ApplicationAssessmentService), registration.ImplementationType);
+        Assert.NotNull(registration.ImplementationFactory);
+        Assert.Equal(ServiceLifetime.Scoped, registration.Lifetime);
+    }
+
+    [Fact]
+    public void AddApplication_RegistersTrustedSystemAssessmentEntryPoint()
+    {
+        var services = new ServiceCollection();
+        services.AddApplication();
+
+        var registration = Assert.Single(
+            services,
+            service => service.ServiceType == typeof(ISystemApplicationAssessmentService));
+
+        Assert.NotNull(registration.ImplementationFactory);
         Assert.Equal(ServiceLifetime.Scoped, registration.Lifetime);
     }
 

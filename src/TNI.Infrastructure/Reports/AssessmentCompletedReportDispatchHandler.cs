@@ -13,6 +13,8 @@ public sealed class AssessmentCompletedReportDispatchHandler(
     public async Task Handle(AssessmentCompletedNotification notification, CancellationToken cancellationToken)
     {
         await queue.EnqueueAsync(notification.AssessmentId, notification.ApplicationId, cancellationToken);
-        logger.LogInformation("Assessment report dispatch queued. AssessmentId={AssessmentId}", notification.AssessmentId);
+        logger.LogInformation(
+            "Assessment report dispatch queued. AssessmentId={AssessmentId} ActorRole={ActorRole} CorrelationId={CorrelationId}",
+            notification.AssessmentId, notification.ActorRole, notification.CorrelationId);
     }
 }

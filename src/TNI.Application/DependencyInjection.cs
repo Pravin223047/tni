@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
@@ -26,9 +26,9 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(assembly);
 
         services.AddScoped<IPolicyEvaluator, PolicyEvaluator>();
-        services.AddScoped<
-            IApplicationAssessmentService,
-            ApplicationAssessmentService>();
+        services.AddScoped<ApplicationAssessmentService>();
+        services.AddScoped<IApplicationAssessmentService>(sp => sp.GetRequiredService<ApplicationAssessmentService>());
+        services.AddScoped<ISystemApplicationAssessmentService>(sp => sp.GetRequiredService<ApplicationAssessmentService>());
 
         return services;
 
