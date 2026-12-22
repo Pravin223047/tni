@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<IReportEmailDeliveryService, ReportEmailDeliveryService>();
         services.AddScoped<ITniReportEmailDeliveryRepository, TniReportEmailDeliveryRepository>();
         services.AddScoped<ITniReportDispatchJobRepository, TniReportDispatchJobRepository>();
+        services.AddScoped<ITniApplicationProcessingJobRepository, TniApplicationProcessingJobRepository>();
         services.AddScoped<TNI.Application.Abstractions.Reports.IReportDispatchQueue, ReportDispatchQueue>();
         services.AddScoped<INotificationHandler<TNI.Application.Features.Assessment.Events.AssessmentCompletedNotification>, AssessmentCompletedReportDispatchHandler>();
         services.Configure<ReportDispatchOptions>(configuration.GetSection(ReportDispatchOptions.SectionName));

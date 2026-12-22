@@ -44,6 +44,7 @@ public class TNIIntelligenceDbContext
     public DbSet<TniApplicationWorkflowEvent> TniApplicationWorkflowEvents => Set<TniApplicationWorkflowEvent>();
     public DbSet<TniDecisionIdempotency> TniDecisionIdempotencies => Set<TniDecisionIdempotency>();
     public DbSet<TniFinalDecisionJob> TniFinalDecisionJobs => Set<TniFinalDecisionJob>();
+    public DbSet<TniApplicationProcessingJob> TniApplicationProcessingJobs => Set<TniApplicationProcessingJob>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

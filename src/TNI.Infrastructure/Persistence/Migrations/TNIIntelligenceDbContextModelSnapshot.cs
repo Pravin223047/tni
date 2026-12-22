@@ -602,6 +602,28 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.ToTable("TniNormalizedDocumentExtractions", (string)null);
                 });
 
+            modelBuilder.Entity("TNI.Domain.Entities.TniApplicationProcessingJob", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<int>("AttemptCount").HasColumnType("int");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("CompletedAtUtc").HasColumnType("datetime2");
+                    b.Property<string>("IdempotencyKey").IsRequired().HasMaxLength(120).HasColumnType("nvarchar(120)");
+                    b.Property<string>("LastErrorCode").HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<DateTime?>("LeaseExpiresAtUtc").HasColumnType("datetime2");
+                    b.Property<Guid?>("LeaseToken").HasColumnType("uniqueidentifier");
+                    b.Property<int>("MaxAttempts").HasColumnType("int");
+                    b.Property<DateTime>("NextAttemptAtUtc").HasColumnType("datetime2");
+                    b.Property<int>("Status").HasColumnType("int");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ApplicationId");
+                    b.HasIndex("IdempotencyKey").IsUnique();
+                    b.HasIndex("Status", "NextAttemptAtUtc", "LeaseExpiresAtUtc", "CreatedAtUtc");
+                    b.ToTable("TniApplicationProcessingJobs", (string)null);
+                });
+
             modelBuilder.Entity("TNI.Domain.Entities.TniReportDispatchJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1038,6 +1060,13 @@ namespace TNI.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ExtractionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TNI.Domain.Entities.TniApplicationProcessingJob", b =>
+                {
+                    b.HasOne("TNI.Domain.Entities.TniApplication", null)
+                        .WithMany().HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("TNI.Domain.Entities.TniReportDispatchJob", b =>
