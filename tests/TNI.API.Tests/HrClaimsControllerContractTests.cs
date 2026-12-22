@@ -23,6 +23,9 @@ public sealed class HrClaimsControllerContractTests
     [InlineData("Reject")]
     [InlineData("RequestInformation")]
     [InlineData("Download")]
+    [InlineData("VerifyDocument")]
+    [InlineData("AnalyzeDocument")]
+    [InlineData("ResolveManualDocumentReview")]
     public void HrEndpoints_ArePresent(string method)
     {
         Assert.Contains(typeof(HrClaimsController).GetMethods(BindingFlags.Public | BindingFlags.Instance),

@@ -31,4 +31,29 @@ public sealed class HrClaimsService(AuthenticatedApiClient apiClient)
         Guid applicationId,
         CancellationToken cancellationToken = default) =>
         apiClient.GetAsync<HrClaimDetailsResponse>($"api/hr/claims/{applicationId:D}", cancellationToken);
+    public Task<HrDecisionResponse?> SubmitDecisionAsync(
+        Guid applicationId,
+        string action,
+        HrDecisionRequest request,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default) =>
+        apiClient.PostWithHeaderAsync<HrDecisionRequest, HrDecisionResponse>(
+            $"api/hr/claims/{applicationId:D}/{action}", request, "Idempotency-Key", idempotencyKey, cancellationToken);
+
+    public Task<HrDocumentActionResponse?> VerifyDocumentAsync(Guid applicationId, Guid documentId,
+        CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<object, HrDocumentActionResponse>(
+            $"api/hr/claims/{applicationId:D}/documents/{documentId:D}/verify", new { }, cancellationToken);
+
+    public Task<HrDocumentActionResponse?> AnalyzeDocumentAsync(Guid applicationId, Guid documentId,
+        CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<object, HrDocumentActionResponse>(
+            $"api/hr/claims/{applicationId:D}/documents/{documentId:D}/analyze", new { }, cancellationToken);
+
+    public Task<HrDocumentActionResponse?> ResolveManualDocumentReviewAsync(Guid applicationId, Guid documentId,
+        bool verified, string notes, CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<object, HrDocumentActionResponse>(
+            $"api/hr/claims/{applicationId:D}/documents/{documentId:D}/manual-review",
+            new { verified, notes }, cancellationToken);
+
 }

@@ -84,6 +84,21 @@ public sealed class AuthenticatedApiClient
 
     }
 
+    public async Task<TResponse?> PostWithHeaderAsync<TRequest, TResponse>(
+        string requestUri,
+        TRequest requestBody,
+        string headerName,
+        string headerValue,
+        CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, requestUri)
+        {
+            Content = JsonContent.Create(requestBody)
+        };
+        request.Headers.TryAddWithoutValidation(headerName, headerValue);
+        return await SendAsync<TResponse>(request, cancellationToken);
+    }
+
     public async Task<TResponse?> PostMultipartAsync<TResponse>(
         string requestUri,
         MultipartFormDataContent content,

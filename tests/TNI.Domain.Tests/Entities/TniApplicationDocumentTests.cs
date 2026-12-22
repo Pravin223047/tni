@@ -698,4 +698,40 @@ public class TniApplicationDocumentTests
 
     }
 
+    [Fact]
+    public void ResolveManualReview_WhenRequiresReviewAndVerified_ShouldMarkVerified()
+    {
+        var document = CreateValidDocument();
+        document.StartProcessing();
+        document.MarkRequiresReview("HR review required.");
+
+        document.ResolveManualReview(true, "Receipt matches the submitted claim.");
+
+        Assert.Equal(DocumentVerificationStatus.Verified, document.VerificationStatus);
+        Assert.Equal("Receipt matches the submitted claim.", document.VerificationNotes);
+        Assert.NotNull(document.VerifiedAt);
+    }
+
+    [Fact]
+    public void ResolveManualReview_WhenRequiresReviewAndRejected_ShouldMarkRejected()
+    {
+        var document = CreateValidDocument();
+        document.StartProcessing();
+        document.MarkRequiresReview("HR review required.");
+
+        document.ResolveManualReview(false, "Receipt does not match the claim.");
+
+        Assert.Equal(DocumentVerificationStatus.Rejected, document.VerificationStatus);
+        Assert.Equal("Receipt does not match the claim.", document.VerificationNotes);
+    }
+
+    [Fact]
+    public void ResolveManualReview_WhenNotRequiresReview_ShouldThrow()
+    {
+        var document = CreateValidDocument();
+
+        Assert.Throws<InvalidOperationException>(() =>
+            document.ResolveManualReview(true, "Checked by HR."));
+    }
+
 }

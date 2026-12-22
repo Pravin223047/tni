@@ -111,6 +111,22 @@
                                     <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Pending replacement</span>
                                 }
                             </div>
+                            @if (!string.IsNullOrWhiteSpace(document.VerificationNotes))
+                            {
+                                <p class="text-xs leading-5 text-slate-600">@document.VerificationNotes</p>
+                            }
+                            <div class="flex flex-wrap gap-2">
+                                @if (IsVerificationRetryable(document.VerificationStatus))
+                                {
+                                    <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => VerifyDocumentAsync(document.Id)" class="min-h-9 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50">@(_busyDocumentId == document.Id ? "Verifying…" : "Run verification")</button>
+                                }
+                                @if (IsManualReview(document.VerificationStatus))
+                                {
+                                    <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => OpenManualReview(document.Id, true)" class="min-h-9 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Mark verified</button>
+                                    <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => OpenManualReview(document.Id, false)" class="min-h-9 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Reject document</button>
+                                }
+                                <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => AnalyzeDocumentAsync(document.Id)" class="min-h-9 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Reprocess analysis</button>
+                            </div>
                         </article>
                     }
                 </div>
@@ -164,12 +180,93 @@
             }
         </section>
 
-        <section class="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
-            <p class="font-semibold">Decision controls are not part of this first details slice.</p>
-            <p class="mt-1 text-blue-800">Approve, reject and request-information actions will be added in the next checkpoint using the existing HR decision APIs, row-version concurrency and idempotency contract.</p>
-        </section>
+        @if (!string.IsNullOrWhiteSpace(_feedback))
+        {
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">@_feedback</div>
+        }
+        @if (!string.IsNullOrWhiteSpace(_actionError))
+        {
+            <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">@_actionError</div>
+        }
+
+        @if (!app.CanCurrentUserDecide)
+        {
+            <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+                <p class="font-semibold">Decision actions unavailable</p>
+                <p class="mt-1">The signed-in reviewer cannot decide this claim. Self-approval is blocked by the API.</p>
+            </section>
+        }
+        else if (CanDecide(app.Status))
+        {
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div><h2 class="text-base font-semibold text-slate-900">HR decision</h2><p class="mt-1 text-xs text-slate-500">Decisions use the current claim version, an idempotency key and server-side concurrency checks.</p></div>
+                    <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">HRReviewer</span>
+                </div>
+                <div class="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
+                    <article class="rounded-xl border border-emerald-200 p-4">
+                        <h3 class="font-semibold text-slate-900">Approve claim</h3>
+                        <p class="mt-1 text-xs text-slate-500">Approved amount cannot exceed the amount paid.</p>
+                        <label class="mt-4 block text-xs font-semibold text-slate-700" for="hr-approved-amount">HR-approved amount (₹)</label>
+                        <input id="hr-approved-amount" type="number" min="0.01" max="@app.ActualAmountPaid" step="0.01" @bind="_approvedAmount" class="mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" />
+                        <label class="mt-3 block text-xs font-semibold text-slate-700" for="hr-approval-remarks">Remarks (optional)</label>
+                        <textarea id="hr-approval-remarks" rows="3" maxlength="2000" @bind="_approvalRemarks" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+                        <button type="button" disabled="@_isSubmittingDecision" @onclick='() => OpenDecisionConfirmation("Approve")' class="mt-3 min-h-10 w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Approve</button>
+                    </article>
+                    <article class="rounded-xl border border-rose-200 p-4">
+                        <h3 class="font-semibold text-slate-900">Reject claim</h3>
+                        <p class="mt-1 text-xs text-slate-500">This action closes the claim. Employee resubmission is not enabled by this disposition.</p>
+                        <label class="mt-4 block text-xs font-semibold text-slate-700" for="hr-rejection-reason">Rejection reason</label>
+                        <textarea id="hr-rejection-reason" rows="5" maxlength="2000" @bind="_rejectionReason" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" placeholder="Explain why the claim is being rejected."></textarea>
+                        <button type="button" disabled="@_isSubmittingDecision" @onclick='() => OpenDecisionConfirmation("Reject")' class="mt-3 min-h-10 w-full rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50">Reject and close</button>
+                    </article>
+                    <article class="rounded-xl border border-amber-200 p-4">
+                        <h3 class="font-semibold text-slate-900">Request information</h3>
+                        <p class="mt-1 text-xs text-slate-500">Send a clear message describing the missing or corrected information.</p>
+                        <label class="mt-4 block text-xs font-semibold text-slate-700" for="hr-information-message">Message to employee</label>
+                        <textarea id="hr-information-message" rows="5" maxlength="2000" @bind="_informationMessage" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" placeholder="Describe what the employee needs to provide."></textarea>
+                        <button type="button" disabled="@_isSubmittingDecision" @onclick='() => OpenDecisionConfirmation("RequestInformation")' class="mt-3 min-h-10 w-full rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-50">Request information</button>
+                    </article>
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">This claim is not currently in a state that accepts an HR decision.</section>
+        }
     }
 </div>
+
+@if (_confirmAction is not null)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
+        <section role="dialog" aria-modal="true" aria-labelledby="decision-confirm-title" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 id="decision-confirm-title" class="text-lg font-bold text-slate-900">Confirm @_confirmAction</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-600">@DecisionSummary()</p>
+            <p class="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">This action will be recorded in the claim timeline. The API checks the latest row version and prevents employee self-approval.</p>
+            <div class="mt-5 flex flex-col-reverse justify-end gap-2 sm:flex-row">
+                <button type="button" disabled="@_isSubmittingDecision" @onclick="CloseDecisionConfirmation" class="min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+                <button type="button" disabled="@_isSubmittingDecision" @onclick="SubmitDecisionAsync" class="min-h-10 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">@(_isSubmittingDecision ? "Submitting…" : "Confirm decision")</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_manualReviewDocumentId.HasValue)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
+        <section role="dialog" aria-modal="true" aria-labelledby="manual-review-title" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 id="manual-review-title" class="text-lg font-bold text-slate-900">Confirm manual document review</h2>
+            <p class="mt-2 text-sm text-slate-600">You are marking this document as <strong>@(_manualReviewVerified ? "Verified" : "Rejected")</strong>. Provide an auditable reason.</p>
+            <label for="manual-review-notes" class="mt-4 block text-sm font-semibold text-slate-700">Review notes</label>
+            <textarea id="manual-review-notes" rows="4" maxlength="2000" @bind="_manualReviewNotes" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+            <div class="mt-5 flex flex-col-reverse justify-end gap-2 sm:flex-row">
+                <button type="button" disabled="@_isSubmittingManualReview" @onclick="CloseManualReview" class="min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+                <button type="button" disabled="@_isSubmittingManualReview" @onclick="SubmitManualReviewAsync" class="min-h-10 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">@(_isSubmittingManualReview ? "Saving…" : "Confirm review")</button>
+            </div>
+        </section>
+    </div>
+}
 
 @code {
     [Parameter] public Guid ApplicationId { get; set; }
@@ -177,6 +274,20 @@
     private HrClaimDetailsResponse? _details;
     private bool _isLoading = true;
     private string? _error;
+    private string? _feedback;
+    private string? _actionError;
+    private decimal? _approvedAmount;
+    private string _approvalRemarks = string.Empty;
+    private string _rejectionReason = string.Empty;
+    private string _informationMessage = string.Empty;
+    private string? _confirmAction;
+    private string? _decisionIdempotencyKey;
+    private bool _isSubmittingDecision;
+    private Guid? _busyDocumentId;
+    private Guid? _manualReviewDocumentId;
+    private bool _manualReviewVerified;
+    private string _manualReviewNotes = string.Empty;
+    private bool _isSubmittingManualReview;
 
     protected override Task OnParametersSetAsync() => LoadDetailsAsync();
 
@@ -189,6 +300,8 @@
         {
             _details = await HrClaimsService.GetDetailsAsync(ApplicationId);
             if (_details is null) _error = "The HR service returned no claim details.";
+            if (_details is not null && _approvedAmount is null && _details.Application.ActualAmountPaid > 0)
+                _approvedAmount = _details.Application.ActualAmountPaid;
         }
         catch (SessionExpiredException) { }
         catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
@@ -206,6 +319,187 @@
         }
         finally { _isLoading = false; }
     }
+
+    private void OpenDecisionConfirmation(string action)
+    {
+        _actionError = null;
+        if (_details is null) return;
+        if (!app.CanCurrentUserDecide)
+        {
+            _actionError = "You cannot approve or decide your own claim.";
+            return;
+        }
+        if (!CanDecide(_details.Application.Status))
+        {
+            _actionError = "This claim is no longer awaiting an HR decision. Refresh the claim.";
+            return;
+        }
+        if (action == "Approve" && (!_approvedAmount.HasValue || _approvedAmount.Value <= 0 || _approvedAmount.Value > _details.Application.ActualAmountPaid))
+        {
+            _actionError = "Enter an approved amount greater than zero and no higher than the amount paid.";
+            return;
+        }
+        if (action == "Reject" && string.IsNullOrWhiteSpace(_rejectionReason))
+        {
+            _actionError = "A rejection reason is required.";
+            return;
+        }
+        if (action == "RequestInformation" && string.IsNullOrWhiteSpace(_informationMessage))
+        {
+            _actionError = "A message to the employee is required.";
+            return;
+        }
+        _confirmAction = action;
+        _decisionIdempotencyKey = Guid.NewGuid().ToString("D");
+    }
+
+    private void CloseDecisionConfirmation()
+    {
+        if (_isSubmittingDecision) return;
+        _confirmAction = null;
+        _decisionIdempotencyKey = null;
+    }
+
+    private string DecisionSummary() => _confirmAction switch
+    {
+        "Approve" => $"Approve {Money(_approvedAmount)} for this claim?{(string.IsNullOrWhiteSpace(_approvalRemarks) ? string.Empty : " Remarks: " + _approvalRemarks)}",
+        "Reject" => $"Reject and close this claim? Reason: {_rejectionReason}",
+        "RequestInformation" => $"Request additional information from the employee? Message: {_informationMessage}",
+        _ => "Confirm this HR action."
+    };
+
+    private async Task SubmitDecisionAsync()
+    {
+        if (_details is null || _confirmAction is null || string.IsNullOrWhiteSpace(_decisionIdempotencyKey) || _isSubmittingDecision) return;
+        var action = _confirmAction;
+        var request = new HrDecisionRequest(
+            action == "Approve" ? _approvedAmount : null,
+            action == "Approve" ? Optional(_approvalRemarks) : null,
+            action == "Reject" ? _rejectionReason.Trim() : action == "RequestInformation" ? _informationMessage.Trim() : null,
+            action == "Reject" ? "Closed" : null,
+            _details.Application.RowVersion);
+        _isSubmittingDecision = true;
+        _actionError = null;
+        try
+        {
+            var result = await HrClaimsService.SubmitDecisionAsync(ApplicationId, action.ToLowerInvariant() switch
+            {
+                "requestinformation" => "request-information",
+                _ => action.ToLowerInvariant()
+            }, request, _decisionIdempotencyKey);
+            _confirmAction = null;
+            _decisionIdempotencyKey = null;
+            var actionLabel = action switch
+            {
+                "Approve" => "Approval",
+                "Reject" => "Rejection",
+                _ => "Information request"
+            };
+            _feedback = $"{actionLabel} submitted successfully. Claim status: {Display(result?.Status)}.";
+            await LoadDetailsAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            _actionError = "The claim changed while you were reviewing it. The latest claim details have been loaded; review them before submitting another decision.";
+            _confirmAction = null;
+            _decisionIdempotencyKey = null;
+            await LoadDetailsAsync();
+        }
+        catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            _actionError = "The API blocked this decision. Self-approval is not permitted, and your HR authorization may have changed.";
+        }
+        catch (Exception ex) when (ex is ApiRequestException or HttpRequestException)
+        {
+            Logger.LogError(ex, "HR decision failed for application {ApplicationId} and action {Action}.", ApplicationId, action);
+            _actionError = ex is ApiRequestException api ? api.Message : "The decision service is unavailable. Retry the same confirmed action.";
+        }
+        finally { _isSubmittingDecision = false; }
+    }
+
+    private async Task VerifyDocumentAsync(Guid documentId)
+    {
+        _busyDocumentId = documentId;
+        _actionError = null;
+        try
+        {
+            var result = await HrClaimsService.VerifyDocumentAsync(ApplicationId, documentId);
+            _feedback = $"Document verification completed: {Display(result?.Status)}.";
+            await LoadDetailsAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch (ApiRequestException ex)
+        {
+            _actionError = ex.StatusCode == HttpStatusCode.Conflict
+                ? "This document is not eligible for automated verification in its current state. Use manual review when its status is Review Required."
+                : ex.Message;
+        }
+        finally { _busyDocumentId = null; }
+    }
+
+    private async Task AnalyzeDocumentAsync(Guid documentId)
+    {
+        _busyDocumentId = documentId;
+        _actionError = null;
+        try
+        {
+            var result = await HrClaimsService.AnalyzeDocumentAsync(ApplicationId, documentId);
+            _feedback = $"Document analysis completed: {Display(result?.Status)}.";
+            await LoadDetailsAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch (ApiRequestException ex)
+        {
+            _actionError = ex.StatusCode == HttpStatusCode.Conflict
+                ? "Document analysis is already in progress. Refresh shortly to see its result."
+                : ex.Message;
+        }
+        finally { _busyDocumentId = null; }
+    }
+
+    private void OpenManualReview(Guid documentId, bool verified)
+    {
+        _manualReviewDocumentId = documentId;
+        _manualReviewVerified = verified;
+        _manualReviewNotes = string.Empty;
+        _actionError = null;
+    }
+
+    private void CloseManualReview()
+    {
+        if (_isSubmittingManualReview) return;
+        _manualReviewDocumentId = null;
+        _manualReviewNotes = string.Empty;
+    }
+
+    private async Task SubmitManualReviewAsync()
+    {
+        if (!_manualReviewDocumentId.HasValue || string.IsNullOrWhiteSpace(_manualReviewNotes) || _isSubmittingManualReview)
+        {
+            _actionError = "Manual review notes are required.";
+            return;
+        }
+        var documentId = _manualReviewDocumentId.Value;
+        _isSubmittingManualReview = true;
+        _actionError = null;
+        try
+        {
+            var result = await HrClaimsService.ResolveManualDocumentReviewAsync(ApplicationId, documentId,
+                _manualReviewVerified, _manualReviewNotes.Trim());
+            _manualReviewDocumentId = null;
+            _feedback = $"Manual document review saved: {Display(result?.Status)}.";
+            await LoadDetailsAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch (ApiRequestException ex) { _actionError = ex.Message; }
+        finally { _isSubmittingManualReview = false; }
+    }
+
+    private static bool CanDecide(string status) => status is "Submitted" or "UnderReview";
+    private static bool IsVerificationRetryable(string status) => status is "Pending" or "Failed" or "pending" or "failed";
+    private static bool IsManualReview(string status) => status is "RequiresReview" or "requiresReview";
+    private static string? Optional(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string ShortStatus(string status) => status switch
     {

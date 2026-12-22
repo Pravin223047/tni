@@ -34,6 +34,7 @@ public sealed record HrClaimDetailsApplication
     public DateTime CreatedAt { get; init; }
     public DateTime? ReviewedAt { get; init; }
     public string RowVersion { get; init; } = string.Empty;
+    public bool CanCurrentUserDecide { get; init; }
 }
 
 public sealed record HrClaimDocument
@@ -44,6 +45,7 @@ public sealed record HrClaimDocument
     public string ContentType { get; init; } = string.Empty;
     public long FileSizeBytes { get; init; }
     public string VerificationStatus { get; init; } = string.Empty;
+    public string? VerificationNotes { get; init; }
     public bool IsCurrent { get; init; }
     public int VersionNumber { get; init; }
 }

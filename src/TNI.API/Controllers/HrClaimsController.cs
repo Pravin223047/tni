@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -10,6 +11,9 @@ using TNI.Domain.Enums;
 using TNI.Infrastructure.Identity;
 using TNI.Infrastructure.Persistence.Context;
 using TNI.Application.Abstractions.Storage;
+using TNI.Application.Features.DocumentVerification;
+using TNI.Application.Features.DocumentIntelligence;
+using TNI.Application.Features.DocumentIntelligence.Commands.AnalyzeApplicationDocument;
 
 namespace TNI.API.Controllers;
 
@@ -20,7 +24,11 @@ public sealed class HrClaimsController : ControllerBase
 {
     private readonly TNIIntelligenceDbContext _db;
     private readonly IDocumentStorageService _storage;
-    public HrClaimsController(TNIIntelligenceDbContext db, IDocumentStorageService storage) { _db = db; _storage = storage; }
+    private readonly ISystemDocumentVerificationService _verification;
+    private readonly ISystemDocumentAnalysisService _analysis;
+    public HrClaimsController(TNIIntelligenceDbContext db, IDocumentStorageService storage,
+        ISystemDocumentVerificationService verification, ISystemDocumentAnalysisService analysis)
+    { _db = db; _storage = storage; _verification = verification; _analysis = analysis; }
 
     public sealed record DecisionRequest(decimal? HrApprovedAmount, string? Remarks, string? Reason,
         string? Disposition, string? ExpectedRowVersion);
@@ -29,6 +37,7 @@ public sealed class HrClaimsController : ControllerBase
         string Status, string StatusLabel, DateTime SubmittedAtUtc, int DocumentCount, int RequiredDocumentCount,
         string AssessmentSummary, string EmailStatus, string RowVersion);
     public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ManualDocumentReviewRequest(bool Verified, string Notes);
 
     [HttpGet]
     public async Task<IActionResult> Queue([FromQuery] string? search, [FromQuery] string? status,
@@ -82,7 +91,7 @@ public sealed class HrClaimsController : ControllerBase
             .Select(x => new { x.FullName, x.EmployeeId, x.Email }).SingleAsync(ct);
         var docs = await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.ApplicationId == applicationId && (x.IsCurrent || x.IsPendingReplacement))
             .OrderBy(x => x.DocumentType).ThenByDescending(x => x.VersionNumber)
-            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.IsCurrent, x.VersionNumber })
+            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.VersionNumber })
             .ToListAsync(ct);
         var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderByDescending(x => x.AssessedAt).Select(x => new { x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
@@ -92,7 +101,8 @@ public sealed class HrClaimsController : ControllerBase
             employee.Email, app.CertificationName, app.Provider, app.ExamCode, app.ExamDate, app.Result,
             app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee, app.DiscountAmount,
             app.TaxAmount, app.ActualAmountPaid, app.HrApprovedAmount, app.ReviewerComments, app.CreatedAt, app.ReviewedAt,
-            rowVersion = Convert.ToBase64String(app.RowVersion) }, documents = docs, assessment, timeline });
+            rowVersion = Convert.ToBase64String(app.RowVersion), canCurrentUserDecide =
+                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId }, documents = docs, assessment, timeline });
     }
 
 
@@ -112,6 +122,78 @@ public sealed class HrClaimsController : ControllerBase
             return StatusCode(410, new ProblemDetails { Title = "Stored document unavailable", Status = 410 });
         }
     }
+
+    [HttpPost("{applicationId:guid}/documents/{documentId:guid}/verify")]
+    public async Task<IActionResult> VerifyDocument(Guid applicationId, Guid documentId, CancellationToken ct)
+    {
+        if (!await IsReviewableDocumentAsync(applicationId, documentId, ct)) return NotFound();
+        var actorId = GetReviewerId();
+        if (actorId is null) return Unauthorized();
+        try
+        {
+            var result = await _verification.VerifyAsSystemAsync(applicationId, documentId,
+                $"hr:{actorId.Value:N}:{HttpContext.TraceIdentifier}", ct);
+            return result is null ? NotFound() : Ok(new { documentId, status = result.Status.ToString(), result.Notes });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new ProblemDetails { Title = "Document cannot be verified in its current state", Detail = ex.Message, Status = 409 });
+        }
+    }
+
+    [HttpPost("{applicationId:guid}/documents/{documentId:guid}/analyze")]
+    public async Task<IActionResult> AnalyzeDocument(Guid applicationId, Guid documentId, CancellationToken ct)
+    {
+        if (!await IsReviewableDocumentAsync(applicationId, documentId, ct)) return NotFound();
+        var actorId = GetReviewerId();
+        if (actorId is null) return Unauthorized();
+        try
+        {
+            var result = await _analysis.AnalyzeAsSystemAsync(applicationId, documentId,
+                $"hr:{actorId.Value:N}:{HttpContext.TraceIdentifier}", ct);
+            return result is null ? NotFound() : Ok(new { documentId, status = "Analyzed", result });
+        }
+        catch (DocumentAnalysisInProgressException ex)
+        {
+            return Conflict(new ProblemDetails { Title = "Document analysis is already in progress", Detail = ex.Message, Status = 409 });
+        }
+    }
+
+    [HttpPost("{applicationId:guid}/documents/{documentId:guid}/manual-review")]
+    public async Task<IActionResult> ResolveManualDocumentReview(Guid applicationId, Guid documentId,
+        [FromBody] ManualDocumentReviewRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Notes) || request.Notes.Trim().Length > 2000)
+            return BadRequest(new ProblemDetails { Title = "Manual review notes are required and must not exceed 2000 characters", Status = 400 });
+        var actorId = GetReviewerId();
+        if (actorId is null) return Unauthorized();
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var document = await _db.TniApplicationDocuments.SingleOrDefaultAsync(x =>
+            x.ApplicationId == applicationId && x.Id == documentId && (x.IsCurrent || x.IsPendingReplacement), ct);
+        if (document is null) return NotFound();
+        var fromStatus = document.VerificationStatus.ToString();
+        try
+        {
+            document.ResolveManualReview(request.Verified, request.Notes);
+            _db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.Create(applicationId,
+                "HrDocumentManualReview", fromStatus, document.VerificationStatus.ToString(), actorId,
+                "HRReviewer", $"Document {documentId:D} manually reviewed.", HttpContext.TraceIdentifier));
+            await _db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return Ok(new { documentId, status = document.VerificationStatus.ToString() });
+        }
+        catch (InvalidOperationException ex)
+        {
+            await transaction.RollbackAsync(ct);
+            return Conflict(new ProblemDetails { Title = "Document is not awaiting manual review", Detail = ex.Message, Status = 409 });
+        }
+    }
+
+    private Guid? GetReviewerId() => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    private Task<bool> IsReviewableDocumentAsync(Guid applicationId, Guid documentId, CancellationToken ct) =>
+        _db.TniApplicationDocuments.AnyAsync(x => x.ApplicationId == applicationId && x.Id == documentId &&
+            (x.IsCurrent || x.IsPendingReplacement), ct);
 
     [HttpGet("{applicationId:guid}/timeline")]
     public async Task<IActionResult> Timeline(Guid applicationId, CancellationToken ct)
