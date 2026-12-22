@@ -83,10 +83,14 @@ public sealed class ApplicationProcessingEnqueueAndRecoveryTests
 
     private static async Task<TniApplication> AddApplicationAsync(TNI.Infrastructure.Persistence.Context.TNIIntelligenceDbContext db)
     {
-        var application = TniApplication.Create(Guid.NewGuid(), "EMP-B2", $"TNI-{Guid.NewGuid():N}", "AZ-204", "Microsoft", "AZ-204", "Cloud",
+        var employeeUserId = Guid.NewGuid();
+        // Identity EmployeeId is unique in the shared SQLite test database. Each
+        // application fixture must therefore use a distinct employee identity.
+        var employeeId = $"B2-{employeeUserId:N}";
+        var application = TniApplication.Create(employeeUserId, employeeId, $"TNI-{Guid.NewGuid():N}", "AZ-204", "Microsoft", "AZ-204", "Cloud",
             new DateTime(2026, 12, 1), "Passed", 1000m, "SP-1", new DateTime(2026, 11, 1), null, 1000m, 0m, 0m, 1000m, null);
-        var email = $"{application.EmployeeUserId:N}@example.com";
-        db.Users.Add(new TNI.Infrastructure.Identity.ApplicationUser { Id = application.EmployeeUserId, EmployeeId = "EMP-B2", FullName = "B2 Test",
+        var email = $"{employeeUserId:N}@example.com";
+        db.Users.Add(new TNI.Infrastructure.Identity.ApplicationUser { Id = employeeUserId, EmployeeId = employeeId, FullName = "B2 Test",
             Email = email, NormalizedEmail = email.ToUpperInvariant(), UserName = email, NormalizedUserName = email.ToUpperInvariant(), EmailConfirmed = true, IsCompanyEmailVerified = true });
         db.TniApplications.Add(application);
         await db.SaveChangesAsync();
