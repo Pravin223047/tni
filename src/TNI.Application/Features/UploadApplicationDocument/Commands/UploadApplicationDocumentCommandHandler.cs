@@ -5,6 +5,7 @@ using TNI.Application.Abstractions.Storage;
 using TNI.Application.Abstractions.Documents;
 using TNI.Domain.Entities;
 using TNI.Domain.Enums;
+using TNI.Application.Abstractions.Processing;
 namespace TNI.Application.Features.UploadApplicationDocument.Commands;
 public sealed class UploadApplicationDocumentCommandHandler
    : IRequestHandler<UploadApplicationDocumentCommand, Guid>
@@ -15,13 +16,15 @@ public sealed class UploadApplicationDocumentCommandHandler
    private readonly ICurrentEmployeeService _currentEmployeeService;
    private readonly IDocumentStorageService _documentStorageService;
    private readonly IDocumentContentValidator _documentContentValidator;
+   private readonly IApplicationProcessingEnqueuer _processingEnqueuer;
    public UploadApplicationDocumentCommandHandler(
        ITniApplicationRepository applicationRepository,
        ITniApplicationDocumentRepository documentRepository,
        IUnitOfWork unitOfWork,
        ICurrentEmployeeService currentEmployeeService,
        IDocumentStorageService documentStorageService,
-       IDocumentContentValidator documentContentValidator)
+       IDocumentContentValidator documentContentValidator,
+       IApplicationProcessingEnqueuer processingEnqueuer)
    {
        _applicationRepository = applicationRepository;
        _documentRepository = documentRepository;
@@ -29,6 +32,7 @@ public sealed class UploadApplicationDocumentCommandHandler
        _currentEmployeeService = currentEmployeeService;
        _documentStorageService = documentStorageService;
        _documentContentValidator = documentContentValidator;
+       _processingEnqueuer = processingEnqueuer;
    }
    public async Task<Guid> Handle(
        UploadApplicationDocumentCommand request,
@@ -182,6 +186,11 @@ public sealed class UploadApplicationDocumentCommandHandler
                cancellationToken);
            await _unitOfWork.SaveChangesAsync(
                cancellationToken);
+
+           // The Blazor submission flow creates the claim before uploading its four files.
+           // Queue only after all required current document types are persisted.
+           await _processingEnqueuer.EnqueueWhenReadyAsync(application, cancellationToken);
+
            return document.Id;
        }
        catch (Exception operationException)

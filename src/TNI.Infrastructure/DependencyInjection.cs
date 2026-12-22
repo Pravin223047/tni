@@ -80,6 +80,7 @@ public static class DependencyInjection
         services.AddScoped<ITniReportEmailDeliveryRepository, TniReportEmailDeliveryRepository>();
         services.AddScoped<ITniReportDispatchJobRepository, TniReportDispatchJobRepository>();
         services.AddScoped<ITniApplicationProcessingJobRepository, TniApplicationProcessingJobRepository>();
+        services.AddScoped<IApplicationProcessingEnqueuer, ApplicationProcessingEnqueuer>();
         services.AddScoped<ITniApplicationWorkflowEventWriter, TniApplicationWorkflowEventWriter>();
         services.AddScoped<TNI.Application.Abstractions.Reports.IReportDispatchQueue, ReportDispatchQueue>();
         services.AddScoped<INotificationHandler<TNI.Application.Features.Assessment.Events.AssessmentCompletedNotification>, AssessmentCompletedReportDispatchHandler>();
@@ -235,6 +236,7 @@ public static class DependencyInjection
 
         services.AddScoped<IApplicationProcessingJobProcessor, ApplicationProcessingJobProcessor>();
         services.AddHostedService<TniApplicationProcessingWorker>();
+        services.AddHostedService<ApplicationProcessingBackfillWorker>();
         services.AddHostedService<DocumentVerificationRetryWorker>();
         services.AddHostedService<IncompleteSubmissionMonitorWorker>();
         services.AddHostedService<ReportDispatchWorker>();

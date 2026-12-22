@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TNI.Application.Abstractions.Persistence;
 using TNI.Domain.Entities;
 using TNI.Infrastructure.Persistence.Context;
+using TNI.Domain.Enums;
 namespace TNI.Infrastructure.Persistence.Repositories;
 
 /// <summary>
@@ -115,6 +116,31 @@ public sealed class TniApplicationRepository : ITniApplicationRepository
             .ToListAsync(cancellationToken);
     }
 
+
+
+    /// <summary>Returns fully-documented Submitted/DocumentReviewRequired claims without a live processing job.</summary>
+    public async Task<IReadOnlyList<TniApplication>> GetApplicationsNeedingProcessingAsync(
+        DateTime? afterCreatedAtUtc, Guid? afterApplicationId, int batchSize, CancellationToken cancellationToken = default)
+    {
+        if (batchSize <= 0) throw new ArgumentOutOfRangeException(nameof(batchSize));
+        var query = _context.TniApplications.AsNoTracking()
+            .Where(application => application.Status == TNI.Domain.Enums.TniApplicationStatus.Submitted
+                || application.Status == TNI.Domain.Enums.TniApplicationStatus.DocumentReviewRequired)
+            .Where(application => _context.TniApplicationDocuments.Count(document =>
+                document.ApplicationId == application.Id && document.IsCurrent &&
+                (document.DocumentType == TniDocumentType.SponsorshipApprovalLetter ||
+                 document.DocumentType == TniDocumentType.BankStatement ||
+                 document.DocumentType == TniDocumentType.ExamPaymentReceipt ||
+                 document.DocumentType == TniDocumentType.ExamCertificate)) == 4)
+            .Where(application => !_context.TniApplicationProcessingJobs.Any(job =>
+                job.ApplicationId == application.Id &&
+                (job.Status == TniProcessingJobStatus.Pending || job.Status == TniProcessingJobStatus.Processing || job.Status == TniProcessingJobStatus.RetryScheduled)));
+        if (afterCreatedAtUtc.HasValue && afterApplicationId.HasValue)
+            query = query.Where(application => application.CreatedAt > afterCreatedAtUtc.Value ||
+                (application.CreatedAt == afterCreatedAtUtc.Value && application.Id.CompareTo(afterApplicationId.Value) > 0));
+        return await query.OrderBy(application => application.CreatedAt).ThenBy(application => application.Id)
+            .Take(batchSize).ToListAsync(cancellationToken);
+    }
 
     /// <summary>
     /// Returns old submitted applications that are missing one or more current required documents.

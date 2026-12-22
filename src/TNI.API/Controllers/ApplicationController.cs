@@ -5,6 +5,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TNI.Application.Features.CreateApplication.Commands;
+using TNI.Application.Features.ResubmitApplication.Commands;
 
 using System.Security.Claims;
 using TNI.Application.Features.Applications.Queries.GetMyApplications;
@@ -82,6 +83,22 @@ public sealed class ApplicationsController : ControllerBase
             problem.Extensions["traceId"] = HttpContext.TraceIdentifier;
 
             return BadRequest(problem);
+        }
+    }
+
+    [HttpPost("{applicationId:guid}/resubmit")]
+    public async Task<IActionResult> Resubmit(Guid applicationId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _sender.Send(new ResubmitApplicationCommand(applicationId), cancellationToken);
+            return Ok(new { Message = "Application resubmitted. Processing will begin when all four current required documents are available." });
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Application cannot be resubmitted", Detail = exception.Message });
         }
     }
 

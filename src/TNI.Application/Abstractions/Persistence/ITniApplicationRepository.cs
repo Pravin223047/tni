@@ -16,6 +16,12 @@ public interface ITniApplicationRepository
 
     Task<IReadOnlyList<TniApplication>> GetByEmployeeUserIdAsync(Guid employeeUserId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<TniApplication>> GetApplicationsNeedingProcessingAsync(
+        DateTime? afterCreatedAtUtc,
+        Guid? afterApplicationId,
+        int batchSize,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<TniApplication>> GetStaleIncompleteSubmissionsAsync(
         DateTime createdBeforeUtc,
         int batchSize,
