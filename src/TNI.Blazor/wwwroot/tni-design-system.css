@@ -34,7 +34,8 @@ h1:focus, h2:focus, h3:focus, h4:focus, h5:focus, h6:focus,
 .tni-auth-card input { min-width:0; }
 .tni-password-wrap { position:relative; width:100%; }
 .tni-password-wrap input { padding-right:3.25rem; }
-.tni-password-toggle { position:absolute; right:.25rem; top:50%; transform:translateY(-50%); min-width:2.5rem; min-height:2.5rem; display:grid; place-items:center; border-radius:.5rem; color:#344054; }
+.tni-password-toggle { position:absolute; right:.25rem; top:50%; transform:translateY(-50%); width:2.75rem; height:2.75rem; display:grid; place-items:center; border-radius:.5rem; color:#475467; background:transparent; transition:color .15s ease, background-color .15s ease; }
+.tni-password-toggle:hover { color:#1d4ed8; background:#eff6ff; }
 .tni-password-toggle:focus-visible { outline:3px solid var(--tni-focus); outline-offset:1px; }
 .tni-skip-link {
   position: fixed; z-index: 1000; top: .75rem; left: .75rem;
@@ -148,17 +149,17 @@ select.form-input, select.tni-input, select.tni-select {
   background-size: .85rem .85rem !important;
 }
 .tni-login-recovery-links {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   align-items: center;
-  justify-items: center;
-  gap: .75rem 1rem;
+  justify-content: space-between;
+  gap: 1rem;
   margin-top: 1.25rem;
-  text-align: center;
+  width: 100%;
+  text-align: left;
   font-size: .875rem;
 }
 .tni-login-recovery-links--single {
-  grid-template-columns: minmax(0, 1fr);
+  justify-content: flex-end;
 }
 .tni-login-recovery-links a {
   min-width: 0;

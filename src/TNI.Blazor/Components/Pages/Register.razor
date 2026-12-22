@@ -88,34 +88,11 @@
                     <label for="Password" class="mb-1.5 block text-sm font-semibold text-slate-700">
                         Password <span class="text-blue-700" aria-hidden="true">*</span>
                     </label>
-                    <div class="relative">
-                        <InputText id="Password"
-                                   @bind-Value="_form.Password"
-                                   type="@(_showPassword ? "text" : "password")"
-                                   autocomplete="new-password"
-                                   placeholder="Create a password"
-                                   class="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
-                        <button type="button"
-                                class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 transition hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
-                                aria-label="@(_showPassword ? "Hide password" : "Show password")"
-                                @onclick="TogglePasswordVisibility">
-                            @if (_showPassword)
-                            {
-                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                    <path d="M3 3l18 18" />
-                                    <path d="M10.6 10.6a2 2 0 002.8 2.8" />
-                                    <path d="M9.9 5.2A10.7 10.7 0 0112 5c5.2 0 8.5 4.7 9.5 7-.4.9-1.2 2.1-2.3 3.2M6.2 6.2C3.9 7.6 2.8 9.5 2.5 12c.5 1.1 3.8 7 9.5 7 1.1 0 2.1-.2 3-.6" />
-                                </svg>
-                            }
-                            else
-                            {
-                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                    <path d="M2.5 12s3.3-7 9.5-7 9.5 7 9.5 7-3.3 7-9.5 7-9.5-7-9.5-7z" />
-                                    <circle cx="12" cy="12" r="2.5" />
-                                </svg>
-                            }
-                        </button>
-                    </div>
+                    <PasswordField Id="Password" @bind-Value="_form.Password"
+                                   ValueExpression="@(() => _form.Password)"
+                                   Autocomplete="new-password" Placeholder="Create a password"
+                                   AccessibleName="password"
+                                   InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
                     <ValidationMessage For="@(() => _form.Password)"
                                        class="mt-1 block text-xs text-rose-700" />
                 </div>
@@ -124,34 +101,11 @@
                     <label for="ConfirmPassword" class="mb-1.5 block text-sm font-semibold text-slate-700">
                         Confirm Password <span class="text-blue-700" aria-hidden="true">*</span>
                     </label>
-                    <div class="relative">
-                        <InputText id="ConfirmPassword"
-                                   @bind-Value="_form.ConfirmPassword"
-                                   type="@(_showConfirmPassword ? "text" : "password")"
-                                   autocomplete="new-password"
-                                   placeholder="Confirm your password"
-                                   class="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
-                        <button type="button"
-                                class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 transition hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
-                                aria-label="@(_showConfirmPassword ? "Hide confirmation password" : "Show confirmation password")"
-                                @onclick="ToggleConfirmPasswordVisibility">
-                            @if (_showConfirmPassword)
-                            {
-                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                    <path d="M3 3l18 18" />
-                                    <path d="M10.6 10.6a2 2 0 002.8 2.8" />
-                                    <path d="M9.9 5.2A10.7 10.7 0 0112 5c5.2 0 8.5 4.7 9.5 7-.4.9-1.2 2.1-2.3 3.2M6.2 6.2C3.9 7.6 2.8 9.5 2.5 12c.5 1.1 3.8 7 9.5 7 1.1 0 2.1-.2 3-.6" />
-                                </svg>
-                            }
-                            else
-                            {
-                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                    <path d="M2.5 12s3.3-7 9.5-7 9.5 7 9.5 7-3.3 7-9.5 7-9.5-7-9.5-7z" />
-                                    <circle cx="12" cy="12" r="2.5" />
-                                </svg>
-                            }
-                        </button>
-                    </div>
+                    <PasswordField Id="ConfirmPassword" @bind-Value="_form.ConfirmPassword"
+                                   ValueExpression="@(() => _form.ConfirmPassword)"
+                                   Autocomplete="new-password" Placeholder="Confirm your password"
+                                   AccessibleName="confirmation password"
+                                   InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
                     <ValidationMessage For="@(() => _form.ConfirmPassword)"
                                        class="mt-1 block text-xs text-rose-700" />
                 </div>
@@ -187,19 +141,12 @@
 @code {
     private RegistrationForm _form = new();
     private bool _isLoading;
-    private bool _showPassword;
-    private bool _showConfirmPassword;
     private bool _isSuccess;
     private string _message = string.Empty;
 
     private string MessageClasses => _isSuccess
         ? "border-emerald-200 bg-emerald-50 text-emerald-800"
         : "border-rose-200 bg-rose-50 text-rose-800";
-
-    private void TogglePasswordVisibility() => _showPassword = !_showPassword;
-
-    private void ToggleConfirmPasswordVisibility() =>
-        _showConfirmPassword = !_showConfirmPassword;
 
     private async Task HandleRegisterAsync()
     {

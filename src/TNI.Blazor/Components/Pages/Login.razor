@@ -74,21 +74,11 @@
                 <label for="Password" class="mb-1.5 block text-sm font-semibold text-slate-700">
                     Password
                 </label>
-                <div class="tni-password-wrap">
-                    <input id="Password"
-                           name="Password"
-                           type="@(ShowPassword ? "text" : "password")"
-                           required
-                           autocomplete="current-password"
-                           placeholder="Enter your password"
-                           class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
-                    <button type="button" class="tni-password-toggle"
-                            @onclick="() => ShowPassword = !ShowPassword"
-                            aria-label="@(ShowPassword ? "Hide password" : "Show password")"
-                            aria-pressed="@ShowPassword">
-                        @(ShowPassword ? "Hide" : "Show")
-                    </button>
-                </div>
+                <PasswordField Id="Password" Name="Password" @bind-Value="_passwordValue"
+                               ValueExpression="@(() => _passwordValue)"
+                               Autocomplete="current-password" Placeholder="Enter your password"
+                               AccessibleName="password"
+                               InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
             </div>
 
             <button type="submit"
@@ -131,7 +121,7 @@
     [SupplyParameterFromQuery(Name = "verificationRequired")]
     public bool VerificationRequired { get; set; }
 
-    private bool ShowPassword { get; set; }
+    private string _passwordValue = string.Empty;
 
     private string SafeReturnUrl =>
         !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith("/", StringComparison.Ordinal) &&
