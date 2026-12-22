@@ -1,12 +1,8 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using TNI.Infrastructure.Persistence.Context;
 
 #nullable disable
 namespace TNI.Infrastructure.Persistence.Migrations;
 
-[DbContext(typeof(TNIIntelligenceDbContext))]
-[Migration("20261223100000_AddTniApplicationProcessingJobs")]
 public partial class AddTniApplicationProcessingJobs : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
