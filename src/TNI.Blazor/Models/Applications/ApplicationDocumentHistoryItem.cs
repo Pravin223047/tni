@@ -2,10 +2,10 @@ namespace TNI.Blazor.Models.Applications;
 
 public sealed record ApplicationDocumentHistoryItem(
     Guid DocumentId,
-    int DocumentType,
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(DocumentTypeIntJsonConverter))] int DocumentType,
     string OriginalFileName,
     int VersionNumber,
-    int VerificationStatus,
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(DocumentVerificationStatusIntJsonConverter))] int VerificationStatus,
     bool IsCurrent,
     bool IsPendingReplacement,
     DateTime UploadedAt,

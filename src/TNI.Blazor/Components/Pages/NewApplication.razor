@@ -688,6 +688,7 @@
     private Guid _submissionKey;
     private bool _submissionKeyReady;
     private const string SubmissionKeyStorageName = "tni.claim-reimbursement.submission-key";
+    private const string SubmissionPendingStorageName = "tni.claim-reimbursement.submission-pending";
 
     private string[] CurrentStepFieldNames => CurrentStep switch
     {
@@ -714,16 +715,22 @@
         if (!firstRender) return;
         try
         {
+            var pending = await JS.InvokeAsync<string?>("localStorage.getItem", SubmissionPendingStorageName);
             var stored = await JS.InvokeAsync<string?>("localStorage.getItem", SubmissionKeyStorageName);
-            if (!Guid.TryParse(stored, out _submissionKey) || _submissionKey == Guid.Empty)
+            if (string.Equals(pending, "true", StringComparison.OrdinalIgnoreCase) &&
+                Guid.TryParse(stored, out _submissionKey) && _submissionKey != Guid.Empty)
             {
-                _submissionKey = Guid.NewGuid();
-                await JS.InvokeVoidAsync("localStorage.setItem", SubmissionKeyStorageName, _submissionKey.ToString("D"));
+                var recovered = await ApplicationsService.GetBySubmissionKeyAsync(_submissionKey);
+                if (recovered.HasValue)
+                {
+                    Navigation.NavigateTo($"/applications/{recovered.Value}");
+                    return;
+                }
+                await JS.InvokeVoidAsync("localStorage.removeItem", SubmissionPendingStorageName);
             }
+            _submissionKey = Guid.NewGuid();
+            await JS.InvokeVoidAsync("localStorage.setItem", SubmissionKeyStorageName, _submissionKey.ToString("D"));
             _submissionKeyReady = true;
-            var recovered = await ApplicationsService.GetBySubmissionKeyAsync(_submissionKey);
-            if (recovered.HasValue)
-                Navigation.NavigateTo($"/applications/{recovered.Value}");
         }
         catch (SessionExpiredException)
         {
@@ -938,6 +945,7 @@
 
         try
         {
+            await JS.InvokeVoidAsync("localStorage.setItem", SubmissionPendingStorageName, "true");
             var applicationId = await ApplicationsService.CreateApplicationAsync(
                 new CreateApplicationRequest(
                     Application.CertificationName.Trim(),
@@ -981,6 +989,7 @@
             }
 
             await JS.InvokeVoidAsync("localStorage.removeItem", SubmissionKeyStorageName);
+            await JS.InvokeVoidAsync("localStorage.removeItem", SubmissionPendingStorageName);
             SubmitSuccess =
                 "Claim Reimbursement and all supporting documents were submitted successfully.";
             Logger.LogInformation(

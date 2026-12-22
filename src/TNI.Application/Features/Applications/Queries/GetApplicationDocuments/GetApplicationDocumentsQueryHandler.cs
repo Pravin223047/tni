@@ -26,7 +26,7 @@ public sealed class GetApplicationDocumentsQueryHandler
        var currentEmployee =
            await _currentEmployeeService.GetCurrentEmployeeAsync(
                cancellationToken);
-       var application = await _applicationRepository.GetByIdAsync(
+       var application = await _applicationRepository.GetForEmployeeDetailsAsync(
            request.ApplicationId,
            cancellationToken);
        if (application is null ||

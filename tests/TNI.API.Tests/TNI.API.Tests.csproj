@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TNI.API\TNI.API.csproj" />
+    <ProjectReference Include="..\..\src\TNI.Blazor\TNI.Blazor.csproj" />
   </ItemGroup>
 
 </Project>
