@@ -1,0 +1,9 @@
+<article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">@Label</p>
+    <p class="mt-2 text-xl font-bold tabular-nums text-slate-900">@Value</p>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+}

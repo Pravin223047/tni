@@ -30,6 +30,24 @@
         </div>
     </section>
 
+    <section class="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="HR queue status counts">
+        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Submitted</p>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-slate-900">@_submittedCount</p>
+            <p class="mt-1 text-xs text-slate-500">Awaiting initial review</p>
+        </article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Under review</p>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-blue-700">@_underReviewCount</p>
+            <p class="mt-1 text-xs text-slate-500">HR review in progress</p>
+        </article>
+        <article class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-amber-800">Review Required</p>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-amber-900">@_documentReviewCount</p>
+            <p class="mt-1 text-xs text-amber-800">Documents need attention</p>
+        </article>
+    </section>
+
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Claim queue filters">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_13rem_12rem_auto] md:items-end">
             <label class="block min-w-0">
@@ -115,14 +133,14 @@
                         @foreach (var item in _items)
                         {
                             <tr class="align-top transition hover:bg-slate-50/80">
-                                <td class="px-4 py-4"><span class="font-semibold text-slate-800">@item.ApplicationNumber</span><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy")</p></td>
+                                <td class="px-4 py-4"><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy")</p><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="mt-2 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-900">Open details →</a></td>
                                 <td class="px-4 py-4"><p class="font-semibold text-slate-800">@item.EmployeeName</p><p class="mt-1 text-xs text-slate-500">@item.EmployeeId</p></td>
                                 <td class="px-4 py-4"><span class="line-clamp-2 text-slate-700">@item.CertificationName</span></td>
                                 <td class="px-4 py-4 font-semibold tabular-nums text-slate-800">@item.ClaimedAmount.ToString("C0", CultureInfo.GetCultureInfo("en-IN"))</td>
                                 <td class="px-4 py-4"><span class="font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</span><p class="mt-1 text-xs text-slate-500">Current documents</p></td>
                                 <td class="px-4 py-4"><span class="text-xs font-medium text-slate-700">@AssessmentLabel(item)</span></td>
                                 <td class="px-4 py-4"><span class="text-xs text-slate-500" title="The current queue API does not expose per-recipient delivery records.">Not available</span></td>
-                                <td class="px-4 py-4"><span class="inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span></td>
+                                <td class="px-4 py-4"><span title="@item.StatusLabel" class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span></td>
                             </tr>
                         }
                     </tbody>
@@ -133,8 +151,8 @@
                 {
                     <article class="rounded-xl border border-slate-200 p-4">
                         <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div class="min-w-0"><p class="break-all text-sm font-bold text-slate-800">@item.ApplicationNumber</p><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy")</p></div>
-                            <span class="inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
+                            <div class="min-w-0"><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="break-all text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy")</p></div>
+                            <span title="@item.StatusLabel" class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
                         </div>
                         <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                             <div class="col-span-2"><p class="text-xs text-slate-500">Employee</p><p class="mt-0.5 font-semibold text-slate-800">@item.EmployeeName <span class="font-normal text-slate-500">(@item.EmployeeId)</span></p></div>
@@ -144,7 +162,7 @@
                             <div><p class="text-xs text-slate-500">Assessment</p><p class="mt-0.5 text-slate-700">@AssessmentLabel(item)</p></div>
                             <div><p class="text-xs text-slate-500">Email</p><p class="mt-0.5 text-slate-500" title="Per-recipient delivery records are not exposed by the current queue API.">Not available</p></div>
                         </div>
-                        <p class="mt-4 text-xs text-slate-500">Claim details and decisions will be available in the next HR workflow slice.</p>
+                        <a href="@($"/hr/claims/{item.ApplicationId:D}")" class="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-100">Review claim details <span class="ml-2" aria-hidden="true">→</span></a>
                     </article>
                 }
             </div>
@@ -160,7 +178,7 @@
             </div>
         </section>
     }
-    <p class="text-xs leading-5 text-slate-500">This queue is read-only in this foundation slice. HR decisions and employee notifications are not available here.</p>
+    <p class="text-xs leading-5 text-slate-500">Open a claim to review employee information, submitted documents, assessment output and workflow history. Decision actions are delivered in the next implementation slice.</p>
 </div>
 
 @code {
@@ -172,6 +190,9 @@
     private int _page = 1;
     private int _pageSize = 20;
     private int _totalCount;
+    private int _submittedCount;
+    private int _underReviewCount;
+    private int _documentReviewCount;
     private bool _isLoading = true;
     private string? _error;
     private string? _accessDenied;
@@ -190,6 +211,13 @@
             _items = result?.Items ?? Array.Empty<HrClaimQueueItem>();
             _totalCount = result?.TotalCount ?? 0;
             _page = result?.Page ?? _page;
+            var submittedTask = HrClaimsService.GetQueueAsync(null, "Submitted", "submitted", "desc", 1, 1);
+            var underReviewTask = HrClaimsService.GetQueueAsync(null, "UnderReview", "submitted", "desc", 1, 1);
+            var documentReviewTask = HrClaimsService.GetQueueAsync(null, "DocumentReviewRequired", "submitted", "desc", 1, 1);
+            await Task.WhenAll(submittedTask, underReviewTask, documentReviewTask);
+            _submittedCount = submittedTask.Result?.TotalCount ?? 0;
+            _underReviewCount = underReviewTask.Result?.TotalCount ?? 0;
+            _documentReviewCount = documentReviewTask.Result?.TotalCount ?? 0;
         }
         catch (SessionExpiredException) { }
         catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
@@ -215,7 +243,7 @@
 
     private static string HumanStatus(HrClaimQueueItem item) => item.Status switch
     {
-        "DocumentReviewRequired" => "Document Review Required",
+        "DocumentReviewRequired" => "Review Required",
         "UnderReview" => "Under Review",
         "InformationRequested" => "Information Requested",
         _ => string.IsNullOrWhiteSpace(item.StatusLabel) ? item.Status : item.StatusLabel

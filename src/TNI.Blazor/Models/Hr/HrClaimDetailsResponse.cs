@@ -1,0 +1,66 @@
+namespace TNI.Blazor.Models.Hr;
+
+public sealed record HrClaimDetailsResponse
+{
+    public HrClaimDetailsApplication Application { get; init; } = new();
+    public IReadOnlyList<HrClaimDocument> Documents { get; init; } = Array.Empty<HrClaimDocument>();
+    public HrClaimAssessment? Assessment { get; init; }
+    public IReadOnlyList<HrClaimTimelineEvent> Timeline { get; init; } = Array.Empty<HrClaimTimelineEvent>();
+}
+
+public sealed record HrClaimDetailsApplication
+{
+    public Guid Id { get; init; }
+    public string ApplicationNumber { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public string StatusLabel { get; init; } = string.Empty;
+    public string EmployeeId { get; init; } = string.Empty;
+    public string FullName { get; init; } = string.Empty;
+    public string? Email { get; init; }
+    public string CertificationName { get; init; } = string.Empty;
+    public string? Provider { get; init; }
+    public string? ExamCode { get; init; }
+    public DateTime? ExamDate { get; init; }
+    public string? Result { get; init; }
+    public decimal? ApprovedAmount { get; init; }
+    public string? ApprovalReference { get; init; }
+    public DateTime? ApprovalDate { get; init; }
+    public decimal? OriginalExamFee { get; init; }
+    public decimal? DiscountAmount { get; init; }
+    public decimal? TaxAmount { get; init; }
+    public decimal ActualAmountPaid { get; init; }
+    public decimal? HrApprovedAmount { get; init; }
+    public string? ReviewerComments { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime? ReviewedAt { get; init; }
+    public string RowVersion { get; init; } = string.Empty;
+}
+
+public sealed record HrClaimDocument
+{
+    public Guid Id { get; init; }
+    public string DocumentType { get; init; } = string.Empty;
+    public string OriginalFileName { get; init; } = string.Empty;
+    public string ContentType { get; init; } = string.Empty;
+    public long FileSizeBytes { get; init; }
+    public string VerificationStatus { get; init; } = string.Empty;
+    public bool IsCurrent { get; init; }
+    public int VersionNumber { get; init; }
+}
+
+public sealed record HrClaimAssessment
+{
+    public string AssessmentJson { get; init; } = string.Empty;
+    public string? PolicyVersion { get; init; }
+    public DateTime AssessedAt { get; init; }
+}
+
+public sealed record HrClaimTimelineEvent
+{
+    public string EventType { get; init; } = string.Empty;
+    public string? FromStatus { get; init; }
+    public string? ToStatus { get; init; }
+    public string? ActorRole { get; init; }
+    public string? Remarks { get; init; }
+    public DateTime OccurredAtUtc { get; init; }
+}

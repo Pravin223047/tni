@@ -26,4 +26,9 @@ public sealed class HrClaimsService(AuthenticatedApiClient apiClient)
         if (!string.IsNullOrWhiteSpace(status)) query.Add($"status={Uri.EscapeDataString(status)}");
         return apiClient.GetAsync<HrClaimQueueResponse>($"api/hr/claims?{string.Join("&", query)}", cancellationToken);
     }
+
+    public Task<HrClaimDetailsResponse?> GetDetailsAsync(
+        Guid applicationId,
+        CancellationToken cancellationToken = default) =>
+        apiClient.GetAsync<HrClaimDetailsResponse>($"api/hr/claims/{applicationId:D}", cancellationToken);
 }
