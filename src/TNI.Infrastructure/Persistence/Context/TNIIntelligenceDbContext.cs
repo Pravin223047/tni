@@ -67,5 +67,15 @@ public class TNIIntelligenceDbContext
         // from the Infrastructure assembly.
         builder.ApplyConfigurationsFromAssembly(
             typeof(TNIIntelligenceDbContext).Assembly);
+
+        if (string.Equals(
+                Database.ProviderName,
+                "Microsoft.EntityFrameworkCore.Sqlite",
+                StringComparison.Ordinal))
+        {
+            builder.Entity<TniApplication>()
+                .Property(x => x.RowVersion)
+                .ValueGeneratedNever();
+        }
     }
 }

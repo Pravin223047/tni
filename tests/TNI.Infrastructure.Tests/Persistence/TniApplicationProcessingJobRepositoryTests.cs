@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using TNI.Infrastructure.Persistence.Context;
 using TNI.Domain.Entities;
+using TNI.Infrastructure.Identity;
 using TNI.Infrastructure.Persistence.Repositories;
 
 namespace TNI.Infrastructure.Tests.Persistence;
@@ -12,7 +13,7 @@ public sealed class TniApplicationProcessingJobRepositoryTests
     public async Task EnqueueAsync_IsIdempotentForSameKey()
     {
         await using var fixture = new TestDatabaseFixture();
-        var app = CreateApplication(); fixture.Context.TniApplications.Add(app); await fixture.Context.SaveChangesAsync();
+        var app = await AddApplicationAsync(fixture.Context);
         var repo = new TniApplicationProcessingJobRepository(fixture.Context);
         var first = await repo.EnqueueAsync(app.Id, "submission-1");
         var second = await repo.EnqueueAsync(app.Id, "submission-1");
@@ -31,7 +32,7 @@ public sealed class TniApplicationProcessingJobRepositoryTests
         await using (var setup = new TNIIntelligenceDbContext(options))
         {
             await setup.Database.EnsureCreatedAsync();
-            var app = CreateApplication(); setup.TniApplications.Add(app); await setup.SaveChangesAsync();
+            var app = await AddApplicationAsync(setup);
             var queued = await new TniApplicationProcessingJobRepository(setup).EnqueueAsync(app.Id, "claim-contention");
             jobId = queued.Id;
         }
@@ -40,7 +41,7 @@ public sealed class TniApplicationProcessingJobRepositoryTests
         var repoA = new TniApplicationProcessingJobRepository(contextA);
         var repoB = new TniApplicationProcessingJobRepository(contextB);
         var results = await Task.WhenAll(repoA.TryClaimNextAsync(TimeSpan.FromMinutes(2)), repoB.TryClaimNextAsync(TimeSpan.FromMinutes(2)));
-        Assert.Single(results.Where(x => x is not null));
+        Assert.Single(results, x => x is not null);
         var winner = results.Single(x => x is not null)!;
         Assert.Equal(jobId, winner.Id);
         Assert.False(await repoA.MarkCompletedAsync(winner.Id, Guid.NewGuid()));
@@ -51,7 +52,7 @@ public sealed class TniApplicationProcessingJobRepositoryTests
     public async Task TryClaimNextAsync_ReclaimsExpiredLease()
     {
         await using var fixture = new TestDatabaseFixture();
-        var app = CreateApplication(); fixture.Context.TniApplications.Add(app); await fixture.Context.SaveChangesAsync();
+        var app = await AddApplicationAsync(fixture.Context);
         var repo = new TniApplicationProcessingJobRepository(fixture.Context);
         await repo.EnqueueAsync(app.Id, "lease-1");
         var first = await repo.TryClaimNextAsync(TimeSpan.FromMinutes(1)); Assert.NotNull(first);
@@ -66,7 +67,7 @@ public sealed class TniApplicationProcessingJobRepositoryTests
     public async Task MarkFailedAsync_RetriesThenPersistsTerminalFailure()
     {
         await using var fixture = new TestDatabaseFixture();
-        var app = CreateApplication(); fixture.Context.TniApplications.Add(app); await fixture.Context.SaveChangesAsync();
+        var app = await AddApplicationAsync(fixture.Context);
         var repo = new TniApplicationProcessingJobRepository(fixture.Context);
         var job = await repo.EnqueueAsync(app.Id, "retry-1", maxAttempts: 2);
         var first = await repo.TryClaimNextAsync(TimeSpan.FromMinutes(1)); Assert.NotNull(first);
@@ -80,8 +81,27 @@ public sealed class TniApplicationProcessingJobRepositoryTests
         Assert.Null(await repo.TryClaimNextAsync(TimeSpan.FromMinutes(1)));
     }
 
-    private static TniApplication CreateApplication() => TniApplication.Create(
-        Guid.NewGuid(), "YASH-EMP-001", $"TNI-{Guid.NewGuid():N}", "Azure Developer Associate", "Microsoft", "AZ-204", "Cloud",
-        new DateTime(2026, 12, 1), "Passed", 5000m, "SCH-2026-001", new DateTime(2026, 11, 1), null,
-        5000m, 0m, 0m, 5000m, null);
+    private static async Task<TniApplication> AddApplicationAsync(TNIIntelligenceDbContext context)
+    {
+        var application = TniApplication.Create(
+            Guid.NewGuid(), "YASH-EMP-001", $"TNI-{Guid.NewGuid():N}", "Azure Developer Associate", "Microsoft", "AZ-204", "Cloud",
+            new DateTime(2026, 12, 1), "Passed", 5000m, "SCH-2026-001", new DateTime(2026, 11, 1), null,
+            5000m, 0m, 0m, 5000m, null);
+        var email = $"{application.EmployeeUserId:N}@example.com";
+        context.Users.Add(new ApplicationUser
+        {
+            Id = application.EmployeeUserId,
+            EmployeeId = $"TEST-{application.EmployeeUserId:N}",
+            FullName = "Test Employee",
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            UserName = email,
+            NormalizedUserName = email.ToUpperInvariant(),
+            EmailConfirmed = true,
+            IsCompanyEmailVerified = true
+        });
+        context.TniApplications.Add(application);
+        await context.SaveChangesAsync();
+        return application;
+    }
 }

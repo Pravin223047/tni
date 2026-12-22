@@ -42,7 +42,7 @@ public sealed class ApplicationProcessingJobProcessorTests
 
         Assert.Equal(TNI.Application.Abstractions.Processing.ProcessingJobOutcome.Handled, result);
         Assert.Equal(TniApplicationStatus.DocumentReviewRequired, fixture.Application.Status);
-        var reviewEvent = Assert.Single(fixture.Events.Items.Where(x => x.EventType == "DocumentReviewRequired"));
+        var reviewEvent = Assert.Single(fixture.Events.Items, x => x.EventType == "DocumentReviewRequired");
         Assert.Equal("System", reviewEvent.ActorRole);
         Assert.Equal("corr-review", reviewEvent.CorrelationId);
         Assert.Contains(fixture.Document.Id.ToString(), reviewEvent.Remarks);
