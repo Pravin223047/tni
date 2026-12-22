@@ -1,7 +1,8 @@
 @inherits LayoutComponentBase
 
 @using System.Security.Claims
-@using Microsoft.AspNetCore.Components.Authorization\n@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Web
 
 @inject NavigationManager Navigation
 
@@ -26,7 +27,8 @@
             var isNewApplicationPage = currentPage.Equals("new-application", StringComparison.OrdinalIgnoreCase) || currentPage.Equals("claim-reimbursement", StringComparison.OrdinalIgnoreCase);
             var isDocumentsPage = currentPage.Equals("documents", StringComparison.OrdinalIgnoreCase);
             var isPolicyPage = currentPage.Equals("policy", StringComparison.OrdinalIgnoreCase);
-            var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);\n            var isResourcesPage = currentPage.Equals("resources", StringComparison.OrdinalIgnoreCase);
+            var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);
+            var isResourcesPage = currentPage.Equals("resources", StringComparison.OrdinalIgnoreCase);
         }
 
         <div class="min-h-screen max-w-full overflow-x-hidden bg-cover bg-center bg-fixed"

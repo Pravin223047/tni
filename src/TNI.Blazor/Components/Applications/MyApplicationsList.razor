@@ -1,6 +1,7 @@
 @using TNI.Blazor.Models.Applications
 @using TNI.Blazor.Services.Applications
-@inject MyApplicationsService ApplicationsService\n@inject ILogger<MyApplicationsList> Logger
+@inject MyApplicationsService ApplicationsService
+@inject ILogger<MyApplicationsList> Logger
 
 <section id="applications"
          class="scroll-mt-24 overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
@@ -23,7 +24,7 @@
     }
     else if (!string.IsNullOrWhiteSpace(ErrorMessage))
     {
-        <ErrorState Message="@ErrorMessage!" OnRetry="@OnRetry" />
+        <ErrorState Message="@(ErrorMessage!)" OnRetry="@OnRetry" />
     }
     else if (Applications.Count == 0)
     {
