@@ -1,3 +1,4 @@
+@using TNI.Application.Features.Authentication
 @page "/login"
 
 @using Microsoft.AspNetCore.Components.Forms
@@ -31,7 +32,13 @@
             </div>
         }
 
-        @if (Error == "invalid")
+        @if (VerificationRequired)
+        {
+            <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+                Your password is correct, but your company email must be verified before you can sign in. Resend the confirmation email if needed.
+            </div>
+        }
+        else if (Error == "invalid")
         {
             <div class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
                  role="alert"
@@ -93,10 +100,14 @@
             </button>
         </form>
 
-        <div class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm">
+        <nav class="tni-login-recovery-links @(LoginRecoveryLinkPolicy.ShouldShowResendVerification(VerificationRequired) ? "tni-login-recovery-links--verified-state" : "tni-login-recovery-links--single")"
+             aria-label="Account recovery">
             <a href="/forgot-password" class="font-semibold text-blue-700 hover:underline">Forgot password?</a>
-            <a href="/resend-verification" class="font-semibold text-blue-700 hover:underline">Resend verification email</a>
-        </div>
+            @if (LoginRecoveryLinkPolicy.ShouldShowResendVerification(VerificationRequired))
+            {
+                <a href="/resend-verification" class="font-semibold text-blue-700 hover:underline">Resend verification email</a>
+            }
+        </nav>
 
         <p class="mt-5 text-center text-sm text-slate-600">
             Don't have an account?
@@ -116,6 +127,9 @@
 
     [SupplyParameterFromQuery(Name = "expired")]
     public bool SessionExpired { get; set; }
+
+    [SupplyParameterFromQuery(Name = "verificationRequired")]
+    public bool VerificationRequired { get; set; }
 
     private bool ShowPassword { get; set; }
 

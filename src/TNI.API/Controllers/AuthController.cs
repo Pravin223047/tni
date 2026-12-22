@@ -211,6 +211,16 @@ public sealed class AuthController : ControllerBase
             var response = await _sender.Send(command, cancellationToken);
             return Ok(response);
         }
+        catch (EmailUnconfirmedException)
+        {
+            // This response is emitted only after the password was successfully verified.
+            // Unknown users and incorrect passwords retain the generic response below.
+            return Unauthorized(new
+            {
+                Code = "email_unconfirmed",
+                Message = "Invalid credentials or account is not verified."
+            });
+        }
         catch (UnauthorizedAccessException)
         {
             return Unauthorized(new { Message = "Invalid credentials or account is not verified." });

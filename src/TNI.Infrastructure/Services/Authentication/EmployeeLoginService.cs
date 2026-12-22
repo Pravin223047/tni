@@ -1,86 +1,56 @@
 using Microsoft.AspNetCore.Identity;
-
 using TNI.Application.Abstractions.Authentication;
-
 using TNI.Infrastructure.Identity;
 
 namespace TNI.Infrastructure.Services.Authentication;
 
 public sealed class EmployeeLoginService : IEmployeeLoginService
-
 {
-
     private readonly UserManager<ApplicationUser> _userManager;
-
     private readonly SignInManager<ApplicationUser> _signInManager;
 
-    public EmployeeLoginService(
-
-        UserManager<ApplicationUser> userManager,
-
-        SignInManager<ApplicationUser> signInManager)
-
+    public EmployeeLoginService(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
     {
-
         _userManager = userManager;
-
         _signInManager = signInManager;
-
     }
 
-    public async Task<AuthenticatedEmployee?> AuthenticateAsync(
-
-        string email,
-
-        string password,
-
-        CancellationToken cancellationToken)
-
+    public async Task<EmployeeLoginResult> AuthenticateAsync(string email, string password, CancellationToken cancellationToken)
     {
-
         cancellationToken.ThrowIfCancellationRequested();
-
         var user = await _userManager.FindByEmailAsync(email);
-
-        // Use the same response for unknown, unverified and invalid accounts.
-
         if (user is null)
+            return new EmployeeLoginResult(EmployeeLoginStatus.InvalidCredentials);
 
-            return null;
-
-        // Both verification flags must be true.
-
+        // Verify the password before revealing the unconfirmed-email state.
+        // CheckPasswordAsync is intentional here: SignInManager's pre-check can
+        // reject unconfirmed users before checking their password.
         if (!user.EmailConfirmed || !user.IsCompanyEmailVerified)
+        {
+            if (await _userManager.IsLockedOutAsync(user))
+                return new EmployeeLoginResult(EmployeeLoginStatus.InvalidCredentials);
 
-            return null;
+            var passwordMatches = await _userManager.CheckPasswordAsync(user, password);
+            if (!passwordMatches)
+            {
+                if (_userManager.SupportsUserLockout && user.LockoutEnabled)
+                    await _userManager.AccessFailedAsync(user);
 
-        var signInResult = await _signInManager.CheckPasswordSignInAsync(
+                return new EmployeeLoginResult(EmployeeLoginStatus.InvalidCredentials);
+            }
 
-            user,
+            if (_userManager.SupportsUserLockout && user.LockoutEnabled)
+                await _userManager.ResetAccessFailedCountAsync(user);
 
-            password,
+            return new EmployeeLoginResult(EmployeeLoginStatus.EmailUnconfirmed);
+        }
 
-            lockoutOnFailure: true);
-
+        var signInResult = await _signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
         if (!signInResult.Succeeded)
-
-            return null;
+            return new EmployeeLoginResult(EmployeeLoginStatus.InvalidCredentials);
 
         var roles = await _userManager.GetRolesAsync(user);
-
-        return new AuthenticatedEmployee(
-
-            user.Id,
-
-            user.EmployeeId,
-
-            user.FullName,
-
-            user.Email ?? string.Empty,
-
-            roles.ToArray());
-
+        var employee = new AuthenticatedEmployee(user.Id, user.EmployeeId, user.FullName, user.Email ?? string.Empty, roles.ToArray());
+        return new EmployeeLoginResult(EmployeeLoginStatus.Succeeded, employee);
     }
-
 }
- 

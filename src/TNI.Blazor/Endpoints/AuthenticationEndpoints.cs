@@ -203,14 +203,15 @@ public static class AuthenticationEndpoints
 
         }
 
-        catch (Exception)
-
+        catch (EmailUnconfirmedLoginException)
         {
-
-            // Do not expose internal API or authentication errors.
-
+            // This signal is returned only after the API has validated the password.
+            return Results.Redirect("/login?verificationRequired=true");
+        }
+        catch (Exception)
+        {
+            // Unknown email, incorrect password and unexpected failures remain generic.
             return Results.Redirect("/login?error=invalid");
-
         }
 
     }

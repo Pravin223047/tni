@@ -97,11 +97,14 @@ public sealed class AuthApiService
 
         if (!response.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException(
-                await GetErrorMessageAsync(
-                    response,
-                    "Login failed",
-                    cancellationToken));
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized &&
+                TryGetErrorCode(body) == "email_unconfirmed")
+            {
+                throw new EmailUnconfirmedLoginException();
+            }
+
+            throw new InvalidOperationException("Invalid credentials or account is not verified.");
         }
 
         return await response.Content
@@ -172,6 +175,22 @@ public sealed class AuthApiService
         }
         return await response.Content.ReadFromJsonAsync<ApiMessageResponse>(cancellationToken: cancellationToken)
             ?? new ApiMessageResponse { Message = "If an eligible account exists, instructions will be sent shortly." };
+    }
+
+    private static string? TryGetErrorCode(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.TryGetProperty("code", out var code) &&
+                   code.ValueKind == JsonValueKind.String
+                ? code.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static async Task<string> GetErrorMessageAsync(

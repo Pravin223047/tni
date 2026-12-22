@@ -10,4 +10,7 @@
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="npm run build:css" />
   </Target>
 
+  <ItemGroup>
+    <ProjectReference Include="..\\TNI.Application\\TNI.Application.csproj" />
+  </ItemGroup>
 </Project>
