@@ -55,6 +55,14 @@
                     <option value="@application.Id">@application.ApplicationNumber — @application.CertificationName</option>
                 }
             </select>
+            @if (_selectedApplicationId != Guid.Empty)
+            {
+                var selectedApplication = _applications.FirstOrDefault(application => application.Id == _selectedApplicationId);
+                if (selectedApplication is not null)
+                {
+                    <p class="mt-2 break-words text-xs text-slate-600" aria-live="polite">Selected: @selectedApplication.CertificationName</p>
+                }
+            }
         </section>
 
         @if (_selectedApplicationId != Guid.Empty)

@@ -1,6 +1,7 @@
 using MediatR;
 using TNI.Application.Abstractions.Identity;
 using TNI.Application.Abstractions.Persistence;
+using TNI.Application.Features.Applications.Queries.Shared;
 namespace TNI.Application.Features.Applications.Queries.GetApplicationDocuments;
 public sealed class GetApplicationDocumentsQueryHandler
    : IRequestHandler<
@@ -37,10 +38,7 @@ public sealed class GetApplicationDocumentsQueryHandler
        var documents = await _documentRepository.GetByApplicationIdAsync(
            request.ApplicationId,
            cancellationToken);
-       return documents
-           .Where(document =>
-               document.IsCurrent || document.IsPendingReplacement)
-           .OrderBy(document => document.DocumentType)
+       return ApplicationDocumentSelection.SelectVisible(documents)
            .Select(document => new ApplicationDocumentItem(
                document.Id,
                document.DocumentType,

@@ -3,6 +3,7 @@ using MediatR;
 using TNI.Application.Abstractions.Identity;
 using TNI.Application.Abstractions.Persistence;
 using TNI.Application.Features.Assessment.Models;
+using TNI.Application.Features.Applications.Queries.Shared;
 using TNI.Domain.Enums;
 
 namespace TNI.Application.Features.Applications.Queries.GetEmployeeReviewStatus;
@@ -29,7 +30,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         if (application is null || application.EmployeeUserId != employee.UserId) return null;
 
         var documentEntities = await documents.GetByApplicationIdAsync(request.ApplicationId, ct);
-        var currentDocuments = documentEntities.Where(x => x.IsCurrent).ToArray();
+        var currentDocuments = ApplicationDocumentSelection.SelectVisible(documentEntities).ToArray();
         var documentStatuses = new List<EmployeeDocumentStatus>(currentDocuments.Length);
         foreach (var document in currentDocuments)
         {
