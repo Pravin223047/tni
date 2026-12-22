@@ -122,7 +122,6 @@ select.form-input:focus-visible, select.tni-input:focus-visible {
   background-color:#fff;background-image:none!important;color:#101828;
 }
 .tni-date-field .tni-date-input::-webkit-calendar-picker-indicator{opacity:0;width:2.25rem;height:2.25rem;cursor:pointer}
-.tni-date-placeholder{position:absolute;left:.9rem;top:.82rem;z-index:1;pointer-events:none;color:#667085;font-size:.9rem;line-height:1.25}
 .tni-date-calendar{position:absolute;right:.85rem;top:.72rem;z-index:1;pointer-events:none;color:#475467;width:1.25rem;height:1.25rem}.tni-date-calendar svg{display:block;width:100%;height:100%}
 .tni-date-hint{display:block;margin-top:.35rem;color:#64748b;font-size:.75rem;line-height:1.35}
 .tni-select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding-left:.9rem!important;color:#0f172a;background-color:#fff}
@@ -131,7 +130,6 @@ select.form-input:focus-visible, select.tni-input:focus-visible {
 .tni-step-item{justify-content:flex-start}
 @media(max-width:639px){
   .tni-date-field .tni-date-input{font-size:16px!important}
-  .tni-date-placeholder{top:.82rem;font-size:.875rem}
   .tni-date-hint{overflow-wrap:anywhere}
   .tni-step-item{justify-content:center;gap:0;padding:.45rem .2rem}
   .tni-step-label{display:none}
@@ -212,18 +210,18 @@ select.form-input, select.tni-input, select.tni-select {
 @media (min-width: 1024px) { .tni-mobile-menu-button, .tni-mobile-drawer, .tni-nav-overlay { display: none !important; } }
 
 /* Hero image is a real static web asset. Preserve its intrinsic 2172x724 ratio. */
-.tni-dashboard-hero { min-width:0; position:relative; line-height:normal; aspect-ratio:2172 / 724; }
+.tni-dashboard-hero { min-width:0; min-height:8.5rem; position:relative; line-height:normal; aspect-ratio:2172 / 724; overflow:hidden; background:linear-gradient(115deg,#031d51 0%,#0b3970 52%,#164f86 100%); }
 .tni-dashboard-hero-image {
-  display:block; position:absolute; inset:0; z-index:0; width:100%; height:100%;
+  display:block!important; position:absolute!important; inset:0; z-index:1; width:100%; height:100%; min-width:100%; min-height:100%;
   object-fit:cover; object-position:center;
 }
 .tni-dashboard-hero-overlay {
-  z-index:1; background:linear-gradient(90deg,
+  z-index:2; background:linear-gradient(90deg,
     rgb(3 29 81 / .76) 0%, rgb(5 43 103 / .52) 28%,
     rgb(5 43 103 / .12) 49%, transparent 66%);
   pointer-events:none;
 }
-.tni-dashboard-hero-content { max-width:58%; overflow:visible; }
+.tni-dashboard-hero-content { z-index:3; max-width:58%; overflow:visible; }
 .tni-dashboard-tagline { text-wrap:balance; }
 @media (max-width:639px) {
   .tni-dashboard-hero-content { width:65%; max-width:65%; padding-left:1rem; padding-right:.35rem; }
@@ -237,8 +235,9 @@ select.form-input, select.tni-input, select.tni-select {
 
 /* Always paint a deliberate campus-toned fallback beneath the hero asset. */
 .tni-dashboard-hero-fallback {
-  background:
-    radial-gradient(ellipse at 78% 45%, rgb(49 116 190 / .62), transparent 38%),
+  position:absolute; inset:0; z-index:0;
+  background-color:#0b3970;
+  background-image:radial-gradient(ellipse at 78% 45%, rgb(49 116 190 / .62), transparent 38%),
     linear-gradient(115deg, #031d51 0%, #0b3970 52%, #164f86 100%);
 }
 @media (max-width:639px) {

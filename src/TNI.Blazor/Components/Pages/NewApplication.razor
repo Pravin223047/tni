@@ -23,7 +23,7 @@
 <div class="w-full">
     <header class="mb-6 rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 backdrop-blur-sm sm:p-8">
         <a href="/dashboard"
-           class="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200">
+           class="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
             <span aria-hidden="true">←</span>
             Back to Dashboard
         </a>
@@ -155,12 +155,7 @@
                                 <InputDate id="ExamDate"
                                            @bind-Value="Application.ExamDate"
                                            aria-describedby="ExamDate-hint"
-                                           class="form-input tni-date-input"
-                                           placeholder="DD/MM/YYYY" />
-                                @if (Application.ExamDate is null)
-                                {
-                                    <span class="tni-date-placeholder" aria-hidden="true">DD/MM/YYYY</span>
-                                }
+                                           class="form-input tni-date-input" />
                                 <span class="tni-date-calendar" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                         <rect x="3.5" y="5" width="17" height="16" rx="2" />
@@ -223,12 +218,7 @@
                                 <InputDate id="ApprovalDate"
                                            @bind-Value="Application.ApprovalDate"
                                            aria-describedby="ApprovalDate-hint"
-                                           class="form-input tni-date-input"
-                                           placeholder="DD/MM/YYYY" />
-                                @if (Application.ApprovalDate is null)
-                                {
-                                    <span class="tni-date-placeholder" aria-hidden="true">DD/MM/YYYY</span>
-                                }
+                                           class="form-input tni-date-input" />
                                 <span class="tni-date-calendar" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                         <rect x="3.5" y="5" width="17" height="16" rx="2" />
@@ -514,7 +504,7 @@
                 @if (CurrentStep == 0)
                 {
                     <a href="/dashboard"
-                       class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 text-center font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200">
+                       class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-center font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
                         <span aria-hidden="true">←</span>
                         Back to Dashboard
                     </a>
