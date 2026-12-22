@@ -54,7 +54,10 @@ public sealed class GetMyApplicationsQueryHandler
 
                 application.CreatedAt,
 
-                application.Status.ToString()
+                application.Status.ToString(),
+                application.ApprovedAmount,
+                application.ActualAmountPaid,
+                application.ApprovalReference
 
             ))
 

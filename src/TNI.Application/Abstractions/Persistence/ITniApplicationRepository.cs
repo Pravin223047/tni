@@ -8,6 +8,7 @@ public interface ITniApplicationRepository
     Task<TniApplication?> AddOrGetByIdempotencyAsync(TniApplication application, CancellationToken cancellationToken = default);
 
     Task<TniApplication?> GetByIdAsync(Guid applicationId, CancellationToken cancellationToken = default);
+    Task<TniApplication?> GetForEmployeeDetailsAsync(Guid applicationId, CancellationToken cancellationToken = default);
 
     Task<TniApplication?> GetByEmployeeAndIdempotencyKeyAsync(Guid employeeUserId, Guid idempotencyKey, CancellationToken cancellationToken = default);
 

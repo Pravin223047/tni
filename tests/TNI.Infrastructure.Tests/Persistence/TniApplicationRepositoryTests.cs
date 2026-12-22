@@ -28,6 +28,24 @@ public sealed class TniApplicationRepositoryTests
     }
 
     [Fact]
+    public async Task GetForEmployeeDetailsAsync_ReturnsApplicationWithoutEagerlyLoadingDocuments()
+    {
+        await using var fixture = new TestDatabaseFixture();
+        var repository = new TniApplicationRepository(fixture.Context);
+        var application = CreateApplication();
+        await AddEmployeeAsync(fixture.Context, application.EmployeeUserId);
+        await repository.AddAsync(application);
+        await fixture.Context.SaveChangesAsync();
+
+        var result = await repository.GetForEmployeeDetailsAsync(application.Id);
+
+        Assert.NotNull(result);
+        Assert.Equal(application.Id, result.Id);
+        Assert.Equal(application.ApprovalReference, result.ApprovalReference);
+        Assert.Empty(result.Documents);
+    }
+
+    [Fact]
     public async Task GetByApplicationNumberAsync_ShouldReturnMatchingApplication()
     {
         // Arrange

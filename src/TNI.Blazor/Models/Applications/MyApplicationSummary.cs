@@ -6,4 +6,7 @@ public sealed record MyApplicationSummary(
     string CertificationName,
     string Provider,
     DateTime CreatedAt,
-    string Status);
+    string Status,
+    decimal ApprovedAmount,
+    decimal ActualAmountPaid,
+    string ApprovalReference);

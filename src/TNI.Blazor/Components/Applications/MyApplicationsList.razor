@@ -76,6 +76,7 @@
                             <th scope="col" class="w-[15%] px-3 py-3">Submitted On</th>
                             <th scope="col" class="w-[12%] px-3 py-3">Status / Activity</th>
                             <th scope="col" class="w-[10%] px-3 py-3">Email</th>
+                            <th scope="col" class="w-[15%] px-3 py-3">Claim / approval</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-blue-50">
@@ -105,6 +106,7 @@
                                     <p class="text-[10px] text-slate-500">Current: @application.Status</p>
                                 </td>
                                 <td class="break-words px-3 py-4">@MailIndicator(application.Id)</td>
+                                <td class="px-3 py-4"><p class="font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</p><p class="mt-1 break-all text-[10px] text-slate-500">Ref: @application.ApprovalReference</p></td>
                             </tr>
                         }
                     </tbody>
@@ -137,6 +139,8 @@
                             <div class="min-w-0"><dt class="text-xs font-medium text-slate-500">Certification / Training</dt><dd class="mt-1 break-words text-slate-800">@application.CertificationName</dd></div>
                             <div class="min-w-0"><dt class="text-xs font-medium text-slate-500">Provider</dt><dd class="mt-1 break-words text-slate-800">@application.Provider</dd></div>
                             <div><dt class="text-xs font-medium text-slate-500">Submitted On</dt><dd class="mt-1 text-slate-800">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</dd></div>
+                            <div><dt class="text-xs font-medium text-slate-500">Claim amount paid</dt><dd class="mt-1 font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</dd></div>
+                            <div class="col-span-2 min-w-0"><dt class="text-xs font-medium text-slate-500">Approval reference</dt><dd class="mt-1 break-all text-slate-800">@application.ApprovalReference</dd></div>
                             <div><dt class="text-xs font-medium text-slate-500">Email notification</dt><dd class="mt-1"><span class="inline-flex max-w-full items-center rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">@MailIndicator(application.Id)</span></dd></div>
                             <div class="col-span-2 border-t border-slate-100 pt-2"><dt class="text-xs font-medium text-slate-500">Activity</dt><dd class="mt-1 text-xs text-slate-700">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy") · Current status: @application.Status</dd></div>
                         </dl>
@@ -234,7 +238,7 @@
     private string MailIndicator(Guid id)
     {
         if (!_mailStatuses.TryGetValue(id, out var status))
-            return "Unavailable";
+            return "Status temporarily unavailable";
         var employee = status.EmployeeEmailStatus.ToString();
         var hr = status.HrEmailStatus.ToString();
         if (employee.Equals("Sent", StringComparison.OrdinalIgnoreCase)
@@ -245,7 +249,7 @@
             return "Delivery issue";
         if (employee.Contains("Pending", StringComparison.OrdinalIgnoreCase)
             || hr.Contains("Pending", StringComparison.OrdinalIgnoreCase))
-            return "Delivery pending";
+            return "Queued — email dispatch is processing";
         return "Delivery status";
     }
     private static string ShortId(string value) => value.Length <= 18 ? value : value[..10] + "…" + value[^5..];

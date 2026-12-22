@@ -30,7 +30,7 @@ public sealed class GetApplicationDetailsQueryHandler
 
     {
 
-        var application = await _repository.GetByIdAsync(
+        var application = await _repository.GetForEmployeeDetailsAsync(
 
             request.ApplicationId,
 

@@ -241,10 +241,11 @@
                         </div>
                         <div>
                             <label for="SponsorshipNotes" class="form-label">Approval / Sponsorship Notes</label>
-                            <InputText id="SponsorshipNotes"
-                                       @bind-Value="Application.SponsorshipNotes"
-                                       class="form-input"
-                                       placeholder="Optional additional information" />
+                            <InputTextArea id="SponsorshipNotes"
+                                           @bind-Value="Application.SponsorshipNotes"
+                                           class="form-input min-h-28 resize-y"
+                                           maxlength="500"
+                                           placeholder="Add approval context or additional sponsorship notes (optional)." />
                         </div>
                     </div>
                 </section>
@@ -435,7 +436,7 @@
                     </div>
                     <div class="grid grid-cols-1 gap-x-8 gap-y-6 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
-                            <h3 class="mb-2 text-sm font-bold text-blue-800">Certification</h3>
+                            <div class="mb-2 flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-blue-800">Certification</h3><button type="button" class="text-xs font-semibold text-blue-700 underline" @onclick="() => GoToStep(0)">Edit</button></div>
                             <div class="space-y-1 text-sm">
                                 @ReviewRow("Certification", Application.CertificationName)
                                 @ReviewRow("Provider", Application.Provider)
@@ -446,7 +447,7 @@
                             </div>
                         </div>
                         <div>
-                            <h3 class="mb-2 text-sm font-bold text-blue-800">Sponsorship approval</h3>
+                            <div class="mb-2 flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-blue-800">Sponsorship approval</h3><button type="button" class="text-xs font-semibold text-blue-700 underline" @onclick="() => GoToStep(1)">Edit</button></div>
                             <div class="space-y-1 text-sm">
                                 @ReviewRow("Approved amount", Money(Application.ApprovedAmount))
                                 @ReviewRow("Approval reference", Application.ApprovalReference)
@@ -455,7 +456,7 @@
                             </div>
                         </div>
                         <div>
-                            <h3 class="mb-2 text-sm font-bold text-blue-800">Payment</h3>
+                            <div class="mb-2 flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-blue-800">Payment</h3><button type="button" class="text-xs font-semibold text-blue-700 underline" @onclick="() => GoToStep(2)">Edit</button></div>
                             <div class="space-y-1 text-sm">
                                 @ReviewRow("Original exam fee", Money(Application.OriginalExamFee))
                                 @ReviewRow("Discount", Money(Application.DiscountAmount))
@@ -465,14 +466,15 @@
                             </div>
                         </div>
                         <div>
-                            <h3 class="mb-2 text-sm font-bold text-blue-800">Documents</h3>
+                            <div class="mb-2 flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-blue-800">Documents</h3><button type="button" class="text-xs font-semibold text-blue-700 underline" @onclick="() => GoToStep(3)">Edit</button></div>
                             <div class="space-y-1 text-sm">
                                 @for (var index = 0; index < DocumentNames.Length; index++)
                                 {
-                                    @ReviewRow(DocumentNames[index], SelectedFiles[index]?.Name)
+                                    @ReviewRow(DocumentNames[index], SelectedFiles[index] is { } selected ? $"{selected.Name} · {FormatSize(selected.Size)}" : "Not selected")
                                 }
                             </div>
                         </div>
+                        <div class="sm:col-span-2 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-900">Declaration: @(Application.ConfirmDeclaration ? "confirmed" : "not confirmed")</div>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(SubmitError))
                     {
@@ -863,9 +865,14 @@
         ApplicationEditContext.NotifyValidationStateChanged();
     }
 
+    private readonly bool[] _fileProcessing = new bool[4];
+
     private async Task HandleFile(InputFileChangeEventArgs args, int index)
     {
         FileError = null;
+        _fileProcessing[index] = true;
+        SelectedFiles[index] = null;
+        await InvokeAsync(StateHasChanged);
 
         var file = args.File;
         if (file.Size <= 0 || file.Size > MaxFileSize)
@@ -904,6 +911,17 @@
             FileError =
                 $"We could not read {DocumentNames[index]}. Please select the file again.";
         }
+        finally
+        {
+            _fileProcessing[index] = false;
+        }
+    }
+
+
+    private void GoToStep(int step)
+    {
+        CurrentStep = Math.Clamp(step, 0, ReviewStep - 1);
+        SubmitError = null;
     }
 
     private async Task SubmitApplicationAsync()
@@ -971,7 +989,7 @@
 
             await Task.Delay(500);
             Navigation.NavigateTo(
-                $"/applications/{applicationId}",
+                $"/applications/{applicationId}?submitted=true",
                 forceLoad: false);
         }
         catch (SessionExpiredException)
@@ -1001,6 +1019,7 @@
 
     private string FileStatus(int index)
     {
+        if (_fileProcessing[index]) return "Reading file…";
         return SelectedFiles[index] is { } file
             ? $"Selected: {file.Name} ({FormatSize(file.Size)})"
             : "No document selected";
@@ -1008,9 +1027,8 @@
 
     private string FileColor(int index)
     {
-        return SelectedFiles[index] is null
-            ? "text-slate-500"
-            : "text-emerald-700";
+        if (_fileProcessing[index]) return "text-blue-700";
+        return SelectedFiles[index] is null ? "text-slate-500" : "text-emerald-700";
     }
 
     private static string FormatSize(long bytes)

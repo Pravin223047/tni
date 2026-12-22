@@ -78,6 +78,13 @@ public sealed class TniApplicationRepository : ITniApplicationRepository
     /// Includes its associated documents.
     /// </summary>
 
+    /// <summary>Loads the application aggregate without eagerly loading documents for the employee details view.</summary>
+    public async Task<TniApplication?> GetForEmployeeDetailsAsync(Guid applicationId, CancellationToken cancellationToken = default)
+    {
+        return await _context.TniApplications.AsNoTracking()
+            .FirstOrDefaultAsync(application => application.Id == applicationId, cancellationToken);
+    }
+
     public async Task<TniApplication?> GetByApplicationNumberAsync(
         string applicationNumber,
         CancellationToken cancellationToken = default)
