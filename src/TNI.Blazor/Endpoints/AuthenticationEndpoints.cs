@@ -234,7 +234,7 @@ public static class AuthenticationEndpoints
         }
 
         return Results.Redirect(
-            $"/login?expired=true&returnUrl={Uri.EscapeDataString(returnUrl)}");
+            $"/login?expired=true&returnUrl={Uri.EscapeDataString(returnUrl ?? "/dashboard")}");
     }
 
     private static async Task<IResult> LogoutAsync(
