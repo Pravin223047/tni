@@ -193,6 +193,29 @@ public class TniApplication
 
     }
 
+    /// <summary>
+    /// Records that automated document verification could not establish a verified result.
+    /// This is not an HR decision and does not request action from the employee.
+    /// </summary>
+    public void RequireDocumentReview()
+    {
+        if (Status != TniApplicationStatus.Submitted)
+            throw new InvalidOperationException("Only submitted applications can require document review.");
+        Status = TniApplicationStatus.DocumentReviewRequired;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Completes manual/reprocessed document verification and moves the claim into HR review.
+    /// </summary>
+    public void CompleteDocumentReview()
+    {
+        if (Status != TniApplicationStatus.DocumentReviewRequired)
+            throw new InvalidOperationException("Only applications requiring document review can enter HR review.");
+        Status = TniApplicationStatus.UnderReview;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     // Request additional information from employee
 
     public void RequestInformation(

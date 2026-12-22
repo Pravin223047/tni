@@ -14,7 +14,9 @@ public sealed record EmployeeReviewStatus(
     string HrEmailStatus,
     DateTimeOffset? HrEmailSentAtUtc,
     bool DispatchWorkerEnabled,
-    string? TraceId);
+    string? TraceId,
+    string ApplicationStatus = "",
+    string ApplicationStatusLabel = "");
 
 public sealed record EmployeeDocumentStatus(
     Guid DocumentId,

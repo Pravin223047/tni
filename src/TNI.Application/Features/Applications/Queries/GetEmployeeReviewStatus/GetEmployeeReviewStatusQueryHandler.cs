@@ -96,8 +96,10 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             currentDocuments.All(x => x.VerificationStatus == DocumentVerificationStatus.Verified) ? "DocumentsVerified" :
             "DocumentsUploaded";
 
+        var applicationStatusLabel = application.Status.GetEmployeeLabel();
+
         return new EmployeeReviewStatus(request.ApplicationId, submissionStatus, documentStatuses,
             assessmentResult, reportStatus, dispatchStatus, employeeMailStatus, employeeSentAt,
-            hrMailStatus, hrSentAt, false, request.TraceId);
+            hrMailStatus, hrSentAt, false, request.TraceId, application.Status.ToString(), applicationStatusLabel);
     }
 }

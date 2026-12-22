@@ -23,4 +23,12 @@ public sealed class TniApplicationWorkflowEvent
             ActorRole = actorRole ?? "System", Remarks = string.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim(),
             CorrelationId = correlationId ?? "", OccurredAtUtc = DateTime.UtcNow };
     }
+
+    public static TniApplicationWorkflowEvent CreateSystemProcessingEvent(
+        Guid appId, string eventType, string from, string to, string correlationId, string? details = null)
+    {
+        if (string.IsNullOrWhiteSpace(correlationId))
+            throw new ArgumentException("A correlation ID is required for system processing events.", nameof(correlationId));
+        return Create(appId, eventType, from, to, null, "System", details, correlationId);
+    }
 }

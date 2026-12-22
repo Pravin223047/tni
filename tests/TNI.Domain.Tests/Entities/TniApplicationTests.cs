@@ -850,5 +850,72 @@ public class TniApplicationTests
         Assert.Equal(ClaimRejectionDisposition.Closed, application.RejectionDisposition);
         Assert.Throws<InvalidOperationException>(() => application.Resubmit());
     }
+
+    [Fact]
+    public void RequireDocumentReview_WhenSubmitted_MovesToDedicatedStatus()
+    {
+        var application = CreateValidApplication();
+        application.RequireDocumentReview();
+        Assert.Equal(TniApplicationStatus.DocumentReviewRequired, application.Status);
+    }
+
+    [Fact]
+    public void RequireDocumentReview_WhenNotSubmitted_Throws()
+    {
+        var application = CreateValidApplication();
+        application.StartReview();
+        Assert.Throws<InvalidOperationException>(() => application.RequireDocumentReview());
+    }
+
+    [Fact]
+    public void CompleteDocumentReview_WhenRequired_MovesToUnderReview()
+    {
+        var application = CreateValidApplication();
+        application.RequireDocumentReview();
+        application.CompleteDocumentReview();
+        Assert.Equal(TniApplicationStatus.UnderReview, application.Status);
+    }
+
+    [Fact]
+    public void CompleteDocumentReview_WhenNotRequired_Throws()
+    {
+        var application = CreateValidApplication();
+        Assert.Throws<InvalidOperationException>(() => application.CompleteDocumentReview());
+    }
+
+    [Fact]
+    public void HrDecisionMethods_RejectDocumentReviewRequiredUntilReviewCompleted()
+    {
+        var application = CreateValidApplication();
+        application.RequireDocumentReview();
+        Assert.Throws<InvalidOperationException>(() => application.RequestInformation(ReviewerId, "Need receipt."));
+        Assert.Throws<InvalidOperationException>(() => application.Approve(ReviewerId, 100m));
+        Assert.Throws<InvalidOperationException>(() => application.Reject(ReviewerId, "Not eligible."));
+    }
+
+    [Fact]
+    public void DocumentReviewRequired_HasHrAndEmployeeSafeLabels()
+    {
+        Assert.Equal("Manual document verification required", TniApplicationStatus.DocumentReviewRequired.GetHrLabel());
+        var employeeLabel = TniApplicationStatus.DocumentReviewRequired.GetEmployeeLabel();
+        Assert.Contains("No action is needed from you", employeeLabel);
+        Assert.Contains("HR will review the document", employeeLabel);
+    }
+
+    [Fact]
+    public void SystemWorkflowEvent_PersistsActorCorrelationAndDocumentDetails()
+    {
+        var appId = Guid.NewGuid();
+        const string correlation = "corr-3a2b-iia-001";
+        const string details = "DocumentType=SponsorshipLetter;DocumentId=11111111-1111-1111-1111-111111111111";
+        var workflowEvent = TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+            appId, "DocumentReviewRequired", "Submitted", "DocumentReviewRequired", correlation, details);
+        Assert.Equal(appId, workflowEvent.ApplicationId);
+        Assert.Equal("System", workflowEvent.ActorRole);
+        Assert.Null(workflowEvent.ActorUserId);
+        Assert.Equal(correlation, workflowEvent.CorrelationId);
+        Assert.Equal(details, workflowEvent.Remarks);
+    }
+
 }
  

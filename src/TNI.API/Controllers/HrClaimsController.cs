@@ -26,7 +26,7 @@ public sealed class HrClaimsController : ControllerBase
         string? Disposition, string? ExpectedRowVersion);
     public sealed record QueueItem(Guid ApplicationId, string ApplicationNumber, string EmployeeName,
         string EmployeeId, string CertificationName, decimal ClaimedAmount, decimal? EligibleAmount,
-        string Status, DateTime SubmittedAtUtc, int DocumentCount, int RequiredDocumentCount,
+        string Status, string StatusLabel, DateTime SubmittedAtUtc, int DocumentCount, int RequiredDocumentCount,
         string AssessmentSummary, string EmailStatus, string RowVersion);
     public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 
@@ -39,6 +39,7 @@ public sealed class HrClaimsController : ControllerBase
         var query = from a in _db.TniApplications.AsNoTracking()
                     join u in _db.Users.AsNoTracking() on a.EmployeeUserId equals u.Id
                     where a.Status == TniApplicationStatus.Submitted || a.Status == TniApplicationStatus.UnderReview
+                       || a.Status == TniApplicationStatus.DocumentReviewRequired
                     select new { a, u };
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -65,7 +66,7 @@ public sealed class HrClaimsController : ControllerBase
             .GroupBy(x => x.ApplicationId).Select(g => new { Id = g.Key, At = g.Max(x => x.AssessedAt) }).ToListAsync(ct);
         var assessmentDates = assessment.ToDictionary(x => x.Id, x => x.At);
         var items = rows.Select(x => new QueueItem(x.a.Id, x.a.ApplicationNumber, x.u.FullName, x.a.EmployeeId,
-            x.a.CertificationName, x.a.ActualAmountPaid, null, x.a.Status.ToString(), x.a.CreatedAt,
+            x.a.CertificationName, x.a.ActualAmountPaid, null, x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
             docs.GetValueOrDefault(x.a.Id), 4,
             assessmentDates.ContainsKey(x.a.Id) ? $"Assessed {assessmentDates[x.a.Id]:O}" : "Assessment pending",
             "See delivery records", Convert.ToBase64String(x.a.RowVersion))).ToArray();
@@ -87,7 +88,7 @@ public sealed class HrClaimsController : ControllerBase
             .OrderByDescending(x => x.AssessedAt).Select(x => new { x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
         var timeline = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorUserId, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
-        return Ok(new { application = new { app.Id, app.ApplicationNumber, app.Status, app.EmployeeId, employee.FullName,
+        return Ok(new { application = new { app.Id, app.ApplicationNumber, app.Status, statusLabel = HrStatusLabel(app.Status), app.EmployeeId, employee.FullName,
             employee.Email, app.CertificationName, app.Provider, app.ExamCode, app.ExamDate, app.Result,
             app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee, app.DiscountAmount,
             app.TaxAmount, app.ActualAmountPaid, app.HrApprovedAmount, app.ReviewerComments, app.CreatedAt, app.ReviewedAt,
@@ -142,6 +143,8 @@ public sealed class HrClaimsController : ControllerBase
     [HttpPost("{applicationId:guid}/request-information")]
     public Task<IActionResult> RequestInformation(Guid applicationId, [FromBody] DecisionRequest request, CancellationToken ct) =>
         Decide(applicationId, request, "RequestInformation", ct);
+
+    private static string HrStatusLabel(TniApplicationStatus status) => status.GetHrLabel();
 
     private async Task<IActionResult> Decide(Guid applicationId, DecisionRequest request, string action, CancellationToken ct)
     {
