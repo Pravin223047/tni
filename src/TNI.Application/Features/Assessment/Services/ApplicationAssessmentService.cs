@@ -36,9 +36,7 @@ public sealed class ApplicationAssessmentService
 
         "YASH-INDIA-2025-REV2.1-POC-2";
 
-    private static readonly JsonSerializerOptions JsonOptions =
-
-        new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = AssessmentJsonSerializerOptions.Create();
 
     private readonly ITniApplicationRepository _applicationRepository;
 

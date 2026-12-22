@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace TNI.Blazor.Models.Applications;
 
 public sealed class ApplicationAssessmentResult
@@ -29,5 +32,49 @@ public sealed class AssessmentFinding
     public string Code { get; init; } = string.Empty;
     public string Title { get; init; } = string.Empty;
     public string Description { get; init; } = string.Empty;
-    public string Severity { get; init; } = string.Empty;
+    public AssessmentFindingSeverity Severity { get; init; }
+}
+
+/// <summary>
+/// Mirrors the API assessment severity enum. JsonStringEnumConverter accepts both
+/// canonical string values and legacy numeric values.
+/// </summary>
+[JsonConverter(typeof(AssessmentFindingSeverityJsonConverter))]
+public enum AssessmentFindingSeverity
+{
+    Information = 1,
+    Warning = 2,
+    RequiresReview = 3,
+    NonCompliance = 4
+}
+
+public sealed class AssessmentFindingSeverityJsonConverter : JsonConverter<AssessmentFindingSeverity>
+{
+    public override AssessmentFindingSeverity Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var numeric) &&
+            Enum.IsDefined(typeof(AssessmentFindingSeverity), numeric))
+        {
+            return (AssessmentFindingSeverity)numeric;
+        }
+
+        if (reader.TokenType == JsonTokenType.String &&
+            Enum.TryParse<AssessmentFindingSeverity>(reader.GetString(), ignoreCase: true, out var parsed))
+        {
+            return parsed;
+        }
+
+        throw new JsonException("Invalid assessment finding severity.");
+    }
+
+    public override void Write(
+        Utf8JsonWriter writer,
+        AssessmentFindingSeverity value,
+        JsonSerializerOptions options)
+    {
+        writer.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
+    }
 }

@@ -88,7 +88,8 @@ select.form-input, .form-input select {
 }
 
 select.form-input, select.tni-input {
-  display:block; width:100%; min-height:2.75rem; padding-right:2.5rem;
+  display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+  min-height:2.75rem; padding-left:.9rem; padding-right:2.5rem;
   color:#101828; background-color:#fff; border:1px solid #98a2b3;
   border-radius:.65rem; position:relative; z-index:1;
 }
@@ -96,12 +97,29 @@ select.form-input:focus-visible, select.tni-input:focus-visible {
   outline:3px solid #247bff; outline-offset:2px;
 }
 
-/* Part 2A follow-up: safe date controls and consistently readable selects. */
-.tni-date-field{position:relative;display:block;width:100%;min-width:0;max-width:100%}
-.tni-date-input{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;padding-right:2.5rem!important;appearance:auto}
-.tni-date-input::-webkit-calendar-picker-indicator{width:1.15rem;height:1.15rem;opacity:.78;cursor:pointer}
+/* Claim workspace controls: constrain intrinsic browser widgets inside grid/flex cards. */
+.tni-claim-form-grid{grid-template-columns:minmax(0,1fr)}
+.tni-claim-form-grid>div{min-width:0;max-width:100%}
+@media(min-width:640px){.tni-claim-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tni-date-field{position:relative;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.tni-date-field .tni-date-input{
+  display:block!important;inline-size:100%!important;min-inline-size:0!important;max-inline-size:100%!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+  padding-inline: .9rem 2.75rem!important;appearance:none!important;-webkit-appearance:none!important;
+  background-color:#fff;background-image:none!important;color:#101828;
+}
+.tni-date-field .tni-date-input::-webkit-calendar-picker-indicator{opacity:0;width:2.25rem;height:2.25rem;cursor:pointer}
+.tni-date-placeholder{position:absolute;left:.9rem;top:.82rem;z-index:1;pointer-events:none;color:#667085;font-size:.9rem;line-height:1.25}
+.tni-date-calendar{position:absolute;right:.85rem;top:.72rem;z-index:1;pointer-events:none;color:#475467;width:1.25rem;height:1.25rem}.tni-date-calendar svg{display:block;width:100%;height:100%}
 .tni-date-hint{display:block;margin-top:.35rem;color:#64748b;font-size:.75rem;line-height:1.35}
-.tni-select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;color:#0f172a;background-color:#fff}
+.tni-select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding-left:.9rem!important;color:#0f172a;background-color:#fff}
 .tni-select:invalid{color:#64748b}
 .tni-not-found-page{background-image:url('/background.png');background-size:cover;background-position:center}
-@media(max-width:480px){.tni-date-input{font-size:16px!important}.tni-date-hint{overflow-wrap:anywhere}}
+.tni-step-item{justify-content:flex-start}
+@media(max-width:639px){
+  .tni-date-field .tni-date-input{font-size:16px!important}
+  .tni-date-placeholder{top:.82rem;font-size:.875rem}
+  .tni-date-hint{overflow-wrap:anywhere}
+  .tni-step-item{justify-content:center;gap:0;padding:.45rem .2rem}
+  .tni-step-label{display:none}
+}

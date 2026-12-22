@@ -23,6 +23,14 @@
             </p>
         </header>
 
+        @if (SessionExpired)
+        {
+            <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+                 role="status">
+                Your session expired. Sign in again to continue; you will return to your previous page.
+            </div>
+        }
+
         @if (Error == "invalid")
         {
             <div class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
@@ -105,6 +113,9 @@
 
     [SupplyParameterFromQuery(Name = "returnUrl")]
     public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "expired")]
+    public bool SessionExpired { get; set; }
 
     private bool ShowPassword { get; set; }
 

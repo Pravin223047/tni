@@ -9,6 +9,7 @@
 @using System.Net
 @using TNI.Blazor.Models.Applications
 @using TNI.Blazor.Services.Applications
+@using TNI.Blazor.Services.Authentication
 
 @inject MyApplicationsService ApplicationsService
 @inject ILogger<Documents> Logger
@@ -132,6 +133,10 @@
         {
             _applications = await ApplicationsService.GetMyApplicationsAsync();
         }
+        catch (SessionExpiredException)
+        {
+            // The API client redirects to sign-in and preserves the current URL.
+        }
         catch (Exception exception)
         {
             Logger.LogError(exception, "Failed to load applications for document workspace");
@@ -187,6 +192,10 @@
             _message = "Replacement uploaded successfully.";
             await LoadDocumentsAsync();
         }
+        catch (SessionExpiredException)
+        {
+            // Expected session-expiry navigation.
+        }
         catch (Exception exception)
         {
             Logger.LogError(exception, "Failed to upload replacement document");
@@ -206,6 +215,10 @@
             var bytes = await ApplicationsService.DownloadDocumentAsync(_selectedApplicationId, document.DocumentId);
             await JS.InvokeVoidAsync("downloadTniDocument", document.OriginalFileName, Convert.ToBase64String(bytes));
         }
+        catch (SessionExpiredException)
+        {
+            // Expected session-expiry navigation.
+        }
         catch (Exception exception)
         {
             Logger.LogError(exception, "Failed to download document {DocumentId}", document.DocumentId);
@@ -220,6 +233,10 @@
         {
             await ApplicationsService.AnalyzeDocumentAsync(_selectedApplicationId, document.DocumentId);
             await LoadDocumentsAsync();
+        }
+        catch (SessionExpiredException)
+        {
+            // Expected session-expiry navigation.
         }
         catch (Exception exception)
         {

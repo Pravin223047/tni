@@ -9,6 +9,7 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using TNI.Blazor.Models.Applications
 @using TNI.Blazor.Services.Applications
+@using TNI.Blazor.Services.Authentication
 
 @inject MyApplicationsService MyApplicationsService
 @inject ILogger<Dashboard> Logger
@@ -274,6 +275,10 @@
         {
             _applications =
                 await MyApplicationsService.GetMyApplicationsAsync();
+        }
+        catch (SessionExpiredException)
+        {
+            // The API client redirects to sign-in and preserves the current URL.
         }
         catch (Exception exception) when (
             exception is HttpRequestException

@@ -15,8 +15,7 @@ namespace TNI.Infrastructure.Reports;
 public sealed class ApplicationReportDataProvider
     : IApplicationReportDataProvider
 {
-    private static readonly JsonSerializerOptions JsonOptions =
-        new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = AssessmentJsonSerializerOptions.Create();
 
     private readonly TNIIntelligenceDbContext _context;
 

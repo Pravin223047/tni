@@ -1,5 +1,6 @@
 @using TNI.Blazor.Models.Applications
 @using TNI.Blazor.Services.Applications
+@using TNI.Blazor.Services.Authentication
 @inject MyApplicationsService ApplicationsService
 @inject ILogger<MyApplicationsList> Logger
 
@@ -219,6 +220,7 @@
         {
             _loadedStatusIds.Add(application.Id);
             try { _mailStatuses[application.Id] = await ApplicationsService.GetReviewStatusAsync(application.Id); }
+            catch (SessionExpiredException) { return; }
             catch (Exception exception)
             {
                 Logger.LogWarning(exception, "Email delivery status is unavailable for application {ApplicationId}.", application.Id);

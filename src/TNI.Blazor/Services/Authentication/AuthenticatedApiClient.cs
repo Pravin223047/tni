@@ -4,6 +4,8 @@ using System.Net.Http.Headers;
 
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Logging;
 
 namespace TNI.Blazor.Services.Authentication;
 
@@ -14,19 +16,20 @@ public sealed class AuthenticatedApiClient
     private readonly HttpClient _httpClient;
 
     private readonly SessionTokenAccessor _sessionTokenAccessor;
+    private readonly NavigationManager _navigation;
+    private readonly ILogger<AuthenticatedApiClient> _logger;
+    private bool _sessionExpiryRedirected;
 
     public AuthenticatedApiClient(
-
         HttpClient httpClient,
-
-        SessionTokenAccessor sessionTokenAccessor)
-
+        SessionTokenAccessor sessionTokenAccessor,
+        NavigationManager navigation,
+        ILogger<AuthenticatedApiClient> logger)
     {
-
         _httpClient = httpClient;
-
         _sessionTokenAccessor = sessionTokenAccessor;
-
+        _navigation = navigation;
+        _logger = logger;
     }
 
     public async Task<TResponse?> GetAsync<TResponse>(
@@ -100,12 +103,7 @@ public sealed class AuthenticatedApiClient
         string requestUri,
         CancellationToken cancellationToken = default)
     {
-        var token = await _sessionTokenAccessor.GetAccessTokenAsync();
-        if (string.IsNullOrWhiteSpace(token))
-        {
-            throw new UnauthorizedAccessException(
-                "Your session has expired. Please sign in again.");
-        }
+        var token = await GetRequiredAccessTokenAsync();
 
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
         request.Headers.Authorization =
@@ -116,6 +114,12 @@ public sealed class AuthenticatedApiClient
             request,
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            ExpireSessionAndRedirect();
+            throw new SessionExpiredException();
+        }
 
         if (!response.IsSuccessStatusCode)
         {
@@ -169,17 +173,7 @@ public sealed class AuthenticatedApiClient
 
             requestUri);
 
-        var token = await _sessionTokenAccessor.GetAccessTokenAsync();
-
-        if (string.IsNullOrWhiteSpace(token))
-
-        {
-
-            throw new UnauthorizedAccessException(
-
-                "Your session has expired. Please sign in again.");
-
-        }
+        var token = await GetRequiredAccessTokenAsync();
 
         request.Headers.Authorization =
 
@@ -188,12 +182,19 @@ public sealed class AuthenticatedApiClient
         request.Headers.TryAddWithoutValidation("X-Correlation-ID", Guid.NewGuid().ToString("N"));
 
         using var response = await _httpClient.SendAsync(
-
             request,
-
             cancellationToken);
 
-        response.EnsureSuccessStatusCode();
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            ExpireSessionAndRedirect();
+            throw new SessionExpiredException();
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateApiExceptionAsync(response, cancellationToken);
+        }
 
     }
 
@@ -205,17 +206,7 @@ public sealed class AuthenticatedApiClient
 
     {
 
-        var token = await _sessionTokenAccessor.GetAccessTokenAsync();
-
-        if (string.IsNullOrWhiteSpace(token))
-
-        {
-
-            throw new UnauthorizedAccessException(
-
-                "Your session has expired. Please sign in again.");
-
-        }
+        var token = await GetRequiredAccessTokenAsync();
 
         request.Headers.Authorization =
 
@@ -229,12 +220,15 @@ public sealed class AuthenticatedApiClient
 
             cancellationToken);
 
-        if (!response.IsSuccessStatusCode)
-
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
+            ExpireSessionAndRedirect();
+            throw new SessionExpiredException();
+        }
 
+        if (!response.IsSuccessStatusCode)
+        {
             throw await CreateApiExceptionAsync(response, cancellationToken);
-
         }
 
         if (response.StatusCode == HttpStatusCode.NoContent)
@@ -249,6 +243,39 @@ public sealed class AuthenticatedApiClient
 
             cancellationToken: cancellationToken);
 
+    }
+
+    private async Task<string> GetRequiredAccessTokenAsync()
+    {
+        var token = await _sessionTokenAccessor.GetAccessTokenAsync();
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            return token;
+        }
+
+        ExpireSessionAndRedirect();
+        throw new SessionExpiredException();
+    }
+
+    private void ExpireSessionAndRedirect()
+    {
+        if (_sessionExpiryRedirected)
+        {
+            return;
+        }
+
+        _sessionExpiryRedirected = true;
+        _logger.LogInformation("Authenticated API session expired; redirecting to sign-in.");
+
+        var current = new Uri(_navigation.Uri);
+        var returnUrl = current.PathAndQuery;
+        if (string.IsNullOrWhiteSpace(returnUrl) || returnUrl == "/")
+        {
+            returnUrl = "/dashboard";
+        }
+
+        var target = "/auth/session/expired?returnUrl=" + Uri.EscapeDataString(returnUrl);
+        _navigation.NavigateTo(target, forceLoad: true);
     }
 
     private static async Task<ApiRequestException> CreateApiExceptionAsync(

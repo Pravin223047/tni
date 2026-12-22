@@ -24,9 +24,7 @@ public sealed class ApplicationAssessmentsController : ControllerBase
 
 {
 
-    private static readonly JsonSerializerOptions JsonOptions =
-
-        new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = AssessmentJsonSerializerOptions.Create();
 
     private readonly IApplicationAssessmentService _assessmentService;
 

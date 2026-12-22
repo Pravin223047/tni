@@ -249,6 +249,10 @@
             await RunAutomaticWorkflowAsync(ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (SessionExpiredException)
+        {
+            // The API client has already redirected to login with the current page as ReturnUrl.
+        }
         catch (UnauthorizedAccessException)
         {
             _error = "Your session has expired. Sign in again to continue.";
@@ -287,7 +291,7 @@
                 {
                     await ApplicationsService.AnalyzeDocumentAsync(ApplicationId, document.DocumentId, ct);
                 }
-                catch (Exception exception) when (exception is not OperationCanceledException)
+                catch (Exception exception) when (exception is not OperationCanceledException and not SessionExpiredException)
                 {
                     Logger.LogError("Document analysis failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId} DocumentId={DocumentId}", exception.GetType().Name, ApplicationId, document.DocumentId);
                     _workflowMessage = "A document could not be analyzed. Your application is saved; refresh this page to retry processing.";
@@ -331,6 +335,10 @@
         {
             _workflowMessage = "Your session has expired. Sign in again to view the latest application status.";
         }
+        catch (SessionExpiredException)
+        {
+            // Expected session-expiry navigation; do not render an application error.
+        }
         catch (Exception exception)
         {
             Logger.LogError("Automatic application workflow failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId}", exception.GetType().Name, ApplicationId);
@@ -344,6 +352,10 @@
     private async Task RefreshStatusAsync()
     {
         try { await RefreshStatusCoreAsync(CancellationToken.None); }
+        catch (SessionExpiredException)
+        {
+            // Expected session-expiry navigation.
+        }
         catch (Exception exception)
         {
             Logger.LogError("Employee review status refresh failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId}", exception.GetType().Name, ApplicationId);
@@ -365,6 +377,10 @@
         {
             var bytes = await ApplicationsService.DownloadDocumentAsync(ApplicationId, document.DocumentId);
             await JS.InvokeVoidAsync("downloadTniDocument", document.OriginalFileName, Convert.ToBase64String(bytes));
+        }
+        catch (SessionExpiredException)
+        {
+            // Expected session-expiry navigation.
         }
         catch (Exception exception)
         {

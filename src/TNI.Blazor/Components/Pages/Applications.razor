@@ -8,6 +8,7 @@
 @using System.Text.Json
 @using TNI.Blazor.Models.Applications
 @using TNI.Blazor.Services.Applications
+@using TNI.Blazor.Services.Authentication
 
 @inject MyApplicationsService MyApplicationsService
 @inject ILogger<Applications> Logger
@@ -80,6 +81,10 @@
         {
             _applications = await MyApplicationsService.GetMyApplicationsAsync();
         }
+        catch (SessionExpiredException)
+        {
+            // The API client redirects to sign-in and preserves the current URL.
+        }
         catch (Exception exception) when (
             exception is HttpRequestException
                 or UnauthorizedAccessException
@@ -110,12 +115,17 @@
             var details = await MyApplicationsService.GetApplicationDetailsAsync(application.Id);
             EmployeeReviewStatus? reviewStatus = null;
             try { reviewStatus = await MyApplicationsService.GetReviewStatusAsync(application.Id); }
+            catch (SessionExpiredException) { throw; }
             catch (Exception statusException) { Logger.LogWarning(statusException, "Email status is unavailable for application {ApplicationId}.", application.Id); }
             if (requestVersion == _detailsRequestVersion)
             {
                 _selectedApplication = details;
                 _selectedReviewStatus = reviewStatus;
             }
+        }
+        catch (SessionExpiredException)
+        {
+            // The API client redirects to sign-in and preserves the current URL.
         }
         catch (Exception exception) when (
             exception is HttpRequestException

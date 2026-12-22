@@ -60,14 +60,15 @@
             </div>
             <p class="text-sm text-slate-500">Required fields must be complete and valid before you can continue.</p>
         </div>
-        <ol class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <ol class="grid grid-cols-5 gap-2 sm:gap-3">
             @for (var index = 0; index < StepLabels.Length; index++)
             {
                 var stepIndex = index;
                 var isCurrent = stepIndex == CurrentStep;
                 var isComplete = stepIndex < CurrentStep;
                 <li aria-current="@(isCurrent ? "step" : null)"
-                    class="flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2 @(isCurrent ? "border-blue-300 bg-blue-50" : isComplete ? "border-emerald-200 bg-emerald-50/70" : "border-slate-200 bg-white/70")">
+                    aria-label="@($"Step {stepIndex + 1}: {StepLabels[stepIndex]}")"
+                    class="tni-step-item flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2 @(isCurrent ? "border-blue-300 bg-blue-50" : isComplete ? "border-emerald-200 bg-emerald-50/70" : "border-slate-200 bg-white/70")">
                     <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold @(isCurrent ? "bg-blue-600 text-white" : isComplete ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500")">
                         @if (isComplete)
                         {
@@ -78,9 +79,10 @@
                             @(stepIndex + 1)
                         }
                     </span>
-                    <span class="tni-step-label text-xs font-semibold @(isCurrent ? "text-blue-900" : isComplete ? "text-emerald-900" : "text-slate-600")">
+                    <span class="tni-step-label text-xs font-semibold @(isCurrent ? "text-blue-900" : isComplete ? "text-emerald-900" : "text-slate-600")" title="@StepLabels[stepIndex]">
                         @StepLabels[stepIndex]
                     </span>
+                    <span class="sr-only">Step @(stepIndex + 1): @StepLabels[stepIndex]</span>
                 </li>
             }
         </ol>
@@ -104,7 +106,7 @@
                             <p class="text-sm text-slate-600">Information about your examination</p>
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                    <div class="tni-claim-form-grid grid min-w-0 grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
                             <label for="CertificationName" class="form-label">Certification Name *</label>
                             <InputText id="CertificationName"
@@ -150,8 +152,19 @@
                                 <InputDate id="ExamDate"
                                            @bind-Value="Application.ExamDate"
                                            aria-describedby="ExamDate-hint"
-                                           class="form-input tni-date-input" />
-                                <span id="ExamDate-hint" class="tni-date-hint">Choose a date (format follows browser settings)</span>
+                                           class="form-input tni-date-input"
+                                           placeholder="DD/MM/YYYY" />
+                                @if (Application.ExamDate is null)
+                                {
+                                    <span class="tni-date-placeholder" aria-hidden="true">DD/MM/YYYY</span>
+                                }
+                                <span class="tni-date-calendar" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                        <rect x="3.5" y="5" width="17" height="16" rx="2" />
+                                        <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
+                                    </svg>
+                                </span>
+                                <span id="ExamDate-hint" class="tni-date-hint">Select the examination date · DD/MM/YYYY</span>
                             </div>
                             <ValidationMessage For="@(() => Application.ExamDate)" class="validation-message" />
                         </div>
@@ -182,7 +195,7 @@
                             <p class="text-sm text-slate-600">Details from your company approval letter</p>
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                    <div class="tni-claim-form-grid grid min-w-0 grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
                             <label for="ApprovedAmount" class="form-label">Approved Sponsorship Amount (₹) *</label>
                             <InputNumber id="ApprovedAmount"
@@ -206,8 +219,19 @@
                                 <InputDate id="ApprovalDate"
                                            @bind-Value="Application.ApprovalDate"
                                            aria-describedby="ApprovalDate-hint"
-                                           class="form-input tni-date-input" />
-                                <span id="ApprovalDate-hint" class="tni-date-hint">Choose a date (format follows browser settings)</span>
+                                           class="form-input tni-date-input"
+                                           placeholder="DD/MM/YYYY" />
+                                @if (Application.ApprovalDate is null)
+                                {
+                                    <span class="tni-date-placeholder" aria-hidden="true">DD/MM/YYYY</span>
+                                }
+                                <span class="tni-date-calendar" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                        <rect x="3.5" y="5" width="17" height="16" rx="2" />
+                                        <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
+                                    </svg>
+                                </span>
+                                <span id="ApprovalDate-hint" class="tni-date-hint">Select the approval date · DD/MM/YYYY</span>
                             </div>
                             <ValidationMessage For="@(() => Application.ApprovalDate)" class="validation-message" />
                         </div>
@@ -234,7 +258,7 @@
                             <p class="text-sm text-slate-600">Enter the actual amount paid to the exam provider</p>
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                    <div class="tni-claim-form-grid grid min-w-0 grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
                             <label for="OriginalExamFee" class="form-label">Original Exam Fee (₹) *</label>
                             <InputNumber id="OriginalExamFee"
@@ -691,6 +715,10 @@
             if (recovered.HasValue)
                 Navigation.NavigateTo($"/applications/{recovered.Value}");
         }
+        catch (SessionExpiredException)
+        {
+            // The API client redirects to sign-in and preserves the claim workspace URL.
+        }
         catch (Exception exception)
         {
             Logger.LogWarning("Submission recovery lookup failed. ExceptionType={ExceptionType}", exception.GetType().Name);
@@ -937,6 +965,10 @@
             Navigation.NavigateTo(
                 $"/applications/{applicationId}",
                 forceLoad: false);
+        }
+        catch (SessionExpiredException)
+        {
+            // The API client redirects to sign-in and preserves the current claim workspace URL.
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authentication;
@@ -29,6 +30,9 @@ public static class AuthenticationEndpoints
         endpoints.MapPost("/auth/session/login", LoginAsync);
 
         endpoints.MapPost("/auth/session/logout", LogoutAsync);
+
+        endpoints.MapGet("/auth/session/expired", ExpiredSessionAsync)
+            .AllowAnonymous();
 
         return endpoints;
 
@@ -209,6 +213,28 @@ public static class AuthenticationEndpoints
 
         }
 
+    }
+
+    private static async Task<IResult> ExpiredSessionAsync(
+        HttpContext context,
+        IMemoryCache cache,
+        string? returnUrl)
+    {
+        var sessionId = context.User.FindFirst("TniSessionId")?.Value;
+        if (!string.IsNullOrWhiteSpace(sessionId))
+        {
+            cache.Remove($"{SessionKeyPrefix}{sessionId}");
+        }
+
+        await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+        if (!IsLocalReturnUrl(returnUrl))
+        {
+            returnUrl = "/dashboard";
+        }
+
+        return Results.Redirect(
+            $"/login?expired=true&returnUrl={Uri.EscapeDataString(returnUrl)}");
     }
 
     private static async Task<IResult> LogoutAsync(

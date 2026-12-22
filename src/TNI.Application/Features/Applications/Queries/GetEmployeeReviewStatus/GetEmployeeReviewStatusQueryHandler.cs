@@ -19,7 +19,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
     ITniReportEmailDeliveryRepository deliveries)
     : IRequestHandler<GetEmployeeReviewStatusQuery, EmployeeReviewStatus?>
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = AssessmentJsonSerializerOptions.Create();
 
     public async Task<EmployeeReviewStatus?> Handle(GetEmployeeReviewStatusQuery request, CancellationToken ct)
     {

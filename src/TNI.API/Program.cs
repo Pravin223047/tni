@@ -17,6 +17,15 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 builder.Services
     .AddControllers()
+    .AddJsonOptions(options =>
+    {
+        // Canonical API wire format: enum values are camelCase strings.
+        // Integer values remain accepted for backward compatibility.
+        options.JsonSerializerOptions.Converters.Add(
+            new System.Text.Json.Serialization.JsonStringEnumConverter(
+                System.Text.Json.JsonNamingPolicy.CamelCase,
+                allowIntegerValues: true));
+    })
     .ConfigureApiBehaviorOptions(options =>
     {
         options.InvalidModelStateResponseFactory =
