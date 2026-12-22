@@ -1,0 +1,226 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TNI.Domain.Entities;
+using TNI.Domain.Enums;
+using TNI.Infrastructure.Identity;
+using TNI.Infrastructure.Persistence.Context;
+using TNI.Application.Abstractions.Storage;
+
+namespace TNI.API.Controllers;
+
+[ApiController]
+[Route("api/hr/claims")]
+[Authorize(Roles = "HRReviewer")]
+public sealed class HrClaimsController : ControllerBase
+{
+    private readonly TNIIntelligenceDbContext _db;
+    private readonly IDocumentStorageService _storage;
+    public HrClaimsController(TNIIntelligenceDbContext db, IDocumentStorageService storage) { _db = db; _storage = storage; }
+
+    public sealed record DecisionRequest(decimal? HrApprovedAmount, string? Remarks, string? Reason,
+        string? Disposition, string? ExpectedRowVersion);
+    public sealed record QueueItem(Guid ApplicationId, string ApplicationNumber, string EmployeeName,
+        string EmployeeId, string CertificationName, decimal ClaimedAmount, decimal? EligibleAmount,
+        string Status, DateTime SubmittedAtUtc, int DocumentCount, int RequiredDocumentCount,
+        string AssessmentSummary, string EmailStatus, string RowVersion);
+    public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
+
+    [HttpGet]
+    public async Task<IActionResult> Queue([FromQuery] string? search, [FromQuery] string? status,
+        [FromQuery] string? sort = "submitted", [FromQuery] string? direction = "desc",
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    {
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = from a in _db.TniApplications.AsNoTracking()
+                    join u in _db.Users.AsNoTracking() on a.EmployeeUserId equals u.Id
+                    where a.Status == TniApplicationStatus.Submitted || a.Status == TniApplicationStatus.UnderReview
+                    select new { a, u };
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(x => x.a.ApplicationNumber.Contains(term) ||
+                x.a.CertificationName.Contains(term) || x.a.EmployeeId.Contains(term) ||
+                x.u.FullName.Contains(term) || (x.u.Email ?? "").Contains(term));
+        }
+        if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<TniApplicationStatus>(status, true, out var parsed))
+            query = query.Where(x => x.a.Status == parsed);
+        query = sort?.ToLowerInvariant() switch
+        {
+            "employee" => direction == "asc" ? query.OrderBy(x => x.u.FullName) : query.OrderByDescending(x => x.u.FullName),
+            "certification" => direction == "asc" ? query.OrderBy(x => x.a.CertificationName) : query.OrderByDescending(x => x.a.CertificationName),
+            "amount" => direction == "asc" ? query.OrderBy(x => x.a.ActualAmountPaid) : query.OrderByDescending(x => x.a.ActualAmountPaid),
+            _ => direction == "asc" ? query.OrderBy(x => x.a.CreatedAt) : query.OrderByDescending(x => x.a.CreatedAt)
+        };
+        var total = await query.CountAsync(ct);
+        var rows = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var ids = rows.Select(x => x.a.Id).ToArray();
+        var docs = await _db.TniApplicationDocuments.AsNoTracking().Where(x => ids.Contains(x.ApplicationId) && x.IsCurrent)
+            .GroupBy(x => x.ApplicationId).Select(g => new { Id = g.Key, Count = g.Select(x => x.DocumentType).Distinct().Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+        var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => ids.Contains(x.ApplicationId))
+            .GroupBy(x => x.ApplicationId).Select(g => new { Id = g.Key, At = g.Max(x => x.AssessedAt) }).ToListAsync(ct);
+        var assessmentDates = assessment.ToDictionary(x => x.Id, x => x.At);
+        var items = rows.Select(x => new QueueItem(x.a.Id, x.a.ApplicationNumber, x.u.FullName, x.a.EmployeeId,
+            x.a.CertificationName, x.a.ActualAmountPaid, null, x.a.Status.ToString(), x.a.CreatedAt,
+            docs.GetValueOrDefault(x.a.Id), 4,
+            assessmentDates.ContainsKey(x.a.Id) ? $"Assessed {assessmentDates[x.a.Id]:O}" : "Assessment pending",
+            "See delivery records", Convert.ToBase64String(x.a.RowVersion))).ToArray();
+        return Ok(new PageResult<QueueItem>(items, page, pageSize, total));
+    }
+
+    [HttpGet("{applicationId:guid}")]
+    public async Task<IActionResult> Details(Guid applicationId, CancellationToken ct)
+    {
+        var app = await _db.TniApplications.AsNoTracking().SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (app is null) return NotFound();
+        var employee = await _db.Users.AsNoTracking().Where(x => x.Id == app.EmployeeUserId)
+            .Select(x => new { x.FullName, x.EmployeeId, x.Email }).SingleAsync(ct);
+        var docs = await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.ApplicationId == applicationId && (x.IsCurrent || x.IsPendingReplacement))
+            .OrderBy(x => x.DocumentType).ThenByDescending(x => x.VersionNumber)
+            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.IsCurrent, x.VersionNumber })
+            .ToListAsync(ct);
+        var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => x.ApplicationId == applicationId)
+            .OrderByDescending(x => x.AssessedAt).Select(x => new { x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
+        var timeline = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
+            .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorUserId, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
+        return Ok(new { application = new { app.Id, app.ApplicationNumber, app.Status, app.EmployeeId, employee.FullName,
+            employee.Email, app.CertificationName, app.Provider, app.ExamCode, app.ExamDate, app.Result,
+            app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee, app.DiscountAmount,
+            app.TaxAmount, app.ActualAmountPaid, app.HrApprovedAmount, app.ReviewerComments, app.CreatedAt, app.ReviewedAt,
+            rowVersion = Convert.ToBase64String(app.RowVersion) }, documents = docs, assessment, timeline });
+    }
+
+
+    [HttpGet("{applicationId:guid}/documents/{documentId:guid}/download")]
+    public async Task<IActionResult> Download(Guid applicationId, Guid documentId, CancellationToken ct)
+    {
+        var document = await _db.TniApplicationDocuments.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.ApplicationId == applicationId && x.Id == documentId && x.IsCurrent, ct);
+        if (document is null) return NotFound();
+        try
+        {
+            var stream = await _storage.OpenReadAsync(document.StorageKey, ct);
+            return File(stream, document.ContentType, document.OriginalFileName);
+        }
+        catch (TNI.Application.Abstractions.Storage.DocumentStorageNotFoundException)
+        {
+            return StatusCode(410, new ProblemDetails { Title = "Stored document unavailable", Status = 410 });
+        }
+    }
+
+    [HttpGet("{applicationId:guid}/timeline")]
+    public async Task<IActionResult> Timeline(Guid applicationId, CancellationToken ct)
+    {
+        if (!await _db.TniApplications.AnyAsync(x => x.Id == applicationId, ct)) return NotFound();
+        var events = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
+            .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorUserId, x.ActorRole, x.Remarks, x.CorrelationId, x.OccurredAtUtc }).ToListAsync(ct);
+        return Ok(events);
+    }
+
+    [HttpGet("~/api/applications/{applicationId:guid}/timeline")]
+    [Authorize]
+    public async Task<IActionResult> EmployeeTimeline(Guid applicationId, CancellationToken ct)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userId, out var employeeId)) return Unauthorized();
+        if (!await _db.TniApplications.AnyAsync(x => x.Id == applicationId && x.EmployeeUserId == employeeId, ct)) return NotFound();
+        var events = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
+            .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
+        return Ok(events);
+    }
+
+    [HttpPost("{applicationId:guid}/approve")]
+    public Task<IActionResult> Approve(Guid applicationId, [FromBody] DecisionRequest request, CancellationToken ct) =>
+        Decide(applicationId, request, "Approve", ct);
+    [HttpPost("{applicationId:guid}/reject")]
+    public Task<IActionResult> Reject(Guid applicationId, [FromBody] DecisionRequest request, CancellationToken ct) =>
+        Decide(applicationId, request, "Reject", ct);
+    [HttpPost("{applicationId:guid}/request-information")]
+    public Task<IActionResult> RequestInformation(Guid applicationId, [FromBody] DecisionRequest request, CancellationToken ct) =>
+        Decide(applicationId, request, "RequestInformation", ct);
+
+    private async Task<IActionResult> Decide(Guid applicationId, DecisionRequest request, string action, CancellationToken ct)
+    {
+        var actorText = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(actorText, out var actorId)) return Unauthorized();
+        var keyText = Request.Headers["Idempotency-Key"].FirstOrDefault();
+        if (!Guid.TryParse(keyText, out var key) || key == Guid.Empty)
+            return BadRequest(new ProblemDetails { Title = "Idempotency-Key header required", Status = 400 });
+        var hashSource = JsonSerializer.Serialize(new { action, request });
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hashSource)));
+        var existing = await _db.TniDecisionIdempotencies.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.ApplicationId == applicationId && x.IdempotencyKey == key, ct);
+        if (existing is not null)
+            return existing.RequestHash == hash ? StatusCode(existing.HttpStatusCode, JsonSerializer.Deserialize<JsonElement>(existing.ResponseJson))
+                : Conflict(new ProblemDetails { Title = "Idempotency key reused with different request", Status = 409 });
+        var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (app is null) return NotFound();
+        if (app.EmployeeUserId == actorId) return Forbid();
+        if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
+            return BadRequest(new ProblemDetails { Title = "ExpectedRowVersion is required", Status = 400 });
+        byte[] expected;
+        try { expected = Convert.FromBase64String(request.ExpectedRowVersion); }
+        catch (FormatException) { return BadRequest(new ProblemDetails { Title = "Invalid row version", Status = 400 }); }
+        if (!expected.SequenceEqual(app.RowVersion))
+            return Conflict(new ProblemDetails { Title = "Application changed; refresh before deciding", Status = 409 });
+        var from = app.Status.ToString();
+        try
+        {
+            if (app.Status == TniApplicationStatus.Submitted) app.StartReview();
+            switch (action)
+            {
+                case "Approve":
+                    if (request.HrApprovedAmount is null) return BadRequest(new ProblemDetails { Title = "HR-approved amount is required", Status = 400 });
+                    app.Approve(actorId, request.HrApprovedAmount.Value, request.Remarks);
+                    break;
+                case "Reject":
+                    if (string.IsNullOrWhiteSpace(request.Reason)) return BadRequest(new ProblemDetails { Title = "Rejection reason is required", Status = 400 });
+                    if (!string.Equals(request.Disposition, "Closed", StringComparison.OrdinalIgnoreCase))
+                        return BadRequest(new ProblemDetails { Title = "Reject requires Disposition=Closed; use request-information for resubmittable changes", Status = 400 });
+                    app.Reject(actorId, request.Reason, ClaimRejectionDisposition.Closed);
+                    break;
+                default:
+                    var message = request.Reason ?? request.Remarks;
+                    if (string.IsNullOrWhiteSpace(message)) return BadRequest(new ProblemDetails { Title = "Information request message is required", Status = 400 });
+                    app.RequestInformation(actorId, message);
+                    break;
+            }
+            var response = new { applicationId, status = app.Status.ToString(), app.HrApprovedAmount, app.ReviewerComments };
+            var json = JsonSerializer.Serialize(response);
+            _db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.Create(applicationId, action, from,
+                app.Status.ToString(), actorId, "HRReviewer", request.Reason ?? request.Remarks, HttpContext.TraceIdentifier));
+            _db.TniFinalDecisionJobs.Add(TniFinalDecisionJob.Create(applicationId, action));
+            _db.TniDecisionIdempotencies.Add(TniDecisionIdempotency.Create(applicationId, key, hash, 200, json));
+            await _db.SaveChangesAsync(ct);
+            return Ok(response);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new ProblemDetails { Title = "Application changed; refresh before deciding", Status = 409 });
+        }
+        catch (DbUpdateException)
+        {
+            // A concurrent retry with the same idempotency key may have committed first.
+            _db.ChangeTracker.Clear();
+            var committed = await _db.TniDecisionIdempotencies.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.ApplicationId == applicationId && x.IdempotencyKey == key, ct);
+            if (committed is not null)
+                return committed.RequestHash == hash
+                    ? StatusCode(committed.HttpStatusCode, JsonSerializer.Deserialize<JsonElement>(committed.ResponseJson))
+                    : Conflict(new ProblemDetails { Title = "Idempotency key reused with different request", Status = 409 });
+            return Conflict(new ProblemDetails { Title = "Decision could not be committed because the application changed; refresh and retry", Status = 409 });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new ProblemDetails { Title = "Invalid claim transition", Detail = ex.Message, Status = 409 });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ProblemDetails { Title = "Invalid decision", Detail = ex.Message, Status = 400 });
+        }
+    }
+}

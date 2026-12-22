@@ -153,6 +153,50 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("TNI.Domain.Entities.TniApplicationWorkflowEvent", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("EventType").IsRequired().HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<string>("FromStatus").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<string>("ToStatus").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<Guid?>("ActorUserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("ActorRole").IsRequired().HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<string>("Remarks").HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                    b.Property<string>("CorrelationId").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                    b.Property<DateTime>("OccurredAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ActorUserId");
+                    b.HasIndex("ApplicationId", "OccurredAtUtc");
+                    b.ToTable("TniApplicationWorkflowEvents");
+                });
+            modelBuilder.Entity("TNI.Domain.Entities.TniDecisionIdempotency", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("IdempotencyKey").HasColumnType("uniqueidentifier");
+                    b.Property<string>("RequestHash").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)");
+                    b.Property<int>("HttpStatusCode").HasColumnType("int");
+                    b.Property<string>("ResponseJson").IsRequired().HasMaxLength(4000).HasColumnType("nvarchar(4000)");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ApplicationId", "IdempotencyKey").IsUnique();
+                    b.ToTable("TniDecisionIdempotencies");
+                });
+            modelBuilder.Entity("TNI.Domain.Entities.TniFinalDecisionJob", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("DecisionType").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
+                    b.Property<int>("AttemptCount").HasColumnType("int");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("CompletedAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ApplicationId", "CreatedAtUtc");
+                    b.ToTable("TniFinalDecisionJobs");
+                });
+
             modelBuilder.Entity("TNI.Domain.Entities.TniApplication", b =>
                 {
                     b.Property<Guid>("Id")
@@ -245,6 +289,11 @@ namespace TNI.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("RejectionDisposition")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("ReviewerComments")
                         .HasMaxLength(2000)
@@ -876,6 +925,50 @@ namespace TNI.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TNI.Domain.Entities.TniApplicationWorkflowEvent", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("EventType").IsRequired().HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<string>("FromStatus").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<string>("ToStatus").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<Guid?>("ActorUserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("ActorRole").IsRequired().HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<string>("Remarks").HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                    b.Property<string>("CorrelationId").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                    b.Property<DateTime>("OccurredAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ActorUserId");
+                    b.HasIndex("ApplicationId", "OccurredAtUtc");
+                    b.ToTable("TniApplicationWorkflowEvents");
+                });
+            modelBuilder.Entity("TNI.Domain.Entities.TniDecisionIdempotency", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("IdempotencyKey").HasColumnType("uniqueidentifier");
+                    b.Property<string>("RequestHash").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)");
+                    b.Property<int>("HttpStatusCode").HasColumnType("int");
+                    b.Property<string>("ResponseJson").IsRequired().HasMaxLength(4000).HasColumnType("nvarchar(4000)");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ApplicationId", "IdempotencyKey").IsUnique();
+                    b.ToTable("TniDecisionIdempotencies");
+                });
+            modelBuilder.Entity("TNI.Domain.Entities.TniFinalDecisionJob", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("DecisionType").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
+                    b.Property<int>("AttemptCount").HasColumnType("int");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("CompletedAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ApplicationId", "CreatedAtUtc");
+                    b.ToTable("TniFinalDecisionJobs");
+                });
+
             modelBuilder.Entity("TNI.Domain.Entities.TniApplication", b =>
                 {
                     b.HasOne("TNI.Infrastructure.Identity.ApplicationUser", null)
@@ -998,6 +1091,50 @@ namespace TNI.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ExtractionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TNI.Domain.Entities.TniApplicationWorkflowEvent", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("EventType").IsRequired().HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<string>("FromStatus").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<string>("ToStatus").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<Guid?>("ActorUserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("ActorRole").IsRequired().HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<string>("Remarks").HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                    b.Property<string>("CorrelationId").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                    b.Property<DateTime>("OccurredAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ActorUserId");
+                    b.HasIndex("ApplicationId", "OccurredAtUtc");
+                    b.ToTable("TniApplicationWorkflowEvents");
+                });
+            modelBuilder.Entity("TNI.Domain.Entities.TniDecisionIdempotency", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("IdempotencyKey").HasColumnType("uniqueidentifier");
+                    b.Property<string>("RequestHash").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)");
+                    b.Property<int>("HttpStatusCode").HasColumnType("int");
+                    b.Property<string>("ResponseJson").IsRequired().HasMaxLength(4000).HasColumnType("nvarchar(4000)");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ApplicationId", "IdempotencyKey").IsUnique();
+                    b.ToTable("TniDecisionIdempotencies");
+                });
+            modelBuilder.Entity("TNI.Domain.Entities.TniFinalDecisionJob", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ApplicationId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("DecisionType").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
+                    b.Property<int>("AttemptCount").HasColumnType("int");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("CompletedAtUtc").HasColumnType("datetime2");
+                    b.HasKey("Id");
+                    b.HasIndex("ApplicationId", "CreatedAtUtc");
+                    b.ToTable("TniFinalDecisionJobs");
                 });
 
             modelBuilder.Entity("TNI.Domain.Entities.TniApplication", b =>

@@ -1,0 +1,31 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using TNI.API.Controllers;
+
+namespace TNI.API.Tests;
+
+public sealed class HrClaimsControllerContractTests
+{
+    [Fact]
+    public void Controller_RequiresHrReviewerRole()
+    {
+        var attribute = typeof(HrClaimsController).GetCustomAttribute<AuthorizeAttribute>();
+        Assert.NotNull(attribute);
+        Assert.Equal("HRReviewer", attribute!.Roles);
+    }
+
+    [Theory]
+    [InlineData("Queue")]
+    [InlineData("Details")]
+    [InlineData("Timeline")]
+    [InlineData("Approve")]
+    [InlineData("Reject")]
+    [InlineData("RequestInformation")]
+    [InlineData("Download")]
+    public void HrEndpoints_ArePresent(string method)
+    {
+        Assert.Contains(typeof(HrClaimsController).GetMethods(BindingFlags.Public | BindingFlags.Instance),
+            x => x.Name == method);
+    }
+}

@@ -41,6 +41,9 @@ public class TNIIntelligenceDbContext
     public DbSet<TniReportEmailDelivery> TniReportEmailDeliveries => Set<TniReportEmailDelivery>();
 
     public DbSet<TniReportDispatchJob> TniReportDispatchJobs => Set<TniReportDispatchJob>();
+    public DbSet<TniApplicationWorkflowEvent> TniApplicationWorkflowEvents => Set<TniApplicationWorkflowEvent>();
+    public DbSet<TniDecisionIdempotency> TniDecisionIdempotencies => Set<TniDecisionIdempotency>();
+    public DbSet<TniFinalDecisionJob> TniFinalDecisionJobs => Set<TniFinalDecisionJob>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

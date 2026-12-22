@@ -40,6 +40,7 @@ public class TniApplication
     public ClaimRejectionDisposition? RejectionDisposition { get; private set; }
     public Guid? ReviewedBy { get; private set; }
     public DateTime? ReviewedAt { get; private set; }
+    public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
     // Audit information
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
@@ -249,40 +250,6 @@ public class TniApplication
         UpdatedAt = DateTime.UtcNow;
 
     }
-
-    // Approve application
-
-    public void Approve(
-
-        Guid reviewerId,
-
-        string? comments = null)
-
-    {
-
-        EnsureReviewer(reviewerId);
-
-        if (Status != TniApplicationStatus.UnderReview)
-
-            throw new InvalidOperationException(
-
-                "Only applications under review can be approved.");
-
-        Status = TniApplicationStatus.Approved;
-
-        ReviewerComments = NormalizeOptional(comments);
-
-        ReviewedBy = reviewerId;
-
-        ReviewedAt = DateTime.UtcNow;
-
-        UpdatedAt = DateTime.UtcNow;
-
-    }
-
-    // Backward-compatible approval overload; new HR workflows must provide an explicit amount.
-    public void Approve(Guid reviewerId, string? comments = null) =>
-        Approve(reviewerId, ActualAmountPaid, comments);
 
     // Approve a claim with an explicit HR-authorized reimbursement amount.
     public void Approve(Guid reviewerId, decimal approvedReimbursementAmount, string? comments = null)
