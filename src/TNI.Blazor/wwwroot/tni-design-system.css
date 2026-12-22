@@ -87,6 +87,18 @@ select.form-input, .form-input select {
   input[type="date"].form-input { width:100%; min-width:0; max-width:100%; display:block; }
 }
 
+input.form-input[type="search"] {
+  display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+  height:2.75rem; min-height:2.75rem; padding:0 .9rem;
+  color:#101828; background-color:#fff; border:1px solid #98a2b3;
+  border-radius:.65rem; appearance:none;
+  transition:border-color .15s ease, box-shadow .15s ease;
+}
+input.form-input[type="search"]:focus-visible {
+  outline:3px solid #247bff; outline-offset:2px; border-color:#247bff;
+}
+input.form-input[type="search"]::placeholder { color:#667085; opacity:1; }
+
 select.form-input, select.tni-input {
   display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box;
   min-height:2.75rem; padding-left:.9rem; padding-right:2.5rem;
@@ -198,19 +210,26 @@ select.form-input, select.tni-input, select.tni-select {
 @media (prefers-reduced-motion: reduce) { .tni-mobile-drawer { animation: none; } }
 @media (min-width: 1024px) { .tni-mobile-menu-button, .tni-mobile-drawer, .tni-nav-overlay { display: none !important; } }
 
-/* The hero follows the source image's intrinsic 3:1 aspect ratio. */
-.tni-dashboard-hero { min-width: 0; }
-.tni-dashboard-hero-image { aspect-ratio: 3 / 1; object-fit: contain; }
+/* Hero image is a real static web asset. Preserve its intrinsic 2172x724 ratio. */
+.tni-dashboard-hero { min-width:0; position:relative; line-height:normal; }
+.tni-dashboard-hero-image {
+  display:block; position:relative; z-index:0; width:100%; height:auto;
+  aspect-ratio:2172 / 724; object-fit:contain; object-position:center;
+}
 .tni-dashboard-hero-overlay {
-    background: linear-gradient(90deg, rgb(3 29 81 / .92) 0%, rgb(5 43 103 / .78) 34%, rgb(5 43 103 / .14) 66%, transparent 100%);
-    pointer-events: none;
+  z-index:1; background:linear-gradient(90deg,
+    rgb(3 29 81 / .76) 0%, rgb(5 43 103 / .52) 28%,
+    rgb(5 43 103 / .12) 49%, transparent 66%);
+  pointer-events:none;
 }
-.tni-dashboard-hero-content { max-width: 58%; }
-@media (max-width: 639px) {
-    .tni-dashboard-hero-content { width: 62%; max-width: 62%; padding-left: 1rem; padding-right: .35rem; }
-    .tni-dashboard-hero-content h2 { font-size: clamp(.9rem, 4vw, 1.1rem); line-height: 1.15; }
-    .tni-dashboard-hero-content p:first-child { font-size: .68rem; }
+.tni-dashboard-hero-content { max-width:58%; overflow:visible; }
+.tni-dashboard-tagline { text-wrap:balance; }
+@media (max-width:639px) {
+  .tni-dashboard-hero-content { width:65%; max-width:65%; padding-left:1rem; padding-right:.35rem; }
+  .tni-dashboard-hero-content h2 { font-size:clamp(.82rem,4vw,1.05rem); line-height:1.12; }
+  .tni-dashboard-hero-content p:first-child { font-size:.64rem; }
+  .tni-dashboard-tagline { font-size:clamp(.58rem,2.8vw,.7rem); line-height:1.15; }
 }
-@media (min-width: 640px) and (max-width: 1023px) {
-    .tni-dashboard-hero-content { width: 55%; max-width: 55%; }
+@media (min-width:640px) and (max-width:1023px) {
+  .tni-dashboard-hero-content { width:58%; max-width:58%; }
 }

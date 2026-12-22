@@ -36,12 +36,13 @@
             <div class="min-w-0 space-y-5">
                 <section id="dashboard"
                          class="tni-dashboard-hero relative isolate w-full scroll-mt-24 overflow-hidden rounded-3xl bg-[#031d51] shadow-xl shadow-blue-950/10">
-                    <img src="/title-background.png"
+                    <img src="@Assets["title-background.png"]"
                          alt="Yash Technologies campus"
-                         class="tni-dashboard-hero-image block h-auto w-full"
-                         fetchpriority="high" />
-                    <div class="tni-dashboard-hero-overlay absolute inset-0"></div>
-                    <div class="tni-dashboard-hero-content absolute inset-y-0 left-0 z-10 flex w-[54%] flex-col justify-center px-4 py-2 text-white sm:px-7 sm:py-4 lg:px-9">
+                         class="tni-dashboard-hero-image block w-full"
+                         width="2172" height="724"
+                         fetchpriority="high" decoding="async" />
+                    <div aria-hidden="true" class="tni-dashboard-hero-overlay absolute inset-0 z-[1]"></div>
+                    <div class="tni-dashboard-hero-content absolute inset-y-0 left-0 z-[2] flex w-[54%] flex-col justify-center px-4 py-2 text-white sm:px-7 sm:py-4 lg:px-9">
                         <p class="text-xs font-medium text-blue-100 sm:text-sm">
                             Welcome back,
                         </p>
@@ -56,11 +57,11 @@
                             }
                             <span aria-hidden="true"> 👋</span>
                         </h2>
-                        <p class="mt-2 hidden max-w-md text-sm leading-6 text-blue-50 sm:block sm:text-base">
-                            Manage your training, certification and TNI reimbursement applications in one place.
+                        <p class="tni-dashboard-tagline mt-1 text-[10px] font-semibold leading-tight tracking-wide text-white sm:mt-2 sm:text-sm">
+                            More than what you think
                         </p>
-                        <p class="sr-only">
-                            YASH Technologies — More than what you think
+                        <p class="mt-1 hidden max-w-md text-xs leading-5 text-blue-50 md:block lg:text-sm">
+                            Manage your training, certification and TNI reimbursement applications in one place.
                         </p>
                     </div>
                 </section>
