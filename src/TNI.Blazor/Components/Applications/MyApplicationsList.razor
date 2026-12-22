@@ -103,9 +103,8 @@
                                 <td class="px-4 py-4">
                                     <ApplicationStatusBadge Status="@application.Status" />
                                     <p class="mt-2 text-[10px] text-slate-500">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yy")</p>
-                                    <p class="text-[10px] text-slate-500">Current: @application.Status</p>
                                 </td>
-                                <td class="px-4 py-4"><span class="tni-mail-indicator max-w-full">@MailIndicator(application.Id)</span></td>
+                                <td class="px-4 py-4"><EmailStatusBadge Status="@MailIndicator(application.Id)" /></td>
                                 <td class="px-4 py-4"><p class="whitespace-nowrap font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</p><p class="mt-1 break-all text-[10px] text-slate-500">Ref: @application.ApprovalReference</p></td>
                             </tr>
                         }
@@ -141,8 +140,8 @@
                             <div><dt class="text-xs font-medium text-slate-500">Submitted On</dt><dd class="mt-1 text-slate-800">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</dd></div>
                             <div><dt class="text-xs font-medium text-slate-500">Claim amount paid</dt><dd class="mt-1 font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</dd></div>
                             <div class="col-span-2 min-w-0"><dt class="text-xs font-medium text-slate-500">Approval reference</dt><dd class="mt-1 break-all text-slate-800">@application.ApprovalReference</dd></div>
-                            <div><dt class="text-xs font-medium text-slate-500">Email notification</dt><dd class="mt-1"><span class="inline-flex max-w-full items-center rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">@MailIndicator(application.Id)</span></dd></div>
-                            <div class="col-span-2 border-t border-slate-100 pt-2"><dt class="text-xs font-medium text-slate-500">Activity</dt><dd class="mt-1 text-xs text-slate-700">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy") · Current status: @application.Status</dd></div>
+                            <div><dt class="text-xs font-medium text-slate-500">Email notification</dt><dd class="mt-1"><EmailStatusBadge Status="@MailIndicator(application.Id)" /></dd></div>
+                            <div class="col-span-2 border-t border-slate-100 pt-2"><dt class="text-xs font-medium text-slate-500">Activity</dt><dd class="mt-1 text-xs text-slate-700">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy") · Current status: @StatusLabel(application.Status)</dd></div>
                         </dl>
                     </article>
                 }
@@ -185,7 +184,7 @@
     private readonly Dictionary<Guid, EmployeeReviewStatus> _mailStatuses = [];
     private readonly HashSet<Guid> _loadedStatusIds = [];
 
-    private static readonly string[] StatusOptions = ["Draft", "Submitted", "UnderReview", "InformationRequested", "Approved", "Rejected"];
+    private static readonly string[] StatusOptions = ["Draft", "Submitted", "UnderReview", "DocumentReviewRequired", "InformationRequested", "Approved", "Rejected"];
 
     private IReadOnlyList<MyApplicationSummary> FilteredApplications
     {
@@ -249,16 +248,25 @@
             || hr.Contains("Fail", StringComparison.OrdinalIgnoreCase))
             return "Delivery issue";
         if (employee.Contains("Pending", StringComparison.OrdinalIgnoreCase)
-            || hr.Contains("Pending", StringComparison.OrdinalIgnoreCase))
-            return "Queued — email dispatch is processing";
+            || employee.Contains("Queued", StringComparison.OrdinalIgnoreCase)
+            || hr.Contains("Pending", StringComparison.OrdinalIgnoreCase)
+            || hr.Contains("Queued", StringComparison.OrdinalIgnoreCase))
+            return "Queued";
         return "Delivery status";
     }
     private static string ShortId(string value) => value.Length <= 18 ? value : value[..10] + "…" + value[^5..];
     private static string Normalize(string value) => value.Replace("_", "").Replace(" ", "").ToLowerInvariant() switch
     {
-        "underreview" => "UnderReview", "informationrequested" => "InformationRequested",
-        "draft" => "Draft", "submitted" => "Submitted", "approved" => "Approved", "rejected" => "Rejected",
+        "underreview" => "UnderReview", "documentreviewrequired" => "DocumentReviewRequired",
+        "informationrequested" => "InformationRequested", "draft" => "Draft", "submitted" => "Submitted",
+        "approved" => "Approved", "rejected" => "Rejected",
         _ => value
     };
-    private static string StatusLabel(string value) => value switch { "UnderReview" => "Under Review", "InformationRequested" => "Information Requested", _ => value };
+    private static string StatusLabel(string value) => value switch
+    {
+        "UnderReview" => "Under Review",
+        "DocumentReviewRequired" => "Document Review Required",
+        "InformationRequested" => "Information Requested",
+        _ => value
+    };
 }

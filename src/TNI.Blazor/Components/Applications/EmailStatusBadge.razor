@@ -1,0 +1,31 @@
+<span class="tni-email-badge @CssClass" title="@Detail" aria-label="Email delivery: @Label">
+    @Label
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Status { get; set; } = string.Empty;
+    private string Normalized => (Status ?? string.Empty).Trim().ToLowerInvariant();
+    private string Label => Normalized switch
+    {
+        "sent" => "Sent",
+        "queued" or "pending" or "processing" => "Queued",
+        "failed" or "delivery issue" => "Delivery issue",
+        "notqueued" => "Not queued",
+        _ => string.IsNullOrWhiteSpace(Status) ? "Unavailable" : Status.Trim()
+    };
+    private string Detail => Normalized switch
+    {
+        "queued" or "pending" or "processing" => "Email dispatch is processing. Delivery has not yet been confirmed.",
+        "sent" => "Email successfully sent.",
+        "failed" or "delivery issue" => "Email delivery failed. Check delivery details.",
+        "notqueued" => "No email dispatch job has been queued.",
+        _ => Label
+    };
+    private string CssClass => Normalized switch
+    {
+        "sent" => "tni-email-sent",
+        "queued" or "pending" or "processing" => "tni-email-queued",
+        "failed" or "delivery issue" => "tni-email-failed",
+        _ => "tni-email-neutral"
+    };
+}

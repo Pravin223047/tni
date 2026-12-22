@@ -255,6 +255,7 @@
         ("Draft", CountStatus("Draft"), "Saved but not submitted"),
         ("Submitted", CountStatus("Submitted"), "Awaiting review"),
         ("Under Review", CountStatus("UnderReview"), "Currently being reviewed"),
+        ("Document Review Required", CountStatus("DocumentReviewRequired"), "Manual document verification"),
         ("Information Requested", CountStatus("InformationRequested"), "Action required from you"),
         ("Approved", CountStatus("Approved"), "Approved applications"),
         ("Rejected", CountStatus("Rejected"), "Rejected applications")
@@ -271,6 +272,7 @@
             "draft" => "Draft",
             "submitted" => "Submitted",
             "underreview" or "processing" => "UnderReview",
+            "documentreviewrequired" => "DocumentReviewRequired",
             "informationrequested" or "requireschanges" or "needsinformation" => "InformationRequested",
             "approved" => "Approved",
             "rejected" => "Rejected",

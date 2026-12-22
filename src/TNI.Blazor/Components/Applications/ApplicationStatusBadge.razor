@@ -1,4 +1,4 @@
-<span class="@CssClass">
+<span class="tni-status-badge @CssClass" title="@Tooltip" aria-label="Application status: @DisplayStatus">
     @DisplayStatus
 </span>
 
@@ -6,20 +6,33 @@
     [Parameter, EditorRequired]
     public string Status { get; set; } = string.Empty;
 
-    private string DisplayStatus => Status switch
+    private string NormalizedStatus => (Status ?? string.Empty).Replace("_", string.Empty).Replace(" ", string.Empty).Trim().ToLowerInvariant();
+
+    private string DisplayStatus => NormalizedStatus switch
     {
-        "UnderReview" => "Under review",
-        "InformationRequested" => "Information requested",
-        _ => Status
+        "draft" => "Draft",
+        "submitted" => "Submitted",
+        "underreview" or "processing" => "Under Review",
+        "documentreviewrequired" => "Document Review Required",
+        "informationrequested" or "requireschanges" or "needsinformation" => "Information Requested",
+        "approved" => "Approved",
+        "rejected" => "Rejected",
+        _ => string.IsNullOrWhiteSpace(Status) ? "Status unavailable" : Status.Trim()
     };
 
-    private string CssClass => Status.ToLowerInvariant() switch
+    private string Tooltip => NormalizedStatus == "documentreviewrequired"
+        ? "Manual document verification required. No action is needed from the employee."
+        : DisplayStatus;
+
+    private string CssClass => NormalizedStatus switch
     {
-        "submitted" => "inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800",
-        "underreview" => "inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800",
-        "informationrequested" => "inline-flex rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-800",
-        "approved" => "inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800",
-        "rejected" => "inline-flex rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-800",
-        _ => "inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"
+        "submitted" => "tni-status-submitted",
+        "underreview" or "processing" => "tni-status-review",
+        "documentreviewrequired" => "tni-status-document-review",
+        "informationrequested" or "requireschanges" or "needsinformation" => "tni-status-information",
+        "approved" => "tni-status-approved",
+        "rejected" => "tni-status-rejected",
+        "draft" => "tni-status-draft",
+        _ => "tni-status-neutral"
     };
 }

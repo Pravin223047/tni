@@ -86,8 +86,8 @@
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <StatusTile Label="Assessment" Value="@AssessmentDisplayLabel" />
                     <StatusTile Label="PDF reports" Value="@_reviewStatus.ReportGenerationStatus" />
-                    <StatusTile Label="Employee email" Value="@_reviewStatus.EmployeeEmailStatus" />
-                    <StatusTile Label="HR notification" Value="@_reviewStatus.HrEmailStatus" />
+                    <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">Employee email</p><div class="mt-2"><EmailStatusBadge Status="@_reviewStatus.EmployeeEmailStatus" /></div></div>
+                    <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">HR notification</p><div class="mt-2"><EmailStatusBadge Status="@_reviewStatus.HrEmailStatus" /></div></div>
                 </div>
                 @if (!_reviewStatus.DispatchWorkerEnabled)
                 {
@@ -114,7 +114,7 @@
                 <h3 class="font-semibold text-slate-900">Activity timeline</h3>
                 <ol class="tni-timeline mt-4 text-sm">
                     <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Application created</p><p class="text-xs text-slate-500">@_application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
-                    <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Current status: @_application.Status</p><p class="text-xs text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Current status: @ApplicationStatusText(_application.Status)</p><p class="text-xs text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     @if (_reviewStatus?.EmployeeEmailSentAtUtc is not null)
                     {
                         <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Employee report email sent</p><p class="text-xs text-slate-500">@_reviewStatus.EmployeeEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
@@ -240,6 +240,14 @@
         _assessment.RequiresManualReview ? "Under Review" :
         _assessment.IsWithinPolicy ? "Passed (preliminary)" : "Failed (preliminary)";
     private string AssessmentDisplayLabel => _isAssessing ? "Analyzing" : AssessmentLabel;
+
+    private static string ApplicationStatusText(string status) => status switch
+    {
+        "DocumentReviewRequired" => "Document Review Required",
+        "UnderReview" => "Under Review",
+        "InformationRequested" => "Information Requested",
+        _ => status
+    };
 
     private string WorkflowHeadline => _reviewStatus?.EmployeeEmailStatus == "Sent"
         ? "Review email sent" : _assessment is not null ? "Assessment completed" :

@@ -300,3 +300,38 @@ select.form-input, select.tni-input, select.tni-select {
 @media (prefers-reduced-motion: reduce) {
   .tni-page-button { transition: none; }
 }
+
+/* Consistent application and delivery status pills. */
+.tni-status-badge,
+.tni-email-badge {
+  display: inline-flex;
+  min-height: 1.65rem;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: .28rem .62rem;
+  font-size: .7rem;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+  vertical-align: middle;
+}
+.tni-status-badge { white-space: normal; overflow-wrap: normal; }
+.tni-status-submitted { border-color: #bfdbfe; background: #eff6ff; color: #1e40af; }
+.tni-status-review { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+.tni-status-document-review { border-color: #c4b5fd; background: #f5f3ff; color: #5b21b6; }
+.tni-status-information { border-color: #fed7aa; background: #fff7ed; color: #9a3412; }
+.tni-status-approved { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
+.tni-status-rejected { border-color: #fecdd3; background: #fff1f2; color: #9f1239; }
+.tni-status-draft,
+.tni-status-neutral { border-color: #cbd5e1; background: #f8fafc; color: #475569; }
+.tni-email-badge { white-space: nowrap; padding-inline: .65rem; }
+.tni-email-sent { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
+.tni-email-queued { border-color: #bfdbfe; background: #eff6ff; color: #1e40af; }
+.tni-email-failed { border-color: #fecdd3; background: #fff1f2; color: #9f1239; }
+.tni-email-neutral { border-color: #cbd5e1; background: #f8fafc; color: #475569; }
+@media (max-width: 639px) {
+  .tni-status-badge { padding-inline: .55rem; font-size: .68rem; }
+}

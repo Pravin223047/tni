@@ -141,7 +141,10 @@
                     <a href="/resources"
                        aria-current="@(isResourcesPage ? "page" : null)"
                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isResourcesPage ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white")">
-                        <span aria-hidden="true">▤</span>
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5.75A1.75 1.75 0 0 1 5.75 4H20v16H5.75A1.75 1.75 0 0 1 4 18.25V5.75Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 18.25A1.75 1.75 0 0 1 5.75 16.5H20M8 8h8M8 11h8" />
+                        </svg>
                         Resources
                     </a>
                     <a href="/support"
