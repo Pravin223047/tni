@@ -146,9 +146,13 @@
                         </div>
                         <div>
                             <label for="ExamDate" class="form-label">Exam Date *</label>
-                            <InputDate id="ExamDate"
-                                       @bind-Value="Application.ExamDate"
-                                       class="form-input" />
+                            <div class="tni-date-field">
+                                <InputDate id="ExamDate"
+                                           @bind-Value="Application.ExamDate"
+                                           aria-describedby="ExamDate-hint"
+                                           class="form-input tni-date-input" />
+                                <span id="ExamDate-hint" class="tni-date-hint">Choose a date (format follows browser settings)</span>
+                            </div>
                             <ValidationMessage For="@(() => Application.ExamDate)" class="validation-message" />
                         </div>
                         <div>
@@ -198,9 +202,13 @@
                         </div>
                         <div>
                             <label for="ApprovalDate" class="form-label">Approval Date *</label>
-                            <InputDate id="ApprovalDate"
-                                       @bind-Value="Application.ApprovalDate"
-                                       class="form-input" />
+                            <div class="tni-date-field">
+                                <InputDate id="ApprovalDate"
+                                           @bind-Value="Application.ApprovalDate"
+                                           aria-describedby="ApprovalDate-hint"
+                                           class="form-input tni-date-input" />
+                                <span id="ApprovalDate-hint" class="tni-date-hint">Choose a date (format follows browser settings)</span>
+                            </div>
                             <ValidationMessage For="@(() => Application.ApprovalDate)" class="validation-message" />
                         </div>
                         <div>

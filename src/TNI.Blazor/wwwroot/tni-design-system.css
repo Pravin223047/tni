@@ -95,3 +95,13 @@ select.form-input, select.tni-input {
 select.form-input:focus-visible, select.tni-input:focus-visible {
   outline:3px solid #247bff; outline-offset:2px;
 }
+
+/* Part 2A follow-up: safe date controls and consistently readable selects. */
+.tni-date-field{position:relative;display:block;width:100%;min-width:0;max-width:100%}
+.tni-date-input{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;padding-right:2.5rem!important;appearance:auto}
+.tni-date-input::-webkit-calendar-picker-indicator{width:1.15rem;height:1.15rem;opacity:.78;cursor:pointer}
+.tni-date-hint{display:block;margin-top:.35rem;color:#64748b;font-size:.75rem;line-height:1.35}
+.tni-select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;color:#0f172a;background-color:#fff}
+.tni-select:invalid{color:#64748b}
+.tni-not-found-page{background-image:url('/background.png');background-size:cover;background-position:center}
+@media(max-width:480px){.tni-date-input{font-size:16px!important}.tni-date-hint{overflow-wrap:anywhere}}

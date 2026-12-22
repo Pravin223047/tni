@@ -34,7 +34,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
             <label for="application-select" class="form-label">Application</label>
-            <select id="application-select" class="form-input" value="@_selectedApplicationId" @onchange="SelectedApplicationChanged">
+            <select id="application-select" class="form-input tni-select" value="@(_selectedApplicationId == Guid.Empty ? string.Empty : _selectedApplicationId.ToString())" @onchange="SelectedApplicationChanged">
                 <option value="">Select an application</option>
                 @foreach (var application in _applications)
                 {
@@ -89,7 +89,7 @@
                 <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
                     <div>
                         <label for="document-type" class="form-label">Document type</label>
-                        <select id="document-type" class="form-input" @bind="_documentType">
+                        <select id="document-type" class="form-input tni-select" @bind="_documentType">
                             <option value="1">Sponsorship approval letter</option>
                             <option value="2">Bank statement</option>
                             <option value="3">Exam payment receipt</option>
