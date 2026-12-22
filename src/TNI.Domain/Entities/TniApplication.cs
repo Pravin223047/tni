@@ -35,6 +35,9 @@ public class TniApplication
     public string? PaymentNotes { get; private set; }
     // Review information
     public string? ReviewerComments { get; private set; }
+    /// <summary>Final reimbursement amount authorized by HR; distinct from sponsorship ApprovedAmount.</summary>
+    public decimal? HrApprovedAmount { get; private set; }
+    public ClaimRejectionDisposition? RejectionDisposition { get; private set; }
     public Guid? ReviewedBy { get; private set; }
     public DateTime? ReviewedAt { get; private set; }
     // Audit information
@@ -237,6 +240,8 @@ public class TniApplication
 
         ReviewerComments = null;
 
+        RejectionDisposition = null;
+
         ReviewedBy = null;
 
         ReviewedAt = null;
@@ -275,36 +280,48 @@ public class TniApplication
 
     }
 
-    // Reject application
+    // Backward-compatible approval overload; new HR workflows must provide an explicit amount.
+    public void Approve(Guid reviewerId, string? comments = null) =>
+        Approve(reviewerId, ActualAmountPaid, comments);
 
-    public void Reject(
-
-        Guid reviewerId,
-
-        string comments)
-
+    // Approve a claim with an explicit HR-authorized reimbursement amount.
+    public void Approve(Guid reviewerId, decimal approvedReimbursementAmount, string? comments = null)
     {
-
         EnsureReviewer(reviewerId);
-
-        Required(comments, nameof(comments));
-
         if (Status != TniApplicationStatus.UnderReview)
-
-            throw new InvalidOperationException(
-
-                "Only applications under review can be rejected.");
-
-        Status = TniApplicationStatus.Rejected;
-
-        ReviewerComments = comments.Trim();
-
+            throw new InvalidOperationException("Only applications under review can be approved.");
+        if (approvedReimbursementAmount <= 0 || approvedReimbursementAmount > ActualAmountPaid)
+            throw new ArgumentOutOfRangeException(nameof(approvedReimbursementAmount),
+                "HR-approved reimbursement must be greater than zero and cannot exceed the amount paid.");
+        HrApprovedAmount = decimal.Round(approvedReimbursementAmount, 2, MidpointRounding.AwayFromZero);
+        RejectionDisposition = null;
+        Status = TniApplicationStatus.Approved;
+        ReviewerComments = NormalizeOptional(comments);
         ReviewedBy = reviewerId;
-
         ReviewedAt = DateTime.UtcNow;
-
         UpdatedAt = DateTime.UtcNow;
+    }
 
+    // Reject with an explicit, auditable resubmission disposition.
+    public void Reject(Guid reviewerId, string comments) =>
+        Reject(reviewerId, comments, ClaimRejectionDisposition.Closed);
+
+    public void Reject(Guid reviewerId, string comments, ClaimRejectionDisposition disposition)
+    {
+        EnsureReviewer(reviewerId);
+        Required(comments, nameof(comments));
+        if (!Enum.IsDefined(disposition))
+            throw new ArgumentOutOfRangeException(nameof(disposition));
+        if (Status != TniApplicationStatus.UnderReview)
+            throw new InvalidOperationException("Only applications under review can be rejected.");
+        RejectionDisposition = disposition;
+        Status = disposition == ClaimRejectionDisposition.Resubmittable
+            ? TniApplicationStatus.InformationRequested
+            : TniApplicationStatus.Rejected;
+        ReviewerComments = comments.Trim();
+        ReviewedBy = reviewerId;
+        ReviewedAt = DateTime.UtcNow;
+        UpdatedAt = DateTime.UtcNow;
     }
 
     // Ensure reviewer identity is valid

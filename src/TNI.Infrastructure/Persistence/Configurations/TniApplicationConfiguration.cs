@@ -124,6 +124,9 @@ public class TniApplicationConfiguration
 
             .HasMaxLength(2000);
 
+        builder.Property(x => x.HrApprovedAmount).HasPrecision(18, 2);
+        builder.Property(x => x.RejectionDisposition).HasConversion<int?>();
+
         // Audit dates
 
         builder.Property(x => x.CreatedAt)

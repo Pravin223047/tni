@@ -810,5 +810,49 @@ public class TniApplicationTests
 
     }
 
+
+    [Fact]
+    public void Approve_WithValidHrAmount_PreservesSponsorshipAmount()
+    {
+        var application = CreateValidApplication();
+        application.StartReview();
+        application.Approve(ReviewerId, 15000m, "Approved for reimbursement.");
+        Assert.Equal(TniApplicationStatus.Approved, application.Status);
+        Assert.Equal(15000m, application.HrApprovedAmount);
+        Assert.Equal(20000m, application.ApprovedAmount);
+    }
+
+    [Fact]
+    public void Approve_AboveActualPaidAmount_Throws()
+    {
+        var application = CreateValidApplication();
+        application.StartReview();
+        Assert.Throws<ArgumentOutOfRangeException>(() => application.Approve(ReviewerId, 17700.01m));
+    }
+
+    [Fact]
+    public void Reject_Resubmittable_RequestsInformationAndCanBeResubmitted()
+    {
+        var application = CreateValidApplication();
+        application.StartReview();
+        application.Reject(ReviewerId, "Please provide a clearer receipt.", ClaimRejectionDisposition.Resubmittable);
+        Assert.Equal(TniApplicationStatus.InformationRequested, application.Status);
+        Assert.Equal(ClaimRejectionDisposition.Resubmittable, application.RejectionDisposition);
+        application.Resubmit();
+        Assert.Equal(TniApplicationStatus.Submitted, application.Status);
+        Assert.Null(application.RejectionDisposition);
+    }
+
+    [Fact]
+    public void Reject_Closed_IsTerminalAndRequiresReason()
+    {
+        var application = CreateValidApplication();
+        application.StartReview();
+        Assert.Throws<ArgumentException>(() => application.Reject(ReviewerId, " ", ClaimRejectionDisposition.Closed));
+        application.Reject(ReviewerId, "Claim is outside policy.", ClaimRejectionDisposition.Closed);
+        Assert.Equal(TniApplicationStatus.Rejected, application.Status);
+        Assert.Equal(ClaimRejectionDisposition.Closed, application.RejectionDisposition);
+        Assert.Throws<InvalidOperationException>(() => application.Resubmit());
+    }
 }
  

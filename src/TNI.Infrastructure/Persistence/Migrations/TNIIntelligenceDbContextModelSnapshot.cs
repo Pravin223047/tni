@@ -239,6 +239,13 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ReviewedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal?>("HrApprovedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("RejectionDisposition")
+                        .HasColumnType("int");
+
                     b.Property<string>("ReviewerComments")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
