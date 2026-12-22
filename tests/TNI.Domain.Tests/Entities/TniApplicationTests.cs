@@ -624,11 +624,7 @@ public class TniApplicationTests
 
         // Act
 
-        application.Approve(
-
-            ReviewerId,
-
-            "All documents verified successfully.");
+        application.Approve(ReviewerId, 17700m, "All documents verified successfully.");
 
         // Assert
 
@@ -660,7 +656,7 @@ public class TniApplicationTests
 
         Assert.Throws<InvalidOperationException>(() =>
 
-            application.Approve(ReviewerId));
+            application.Approve(ReviewerId, 17700m));
 
     }
 
@@ -676,7 +672,7 @@ public class TniApplicationTests
 
         Assert.Throws<ArgumentException>(() =>
 
-            application.Approve(Guid.Empty));
+            application.Approve(Guid.Empty, 17700m));
 
     }
 
@@ -776,7 +772,7 @@ public class TniApplicationTests
 
         application.StartReview();
 
-        application.Approve(ReviewerId);
+        application.Approve(ReviewerId, 17700m);
 
         Assert.Throws<InvalidOperationException>(() =>
 
@@ -806,7 +802,7 @@ public class TniApplicationTests
 
         Assert.Throws<InvalidOperationException>(() =>
 
-            application.Approve(ReviewerId));
+            application.Approve(ReviewerId, 17700m));
 
     }
 
