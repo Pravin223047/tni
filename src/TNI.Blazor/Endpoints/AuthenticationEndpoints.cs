@@ -39,8 +39,8 @@ public static class AuthenticationEndpoints
         if (string.IsNullOrWhiteSpace(value) ||
             !value.StartsWith("/", StringComparison.Ordinal) ||
             value.StartsWith("//", StringComparison.Ordinal) ||
-            value.StartsWith("/\\\\", StringComparison.Ordinal) ||
-            value.Contains('\\\\') ||
+            value.StartsWith("/\\", StringComparison.Ordinal) ||
+            value.Contains('\\') ||
             value.Any(char.IsControl))
         {
             return false;
