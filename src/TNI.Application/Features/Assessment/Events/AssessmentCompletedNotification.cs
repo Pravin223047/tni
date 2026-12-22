@@ -7,4 +7,4 @@ public sealed record AssessmentCompletedNotification(
     Guid AssessmentId,
     Guid ApplicationId,
     string ActorRole = "System",
-    string CorrelationId = "");
+    string CorrelationId = "") : INotification;
