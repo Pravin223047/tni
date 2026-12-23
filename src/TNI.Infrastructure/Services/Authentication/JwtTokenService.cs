@@ -60,7 +60,7 @@ public sealed class JwtTokenService : IJwtTokenService
 
         var expiryMinutes = _configuration.GetValue<int>(
 
-            "Jwt:ExpiryMinutes", 30);
+            "Jwt:ExpiryMinutes", 480);
 
         if (expiryMinutes <= 0)
 

@@ -38,20 +38,8 @@ public static class AuthenticationEndpoints
 
     }
 
-    private static bool IsLocalReturnUrl(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value) ||
-            !value.StartsWith("/", StringComparison.Ordinal) ||
-            value.StartsWith("//", StringComparison.Ordinal) ||
-            value.StartsWith("/\\", StringComparison.Ordinal) ||
-            value.Contains('\\') ||
-            value.Any(char.IsControl))
-        {
-            return false;
-        }
-
-        return Uri.TryCreate(value, UriKind.Relative, out _);
-    }
+    private static string SafeReturnUrl(string? value) =>
+        LocalReturnUrlPolicy.Validate(value);
 
     private static async Task<IResult> LoginAsync(
 
@@ -82,8 +70,7 @@ public static class AuthenticationEndpoints
         var email = form["Email"].ToString().Trim();
 
         var password = form["Password"].ToString();
-        var returnUrl = form["ReturnUrl"].ToString();
-        if (!IsLocalReturnUrl(returnUrl)) returnUrl = "/dashboard";
+        var returnUrl = SafeReturnUrl(LocalReturnUrlPolicy.ReadQueryValue(form, "ReturnUrl"));
 
         if (string.IsNullOrWhiteSpace(email) ||
 
@@ -123,17 +110,16 @@ public static class AuthenticationEndpoints
 
             }
 
-            // Store the JWT on the server, never in browser storage.
+            // Bound the cookie, ticket and cache by the actual JWT expiry (maximum eight hours).
+            var remainingLifetime = AccessTokenLifetime.GetRemainingLifetime(response.AccessToken);
+            if (remainingLifetime <= TimeSpan.Zero)
+                return Results.Redirect("/login?error=invalid");
 
+            var sessionLifetime = remainingLifetime < TimeSpan.FromHours(8)
+                ? remainingLifetime
+                : TimeSpan.FromHours(8);
             var sessionId = Guid.NewGuid().ToString("N");
-
-            cache.Set(
-
-                $"{SessionKeyPrefix}{sessionId}",
-
-                response.AccessToken,
-
-                TimeSpan.FromHours(8));
+            cache.Set($"{SessionKeyPrefix}{sessionId}", response.AccessToken, sessionLifetime);
 
             var claims = new List<Claim>
 
@@ -202,7 +188,7 @@ public static class AuthenticationEndpoints
 
                 AllowRefresh = true,
 
-                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8)
+                ExpiresUtc = DateTimeOffset.UtcNow.Add(sessionLifetime)
 
             };
 
@@ -250,10 +236,7 @@ public static class AuthenticationEndpoints
 
         await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
 
-        if (!IsLocalReturnUrl(returnUrl))
-        {
-            returnUrl = "/dashboard";
-        }
+        returnUrl = SafeReturnUrl(returnUrl);
 
         return Results.Redirect(
             $"/login?expired=true&returnUrl={Uri.EscapeDataString(returnUrl ?? "/dashboard")}");

@@ -12,5 +12,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\\TNI.Application\\TNI.Application.csproj" />
-  </ItemGroup>
+  <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+</ItemGroup>
 </Project>

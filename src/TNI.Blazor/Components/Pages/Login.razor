@@ -4,6 +4,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.WebUtilities
+@using TNI.Blazor.Services.Authentication
 
 @if (SessionExpired)
 {
@@ -188,21 +189,11 @@ else
             if (string.IsNullOrWhiteSpace(candidate))
             {
                 var query = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
-                var pair = query.FirstOrDefault(item =>
-                    item.Key.Equals("returnUrl", StringComparison.OrdinalIgnoreCase));
-                candidate = pair.Value.ToString();
+                candidate = LocalReturnUrlPolicy.ReadQueryValue(query, "ReturnUrl");
             }
-
-            return IsSafeLocalReturnUrl(candidate) ? candidate! : "/dashboard";
+            return LocalReturnUrlPolicy.Validate(candidate);
         }
     }
 
-    private static bool IsSafeLocalReturnUrl(string? value) =>
-        !string.IsNullOrWhiteSpace(value) &&
-        value.StartsWith("/", StringComparison.Ordinal) &&
-        !value.StartsWith("//", StringComparison.Ordinal) &&
-        !value.StartsWith("/\\\\", StringComparison.Ordinal) &&
-        !value.Contains('\\') &&
-        !value.Any(char.IsControl) &&
-        Uri.TryCreate(value, UriKind.Relative, out _);
+
 }

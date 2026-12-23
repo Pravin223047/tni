@@ -36,6 +36,20 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     options.SlidingExpiration = false;
 });
 
+// Persist cookie-encryption keys so an application restart does not invalidate
+// otherwise-live authentication tickets. Configure a durable shared path in deployments.
+var dataProtectionKeyPath = builder.Configuration["DataProtection:KeysPath"];
+if (string.IsNullOrWhiteSpace(dataProtectionKeyPath))
+    dataProtectionKeyPath = Path.Combine(builder.Environment.ContentRootPath, ".dataprotection-keys");
+if (!string.IsNullOrWhiteSpace(dataProtectionKeyPath))
+{
+    Directory.CreateDirectory(dataProtectionKeyPath);
+    builder.Services.AddDataProtection()
+        .SetApplicationName("TNI.Intelligence")
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeyPath));
+}
+
+
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 
