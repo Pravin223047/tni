@@ -98,7 +98,7 @@
                         <article @key="document.Id" class="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
                             <div class="min-w-0">
                                 <p class="break-words text-sm font-semibold text-slate-800">@document.OriginalFileName</p>
-                                <p class="mt-1 text-xs text-slate-500">@document.DocumentType · Version @document.VersionNumber · @FormatBytes(document.FileSizeBytes)</p>
+                                <p class="mt-1 text-xs text-slate-500">@document.DocumentType · Version @document.VersionNumber · @FormatBytes(document.FileSizeBytes) · @(document.IsAnalyzed ? "Analysis completed" : "Analysis pending")</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="rounded-full border px-2.5 py-1 text-xs font-semibold @VerificationClass(document.VerificationStatus)">@HumanVerification(document.VerificationStatus)</span>
@@ -116,16 +116,24 @@
                                 <p class="text-xs leading-5 text-slate-600">@document.VerificationNotes</p>
                             }
                             <div class="flex flex-wrap gap-2">
-                                @if (IsVerificationRetryable(document.VerificationStatus))
+                                @if (!document.IsAnalyzed)
                                 {
-                                    <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => VerifyDocumentAsync(document.Id)" class="min-h-9 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50">@(_busyDocumentId == document.Id ? "Verifying…" : "Run verification")</button>
+                                    <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => AnalyzeDocumentAsync(document.Id)" class="min-h-9 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50">@(_busyDocumentId == document.Id ? "Analyzing…" : "Run analysis")</button>
+                                }
+                                else
+                                {
+                                    <span class="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Analysis completed successfully</span>
+                                    @if (IsVerificationRetryable(document.VerificationStatus))
+                                    {
+                                        <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => VerifyDocumentAsync(document.Id)" class="min-h-9 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50">@(_busyDocumentId == document.Id ? "Verifying…" : "Run verification")</button>
+                                    }
                                 }
                                 @if (IsManualReview(document.VerificationStatus))
                                 {
                                     <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => OpenManualReview(document.Id, true)" class="min-h-9 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Mark verified</button>
                                     <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => OpenManualReview(document.Id, false)" class="min-h-9 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Reject document</button>
                                 }
-                                <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => AnalyzeDocumentAsync(document.Id)" class="min-h-9 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Reprocess analysis</button>
+
                             </div>
                         </article>
                     }

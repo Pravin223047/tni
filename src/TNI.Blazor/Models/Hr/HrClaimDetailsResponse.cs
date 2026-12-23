@@ -48,6 +48,7 @@ public sealed record HrClaimDocument
     public string? VerificationNotes { get; init; }
     public bool IsCurrent { get; init; }
     public int VersionNumber { get; init; }
+    public bool IsAnalyzed { get; init; }
 }
 
 public sealed record HrClaimAssessment

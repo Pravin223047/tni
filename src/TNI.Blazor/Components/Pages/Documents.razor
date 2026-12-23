@@ -93,7 +93,7 @@
                                 </div>
                                 <div class="flex flex-wrap gap-2">
                                     <button type="button" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700" @onclick="() => DownloadAsync(document)">Download</button>
-                                    <button type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700" @onclick="() => AnalyzeAsync(document)">Analyze</button>
+                                    <span class="rounded-lg bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">Analysis and verification are handled in the HR review workflow.</span>
                                     @if (document.IsPendingReplacement)
                                     {
                                         <button type="button" class="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700" @onclick="() => ActivateAsync(document)">Activate</button>
@@ -282,25 +282,6 @@
         catch (Exception exception)
         {
             Logger.LogError(exception, "Failed to download document {DocumentId}", document.DocumentId);
-            _message = DocumentActionError(exception);
-        }
-    }
-
-    private async Task AnalyzeAsync(ApplicationDocumentItem document)
-    {
-        _message = null;
-        try
-        {
-            await ApplicationsService.AnalyzeDocumentAsync(_selectedApplicationId, document.DocumentId);
-            await LoadDocumentsAsync();
-        }
-        catch (SessionExpiredException)
-        {
-            // Expected session-expiry navigation.
-        }
-        catch (Exception exception)
-        {
-            Logger.LogError(exception, "Failed to analyze document {DocumentId}", document.DocumentId);
             _message = DocumentActionError(exception);
         }
     }

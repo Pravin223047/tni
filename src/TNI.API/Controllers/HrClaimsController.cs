@@ -91,7 +91,7 @@ public sealed class HrClaimsController : ControllerBase
             .Select(x => new { x.FullName, x.EmployeeId, x.Email }).SingleAsync(ct);
         var docs = await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.ApplicationId == applicationId && (x.IsCurrent || x.IsPendingReplacement))
             .OrderBy(x => x.DocumentType).ThenByDescending(x => x.VersionNumber)
-            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.VersionNumber })
+            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.VersionNumber, IsAnalyzed = _db.TniDocumentExtractions.Any(e => e.DocumentId == x.Id) })
             .ToListAsync(ct);
         var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderByDescending(x => x.AssessedAt).Select(x => new { x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
