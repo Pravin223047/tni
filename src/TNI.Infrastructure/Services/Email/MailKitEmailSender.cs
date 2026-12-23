@@ -5,6 +5,7 @@ using MailKit.Security;
 using MimeKit;
 
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 using TNI.Application.Abstractions.Email;
 
@@ -15,13 +16,12 @@ public sealed class MailKitEmailSender : IEmailSender
 {
 
     private readonly IConfiguration _configuration;
+    private readonly ILogger<MailKitEmailSender> _logger;
 
-    public MailKitEmailSender(IConfiguration configuration)
-
+    public MailKitEmailSender(IConfiguration configuration, ILogger<MailKitEmailSender> logger)
     {
-
         _configuration = configuration;
-
+        _logger = logger;
     }
 
     public async Task SendVerificationEmailAsync(
@@ -104,7 +104,7 @@ public sealed class MailKitEmailSender : IEmailSender
         }.ToMessageBody();
 
         using var client = new SmtpClient();
-
+        _logger.LogInformation("SMTP connect starting. HostConfigured={HostConfigured} Port={Port}", !string.IsNullOrWhiteSpace(host), port);
         await client.ConnectAsync(
 
             host,
@@ -117,24 +117,17 @@ public sealed class MailKitEmailSender : IEmailSender
 
             cancellationToken);
 
-        await client.AuthenticateAsync(
-
-            senderEmail,
-
-            password,
-
-            cancellationToken);
+        _logger.LogInformation("SMTP connected. Stage=Authenticate");
+        await client.AuthenticateAsync(senderEmail, password, cancellationToken);
+        _logger.LogInformation("SMTP authentication succeeded. Stage=Send");
 
         await client.SendAsync(
             FormatOptions.Default,
             new SmtpSendRequest(message),
             cancellationToken);
 
-        await client.DisconnectAsync(
-
-            true,
-
-            cancellationToken);
+        _logger.LogInformation("SMTP server accepted verification message. Stage=Disconnect");
+        await client.DisconnectAsync(true, cancellationToken);
 
     }
 
@@ -166,11 +159,15 @@ public sealed class MailKitEmailSender : IEmailSender
         }.ToMessageBody();
 
         using var client = new SmtpClient();
+        _logger.LogInformation("SMTP connect starting. HostConfigured={HostConfigured} Port={Port}", !string.IsNullOrWhiteSpace(host), port);
         await client.ConnectAsync(host, port,
             useStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None,
             cancellationToken);
+        _logger.LogInformation("SMTP connected. Stage=Authenticate");
         await client.AuthenticateAsync(senderEmail, password, cancellationToken);
+        _logger.LogInformation("SMTP authentication succeeded. Stage=Send");
         await client.SendAsync(FormatOptions.Default, new SmtpSendRequest(message), cancellationToken);
+        _logger.LogInformation("SMTP server accepted password reset message. Stage=Disconnect");
         await client.DisconnectAsync(true, cancellationToken);
     }
 

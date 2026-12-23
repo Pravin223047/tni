@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 using TNI.Blazor.Models.Authentication;
 
@@ -13,33 +14,22 @@ public sealed class AuthApiService
 {
 
     private readonly HttpClient _httpClient;
+    private readonly ILogger<AuthApiService> _logger;
 
     public AuthApiService(
         IHttpClientFactory factory,
         IConfiguration configuration,
-        IWebHostEnvironment environment)
-
+        IWebHostEnvironment environment,
+        ILogger<AuthApiService> logger)
     {
-
         _httpClient = factory.CreateClient("TNI.API");
-
-        var settingName = environment.IsDevelopment()
-            ? "AppSettings:HttpBaseUrl"
-            : "AppSettings:HttpsBaseUrl";
-        var expectedScheme = environment.IsDevelopment()
-            ? Uri.UriSchemeHttp
-            : Uri.UriSchemeHttps;
-        var baseUrl = configuration[settingName];
-
-        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseAddress) ||
-            baseAddress.Scheme != expectedScheme)
-        {
-            throw new InvalidOperationException(
-                $"A valid {expectedScheme} API base URL is required in {settingName}.");
-        }
-
-        _httpClient.BaseAddress = baseAddress;
-
+        _logger = logger;
+        var frontend = environment.IsDevelopment()
+            ? "http://localhost:5205/"
+            : configuration["AppSettings:FrontendBaseUrl"] ?? "https://dmcpr466-5205.inc1.devtunnels.ms/";
+        _httpClient.BaseAddress = ApiBaseAddressResolver.Resolve(frontend, configuration, environment.IsDevelopment());
+        _logger.LogInformation("Authentication API origin configured. ApiOrigin={ApiOrigin}",
+            _httpClient.BaseAddress.GetLeftPart(UriPartial.Authority));
     }
 
     public async Task<ApiMessageResponse> RegisterAsync(
@@ -58,6 +48,8 @@ public sealed class AuthApiService
 
             cancellationToken);
 
+        _logger.LogInformation("Registration API response. StatusCode={StatusCode} TraceId={TraceId}",
+            (int)response.StatusCode, System.Diagnostics.Activity.Current?.TraceId.ToString());
         if (!response.IsSuccessStatusCode)
         {
             throw new InvalidOperationException(
@@ -157,25 +149,50 @@ public sealed class AuthApiService
 
     }
 
-    public async Task<ApiMessageResponse> ForgotPasswordAsync(EmailRequest request, CancellationToken cancellationToken = default)
-        => await PostRecoveryAsync("api/auth/forgot-password", request, cancellationToken);
+    public Task<ApiMessageResponse> ForgotPasswordAsync(EmailRequest request, CancellationToken cancellationToken = default)
+        => PostRecoveryAsync("api/auth/forgot-password", request, true, cancellationToken);
 
-    public async Task<ApiMessageResponse> ResendVerificationAsync(EmailRequest request, CancellationToken cancellationToken = default)
-        => await PostRecoveryAsync("api/auth/resend-verification", request, cancellationToken);
+    public Task<ApiMessageResponse> ResendVerificationAsync(EmailRequest request, CancellationToken cancellationToken = default)
+        => PostRecoveryAsync("api/auth/resend-verification", request, true, cancellationToken);
 
-    public async Task<ApiMessageResponse> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default)
-        => await PostRecoveryAsync("api/auth/reset-password", request, cancellationToken);
+    public Task<ApiMessageResponse> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default)
+        => PostRecoveryAsync("api/auth/reset-password", request, false, cancellationToken);
 
-    private async Task<ApiMessageResponse> PostRecoveryAsync<T>(string route, T request, CancellationToken cancellationToken)
+    private async Task<ApiMessageResponse> PostRecoveryAsync<T>(
+        string route, T request, bool enumerationSafe, CancellationToken cancellationToken)
     {
-        var response = await _httpClient.PostAsJsonAsync(route, request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        try
         {
-            throw new InvalidOperationException(await GetErrorMessageAsync(response, "The request could not be completed", cancellationToken));
+            using var response = await _httpClient.PostAsJsonAsync(route, request, cancellationToken);
+            var correlationId = response.Headers.TryGetValues("X-Correlation-ID", out var values)
+                ? values.FirstOrDefault()
+                : null;
+            _logger.LogInformation("Authentication API response. Route={Route} StatusCode={StatusCode} CorrelationId={CorrelationId}",
+                route, (int)response.StatusCode, correlationId ?? System.Diagnostics.Activity.Current?.TraceId.ToString());
+            if (!response.IsSuccessStatusCode)
+            {
+                if (enumerationSafe && response.StatusCode != System.Net.HttpStatusCode.TooManyRequests)
+                    return GenericRecoveryResponse();
+                if (enumerationSafe && response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+                    throw new AuthenticationRateLimitedException("Too many recovery requests. Try again later.");
+                throw new InvalidOperationException(await GetErrorMessageAsync(response, "The request could not be completed", cancellationToken));
+            }
+            return await response.Content.ReadFromJsonAsync<ApiMessageResponse>(cancellationToken: cancellationToken)
+                ?? (enumerationSafe ? GenericRecoveryResponse() : throw new InvalidOperationException("Invalid reset response."));
         }
-        return await response.Content.ReadFromJsonAsync<ApiMessageResponse>(cancellationToken: cancellationToken)
-            ?? new ApiMessageResponse { Message = "If an eligible account exists, instructions will be sent shortly." };
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex) when (enumerationSafe && ex is not AuthenticationRateLimitedException)
+        {
+            _logger.LogError(ex, "Authentication recovery transport failed. Route={Route} ExceptionType={ExceptionType}",
+                route, ex.GetType().Name);
+            return GenericRecoveryResponse();
+        }
     }
+
+    private static ApiMessageResponse GenericRecoveryResponse() => new()
+    {
+        Message = "If an eligible account exists for that email address, instructions will be sent shortly."
+    };
 
     private static string? TryGetErrorCode(string body)
     {
@@ -229,4 +246,5 @@ public sealed class AuthApiService
     }
 
 }
- 
+
+public sealed class AuthenticationRateLimitedException(string message) : InvalidOperationException(message) { }

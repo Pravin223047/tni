@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using TNI.Application.Abstractions.Email;
+using TNI.API.Infrastructure;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using TNI.Application.Features.Authentication.Commands.RegisterEmployee;
@@ -20,20 +21,20 @@ public sealed class AuthController : ControllerBase
 {
     private readonly ISender _sender;
     private readonly IEmployeeIdentityService _employeeIdentityService;
-    private readonly IEmailSender _emailSender;
+    private readonly IAuthenticationEmailQueue _emailQueue;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         ISender sender,
         IEmployeeIdentityService employeeIdentityService,
-        IEmailSender emailSender,
+        IAuthenticationEmailQueue emailQueue,
         IConfiguration configuration,
         ILogger<AuthController> logger)
     {
         _sender = sender;
         _employeeIdentityService = employeeIdentityService;
-        _emailSender = emailSender;
+        _emailQueue = emailQueue;
         _configuration = configuration;
         _logger = logger;
     }
@@ -65,90 +66,119 @@ public sealed class AuthController : ControllerBase
     private const string RecoveryMessage =
         "If an eligible account exists for that email address, instructions will be sent shortly.";
 
+    [AllowAnonymous]
     [HttpPost("forgot-password")]
     [EnableRateLimiting("auth-recovery")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ForgotPassword(
-        [FromBody] ForgotPasswordRequest request,
-        CancellationToken cancellationToken)
+        [FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
     {
+        var traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? HttpContext.TraceIdentifier;
+        var stage = "IdentityTokenGeneration";
         try
         {
-            var reset = await _employeeIdentityService.GeneratePasswordResetTokenAsync(
-                request.Email, cancellationToken);
+            var reset = await _employeeIdentityService.GeneratePasswordResetTokenAsync(request.Email, cancellationToken);
             if (reset is not null)
             {
-                var baseUrl = GetHttpsBaseUrl();
-                var resetUrl = $"{baseUrl}/reset-password?userId={reset.Value.UserId}&token={Uri.EscapeDataString(reset.Value.Token)}";
-                await _emailSender.SendPasswordResetEmailAsync(
-                    reset.Value.Email, resetUrl, cancellationToken);
+                stage = "FrontendOriginResolution";
+                var origin = AuthenticationFrontendOriginResolver.Resolve(Request, _configuration);
+                stage = "RecoveryLinkBuilding";
+                var link = AuthenticationLinkBuilder.Build(origin, "/reset-password", reset.Value.UserId, reset.Value.Token);
+                stage = "QueueEnqueue";
+                if (!_emailQueue.TryEnqueue(new AuthenticationEmailMessage(
+                    AuthenticationEmailKind.PasswordReset, reset.Value.Email, link, traceId)))
+                    _logger.LogError("Password reset email queue rejected. Stage={Stage} TraceId={TraceId}", stage, traceId);
+                else
+                    _logger.LogInformation("Password reset email queued. Stage={Stage} TraceId={TraceId}", stage, traceId);
             }
+            else _logger.LogDebug("Password reset produced no message. Reason=IneligibleOrUnknown TraceId={TraceId}", traceId);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
         {
-            _logger.LogError(exception, "Password recovery request could not be completed.");
+            _logger.LogError(ex, "Password recovery failed. Stage={Stage} ExceptionType={ExceptionType} TraceId={TraceId}",
+                stage, ex.GetType().Name, traceId);
         }
-
+        Response.Headers["Cache-Control"] = "no-store";
         return Ok(new { Message = RecoveryMessage });
     }
 
+    [AllowAnonymous]
     [HttpPost("reset-password")]
     [EnableRateLimiting("auth-recovery")]
     public async Task<IActionResult> ResetPassword(
-        [FromBody] ResetPasswordRequest request,
-        CancellationToken cancellationToken)
+        [FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
     {
-        var succeeded = await _employeeIdentityService.ResetPasswordAsync(
-            request.UserId, request.Token, request.NewPassword, cancellationToken);
-        return succeeded
-            ? Ok(new { Message = "Your password has been reset. You can now sign in." })
-            : BadRequest(new { Message = "The reset link is invalid or expired. Request a new password reset link." });
+        var traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? HttpContext.TraceIdentifier;
+        try
+        {
+            var succeeded = await _employeeIdentityService.ResetPasswordAsync(
+                request.UserId, request.Token, request.NewPassword, cancellationToken);
+            _logger.LogInformation("Password reset evaluated. Succeeded={Succeeded} TraceId={TraceId}", succeeded, traceId);
+            Response.Headers["Cache-Control"] = "no-store";
+            return succeeded
+                ? Ok(new { Message = "Your password has been reset. You can now sign in." })
+                : BadRequest(new { Message = "The reset link is invalid, expired, or already used. Request a new link." });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Password reset failed. ExceptionType={ExceptionType} TraceId={TraceId}", ex.GetType().Name, traceId);
+            return BadRequest(new { Message = "The reset link is invalid, expired, or already used. Request a new link." });
+        }
     }
 
+    [AllowAnonymous]
     [HttpPost("resend-verification")]
     [EnableRateLimiting("auth-recovery")]
     public async Task<IActionResult> ResendVerification(
-        [FromBody] ResendVerificationRequest request,
-        CancellationToken cancellationToken)
+        [FromBody] ResendVerificationRequest request, CancellationToken cancellationToken)
     {
+        var traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? HttpContext.TraceIdentifier;
+        var stage = "IdentityTokenGeneration";
         try
         {
-            var verification = await _employeeIdentityService.GenerateEmailVerificationResendTokenAsync(
-                request.Email, cancellationToken);
+            var verification = await _employeeIdentityService.GenerateEmailVerificationResendTokenAsync(request.Email, cancellationToken);
             if (verification is not null)
             {
-                var baseUrl = GetHttpsBaseUrl();
-                var url = $"{baseUrl}/verify-email?userId={verification.Value.UserId}&token={Uri.EscapeDataString(verification.Value.Token)}";
-                await _emailSender.SendVerificationEmailAsync(
-                    verification.Value.Email, url, cancellationToken);
+                stage = "FrontendOriginResolution";
+                var origin = AuthenticationFrontendOriginResolver.Resolve(Request, _configuration);
+                stage = "RecoveryLinkBuilding";
+                var link = AuthenticationLinkBuilder.Build(origin, "/verify-email", verification.Value.UserId, verification.Value.Token);
+                stage = "QueueEnqueue";
+                if (!_emailQueue.TryEnqueue(new AuthenticationEmailMessage(
+                    AuthenticationEmailKind.Verification, verification.Value.Email, link, traceId)))
+                    _logger.LogError("Verification email queue rejected. Stage={Stage} TraceId={TraceId}", stage, traceId);
+                else
+                    _logger.LogInformation("Verification email queued. Stage={Stage} TraceId={TraceId}", stage, traceId);
             }
+            else _logger.LogDebug("Verification resend produced no message. Reason=IneligibleOrAlreadyVerified TraceId={TraceId}", traceId);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
         {
-            _logger.LogError(exception, "Verification resend request could not be completed.");
+            _logger.LogError(ex, "Verification resend failed. Stage={Stage} ExceptionType={ExceptionType} TraceId={TraceId}",
+                stage, ex.GetType().Name, traceId);
         }
-
+        Response.Headers["Cache-Control"] = "no-store";
         return Ok(new { Message = RecoveryMessage });
     }
 
-    private string GetHttpsBaseUrl()
-    {
-        var value = _configuration["Verification:BaseUrl"];
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-        {
-            throw new InvalidOperationException("A valid HTTPS Verification:BaseUrl is required.");
-        }
-        return uri.ToString().TrimEnd('/');
-    }
-
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-registration")]
     [HttpPost("register")]
     public async Task<IActionResult> Register(
         [FromBody] RegisterEmployeeCommand command,
         CancellationToken cancellationToken)
     {
+        var traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? HttpContext.TraceIdentifier;
+        var stage = "FrontendOriginResolution";
         try
         {
-            var userId = await _sender.Send(command, cancellationToken);
+            var origin = AuthenticationFrontendOriginResolver.Resolve(Request, _configuration);
+            stage = "IdentityRegistrationAndEmailQueue";
+            var userId = await _sender.Send(command with { VerificationBaseUrl = origin }, cancellationToken);
+            _logger.LogInformation("Registration completed and verification email queued. TraceId={TraceId}", traceId);
             return Created(
                 $"/api/auth/users/{userId}",
                 new
@@ -159,11 +189,23 @@ public sealed class AuthController : ControllerBase
         }
         catch (EmployeeAlreadyExistsException exception)
         {
+            _logger.LogInformation("Registration rejected. Reason=EmployeeAlreadyExists TraceId={TraceId}", traceId);
             return Conflict(new { Message = exception.Message });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception,
+                "Registration failed. Stage={Stage} ExceptionType={ExceptionType} TraceId={TraceId}",
+                stage, exception.GetType().Name, traceId);
+            throw;
         }
     }
 
-    [HttpPost("confirm-email")]
+    [AllowAnonymous]\n    [EnableRateLimiting("auth-verification")]\n    [HttpPost("confirm-email")]
     public async Task<IActionResult> ConfirmEmail(
         [FromBody] ConfirmEmailRequest request,
         CancellationToken cancellationToken)
@@ -201,7 +243,7 @@ public sealed class AuthController : ControllerBase
         }
     }
 
-    [HttpPost("login")]
+    [AllowAnonymous]\n    [EnableRateLimiting("auth-login")]\n    [HttpPost("login")]
     public async Task<IActionResult> Login(
         [FromBody] LoginEmployeeCommand command,
         CancellationToken cancellationToken)

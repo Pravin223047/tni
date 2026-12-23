@@ -10,8 +10,29 @@ using TNI.Infrastructure;
 using TNI.API.Swagger;
 using TNI.API.Validation;
 using TNI.API.Middleware;
+using TNI.API.Infrastructure;
+using TNI.Application.Abstractions.Email;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole();
+builder.Logging.AddDebug();
+
+builder.Services.AddSingleton<AuthenticationEmailDeliveryQueue>();
+builder.Services.AddSingleton<IAuthenticationEmailQueue>(sp =>
+    sp.GetRequiredService<AuthenticationEmailDeliveryQueue>());
+builder.Services.AddHostedService<AuthenticationEmailDeliveryWorker>();
+
+builder.Services.AddCors(options =>
+{
+    var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+    options.AddPolicy("TniFrontend", policy =>
+        policy.WithOrigins(origins)
+            .AllowAnyHeader()
+            .AllowAnyMethod());
+});
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
@@ -34,16 +55,23 @@ builder.Services
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    static FixedWindowRateLimiterOptions Window(int permits, int minutes) => new()
+    {
+        PermitLimit = permits, Window = TimeSpan.FromMinutes(minutes),
+        QueueLimit = 0, AutoReplenishment = true
+    };
     options.AddPolicy("auth-recovery", context =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 5,
-                Window = TimeSpan.FromMinutes(10),
-                QueueLimit = 0,
-                AutoReplenishment = true
-            }));
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => Window(5, 10)));
+    options.AddPolicy("auth-registration", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => Window(5, 60)));
+    options.AddPolicy("auth-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => Window(10, 5)));
+    options.AddPolicy("auth-verification", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => Window(10, 10)));
 });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -105,7 +133,49 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment())
+{
+    var forwardedOptions = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor |
+                           ForwardedHeaders.XForwardedProto |
+                           ForwardedHeaders.XForwardedHost
+    };
+    forwardedOptions.KnownNetworks.Clear();
+    forwardedOptions.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwardedOptions);
+}
+
+app.UseRouting();
 app.UseMiddleware<ApiExceptionHandlingMiddleware>();
+app.UseCors("TniFrontend");
+
+// Log endpoint reachability and completion without request bodies, query strings or PII.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/auth"))
+    {
+        var logger = context.RequestServices.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("TNI.API.AuthenticationHttp");
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers["X-Correlation-ID"] =
+                System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier;
+            return Task.CompletedTask;
+        });
+        logger.LogInformation("Authentication API request received. Method={Method} Path={Path} TraceId={TraceId}",
+            context.Request.Method, context.Request.Path.Value,
+            System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
+        try { await next(); }
+        finally
+        {
+            logger.LogInformation("Authentication API request completed. StatusCode={StatusCode} TraceId={TraceId}",
+                context.Response.StatusCode,
+                System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
+        }
+    }
+    else await next();
+});
 
 if (app.Environment.IsDevelopment())
 {

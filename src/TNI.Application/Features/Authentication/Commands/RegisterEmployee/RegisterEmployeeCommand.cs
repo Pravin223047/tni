@@ -10,7 +10,10 @@ public sealed record RegisterEmployeeCommand(
 
     string Email,
 
-    string Password) : IRequest<Guid>;
+    string Password) : IRequest<Guid>
+{
+    public string? VerificationBaseUrl { get; init; }
+}
 
 public sealed class EmployeeAlreadyExistsException : Exception
 {

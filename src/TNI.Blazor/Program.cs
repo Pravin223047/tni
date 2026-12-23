@@ -55,39 +55,12 @@ builder.Services.AddHttpClient<AuthenticatedApiClient>(
 
             serviceProvider.GetRequiredService<IWebHostEnvironment>();
 
-        var settingName = environment.IsDevelopment()
-
-            ? "AppSettings:HttpBaseUrl"
-
-            : "AppSettings:HttpsBaseUrl";
-
-        var expectedScheme = environment.IsDevelopment()
-
-            ? Uri.UriSchemeHttp
-
-            : Uri.UriSchemeHttps;
-
-        var baseUrl = configuration[settingName];
-
-        if (!Uri.TryCreate(
-
-                baseUrl,
-
-                UriKind.Absolute,
-
-                out var baseAddress) ||
-
-            baseAddress.Scheme != expectedScheme)
-
-        {
-
-            throw new InvalidOperationException(
-
-                $"A valid {expectedScheme} API URL is required in {settingName}.");
-
-        }
-
-        client.BaseAddress = baseAddress;
+        var frontendUri = environment.IsDevelopment()
+            ? "http://localhost:5205/"
+            : configuration["AppSettings:FrontendBaseUrl"]
+                ?? "https://dmcpr466-5205.inc1.devtunnels.ms/";
+        client.BaseAddress = ApiBaseAddressResolver.Resolve(
+            frontendUri, configuration, environment.IsDevelopment());
 
     });
 
