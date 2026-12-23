@@ -139,6 +139,9 @@
 </div>
 
 @code {
+    [SupplyParameterFromQuery(Name = "applicationId")]
+    public Guid? RequestedApplicationId { get; set; }
+
     private IReadOnlyList<MyApplicationSummary> _applications = [];
     private IReadOnlyList<ApplicationDocumentItem> _documents = [];
     private Guid _selectedApplicationId;
@@ -156,10 +159,25 @@
             _applications = await ApplicationsService.GetMyApplicationsAsync();
             if (_applications.Count > 0)
             {
-                _selectedApplicationId = _applications
-                    .OrderByDescending(application => application.CreatedAt)
-                    .First().Id;
-                await LoadDocumentsAsync();
+                var requestedApplication = RequestedApplicationId is Guid requestedId
+                    ? _applications.FirstOrDefault(application => application.Id == requestedId)
+                    : null;
+
+                // Honour the application selected in the details dialog. If no application
+                // was requested, retain the existing newest-application default.
+                _selectedApplicationId = requestedApplication?.Id
+                    ?? (RequestedApplicationId.HasValue
+                        ? Guid.Empty
+                        : _applications.OrderByDescending(application => application.CreatedAt).First().Id);
+
+                if (_selectedApplicationId != Guid.Empty)
+                {
+                    await LoadDocumentsAsync();
+                }
+                else if (RequestedApplicationId.HasValue)
+                {
+                    _loadError = "The requested application could not be found in your applications.";
+                }
             }
         }
         catch (SessionExpiredException)
