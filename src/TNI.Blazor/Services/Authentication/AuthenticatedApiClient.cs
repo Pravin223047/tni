@@ -132,8 +132,13 @@ public sealed class AuthenticatedApiClient
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            ExpireSessionAndRedirect();
-            throw new SessionExpiredException();
+            if (IsAccessTokenExpired(token))
+            {
+                ExpireSessionAndRedirect();
+                throw new SessionExpiredException();
+            }
+
+            throw await CreateApiExceptionAsync(response, cancellationToken);
         }
 
         if (!response.IsSuccessStatusCode)
@@ -202,8 +207,13 @@ public sealed class AuthenticatedApiClient
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            ExpireSessionAndRedirect();
-            throw new SessionExpiredException();
+            if (IsAccessTokenExpired(token))
+            {
+                ExpireSessionAndRedirect();
+                throw new SessionExpiredException();
+            }
+
+            throw await CreateApiExceptionAsync(response, cancellationToken);
         }
 
         if (!response.IsSuccessStatusCode)
@@ -237,8 +247,13 @@ public sealed class AuthenticatedApiClient
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            ExpireSessionAndRedirect();
-            throw new SessionExpiredException();
+            if (IsAccessTokenExpired(token))
+            {
+                ExpireSessionAndRedirect();
+                throw new SessionExpiredException();
+            }
+
+            throw await CreateApiExceptionAsync(response, cancellationToken);
         }
 
         if (!response.IsSuccessStatusCode)
@@ -272,6 +287,50 @@ public sealed class AuthenticatedApiClient
         throw new SessionExpiredException();
     }
 
+    private static bool IsAccessTokenExpired(string token)
+    {
+        // Read only the JWT payload expiry claim. Signature and issuer validation
+        // remain the API's responsibility; this check only prevents treating an
+        // unrelated 401 as proof that the browser session has expired.
+        var segments = token.Split('.');
+        if (segments.Length != 3)
+        {
+            return false;
+        }
+
+        try
+        {
+            var payload = segments[1]
+                .Replace('-', '+')
+                .Replace('_', '/');
+            payload = payload.PadRight(
+                payload.Length + ((4 - payload.Length % 4) % 4), '=');
+
+            using var document = JsonDocument.Parse(
+                Convert.FromBase64String(payload));
+            if (!document.RootElement.TryGetProperty("exp", out var expiry) ||
+                !expiry.TryGetInt64(out var expirySeconds))
+            {
+                return false;
+            }
+
+            var expiryUtc = DateTimeOffset.FromUnixTimeSeconds(expirySeconds);
+            return expiryUtc <= DateTimeOffset.UtcNow;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return false;
+        }
+    }
+
     private void ExpireSessionAndRedirect()
     {
         if (_sessionExpiryRedirected)
@@ -302,7 +361,7 @@ public sealed class AuthenticatedApiClient
             : null;
         string message = response.StatusCode switch
         {
-            HttpStatusCode.Unauthorized => "Your session has expired. Sign in again to continue.",
+            HttpStatusCode.Unauthorized => "The API did not authorize this request. Your sign-in session has not been cleared; retry or contact support if the problem continues.",
             HttpStatusCode.Forbidden => "You do not have permission to perform this action.",
             HttpStatusCode.NotFound => "The requested information could not be found.",
             HttpStatusCode.RequestEntityTooLarge => "The selected document is larger than the permitted size.",
