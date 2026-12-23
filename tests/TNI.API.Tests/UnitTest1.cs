@@ -73,7 +73,7 @@ public class AuthControllerTests
         var controller = new AuthController(
             null!,
             new StubEmployeeIdentityService(confirmationStatus),
-            new StubEmailSender(),
+            new StubAuthenticationEmailQueue(),
             new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Verification:BaseUrl"] = "https://localhost" }).Build(),
             NullLogger<AuthController>.Instance);
 
@@ -133,7 +133,7 @@ public class AuthControllerTests
         var controller = new AuthController(
             null!,
             new StubEmployeeIdentityService(EmailConfirmationStatus.Confirmed),
-            new StubEmailSender(),
+            new StubAuthenticationEmailQueue(),
             new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Verification:BaseUrl"] = "https://localhost" }).Build(),
             NullLogger<AuthController>.Instance);
         controller.ControllerContext = new ControllerContext
@@ -178,10 +178,9 @@ public class AuthControllerTests
             string email, CancellationToken cancellationToken) => Task.FromResult<(Guid, string, string)?>(null);
     }
 
-    private sealed class StubEmailSender : IEmailSender
+    private sealed class StubAuthenticationEmailQueue : IAuthenticationEmailQueue
     {
-        public Task SendVerificationEmailAsync(string recipient, string verificationUrl, CancellationToken cancellationToken) => Task.CompletedTask;
-        public Task SendPasswordResetEmailAsync(string recipient, string resetUrl, CancellationToken cancellationToken) => Task.CompletedTask;
+        public bool TryEnqueue(AuthenticationEmailMessage message) => true;
     }
 }
 
