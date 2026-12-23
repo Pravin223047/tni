@@ -52,7 +52,7 @@ public sealed class ApiExceptionHandlingMiddlewareTests
         context.Response.Body.Position = 0;
         using var payload = await JsonDocument.ParseAsync(context.Response.Body);
         Assert.Contains("If an eligible account exists",
-            payload.RootElement.GetProperty("Message").GetString());
+            payload.RootElement.GetProperty("message").GetString());
         Assert.DoesNotContain("internal failure", payload.RootElement.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
