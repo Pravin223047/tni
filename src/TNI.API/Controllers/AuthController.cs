@@ -102,8 +102,9 @@ public sealed class AuthController : ControllerBase
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            _logger.LogError("Password recovery failed. Stage={Stage} ExceptionType={ExceptionType} CorrelationId={CorrelationId}",
-                stage, ex.GetType().Name, traceId);
+            _logger.LogError("Password recovery failed. Stage={Stage} ExceptionType={ExceptionType} Details={SanitizedExceptionDetails} CorrelationId={CorrelationId}",
+                stage, ex.GetType().Name, AuthenticationEmailDiagnosticFormatter.Format(ex, request.Email,
+                    _configuration["EmailSettings:Password"], _configuration["EmailSettings:SenderEmail"]), traceId);
         }
         Response.Headers["Cache-Control"] = "no-store";
         return Ok(new { Message = RecoveryMessage });
@@ -163,8 +164,9 @@ public sealed class AuthController : ControllerBase
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            _logger.LogError("Verification resend failed. Stage={Stage} ExceptionType={ExceptionType} CorrelationId={CorrelationId}",
-                stage, ex.GetType().Name, traceId);
+            _logger.LogError("Verification resend failed. Stage={Stage} ExceptionType={ExceptionType} Details={SanitizedExceptionDetails} CorrelationId={CorrelationId}",
+                stage, ex.GetType().Name, AuthenticationEmailDiagnosticFormatter.Format(ex, request.Email,
+                    _configuration["EmailSettings:Password"], _configuration["EmailSettings:SenderEmail"]), traceId);
         }
         Response.Headers["Cache-Control"] = "no-store";
         return Ok(new { Message = RecoveryMessage });

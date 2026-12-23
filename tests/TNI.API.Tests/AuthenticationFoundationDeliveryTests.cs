@@ -31,6 +31,42 @@ public sealed class AuthenticationFoundationDeliveryTests
         Assert.Equal("http://localhost:5205", result);
     }
 
+
+    [Fact]
+    public void FrontendOriginResolver_UsesConfiguredTrustedOriginForUnknownSwaggerHost()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Host = new HostString("api.internal.test", 5232);
+        context.Request.Scheme = "https";
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Verification:BaseUrl"] = "https://dmcpr466-5205.inc1.devtunnels.ms/"
+            }).Build();
+
+        var result = AuthenticationFrontendOriginResolver.Resolve(context.Request, configuration);
+
+        Assert.Equal("https://dmcpr466-5205.inc1.devtunnels.ms", result);
+    }
+
+    [Fact]
+    public void FrontendOriginResolver_UsesConfiguredCorsOriginWhenBaseUrlMissing()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Host = new HostString("api.internal.test", 5232);
+        context.Request.Scheme = "https";
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Cors:AllowedOrigins:0"] = "http://localhost:5205",
+                ["Cors:AllowedOrigins:1"] = "https://dmcpr466-5205.inc1.devtunnels.ms"
+            }).Build();
+
+        var result = AuthenticationFrontendOriginResolver.Resolve(context.Request, configuration);
+
+        Assert.Equal("https://dmcpr466-5205.inc1.devtunnels.ms", result);
+    }
+
     [Fact]
     public void FrontendOriginResolver_MapsDevTunnelApiToFrontend()
     {
@@ -119,6 +155,7 @@ public sealed class AuthenticationFoundationDeliveryTests
         using var provider = services.BuildServiceProvider();
         var worker = new AuthenticationEmailDeliveryWorker(
             queue, provider.GetRequiredService<IServiceScopeFactory>(),
+            new ConfigurationBuilder().Build(),
             NullLogger<AuthenticationEmailDeliveryWorker>.Instance);
 
         Assert.True(queue.TryEnqueue(new AuthenticationEmailMessage(

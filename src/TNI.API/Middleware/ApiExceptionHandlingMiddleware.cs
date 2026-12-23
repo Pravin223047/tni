@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using TNI.API.Infrastructure;
 
 namespace TNI.API.Middleware;
 
@@ -65,9 +66,14 @@ public sealed class ApiExceptionHandlingMiddleware(RequestDelegate next, ILogger
 
             if (isEnumerationSafeRecovery)
             {
+                var configuration = context.RequestServices.GetRequiredService<IConfiguration>();
+                var safeDetails = AuthenticationEmailDiagnosticFormatter.Format(
+                    exception,
+                    configuration["EmailSettings:Password"],
+                    configuration["EmailSettings:SenderEmail"]);
                 logger.LogError(
-                    "Unhandled authentication recovery exception. Generic response returned. ExceptionType={ExceptionType} CorrelationId={CorrelationId} TraceId={TraceId} Path={Path}",
-                    exception.GetType().Name, correlationId, traceId, context.Request.Path.Value);
+                    "Unhandled authentication recovery exception. Generic response returned. ExceptionType={ExceptionType} Details={SanitizedExceptionDetails} CorrelationId={CorrelationId} TraceId={TraceId} Path={Path}",
+                    exception.GetType().Name, safeDetails, correlationId, traceId, context.Request.Path.Value);
                 if (context.Response.HasStarted) throw;
                 context.Response.Clear();
                 context.Response.Headers["X-Correlation-ID"] = correlationId;

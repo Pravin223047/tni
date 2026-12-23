@@ -6,6 +6,7 @@ namespace TNI.API.Infrastructure;
 public sealed class AuthenticationEmailDeliveryWorker(
     AuthenticationEmailDeliveryQueue queue,
     IServiceScopeFactory scopeFactory,
+    IConfiguration configuration,
     ILogger<AuthenticationEmailDeliveryWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -40,8 +41,11 @@ public sealed class AuthenticationEmailDeliveryWorker(
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
                 catch (Exception ex)
                 {
-                    logger.LogError("Authentication email delivery failed. Kind={Kind} Attempt={Attempt} Stage={Stage} ExceptionType={ExceptionType} CorrelationId={CorrelationId}",
-                        message.Kind, attempt, stage, ex.GetType().Name, message.CorrelationId);
+                    var safeDetails = AuthenticationEmailDiagnosticFormatter.Format(
+                        ex, message.Recipient, message.Url,
+                        configuration["EmailSettings:Password"], configuration["EmailSettings:SenderEmail"]);
+                    logger.LogError("Authentication email delivery failed. Kind={Kind} Attempt={Attempt} Stage={Stage} ExceptionType={ExceptionType} Details={SanitizedExceptionDetails} CorrelationId={CorrelationId}",
+                        message.Kind, attempt, stage, ex.GetType().Name, safeDetails, message.CorrelationId);
                     if (attempt == 3)
                         logger.LogCritical("Authentication email retries exhausted. Kind={Kind} Stage={Stage} CorrelationId={CorrelationId}",
                             message.Kind, stage, message.CorrelationId);

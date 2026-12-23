@@ -17,12 +17,35 @@ public static class AuthenticationFrontendOriginResolver
             labels[0] = labels[0][..(dash + 1)] + "5205";
             return $"{scheme}://{string.Join('.', labels)}";
         }
+        // A fixed configured origin is the trusted fallback for Swagger, reverse proxies,
+        // and custom Dev Tunnel hostnames where the API host cannot be mapped safely.
         var configured = configuration["Verification:BaseUrl"];
-        if (Uri.TryCreate(configured, UriKind.Absolute, out var uri) &&
-            (uri.Scheme == "http" || uri.Scheme == "https") &&
-            !string.IsNullOrWhiteSpace(uri.Host) && string.IsNullOrEmpty(uri.UserInfo))
-            return uri.ToString().TrimEnd('/');
+        if (TryGetTrustedOrigin(configured, out var configuredOrigin))
+            return configuredOrigin;
 
-        throw new InvalidOperationException("Frontend origin is not configured for this API host.");
+        // Fall back only to an explicitly configured CORS origin; never reflect an
+        // arbitrary Host or Origin header into an authentication link.
+        var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        var preferred = allowedOrigins.FirstOrDefault(value =>
+            Uri.TryCreate(value, UriKind.Absolute, out var allowed) &&
+            (allowed.Host.Contains("devtunnels.ms", StringComparison.OrdinalIgnoreCase) ||
+             allowed.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)));
+        if (TryGetTrustedOrigin(preferred, out var allowedOrigin))
+            return allowedOrigin;
+
+        throw new InvalidOperationException(
+            "Frontend origin is not configured. Set Verification:BaseUrl or a trusted Cors:AllowedOrigins entry.");
+    }
+
+    private static bool TryGetTrustedOrigin(string? value, out string origin)
+    {
+        origin = string.Empty;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+            string.IsNullOrWhiteSpace(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo) ||
+            !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            return false;
+        origin = uri.ToString().TrimEnd('/');
+        return true;
     }
 }
