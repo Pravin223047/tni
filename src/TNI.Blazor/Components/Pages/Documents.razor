@@ -185,6 +185,10 @@
         {
             // The API client redirects to sign-in and preserves the current URL.
         }
+        catch (Microsoft.AspNetCore.Components.NavigationException)
+        {
+            // Interactive navigation during session expiry is expected, not a workspace failure.
+        }
         catch (Exception exception)
         {
             Logger.LogError(exception, "Failed to load applications for document workspace");
@@ -248,9 +252,13 @@
         {
             // Expected session-expiry navigation.
         }
+        catch (Microsoft.AspNetCore.Components.NavigationException)
+        {
+            // Expected navigation while redirecting an expired session.
+        }
         catch (Exception exception)
         {
-            Logger.LogError(exception, "Failed to upload replacement document");
+            Logger.LogError(exception, "Failed to upload document");
             _message = "The replacement could not be uploaded.";
         }
         finally
