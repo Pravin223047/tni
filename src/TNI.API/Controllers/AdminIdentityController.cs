@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TNI.Infrastructure.Identity;
 
 namespace TNI.API.Controllers;
@@ -16,6 +17,36 @@ public sealed class AdminIdentityController : ControllerBase
     { _users = users; _logger = logger; }
 
     public sealed record HrReviewerRoleRequest(bool Enabled);
+
+
+    [HttpGet("users")]
+    public async Task<IActionResult> SearchUsers([FromQuery] string? search = null, [FromQuery] int take = 50)
+    {
+        take = Math.Clamp(take, 1, 100);
+        var query = _users.Users.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(user => user.Email!.Contains(term) || user.FullName.Contains(term) || user.EmployeeId!.Contains(term));
+        }
+
+        var users = await query.OrderBy(user => user.FullName).Take(take).ToListAsync();
+        var results = new List<object>(users.Count);
+        foreach (var user in users)
+        {
+            results.Add(new
+            {
+                user.Id,
+                user.FullName,
+                user.Email,
+                user.EmployeeId,
+                user.EmailConfirmed,
+                user.IsCompanyEmailVerified,
+                hrReviewer = await _users.IsInRoleAsync(user, "HRReviewer")
+            });
+        }
+        return Ok(results);
+    }
 
     [HttpPut("users/{userId:guid}/hr-reviewer")]
     public async Task<IActionResult> SetHrReviewerRole(Guid userId, [FromBody] HrReviewerRoleRequest request)
