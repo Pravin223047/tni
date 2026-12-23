@@ -20,7 +20,11 @@ builder.Services.AddRazorComponents()
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>{
     options.Cookie.Name = "TNI.Auth";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    // Local HTTP development must be able to round-trip the auth cookie.
+    // Production remains HTTPS-only; SameAsRequest also keeps HTTPS Dev Tunnels secure.
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Lax;
 
     options.LoginPath = "/login";
