@@ -60,6 +60,9 @@ public sealed class TniApplicationProcessingWorker : BackgroundService
         if (job.LeaseToken is null) throw new InvalidOperationException("Claimed processing job has no lease token.");
 
         var correlationId = Guid.NewGuid().ToString("N");
+        _logger.LogInformation(
+            "Application processing job claimed. JobId={JobId} ApplicationId={ApplicationId} Attempt={Attempt}/{MaxAttempts} CorrelationId={CorrelationId}",
+            job.Id, job.ApplicationId, job.AttemptCount, job.MaxAttempts, correlationId);
         using var workScope = _scopeFactory.CreateScope();
         var repository = workScope.ServiceProvider.GetRequiredService<ITniApplicationProcessingJobRepository>();
         var events = workScope.ServiceProvider.GetRequiredService<ITniApplicationWorkflowEventWriter>();
@@ -97,6 +100,9 @@ public sealed class TniApplicationProcessingWorker : BackgroundService
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
+            _logger.LogError(ex,
+                "Application processing job failed. JobId={JobId} ApplicationId={ApplicationId} ExceptionType={ExceptionType} CorrelationId={CorrelationId}",
+                job.Id, job.ApplicationId, ex.GetType().FullName, correlationId);
             if (Volatile.Read(ref leaseOwned) == 1)
             {
                 try

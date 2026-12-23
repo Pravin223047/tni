@@ -60,6 +60,10 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
             .ThenBy(document => document.Id)
             .ToList();
 
+        _logger.LogInformation(
+            "Application processing started. ApplicationId={ApplicationId} Status={Status} CurrentDocumentCount={DocumentCount} CorrelationId={CorrelationId}",
+            applicationId, application.Status, currentDocuments.Count, correlationId);
+
         if (currentDocuments.Count == 0)
             throw new InvalidOperationException("No current documents are available for application processing.");
 
@@ -109,12 +113,21 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
             }
 
             // AnalyzeAsSystemAsync is idempotent for an existing extraction and enforces application/document association.
+            _logger.LogInformation(
+                "Application processing stage started. Stage=DocumentAnalysis ApplicationId={ApplicationId} DocumentId={DocumentId} DocumentType={DocumentType} CorrelationId={CorrelationId}",
+                applicationId, document.Id, document.DocumentType, correlationId);
             var extraction = await _analysis.AnalyzeAsSystemAsync(applicationId, document.Id, correlationId, cancellationToken);
             if (extraction is null)
                 throw new InvalidOperationException($"Extraction did not complete for current document {document.Id}.");
         }
 
+        _logger.LogInformation(
+            "Application processing stage started. Stage=Assessment ApplicationId={ApplicationId} CorrelationId={CorrelationId}",
+            applicationId, correlationId);
         var assessment = await _assessment.AssessAsSystemAsync(applicationId, correlationId, cancellationToken);
+        _logger.LogInformation(
+            "Application assessment returned. ApplicationId={ApplicationId} DocumentsAnalyzed={DocumentsAnalyzed} DocumentsMissing={DocumentsMissing} RequiresManualReview={RequiresManualReview} CorrelationId={CorrelationId}",
+            applicationId, assessment.DocumentsAnalyzed, assessment.DocumentsMissing, assessment.RequiresManualReview, correlationId);
         if (assessment.DocumentsMissing > 0)
             throw new InvalidOperationException($"Assessment is incomplete: {assessment.DocumentsMissing} required document(s) are missing or not normalized.");
 
@@ -138,6 +151,9 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation(
+            "Application status persisted. ApplicationId={ApplicationId} FromStatus={FromStatus} ToStatus={ToStatus} CorrelationId={CorrelationId}",
+            applicationId, fromStatus, TniApplicationStatus.UnderReview, correlationId);
         await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
             applicationId, "UnderReview", fromStatus.ToString(), TniApplicationStatus.UnderReview.ToString(),
             correlationId, "Document verification, extraction and assessment completed."), cancellationToken);
