@@ -191,8 +191,13 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.Property<string>("Status").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
                     b.Property<int>("AttemptCount").HasColumnType("int");
                     b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("StartedAtUtc").HasColumnType("datetime2");
+                    b.Property<DateTime?>("NextAttemptAtUtc").HasColumnType("datetime2");
                     b.Property<DateTime?>("CompletedAtUtc").HasColumnType("datetime2");
+                    b.Property<string>("LastErrorCode").HasMaxLength(80).HasColumnType("nvarchar(80)");
+                    b.Property<string>("MessageId").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
                     b.HasKey("Id");
+                    b.HasIndex("Status", "NextAttemptAtUtc", "CreatedAtUtc");
                     b.HasIndex("ApplicationId", "CreatedAtUtc");
                     b.ToTable("TniFinalDecisionJobs");
                 });

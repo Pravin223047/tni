@@ -36,6 +36,9 @@ public sealed class TniFinalDecisionJobConfiguration : IEntityTypeConfiguration<
         b.ToTable("TniFinalDecisionJobs"); b.HasKey(x => x.Id);
         b.Property(x => x.DecisionType).HasMaxLength(40).IsRequired();
         b.Property(x => x.Status).HasMaxLength(30).IsRequired();
+        b.Property(x => x.LastErrorCode).HasMaxLength(80);
+        b.Property(x => x.MessageId).HasMaxLength(200).IsRequired();
+        b.HasIndex(x => new { x.Status, x.NextAttemptAtUtc, x.CreatedAtUtc });
         b.HasIndex(x => new { x.ApplicationId, x.CreatedAtUtc });
     }
 }

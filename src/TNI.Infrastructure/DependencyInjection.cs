@@ -75,6 +75,9 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeIdentityService, EmployeeIdentityService>();
         services.AddScoped<IEmailSender, MailKitEmailSender>();
         services.AddScoped<IReportEmailSender, MailKitReportEmailSender>();
+        services.AddScoped<IFinalDecisionEmailSender, MailKitFinalDecisionEmailSender>();
+        services.Configure<TniFinalDecisionDispatchOptions>(configuration.GetSection(TniFinalDecisionDispatchOptions.SectionName));
+        services.AddHostedService<TniFinalDecisionWorker>();
         services.AddScoped<IReportEmailRecipientProvider, ReportEmailRecipientProvider>();
         services.AddScoped<IReportEmailDeliveryService, ReportEmailDeliveryService>();
         services.AddScoped<ITniReportEmailDeliveryRepository, TniReportEmailDeliveryRepository>();

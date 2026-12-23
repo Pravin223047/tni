@@ -1,0 +1,192 @@
+using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using TNI.Application.Abstractions.Email;
+using TNI.Domain.Entities;
+using TNI.Infrastructure.Identity;
+using TNI.Infrastructure.Persistence.Context;
+
+namespace TNI.Infrastructure.Services.Processing;
+
+/// <summary>
+/// Delivers employee-facing final HR decision notifications from TniFinalDecisionJobs.
+/// SMTP delivery is at-least-once across a process crash; a stable Message-ID is retained
+/// per job so downstream mail systems can deduplicate retries where supported.
+/// </summary>
+public sealed class TniFinalDecisionWorker(
+    IServiceScopeFactory scopeFactory,
+    IOptions<TniFinalDecisionDispatchOptions> options,
+    ILogger<TniFinalDecisionWorker> logger) : BackgroundService
+{
+    private readonly TniFinalDecisionDispatchOptions _options = options.Value;
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!_options.Enabled)
+        {
+            logger.LogInformation("Final decision dispatch worker is disabled.");
+            return;
+        }
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                if (!await ProcessOneAsync(stoppingToken))
+                    await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, _options.PollIntervalSeconds)), stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Final decision dispatch iteration failed.");
+                await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, _options.PollIntervalSeconds)), stoppingToken);
+            }
+        }
+    }
+
+    internal async Task<bool> ProcessOneAsync(CancellationToken ct)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TNIIntelligenceDbContext>();
+        var now = DateTime.UtcNow;
+        var leaseBefore = now.AddMinutes(-Math.Max(1, _options.ProcessingLeaseMinutes));
+        var candidate = await db.TniFinalDecisionJobs.AsNoTracking()
+            .Where(x => (x.Status == "Pending" && (x.NextAttemptAtUtc == null || x.NextAttemptAtUtc <= now)) ||
+                        (x.Status == "Processing" && x.StartedAtUtc < leaseBefore))
+            .OrderBy(x => x.CreatedAtUtc)
+            .Select(x => x.Id)
+            .FirstOrDefaultAsync(ct);
+        if (candidate == Guid.Empty) return false;
+
+        var claimed = await db.TniFinalDecisionJobs
+            .Where(x => x.Id == candidate &&
+                ((x.Status == "Pending" && (x.NextAttemptAtUtc == null || x.NextAttemptAtUtc <= now)) ||
+                 (x.Status == "Processing" && x.StartedAtUtc < leaseBefore)))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.Status, "Processing")
+                .SetProperty(x => x.AttemptCount, x => x.AttemptCount + 1)
+                .SetProperty(x => x.StartedAtUtc, now)
+                .SetProperty(x => x.LastErrorCode, (string?)null), ct);
+        if (claimed == 0) return true;
+
+        var job = await db.TniFinalDecisionJobs.SingleAsync(x => x.Id == candidate, ct);
+        try
+        {
+            var details = await (
+                from app in db.TniApplications.AsNoTracking()
+                join employee in db.Users.AsNoTracking() on app.EmployeeUserId equals employee.Id
+                where app.Id == job.ApplicationId
+                select new
+                {
+                    app.ApplicationNumber, app.EmployeeId, app.CertificationName, app.Provider,
+                    app.ExamCode, app.ExamDate, app.Status, app.HrApprovedAmount,
+                    app.ActualAmountPaid, app.ReviewerComments, app.ReviewedAt,
+                    EmployeeName = employee.FullName, EmployeeEmail = employee.Email
+                }).SingleOrDefaultAsync(ct);
+
+            if (details is null || string.IsNullOrWhiteSpace(details.EmployeeEmail))
+                throw new InvalidOperationException("FinalDecisionRecipientUnavailable");
+
+            var timeline = await db.TniApplicationWorkflowEvents.AsNoTracking()
+                .Where(x => x.ApplicationId == job.ApplicationId)
+                .OrderBy(x => x.OccurredAtUtc)
+                .Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.Remarks, x.OccurredAtUtc })
+                .ToListAsync(ct);
+
+            var (subject, heading, summary) = BuildDecision(job.DecisionType, details.Status.ToString(),
+                details.HrApprovedAmount, details.ReviewerComments);
+            var e = WebUtility.HtmlEncode;
+            var timelineHtml = timeline.Count == 0
+                ? "<li>No workflow events were recorded.</li>"
+                : string.Join("", timeline.Select(x =>
+                    $"<li><strong>{e(x.EventType)}</strong>: {e(x.FromStatus)} → {e(x.ToStatus)} " +
+                    $"({x.OccurredAtUtc.ToString("dd MMM yyyy HH:mm 'UTC'")})" +
+                    (string.IsNullOrWhiteSpace(x.Remarks) ? "" : $" — {e(x.Remarks)}") + "</li>"));
+            var amount = details.HrApprovedAmount?.ToString("N2") ?? "Not applicable";
+            var html = $"""
+                <div style="font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#263445;line-height:1.6">
+                  <header style="border-bottom:4px solid #1765a8;padding:18px 22px">
+                    <h1 style="margin:0;color:#174f83;font-size:22px">TNI Intelligence</h1>
+                    <div>Learning &amp; Development · Claim Reimbursement</div>
+                  </header>
+                  <main style="padding:24px">
+                    <p>Dear {e(details.EmployeeName)},</p>
+                    <h2>{e(heading)}</h2>
+                    <p>{e(summary)}</p>
+                    <h3>Application details</h3>
+                    <table cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
+                      <tr><td>Application number</td><td><strong>{e(details.ApplicationNumber)}</strong></td></tr>
+                      <tr><td>Employee ID</td><td>{e(details.EmployeeId)}</td></tr>
+                      <tr><td>Certification</td><td>{e(details.CertificationName)}</td></tr>
+                      <tr><td>Provider</td><td>{e(details.Provider)}</td></tr>
+                      <tr><td>Exam code</td><td>{e(details.ExamCode)}</td></tr>
+                      <tr><td>Exam date</td><td>{details.ExamDate:dd MMM yyyy}</td></tr>
+                      <tr><td>Decision status</td><td><strong>{e(details.Status.ToString())}</strong></td></tr>
+                      <tr><td>HR-approved reimbursement</td><td><strong>{e(amount)}</strong></td></tr>
+                      <tr><td>Actual amount paid</td><td>{details.ActualAmountPaid:N2}</td></tr>
+                      <tr><td>Decision date</td><td>{details.ReviewedAt?.ToString("dd MMM yyyy HH:mm 'UTC'") ?? "Pending"}</td></tr>
+                    </table>
+                    <h3>HR remarks / next action</h3>
+                    <p>{(string.IsNullOrWhiteSpace(details.ReviewerComments) ? "No additional remarks were recorded." : e(details.ReviewerComments))}</p>
+                    <h3>Application timeline</h3><ol>{timelineHtml}</ol>
+                    <p>Regards,<br/><strong>Learning &amp; Development Team</strong><br/>YASH Technologies</p>
+                    <p style="font-size:11px;color:#718096;border-top:1px solid #e5eaf0;padding-top:12px">
+                      This is an automated notification of the decision recorded by an authorized HR reviewer.
+                    </p>
+                  </main>
+                </div>
+                """;
+            var plain = $"TNI Intelligence - {heading}\nApplication: {details.ApplicationNumber}\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nCertification: {details.CertificationName}\nStatus: {details.Status}\nHR-approved amount: {amount}\nActual amount paid: {details.ActualAmountPaid:N2}\nHR remarks: {details.ReviewerComments ?? "None"}\n\n{summary}\n\nTimeline:\n" +
+                string.Join("\n", timeline.Select(x => $"{x.OccurredAtUtc:u} {x.EventType}: {x.FromStatus} -> {x.ToStatus} {x.Remarks}"));
+            var sender = scope.ServiceProvider.GetRequiredService<IFinalDecisionEmailSender>();
+            await sender.SendAsync(new FinalDecisionEmailMessage(
+                details.EmployeeEmail, subject, html, plain, job.MessageId), ct);
+
+            job.MarkSent(DateTime.UtcNow);
+            db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                job.ApplicationId, "FinalDecisionEmailSent", details.Status.ToString(), details.Status.ToString(),
+                job.Id.ToString("N"), $"Decision notification delivered; job {job.Id:N}."));
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Final decision email delivered. JobId={JobId} ApplicationId={ApplicationId} DecisionType={DecisionType} Attempt={Attempt}",
+                job.Id, job.ApplicationId, job.DecisionType, job.AttemptCount);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            job.MarkFailed("WorkerCancelled", DateTime.UtcNow, Math.Max(1, _options.MaxAttempts),
+                TimeSpan.FromSeconds(Math.Max(1, _options.InitialRetryDelaySeconds)));
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            var delay = Math.Min(Math.Max(1, _options.MaxRetryDelaySeconds),
+                Math.Max(1, _options.InitialRetryDelaySeconds) * Math.Pow(2, Math.Max(0, job.AttemptCount - 1)));
+            var code = ex.Message.Contains("RecipientUnavailable", StringComparison.Ordinal)
+                ? "FinalDecisionRecipientUnavailable" : "FinalDecisionEmailDeliveryFailed";
+            job.MarkFailed(code, DateTime.UtcNow, Math.Max(1, _options.MaxAttempts), TimeSpan.FromSeconds(delay));
+            db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                job.ApplicationId, "FinalDecisionEmailFailed", "Processing", job.Status,
+                job.Id.ToString("N"), code));
+            await db.SaveChangesAsync(ct);
+            logger.LogError(ex, "Final decision email failed. JobId={JobId} ApplicationId={ApplicationId} ErrorCode={ErrorCode} Attempt={Attempt}",
+                job.Id, job.ApplicationId, code, job.AttemptCount);
+        }
+        return true;
+    }
+
+    private static (string Subject, string Heading, string Summary) BuildDecision(
+        string decisionType, string status, decimal? amount, string? remarks) =>
+        decisionType switch
+        {
+            "Approve" => ($"Claim reimbursement approved — {status}", "Your reimbursement claim has been approved.",
+                $"HR has approved your reimbursement claim. The approved reimbursement amount is {amount:N2}."),
+            "Reject" => ("Claim reimbursement decision — Rejected", "Your reimbursement claim was rejected.",
+                "HR has completed its review and recorded a rejection decision. Review the remarks and contact the Learning & Development team if clarification is required."),
+            "RequestInformation" => ("Additional information required — Claim reimbursement", "Additional information is required.",
+                "HR requires additional information before the claim can proceed. Please review the message below and resubmit the requested information through TNI Intelligence."),
+            _ => throw new InvalidOperationException("Unsupported final decision job type.")
+        };
+}
