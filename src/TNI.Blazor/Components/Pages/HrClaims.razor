@@ -76,10 +76,16 @@
                     <option value="amount">Claimed amount</option>
                 </select>
             </label>
-            <button type="button" @onclick="ApplyFiltersAsync" disabled="@_isLoading"
-                    class="inline-flex h-11 items-center justify-center rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
-                Search
-            </button>
+            <div class="flex items-center gap-2">
+                <button type="button" @onclick="ApplyFiltersAsync" disabled="@_isLoading"
+                        class="inline-flex h-11 items-center justify-center rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                    Search
+                </button>
+                <button type="button" @onclick="ClearFiltersAsync" disabled="@_isLoading"
+                        class="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                    Clear
+                </button>
+            </div>
         </div>
     </section>
 
@@ -247,6 +253,15 @@
     private void OnSearchInput(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
     private Task HandleSearchKeyDown(KeyboardEventArgs args) => args.Key == "Enter" ? ApplyFiltersAsync() : Task.CompletedTask;
     private async Task ApplyFiltersAsync() { _page = 1; await LoadQueueAsync(); }
+    private async Task ClearFiltersAsync()
+    {
+        _search = string.Empty;
+        _status = string.Empty;
+        _sort = "submitted";
+        _direction = "desc";
+        _page = 1;
+        await LoadQueueAsync();
+    }
     private async Task OnStatusChanged(ChangeEventArgs args) { _status = args.Value?.ToString() ?? string.Empty; _page = 1; await LoadQueueAsync(); }
     private async Task OnSortChanged(ChangeEventArgs args) { _sort = args.Value?.ToString() ?? "submitted"; await LoadQueueAsync(); }
     private async Task OnPageSizeChanged(ChangeEventArgs args) { if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 10, 50); _page = 1; await LoadQueueAsync(); }

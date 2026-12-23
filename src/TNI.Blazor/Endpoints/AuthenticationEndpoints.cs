@@ -133,7 +133,7 @@ public static class AuthenticationEndpoints
 
                 response.AccessToken,
 
-                TimeSpan.FromMinutes(30));
+                TimeSpan.FromHours(8));
 
             var claims = new List<Claim>
 
@@ -195,7 +195,7 @@ public static class AuthenticationEndpoints
 
                 AllowRefresh = true,
 
-                ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(30)
+                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8)
 
             };
 

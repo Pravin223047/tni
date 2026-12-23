@@ -41,7 +41,8 @@
         <EditForm Model="_form"
                   FormName="EmployeeRegistration"
                   OnValidSubmit="HandleRegisterAsync"
-                  aria-busy="@_isLoading">
+                  aria-busy="@_isLoading"
+                  novalidate>
             <DataAnnotationsValidator />
 
             <div class="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">
