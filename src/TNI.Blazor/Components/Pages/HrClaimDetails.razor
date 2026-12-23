@@ -1,3 +1,4 @@
+@using TNI.Blazor.Services.Hr
 @page "/hr/claims/{ApplicationId:guid}"
 @layout TNI.Blazor.Components.Layout.DashboardLayout
 @attribute [Authorize(Roles = "HRReviewer")]
@@ -443,15 +444,8 @@
         finally { _isSubmittingDecision = false; }
     }
 
-    private bool CanRecoverAssessment()
-    {
-        if (_details is null || _details.Assessment is not null) return false;
-        if (_details.Application.Status is not ("Submitted" or "DocumentReviewRequired")) return false;
-        var requiredTypes = new[] { "SponsorshipApprovalLetter", "BankStatement", "ExamPaymentReceipt", "ExamCertificate" };
-        return requiredTypes.All(type => _details.Documents.Any(document =>
-            document.IsCurrent && string.Equals(document.DocumentType, type, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(document.VerificationStatus, "Verified", StringComparison.OrdinalIgnoreCase)));
-    }
+    private bool CanRecoverAssessment() =>
+        HrAssessmentRecoveryEligibility.CanRecover(_details);
 
     private async Task RecoverAssessmentAsync()
     {
