@@ -1,11 +1,12 @@
 namespace TNI.Application.Features.Authentication;
 
 /// <summary>
-/// The resend-verification endpoint always returns a generic response and is rate limited,
-/// so the recovery link can be shown without revealing whether an email belongs to an account.
+/// Shows the resend-verification action only after the user has supplied a correct
+/// password and the API has confirmed that the account email is unverified.
+/// Unknown users and incorrect passwords must not reveal account verification state.
 /// </summary>
 public static class LoginRecoveryLinkPolicy
 {
     public static bool ShouldShowResendVerification(bool passwordVerifiedButEmailUnconfirmed)
-        => true;
+        => passwordVerifiedButEmailUnconfirmed;
 }
