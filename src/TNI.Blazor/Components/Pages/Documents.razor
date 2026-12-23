@@ -107,7 +107,8 @@
             </section>
 
             <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
-                <h2 class="text-lg font-bold text-slate-900">Upload a replacement</h2>
+                <h2 class="text-lg font-bold text-slate-900">Upload document</h2>
+                <p class="mt-1 text-sm text-slate-500">Upload a missing document, or replace an existing current document when correction is required.</p>
                 <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
                     <div>
                         <label for="document-type" class="form-label">Document type</label>
@@ -119,7 +120,7 @@
                         </select>
                     </div>
                     <div>
-                        <label for="replacement-file" class="form-label">Replacement file</label>
+                        <label for="replacement-file" class="form-label">Document file</label>
                         <InputFile id="replacement-file" OnChange="FileSelected" accept=".pdf,.jpg,.jpeg,.png" class="form-input" />
                     </div>
                     <button type="button" disabled="@(_selectedFile is null || _isUploading)"
@@ -228,15 +229,19 @@
         try
         {
             await using var stream = _selectedFile.OpenReadStream(10 * 1024 * 1024);
+            var hasCurrentDocument = _documents.Any(document =>
+                document.DocumentType == _documentType && document.IsCurrent);
             await ApplicationsService.UploadDocumentAsync(
                 _selectedApplicationId,
                 _documentType,
                 _selectedFile.Name,
                 _selectedFile.ContentType,
                 stream,
-                true);
+                hasCurrentDocument);
             _selectedFile = null;
-            _message = "Replacement uploaded successfully.";
+            _message = hasCurrentDocument
+                ? "Replacement uploaded and submitted for verification."
+                : "Document uploaded successfully.";
             await LoadDocumentsAsync();
         }
         catch (SessionExpiredException)

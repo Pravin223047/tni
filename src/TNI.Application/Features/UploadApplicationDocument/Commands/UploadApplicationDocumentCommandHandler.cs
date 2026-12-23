@@ -149,6 +149,7 @@ public sealed class UploadApplicationDocumentCommandHandler
            request.Content,
            TniApplicationDocument.MaxFileSizeBytes,
            cancellationToken);
+       var metadataPersisted = false;
        try
        {
            TniApplicationDocument document;
@@ -186,6 +187,7 @@ public sealed class UploadApplicationDocumentCommandHandler
                cancellationToken);
            await _unitOfWork.SaveChangesAsync(
                cancellationToken);
+           metadataPersisted = true;
 
            // The Blazor submission flow creates the claim before uploading its four files.
            // Queue only after all required current document types are persisted.
@@ -196,18 +198,21 @@ public sealed class UploadApplicationDocumentCommandHandler
        catch (Exception operationException)
        {
            // 16. Clean up the uploaded blob if database persistence fails.
-           try
+           if (!metadataPersisted)
            {
-               await _documentStorageService.DeleteAsync(
-                   storedDocument.StorageKey,
-                   CancellationToken.None);
-           }
-           catch (Exception cleanupException)
-           {
-               throw new AggregateException(
-                   "Document processing failed and the uploaded blob could not be removed.",
-                   operationException,
-                   cleanupException);
+               try
+               {
+                   await _documentStorageService.DeleteAsync(
+                       storedDocument.StorageKey,
+                       CancellationToken.None);
+               }
+               catch (Exception cleanupException)
+               {
+                   throw new AggregateException(
+                       "Document processing failed and the uploaded blob could not be removed.",
+                       operationException,
+                       cleanupException);
+               }
            }
            throw;
        }
