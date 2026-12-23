@@ -98,7 +98,7 @@ public sealed class TniFinalDecisionWorker(
 
             var (subject, heading, summary) = BuildDecision(job.DecisionType, details.Status.ToString(),
                 details.HrApprovedAmount, details.ReviewerComments);
-            var e = WebUtility.HtmlEncode;
+            Func<string?, string?> e = WebUtility.HtmlEncode;
             var timelineHtml = timeline.Count == 0
                 ? "<li>No workflow events were recorded.</li>"
                 : string.Join("", timeline.Select(x =>
