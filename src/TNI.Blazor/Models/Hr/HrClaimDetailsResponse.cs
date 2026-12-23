@@ -67,3 +67,10 @@ public sealed record HrClaimTimelineEvent
     public string? Remarks { get; init; }
     public DateTime OccurredAtUtc { get; init; }
 }
+
+public sealed record HrAssessmentRecoveryResponse
+{
+    public Guid ApplicationId { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public string? CorrelationId { get; init; }
+}

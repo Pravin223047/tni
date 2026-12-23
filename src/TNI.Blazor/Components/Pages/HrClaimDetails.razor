@@ -141,6 +141,22 @@
             }
         </section>
 
+        @if (CanRecoverAssessment())
+        {
+            <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h2 class="text-sm font-semibold text-amber-950">Assessment recovery required</h2>
+                        <p class="mt-1 text-xs text-amber-900">All four current documents are verified, but no assessment snapshot is recorded. HR can safely requeue assessment processing.</p>
+                    </div>
+                    <button type="button" disabled="@_isRecoveringAssessment" @onclick="RecoverAssessmentAsync"
+                            class="min-h-10 shrink-0 rounded-lg bg-amber-800 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-900 disabled:opacity-50">
+                        @(_isRecoveringAssessment ? "Queueing…" : "Recover assessment")
+                    </button>
+                </div>
+            </section>
+        }
+
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-base font-semibold text-slate-900">Assessment</h2>
             @if (_details.Assessment is null)
@@ -296,6 +312,7 @@
     private bool _manualReviewVerified;
     private string _manualReviewNotes = string.Empty;
     private bool _isSubmittingManualReview;
+    private bool _isRecoveringAssessment;
 
     protected override Task OnParametersSetAsync() => LoadDetailsAsync();
 
@@ -424,6 +441,43 @@
             _actionError = ex is ApiRequestException api ? api.Message : "The decision service is unavailable. Retry the same confirmed action.";
         }
         finally { _isSubmittingDecision = false; }
+    }
+
+    private bool CanRecoverAssessment()
+    {
+        if (_details is null || _details.Assessment is not null) return false;
+        if (_details.Application.Status is not ("Submitted" or "DocumentReviewRequired")) return false;
+        var requiredTypes = new[] { "SponsorshipApprovalLetter", "BankStatement", "ExamPaymentReceipt", "ExamCertificate" };
+        return requiredTypes.All(type => _details.Documents.Any(document =>
+            document.IsCurrent && string.Equals(document.DocumentType, type, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(document.VerificationStatus, "Verified", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private async Task RecoverAssessmentAsync()
+    {
+        if (_isRecoveringAssessment || !CanRecoverAssessment()) return;
+        _isRecoveringAssessment = true;
+        _actionError = null;
+        try
+        {
+            var result = await HrClaimsService.ReprocessAssessmentAsync(ApplicationId);
+            _feedback = $"Assessment recovery queued. Processing status: {Display(result?.Status)}.";
+            await LoadDetailsAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch (ApiRequestException ex)
+        {
+            Logger.LogError(ex, "HR assessment recovery request failed for application {ApplicationId}.", ApplicationId);
+            _actionError = ex.StatusCode == HttpStatusCode.Conflict
+                ? "Assessment recovery was not accepted. Refresh the claim and verify that all four current documents remain verified."
+                : ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or JsonException)
+        {
+            Logger.LogError(ex, "Unexpected HR assessment recovery failure for application {ApplicationId}.", ApplicationId);
+            _actionError = "Assessment recovery could not be queued. Check the API logs using the request correlation ID.";
+        }
+        finally { _isRecoveringAssessment = false; }
     }
 
     private async Task VerifyDocumentAsync(Guid documentId)
