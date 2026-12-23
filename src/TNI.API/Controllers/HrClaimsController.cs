@@ -14,6 +14,7 @@ using TNI.Application.Abstractions.Storage;
 using TNI.Application.Features.DocumentVerification;
 using TNI.Application.Features.DocumentIntelligence;
 using TNI.Application.Features.DocumentIntelligence.Commands.AnalyzeApplicationDocument;
+using TNI.Application.Abstractions.Processing;
 
 namespace TNI.API.Controllers;
 
@@ -26,9 +27,13 @@ public sealed class HrClaimsController : ControllerBase
     private readonly IDocumentStorageService _storage;
     private readonly ISystemDocumentVerificationService _verification;
     private readonly ISystemDocumentAnalysisService _analysis;
+    private readonly IApplicationProcessingEnqueuer _processingEnqueuer;
+    private readonly ILogger<HrClaimsController> _logger;
     public HrClaimsController(TNIIntelligenceDbContext db, IDocumentStorageService storage,
-        ISystemDocumentVerificationService verification, ISystemDocumentAnalysisService analysis)
-    { _db = db; _storage = storage; _verification = verification; _analysis = analysis; }
+        ISystemDocumentVerificationService verification, ISystemDocumentAnalysisService analysis,
+        IApplicationProcessingEnqueuer processingEnqueuer, ILogger<HrClaimsController> logger)
+    { _db = db; _storage = storage; _verification = verification; _analysis = analysis;
+      _processingEnqueuer = processingEnqueuer; _logger = logger; }
 
     public sealed record DecisionRequest(decimal? HrApprovedAmount, string? Remarks, string? Reason,
         string? Disposition, string? ExpectedRowVersion);
@@ -120,6 +125,50 @@ public sealed class HrClaimsController : ControllerBase
         catch (TNI.Application.Abstractions.Storage.DocumentStorageNotFoundException)
         {
             return StatusCode(410, new ProblemDetails { Title = "Stored document unavailable", Status = 410 });
+        }
+    }
+
+    /// <summary>Requeues assessment processing for an existing claim after HR has resolved document verification.</summary>
+    [HttpPost("{applicationId:guid}/reprocess-assessment")]
+    public async Task<IActionResult> ReprocessAssessment(Guid applicationId, CancellationToken ct)
+    {
+        var actorId = GetReviewerId();
+        if (actorId is null) return Unauthorized();
+
+        var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (application is null) return NotFound();
+        if (application.Status is not (TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired))
+            return Conflict(new ProblemDetails { Title = "Assessment recovery is only available for submitted or document-review-required claims.", Status = 409 });
+
+        var currentDocuments = await _db.TniApplicationDocuments.AsNoTracking()
+            .Where(x => x.ApplicationId == applicationId && x.IsCurrent)
+            .ToListAsync(ct);
+        var requiredTypes = new[] { TniDocumentType.SponsorshipApprovalLetter, TniDocumentType.BankStatement,
+            TniDocumentType.ExamPaymentReceipt, TniDocumentType.ExamCertificate };
+        var missingTypes = requiredTypes.Where(type => !currentDocuments.Any(x => x.DocumentType == type)).ToArray();
+        if (missingTypes.Length > 0)
+            return Conflict(new ProblemDetails { Title = "Required current documents are missing.", Detail = string.Join(", ", missingTypes), Status = 409 });
+
+        var unverified = currentDocuments.Where(x => x.VerificationStatus != DocumentVerificationStatus.Verified).ToArray();
+        if (unverified.Length > 0)
+            return Conflict(new ProblemDetails { Title = "All current documents must be verified before assessment recovery.", Detail = $"{unverified.Length} document(s) are not verified.", Status = 409 });
+
+        var correlationId = $"hr-reprocess:{actorId.Value:N}:{HttpContext.TraceIdentifier}";
+        _logger.LogInformation("HR requested assessment recovery. ApplicationId={ApplicationId} CurrentDocumentCount={DocumentCount} CorrelationId={CorrelationId}",
+            applicationId, currentDocuments.Count, correlationId);
+        try
+        {
+            var queued = await _processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
+            if (!queued)
+                return Conflict(new ProblemDetails { Title = "Assessment recovery could not be queued for the current claim state.", Status = 409 });
+            _logger.LogInformation("Assessment recovery queued. ApplicationId={ApplicationId} CorrelationId={CorrelationId}", applicationId, correlationId);
+            return Accepted(new { applicationId, status = "ProcessingQueued", correlationId });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Assessment recovery enqueue failed. ApplicationId={ApplicationId} CorrelationId={CorrelationId}",
+                applicationId, correlationId);
+            return Problem(title: "Assessment recovery could not be queued.", statusCode: 500);
         }
     }
 

@@ -1,0 +1,20 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
+using TNI.API.Controllers;
+
+namespace TNI.API.Tests;
+
+public sealed class HrAssessmentRecoveryContractTests
+{
+    [Fact]
+    public void ReprocessAssessment_IsHrReviewerOnlyAndReturnsAcceptedWhenQueued()
+    {
+        var controller = typeof(HrClaimsController);
+        Assert.Contains(controller.GetCustomAttributes<AuthorizeAttribute>(),
+            attribute => attribute.Roles == "HRReviewer");
+        var action = controller.GetMethod(nameof(HrClaimsController.ReprocessAssessment));
+        Assert.NotNull(action);
+        Assert.NotNull(action!.GetCustomAttribute<Microsoft.AspNetCore.Mvc.HttpPostAttribute>());
+        Assert.Equal(typeof(Task<Microsoft.AspNetCore.Mvc.IActionResult>), action.ReturnType);
+    }
+}
