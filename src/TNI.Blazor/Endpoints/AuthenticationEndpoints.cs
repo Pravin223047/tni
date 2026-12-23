@@ -167,7 +167,14 @@ public static class AuthenticationEndpoints
 
                     "TniSessionId",
 
-                    sessionId)
+                    sessionId),
+
+                // Protected by the ASP.NET Core authentication ticket.
+                // Fallback when the process-local cache entry is unavailable.
+                new(
+                    "TniAccessToken",
+
+                    response.AccessToken)
 
             };
 

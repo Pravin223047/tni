@@ -60,15 +60,17 @@ public sealed class SessionTokenAccessor
 
         var cacheKey = $"{SessionKeyPrefix}{sessionId}";
 
-        if (!_cache.TryGetValue(cacheKey, out string? accessToken))
-
+        if (_cache.TryGetValue(cacheKey, out string? accessToken) &&
+            !string.IsNullOrWhiteSpace(accessToken))
         {
-
-            return null;
-
+            return accessToken;
         }
 
-        return accessToken;
+        // IMemoryCache is process-local and can be cleared during an app restart
+        // or eviction. Fall back to the token in the protected authentication
+        // ticket, rather than treating a still-authenticated user as expired.
+        var ticketToken = user.FindFirst("TniAccessToken")?.Value;
+        return string.IsNullOrWhiteSpace(ticketToken) ? null : ticketToken;
 
     }
 

@@ -166,7 +166,7 @@ else
         var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         if (authenticationState.User.Identity?.IsAuthenticated == true)
         {
-            Navigation.NavigateTo("/dashboard", replace: true);
+            Navigation.NavigateTo(SafeReturnUrl, replace: true);
         }
     }
 
