@@ -40,6 +40,12 @@ public sealed class HrClaimsService(AuthenticatedApiClient apiClient)
         apiClient.PostWithHeaderAsync<HrDecisionRequest, HrDecisionResponse>(
             $"api/hr/claims/{applicationId:D}/{action}", request, "Idempotency-Key", idempotencyKey, cancellationToken);
 
+    public Task<HrAssessmentRecoveryResponse?> ReprocessAssessmentAsync(
+        Guid applicationId,
+        CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<object, HrAssessmentRecoveryResponse>(
+            $"api/hr/claims/{applicationId:D}/reprocess-assessment", new { }, cancellationToken);
+
     public Task<HrDocumentActionResponse?> VerifyDocumentAsync(Guid applicationId, Guid documentId,
         CancellationToken cancellationToken = default) =>
         apiClient.PostAsync<object, HrDocumentActionResponse>(
