@@ -12,7 +12,7 @@
 @inject HrClaimsService HrClaimsService
 @inject ILogger<HrClaims> Logger
 
-<PageTitle>HR Claim Review | TNI Intelligence</PageTitle>
+<PageTitle>@(_isLoading ? "Loading HR claims… | TNI Intelligence" : "HR Claim Review | TNI Intelligence")</PageTitle>
 
 <div class="space-y-6">
     <section class="relative isolate overflow-hidden rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl shadow-blue-950/10 sm:px-8 sm:py-9">
@@ -127,13 +127,13 @@
                 <table class="w-full min-w-[1080px] table-fixed text-left text-sm">
                     <colgroup><col style="width:14%"/><col style="width:16%"/><col style="width:15%"/><col style="width:11%"/><col style="width:10%"/><col style="width:13%"/><col style="width:10%"/><col style="width:11%"/></colgroup>
                     <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        <tr><th class="px-4 py-3">Claim / submitted</th><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Certification</th><th class="px-4 py-3">Claimed</th><th class="px-4 py-3">Documents</th><th class="px-4 py-3">Assessment</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Status</th></tr>
+                        <tr><th class="px-4 py-3">Claim / submitted</th><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Certification</th><th class="px-4 py-3">Claimed</th><th class="px-4 py-3">Documents</th><th class="px-4 py-3">Assessment</th><th class="px-4 py-3" title="Employee and HR report delivery state">Email delivery</th><th class="px-4 py-3">Status</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach (var item in _items)
                         {
                             <tr class="align-top transition hover:bg-slate-50/80">
-                                <td class="px-4 py-4"><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy")</p><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="mt-2 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-900">Open details →</a></td>
+                                <td class="px-4 py-4"><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="mt-2 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-900">Open details →</a></td>
                                 <td class="px-4 py-4"><p class="font-semibold text-slate-800">@item.EmployeeName</p><p class="mt-1 text-xs text-slate-500">@item.EmployeeId</p></td>
                                 <td class="px-4 py-4"><span class="line-clamp-2 text-slate-700">@item.CertificationName</span></td>
                                 <td class="px-4 py-4 font-semibold tabular-nums text-slate-800">@item.ClaimedAmount.ToString("C0", CultureInfo.GetCultureInfo("en-IN"))</td>
@@ -151,7 +151,7 @@
                 {
                     <article class="rounded-xl border border-slate-200 p-4">
                         <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div class="min-w-0"><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="break-all text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy")</p></div>
+                            <div class="min-w-0"><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="break-all text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p></div>
                             <span title="@item.StatusLabel" class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
                         </div>
                         <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -194,6 +194,7 @@
     private int _underReviewCount;
     private int _documentReviewCount;
     private bool _isLoading = true;
+    private int _loadVersion;
     private string? _error;
     private string? _accessDenied;
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
@@ -204,10 +205,17 @@
 
     private async Task LoadQueueAsync()
     {
+        var requestVersion = Interlocked.Increment(ref _loadVersion);
+        var searchSnapshot = _search.Trim();
+        var statusSnapshot = _status;
+        var sortSnapshot = _sort;
+        var pageSnapshot = _page;
         _isLoading = true; _error = null; _accessDenied = null;
+        await InvokeAsync(StateHasChanged);
         try
         {
-            var result = await HrClaimsService.GetQueueAsync(_search, _status, _sort, _direction, _page, _pageSize);
+            var result = await HrClaimsService.GetQueueAsync(searchSnapshot, statusSnapshot, sortSnapshot, _direction, pageSnapshot, _pageSize);
+            if (requestVersion != Volatile.Read(ref _loadVersion)) return;
             _items = result?.Items ?? Array.Empty<HrClaimQueueItem>();
             _totalCount = result?.TotalCount ?? 0;
             _page = result?.Page ?? _page;
@@ -215,6 +223,7 @@
             var underReviewTask = HrClaimsService.GetQueueAsync(null, "UnderReview", "submitted", "desc", 1, 1);
             var documentReviewTask = HrClaimsService.GetQueueAsync(null, "DocumentReviewRequired", "submitted", "desc", 1, 1);
             await Task.WhenAll(submittedTask, underReviewTask, documentReviewTask);
+            if (requestVersion != Volatile.Read(ref _loadVersion)) return;
             _submittedCount = submittedTask.Result?.TotalCount ?? 0;
             _underReviewCount = underReviewTask.Result?.TotalCount ?? 0;
             _documentReviewCount = documentReviewTask.Result?.TotalCount ?? 0;
@@ -229,7 +238,10 @@
             Logger.LogError(ex, "Unable to load the HR claim queue.");
             _error = ex is ApiRequestException api ? api.Message : "The HR service is temporarily unavailable. Try again.";
         }
-        finally { _isLoading = false; }
+        finally
+        {
+            if (requestVersion == Volatile.Read(ref _loadVersion)) _isLoading = false;
+        }
     }
 
     private void OnSearchInput(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
@@ -255,7 +267,9 @@
         "Queued" => "Queued",
         "Delivery issue" => "Delivery issue",
         "Not queued" => "Not queued",
-        _ => "Pending"
+        "Pending" => "Pending",
+        "Not available" => "Not available",
+        _ => string.IsNullOrWhiteSpace(status) ? "Not available" : status
     };
 
     private static string AssessmentLabel(HrClaimQueueItem item) =>

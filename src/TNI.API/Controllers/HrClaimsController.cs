@@ -292,7 +292,7 @@ public sealed class HrClaimsController : ControllerBase
 
     private static string EmailDeliverySummary(TNI.Domain.Enums.TniReportEmailDeliveryStatus[]? statuses)
     {
-        if (statuses is null || statuses.Length == 0) return "Not queued";
+        if (statuses is null || statuses.Length == 0) return "Not available";
         if (statuses.All(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Sent)) return "Sent";
         if (statuses.Any(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Failed)) return "Delivery issue";
         if (statuses.Any(status => status is TNI.Domain.Enums.TniReportEmailDeliveryStatus.Pending or TNI.Domain.Enums.TniReportEmailDeliveryStatus.Processing)) return "Queued";

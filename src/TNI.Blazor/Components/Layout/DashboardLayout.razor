@@ -32,7 +32,8 @@
             var isResourcesPage = currentPage.Equals("resources", StringComparison.OrdinalIgnoreCase);
             var isHrClaimsPage = currentPage.Equals("hr/claims", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("hr/claims/", StringComparison.OrdinalIgnoreCase);
             var isHrReviewer = auth.User.IsInRole("HRReviewer");
-            var isTniAdmin = auth.User.IsInRole("TniAdmin");
+            var isTniAdmin = auth.User.IsInRole("TniAdmin") || auth.User.IsInRole("SystemAdmin");
+            var isSystemAdmin = auth.User.IsInRole("SystemAdmin") || auth.User.IsInRole("TniAdmin");
         }
 
         <div class="min-h-screen max-w-full overflow-x-hidden bg-cover bg-center bg-fixed"
@@ -83,7 +84,7 @@
                     <div class="mt-5 border-t border-white/10 px-2 pt-4">
                         <p class="truncate text-sm font-semibold" title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
                         <p class="mt-1 truncate text-xs text-slate-400">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
-                        <p class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-200">
+                        <p class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-200" title="@(isSystemAdmin ? "System Administrator: identity and access administration" : isHrReviewer ? "HR Reviewer: review claims and make authorized decisions" : "Employee: manage your own claims and documents")">
                             @if (isTniAdmin || isHrReviewer)
                             {
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>
@@ -92,7 +93,7 @@
                             {
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 17a7 7 0 0 1 14 0v.5H3V17Z"/></svg>
                             }
-                            @(isTniAdmin ? "TNI Administrator" : isHrReviewer ? "HR Reviewer" : "Employee")
+                            @(isSystemAdmin ? "System Administrator" : isHrReviewer ? "HR Reviewer" : "Employee")
                         </p>
                         <form method="post" action="/auth/session/logout" class="mt-4">
                             <AntiforgeryToken />
@@ -198,7 +199,7 @@
                 <div class="mt-6 border-t border-white/10 px-2 pt-5">
                     <p class="truncate text-sm font-semibold" title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
                     <p class="mt-1 truncate text-xs text-slate-400">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
-                        <p class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-200">
+                        <p class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-200" title="@(isSystemAdmin ? "System Administrator: identity and access administration" : isHrReviewer ? "HR Reviewer: review claims and make authorized decisions" : "Employee: manage your own claims and documents")">
                             @if (isTniAdmin || isHrReviewer)
                             {
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>
@@ -207,7 +208,7 @@
                             {
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 17a7 7 0 0 1 14 0v.5H3V17Z"/></svg>
                             }
-                            @(isTniAdmin ? "TNI Administrator" : isHrReviewer ? "HR Reviewer" : "Employee")
+                            @(isSystemAdmin ? "System Administrator" : isHrReviewer ? "HR Reviewer" : "Employee")
                         </p>
                 </div>
             </aside>
@@ -254,7 +255,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
                                 </svg>
                             </a>
-                            <a href="/dashboard#employee-profile"
+                            <a href="/dashboard#employee-profile" title="@(string.IsNullOrWhiteSpace(displayName) ? "Account profile" : displayName)"
                                class="flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
                                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
                                     @initials

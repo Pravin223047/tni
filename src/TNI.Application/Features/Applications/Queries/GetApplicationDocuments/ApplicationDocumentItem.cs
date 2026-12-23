@@ -10,5 +10,6 @@ public sealed record ApplicationDocumentItem(
    bool IsPendingReplacement,
    DateTime UploadedAt,
    DateTime UpdatedAt,
-   DateTime? VerifiedAt
+   DateTime? VerifiedAt,
+   bool IsAnalyzed = false
 );

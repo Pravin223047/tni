@@ -15,7 +15,7 @@
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject ILogger<HrClaimDetails> Logger
 
-<PageTitle>HR Claim Details | TNI Intelligence</PageTitle>
+<PageTitle>@(_isLoading ? "Loading claim details… | TNI Intelligence" : "HR Claim Details | TNI Intelligence")</PageTitle>
 
 <div class="space-y-5">
     <a href="/hr/claims" class="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -44,6 +44,11 @@
                     <p class="text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">HR claim review</p>
                     <h1 class="mt-2 break-all text-2xl font-bold tracking-tight sm:text-3xl">@app.ApplicationNumber</h1>
                     <p class="mt-2 text-sm text-blue-100">@app.CertificationName</p>
+                    <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-blue-100">
+                        <span>Application reference: <code class="select-all">@ApplicationId.ToString("D")</code></span>
+                        <button type="button" @onclick="CopyApplicationReferenceAsync" class="rounded-md border border-white/25 px-2 py-1 font-semibold text-white hover:bg-white/10">Copy ID</button>
+                        <span role="status">@_copyReferenceStatus</span>
+                    </div>
                 </div>
                 <span title="@app.StatusLabel" class="inline-flex max-w-full items-center rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white">@ShortStatus(app.Status)</span>
             </div>
@@ -341,17 +346,24 @@
     private bool _isSubmittingManualReview;
     private bool _isRecoveringAssessment;
     private Guid? _downloadingReportId;
+    private string? _copyReferenceStatus;
+
+    private int _detailsLoadVersion;
 
     protected override Task OnParametersSetAsync() => LoadDetailsAsync();
 
     private async Task LoadDetailsAsync()
     {
+        var requestVersion = Interlocked.Increment(ref _detailsLoadVersion);
         _isLoading = true;
         _error = null;
         _details = null;
+        await InvokeAsync(StateHasChanged);
         try
         {
-            _details = await HrClaimsService.GetDetailsAsync(ApplicationId);
+            var details = await HrClaimsService.GetDetailsAsync(ApplicationId);
+            if (requestVersion != Volatile.Read(ref _detailsLoadVersion)) return;
+            _details = details;
             if (_details is null) _error = "The HR service returned no claim details.";
             if (_details is not null && _approvedAmount is null && _details.Application.ActualAmountPaid > 0)
                 _approvedAmount = _details.Application.ActualAmountPaid;
@@ -370,7 +382,10 @@
             Logger.LogError(ex, "Unable to load HR claim details for application {ApplicationId}.", ApplicationId);
             _error = ex is ApiRequestException api ? api.Message : "The HR service is temporarily unavailable. Try again.";
         }
-        finally { _isLoading = false; }
+        finally
+        {
+            if (requestVersion == Volatile.Read(ref _detailsLoadVersion)) _isLoading = false;
+        }
     }
 
     private void OpenDecisionConfirmation(string action)
@@ -623,6 +638,19 @@
     private static string HumanEvent(string value) => string.IsNullOrWhiteSpace(value)
         ? "Workflow update"
         : string.Concat(value.Select((character, index) => index > 0 && char.IsUpper(character) ? " " + character : character.ToString()));
+
+    private async Task CopyApplicationReferenceAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", ApplicationId.ToString("D"));
+            _copyReferenceStatus = "Copied";
+        }
+        catch (JSException)
+        {
+            _copyReferenceStatus = "Select the reference ID to copy it manually.";
+        }
+    }
 
     private async Task DownloadReportAsync(HrClaimReport report)
     {

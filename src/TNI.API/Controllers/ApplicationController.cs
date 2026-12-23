@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 
 using FluentValidation;
@@ -35,11 +36,14 @@ public sealed class ApplicationsController : ControllerBase
 {
     private readonly ISender _sender;
     private readonly TNI.Application.Abstractions.Persistence.ITniApplicationRepository _applications;
+    private readonly TNI.Infrastructure.Persistence.Context.TNIIntelligenceDbContext _db;
 
-    public ApplicationsController(ISender sender, TNI.Application.Abstractions.Persistence.ITniApplicationRepository applications)
+    public ApplicationsController(ISender sender, TNI.Application.Abstractions.Persistence.ITniApplicationRepository applications,
+        TNI.Infrastructure.Persistence.Context.TNIIntelligenceDbContext db)
     {
         _sender = sender;
         _applications = applications;
+        _db = db;
     }
 
     [HttpPost]
@@ -336,7 +340,14 @@ public sealed class ApplicationsController : ControllerBase
             return NotFound();
         }
 
-        return Ok(result);
+        var documentIds = result.Select(document => document.DocumentId).ToArray();
+        var analyzedIds = await _db.TniDocumentExtractions.AsNoTracking()
+            .Where(extraction => documentIds.Contains(extraction.DocumentId))
+            .Select(extraction => extraction.DocumentId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var analyzedSet = analyzedIds.ToHashSet();
+        return Ok(result.Select(document => document with { IsAnalyzed = analyzedSet.Contains(document.DocumentId) }));
     }
 
     [HttpPost("{applicationId:guid}/documents/{documentId:guid}/analyze")]
