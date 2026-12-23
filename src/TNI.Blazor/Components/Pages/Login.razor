@@ -36,6 +36,11 @@
             </div>
         }
 
+        @if (SecurityTokenExpired)
+        {
+            <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert" aria-live="assertive">Your sign-in form expired for security. Refresh this page and try again.</div>
+        }
+
         @if (VerificationRequired)
         {
             <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
@@ -135,6 +140,9 @@
 
     [SupplyParameterFromQuery(Name = "expired")]
     public bool SessionExpired { get; set; }
+
+    [SupplyParameterFromQuery(Name = "securityTokenExpired")]
+    public bool SecurityTokenExpired { get; set; }
 
     [SupplyParameterFromQuery(Name = "referenceId")]
     public string? ReferenceId { get; set; }

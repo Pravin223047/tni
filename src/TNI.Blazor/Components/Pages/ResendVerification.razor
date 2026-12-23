@@ -15,7 +15,7 @@
     @if (!string.IsNullOrWhiteSpace(error)) { <div class="tni-error mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800" role="alert">@error</div> }
     @if (!string.IsNullOrWhiteSpace(message)) { <div class="tni-success mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800" role="status" aria-live="polite">@message</div> }
     <EditForm Model="model" FormName="ResendVerification" OnValidSubmit="SubmitAsync">
-        <DataAnnotationsValidator /><ValidationSummary class="tni-validation" />
+        <DataAnnotationsValidator /><ValidationSummary class="tni-validation" role="alert" aria-live="assertive" />
         <label for="verification-email">Company email</label>
         <InputText id="verification-email" autofocus required aria-required="true" class="tni-input" @bind-Value="model.Email" type="email" autocomplete="email" placeholder="employee@yash.com" />
         <ValidationMessage For="() => model.Email" />

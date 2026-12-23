@@ -139,7 +139,7 @@
                                 <td class="px-4 py-4 font-semibold tabular-nums text-slate-800">@item.ClaimedAmount.ToString("C0", CultureInfo.GetCultureInfo("en-IN"))</td>
                                 <td class="px-4 py-4"><span class="font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</span><p class="mt-1 text-xs text-slate-500">Current documents</p></td>
                                 <td class="px-4 py-4"><span class="text-xs font-medium text-slate-700">@AssessmentLabel(item)</span></td>
-                                <td class="px-4 py-4"><span class="text-xs text-slate-500" title="Open claim details for report dispatch information.">View in details</span></td>
+                                <td class="px-4 py-4"><span class="text-xs font-medium text-slate-700">@EmailLabel(item.EmailStatus)</span></td>
                                 <td class="px-4 py-4"><span title="@item.StatusLabel" class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span></td>
                             </tr>
                         }

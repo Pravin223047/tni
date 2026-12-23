@@ -65,7 +65,15 @@ public static class AuthenticationEndpoints
 
     {
 
-        await antiforgery.ValidateRequestAsync(context);
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            context.Response.Headers["Cache-Control"] = "no-store";
+            return Results.Redirect("/login?securityTokenExpired=true");
+        }
 
         var form = await context.Request.ReadFormAsync(
 
@@ -254,7 +262,15 @@ public static class AuthenticationEndpoints
 
     {
 
-        await antiforgery.ValidateRequestAsync(context);
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            context.Response.Headers["Cache-Control"] = "no-store";
+            return Results.Redirect("/login?securityTokenExpired=true");
+        }
 
         var sessionId = context.User.FindFirst("TniSessionId")?.Value;
 

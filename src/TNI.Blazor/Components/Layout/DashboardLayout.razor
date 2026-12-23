@@ -84,7 +84,7 @@
                     <div class="mt-5 border-t border-white/10 px-2 pt-4">
                         <p class="truncate text-sm font-semibold" title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
                         <p class="mt-1 truncate text-xs text-slate-400">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
-                        <p class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-200" title="@(isSystemAdmin ? "System Administrator: identity and access administration" : isHrReviewer ? "HR Reviewer: review claims and make authorized decisions" : "Employee: manage your own claims and documents")">
+                        <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[11px] font-semibold text-blue-100" title="@(isSystemAdmin ? "System Administrator: identity and access administration" : isHrReviewer ? "HR Reviewer: review claims and make authorized decisions" : "Employee: manage your own claims and documents")">
                             @if (isTniAdmin || isHrReviewer)
                             {
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>
@@ -199,7 +199,7 @@
                 <div class="mt-6 border-t border-white/10 px-2 pt-5">
                     <p class="truncate text-sm font-semibold" title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
                     <p class="mt-1 truncate text-xs text-slate-400">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
-                        <p class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-200" title="@(isSystemAdmin ? "System Administrator: identity and access administration" : isHrReviewer ? "HR Reviewer: review claims and make authorized decisions" : "Employee: manage your own claims and documents")">
+                        <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[11px] font-semibold text-blue-100" title="@(isSystemAdmin ? "System Administrator: identity and access administration" : isHrReviewer ? "HR Reviewer: review claims and make authorized decisions" : "Employee: manage your own claims and documents")">
                             @if (isTniAdmin || isHrReviewer)
                             {
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>
