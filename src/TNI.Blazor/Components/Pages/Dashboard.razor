@@ -296,12 +296,24 @@
         {
             // The API client redirects to sign-in and preserves the current URL.
         }
+        catch (ApiRequestException exception)
+        {
+            _applications = Array.Empty<MyApplicationSummary>();
+            Logger.LogWarning(exception, "The dashboard applications request failed with HTTP {StatusCode}.", (int)exception.StatusCode);
+            _loadError = exception.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Forbidden => "You no longer have permission to view these applications. Sign in with an authorised account or contact support.",
+                System.Net.HttpStatusCode.NotFound => "The applications resource is no longer available. Refresh the page or contact support.",
+                _ => "We couldn't load your applications. Please try again."
+            };
+        }
         catch (Exception exception) when (
             exception is HttpRequestException
                 or UnauthorizedAccessException
                 or InvalidDataException
                 or System.Text.Json.JsonException)
         {
+            _applications = Array.Empty<MyApplicationSummary>();
             Logger.LogError(exception, "Failed to load the employee's applications.");
             _loadError = "We couldn't load your applications. Please try again.";
         }

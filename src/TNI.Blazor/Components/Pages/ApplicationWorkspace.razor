@@ -273,6 +273,11 @@
     {
         _isLoading = true;
         _error = null;
+        _application = null;
+        _documents = [];
+        _reviewStatus = null;
+        _assessment = null;
+        _workflowMessage = null;
         try
         {
             _application = await ApplicationsService.GetApplicationDetailsAsync(ApplicationId, ct);
@@ -288,14 +293,38 @@
         {
             _error = "Your session has expired. Sign in again to continue.";
         }
+        catch (ApiRequestException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
+        {
+            _application = null;
+            _documents = [];
+            _reviewStatus = null;
+            _assessment = null;
+            _error = "You do not have permission to view this application.";
+        }
+        catch (ApiRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            _application = null;
+            _documents = [];
+            _reviewStatus = null;
+            _assessment = null;
+            _error = "This application could not be found. It may have been removed or is no longer available.";
+        }
         catch (Exception exception)
         {
+            _application = null;
+            _documents = [];
+            _reviewStatus = null;
+            _assessment = null;
             Logger.LogError("Unable to load employee application workspace. ExceptionType={ExceptionType} ApplicationId={ApplicationId}", exception.GetType().Name, ApplicationId);
             _error = exception is ApiRequestException apiError
                 ? $"We could not load this application (HTTP {(int)apiError.StatusCode}). Reference: {apiError.TraceId ?? "not available"}. Please share this reference with support."
                 : $"We could not load this application. Reference: {ApplicationId:N}. Please try again or share this reference with support.";
         }
-        finally { _isLoading = false; }
+        finally
+        {
+            if (!ct.IsCancellationRequested)
+                _isLoading = false;
+        }
     }
 
     private async Task RunAutomaticWorkflowAsync(CancellationToken ct)

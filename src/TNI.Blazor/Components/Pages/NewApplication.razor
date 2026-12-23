@@ -656,6 +656,7 @@
     private EditContext ApplicationEditContext { get; set; } = default!;
 
     private ValidationMessageStore ValidationMessages { get; set; } = default!;
+    private ValidationMessageStore CrossFieldValidationMessages { get; set; } = default!;
 
     private string StepPageTitle => CurrentStep switch
     {
@@ -691,12 +692,26 @@
 
     private bool CanContinueCurrentStep =>
         CurrentStepFieldNames.All(IsPropertyValid)
+        && CurrentStepCrossFieldRulesValid
         && (CurrentStep != DocumentStep || SelectedFiles.All(file => file is not null));
+
+    private bool CurrentStepCrossFieldRulesValid => CurrentStep switch
+    {
+        0 => Application.ExamDate is null || Application.ExamDate.Value.Date <= DateTime.UtcNow.Date,
+        1 => Application.ApprovalDate is null || Application.ApprovalDate.Value.Date <= DateTime.UtcNow.Date,
+        2 => (Application.OriginalExamFee is null || (Application.DiscountAmount ?? 0m) <= Application.OriginalExamFee.Value) &&
+             (Application.OriginalExamFee is null || Application.ActualAmountPaid is null ||
+              decimal.Round(Application.ActualAmountPaid.Value, 2, MidpointRounding.AwayFromZero) ==
+              decimal.Round(Application.OriginalExamFee.Value - (Application.DiscountAmount ?? 0m) + (Application.TaxAmount ?? 0m), 2, MidpointRounding.AwayFromZero)) &&
+             (Application.ApprovedAmount is null || Application.ActualAmountPaid is null || Application.ApprovedAmount.Value <= Application.ActualAmountPaid.Value),
+        _ => true
+    };
 
     protected override void OnInitialized()
     {
         ApplicationEditContext = new EditContext(Application);
         ValidationMessages = new ValidationMessageStore(ApplicationEditContext);
+        CrossFieldValidationMessages = new ValidationMessageStore(ApplicationEditContext);
         ApplicationEditContext.OnFieldChanged += ValidateChangedField;
     }
 
@@ -761,6 +776,7 @@
             }
         }
 
+        ValidateCrossFieldRules();
         ApplicationEditContext.NotifyValidationStateChanged();
     }
 
@@ -838,8 +854,57 @@
             isValid &= missingDocuments.Length == 0;
         }
 
+        isValid &= ValidateCrossFieldRules();
         ApplicationEditContext.NotifyValidationStateChanged();
         return isValid;
+    }
+
+    private bool ValidateCrossFieldRules()
+    {
+        var crossFieldNames = new[]
+        {
+            nameof(TniApplicationModel.ExamDate),
+            nameof(TniApplicationModel.ApprovalDate),
+            nameof(TniApplicationModel.ApprovedAmount),
+            nameof(TniApplicationModel.OriginalExamFee),
+            nameof(TniApplicationModel.DiscountAmount),
+            nameof(TniApplicationModel.TaxAmount),
+            nameof(TniApplicationModel.ActualAmountPaid)
+        };
+        foreach (var name in crossFieldNames)
+            CrossFieldValidationMessages.Clear(new FieldIdentifier(Application, name));
+
+        var valid = true;
+        void AddError(string propertyName, string message)
+        {
+            CrossFieldValidationMessages.Add(new FieldIdentifier(Application, propertyName), message);
+            valid = false;
+        }
+
+        var today = DateTime.UtcNow.Date;
+        if (Application.ExamDate is DateTime examDate && examDate.Date > today)
+            AddError(nameof(TniApplicationModel.ExamDate), "Exam date cannot be in the future.");
+
+        if (Application.ApprovalDate is DateTime approvalDate && approvalDate.Date > today)
+            AddError(nameof(TniApplicationModel.ApprovalDate), "Approval date cannot be in the future.");
+
+        if (Application.OriginalExamFee is decimal originalFee && Application.DiscountAmount is decimal discount && discount > originalFee)
+            AddError(nameof(TniApplicationModel.DiscountAmount), "Discount cannot exceed the original exam fee.");
+
+        if (Application.OriginalExamFee is decimal fee && Application.ActualAmountPaid is decimal paid)
+        {
+            var expectedPaid = decimal.Round(
+                fee - (Application.DiscountAmount ?? 0m) + (Application.TaxAmount ?? 0m),
+                2,
+                MidpointRounding.AwayFromZero);
+            if (decimal.Round(paid, 2, MidpointRounding.AwayFromZero) != expectedPaid)
+                AddError(nameof(TniApplicationModel.ActualAmountPaid), "Actual amount paid must equal original exam fee minus discount plus tax.");
+        }
+
+        if (Application.ApprovedAmount is decimal approvedAmount && Application.ActualAmountPaid is decimal actualPaid && approvedAmount > actualPaid)
+            AddError(nameof(TniApplicationModel.ApprovedAmount), "Approved amount cannot exceed the actual amount paid.");
+
+        return valid;
     }
 
     private void GoToPreviousStep()
@@ -855,9 +920,19 @@
     private void ClearCurrentStepValidation()
     {
         foreach (var propertyName in CurrentStepFieldNames)
-        {
             ValidationMessages.Clear(new FieldIdentifier(Application, propertyName));
-        }
+
+        foreach (var propertyName in new[]
+        {
+            nameof(TniApplicationModel.ExamDate),
+            nameof(TniApplicationModel.ApprovalDate),
+            nameof(TniApplicationModel.ApprovedAmount),
+            nameof(TniApplicationModel.OriginalExamFee),
+            nameof(TniApplicationModel.DiscountAmount),
+            nameof(TniApplicationModel.TaxAmount),
+            nameof(TniApplicationModel.ActualAmountPaid)
+        })
+            CrossFieldValidationMessages.Clear(new FieldIdentifier(Application, propertyName));
 
         ApplicationEditContext.NotifyValidationStateChanged();
     }

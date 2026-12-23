@@ -64,6 +64,17 @@ public sealed class CreateApplicationCommandValidator
         RuleFor(x => x.ActualAmountPaid)
             .GreaterThan(0);
 
+        RuleFor(x => x.ActualAmountPaid)
+            .Must((command, paid) => decimal.Round(
+                command.OriginalExamFee - command.DiscountAmount + command.TaxAmount,
+                2,
+                MidpointRounding.AwayFromZero) == decimal.Round(paid, 2, MidpointRounding.AwayFromZero))
+            .WithMessage("Actual amount paid must equal original exam fee minus discount plus tax.");
+
+        RuleFor(x => x.ApprovedAmount)
+            .LessThanOrEqualTo(x => x.ActualAmountPaid)
+            .WithMessage("Approved amount cannot exceed the actual amount paid.");
+
         RuleFor(x => x.PaymentNotes)
             .MaximumLength(1000);
 

@@ -1,11 +1,11 @@
 namespace TNI.Application.Features.Authentication;
 
 /// <summary>
-/// Controls the resend-verification link using only a state reached after a successful password check.
-/// It must never be inferred from an email address alone or from a generic login failure.
+/// The resend-verification endpoint always returns a generic response and is rate limited,
+/// so the recovery link can be shown without revealing whether an email belongs to an account.
 /// </summary>
 public static class LoginRecoveryLinkPolicy
 {
     public static bool ShouldShowResendVerification(bool passwordVerifiedButEmailUnconfirmed)
-        => passwordVerifiedButEmailUnconfirmed;
+        => true;
 }

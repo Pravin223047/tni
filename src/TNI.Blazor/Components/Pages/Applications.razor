@@ -85,12 +85,24 @@
         {
             // The API client redirects to sign-in and preserves the current URL.
         }
+        catch (ApiRequestException exception)
+        {
+            _applications = Array.Empty<MyApplicationSummary>();
+            Logger.LogWarning(exception, "The applications request failed with HTTP {StatusCode}.", (int)exception.StatusCode);
+            _loadError = exception.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Forbidden => "You do not have permission to view these applications.",
+                System.Net.HttpStatusCode.NotFound => "The applications resource could not be found. Refresh the page or contact support.",
+                _ => "We couldn't load your applications. Please try again."
+            };
+        }
         catch (Exception exception) when (
             exception is HttpRequestException
                 or UnauthorizedAccessException
                 or InvalidDataException
                 or JsonException)
         {
+            _applications = Array.Empty<MyApplicationSummary>();
             Logger.LogError(exception, "Failed to load the employee's applications.");
             _loadError = "We couldn't load your applications. Please try again.";
         }
@@ -127,6 +139,21 @@
         {
             // The API client redirects to sign-in and preserves the current URL.
         }
+        catch (ApiRequestException exception)
+        {
+            Logger.LogWarning(exception, "Application details request failed with HTTP {StatusCode} for {ApplicationId}.", (int)exception.StatusCode, application.Id);
+            if (requestVersion == _detailsRequestVersion)
+            {
+                _selectedApplication = null;
+                _selectedReviewStatus = null;
+                _detailsError = exception.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.Forbidden => "You do not have permission to view this application.",
+                    System.Net.HttpStatusCode.NotFound => "This application could not be found. It may have been removed or is no longer available.",
+                    _ => "We couldn't load this application's details. Please try again."
+                };
+            }
+        }
         catch (Exception exception) when (
             exception is HttpRequestException
                 or UnauthorizedAccessException
@@ -139,6 +166,8 @@
                 application.Id);
             if (requestVersion == _detailsRequestVersion)
             {
+                _selectedApplication = null;
+                _selectedReviewStatus = null;
                 _detailsError =
                     "We couldn't load this application's details. Please try again.";
             }

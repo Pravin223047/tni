@@ -4,6 +4,16 @@
 @inject NavigationManager Navigation
 
 <Router AppAssembly="@typeof(Program).Assembly">
+    <Navigating>
+        <div class="flex min-h-screen items-center justify-center bg-slate-50 px-4" role="status" aria-live="polite">
+            <section class="w-full max-w-md rounded-2xl border border-blue-100 bg-white p-7 text-center shadow-xl">
+                <div class="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-blue-100 border-t-blue-700" aria-hidden="true"></div>
+                <h1 class="text-lg font-bold text-slate-900">Loading page</h1>
+                <p class="mt-2 text-sm text-slate-600">Updating your workspace. Please wait.</p>
+            </section>
+        </div>
+    </Navigating>
+
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="@routeData"
                             DefaultLayout="@typeof(MainLayout)">

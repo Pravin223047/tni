@@ -12,9 +12,9 @@ public sealed class LoginRecoveryLinkPolicyTests
     }
 
     [Fact]
-    public void ShouldShowResendVerification_WhenVerificationStateIsUnknownOrNotConfirmedByPassword_ReturnsFalse()
+    public void ShouldShowResendVerification_WhenVerificationStateIsUnknown_ReturnsTrueWithoutAccountEnumeration()
     {
-        Assert.False(LoginRecoveryLinkPolicy.ShouldShowResendVerification(
+        Assert.True(LoginRecoveryLinkPolicy.ShouldShowResendVerification(
             passwordVerifiedButEmailUnconfirmed: false));
     }
 }
