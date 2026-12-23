@@ -184,7 +184,7 @@ else
         ReturnUrl.StartsWith("/", StringComparison.Ordinal) &&
         !ReturnUrl.StartsWith("//", StringComparison.Ordinal) &&
         !ReturnUrl.StartsWith("/\\\\", StringComparison.Ordinal) &&
-        !ReturnUrl.Contains('\\\\') &&
+        !ReturnUrl.Contains('\\') &&
         !ReturnUrl.Any(char.IsControl)
             ? ReturnUrl
             : "/dashboard";
