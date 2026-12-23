@@ -205,7 +205,9 @@ public sealed class AuthController : ControllerBase
         }
     }
 
-    [AllowAnonymous]\n    [EnableRateLimiting("auth-verification")]\n    [HttpPost("confirm-email")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-verification")]
+    [HttpPost("confirm-email")]
     public async Task<IActionResult> ConfirmEmail(
         [FromBody] ConfirmEmailRequest request,
         CancellationToken cancellationToken)
@@ -243,7 +245,9 @@ public sealed class AuthController : ControllerBase
         }
     }
 
-    [AllowAnonymous]\n    [EnableRateLimiting("auth-login")]\n    [HttpPost("login")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-login")]
+    [HttpPost("login")]
     public async Task<IActionResult> Login(
         [FromBody] LoginEmployeeCommand command,
         CancellationToken cancellationToken)
