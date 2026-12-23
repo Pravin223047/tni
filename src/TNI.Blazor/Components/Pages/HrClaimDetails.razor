@@ -324,7 +324,7 @@
     {
         _actionError = null;
         if (_details is null) return;
-        if (!app.CanCurrentUserDecide)
+        if (!_details.Application.CanCurrentUserDecide)
         {
             _actionError = "You cannot approve or decide your own claim.";
             return;
