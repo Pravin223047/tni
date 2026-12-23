@@ -49,6 +49,8 @@
                         Employee ID <span class="text-blue-700" aria-hidden="true">*</span>
                     </label>
                     <InputText id="EmployeeId"
+                               autofocus
+                               aria-required="true"
                                @bind-Value="_form.EmployeeId"
                                autocomplete="username"
                                placeholder="Enter employee ID"

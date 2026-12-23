@@ -60,6 +60,7 @@ public sealed class HrClaimsController : ControllerBase
             var term = search.Trim();
             query = query.Where(x => x.a.ApplicationNumber.Contains(term) ||
                 x.a.CertificationName.Contains(term) || x.a.EmployeeId.Contains(term) ||
+                (x.a.ExamCode ?? "").Contains(term) || (x.a.ApprovalReference ?? "").Contains(term) ||
                 x.u.FullName.Contains(term) || (x.u.Email ?? "").Contains(term));
         }
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<TniApplicationStatus>(status, true, out var parsed))
@@ -79,11 +80,26 @@ public sealed class HrClaimsController : ControllerBase
         var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => ids.Contains(x.ApplicationId))
             .GroupBy(x => x.ApplicationId).Select(g => new { Id = g.Key, At = g.Max(x => x.AssessedAt) }).ToListAsync(ct);
         var assessmentDates = assessment.ToDictionary(x => x.Id, x => x.At);
+        var reportIds = await _db.TniApplicationReports.AsNoTracking()
+            .Where(report => ids.Contains(report.ApplicationId))
+            .Select(report => new { report.ApplicationId, report.Id })
+            .ToListAsync(ct);
+        var reportIdSet = reportIds.Select(report => report.Id).ToArray();
+        var deliveryRows = await _db.TniReportEmailDeliveries.AsNoTracking()
+            .Where(delivery => reportIdSet.Contains(delivery.ReportId))
+            .Select(delivery => new { delivery.ReportId, delivery.ReportType, delivery.Status })
+            .ToListAsync(ct);
+        var deliveryByApplication = reportIds
+            .GroupJoin(deliveryRows, report => report.Id, delivery => delivery.ReportId,
+                (report, deliveries) => new { report.ApplicationId, Statuses = deliveries.Select(x => x.Status).ToArray() })
+            .GroupBy(x => x.ApplicationId)
+            .ToDictionary(group => group.Key, group => group.SelectMany(x => x.Statuses).ToArray());
+
         var items = rows.Select(x => new QueueItem(x.a.Id, x.a.ApplicationNumber, x.u.FullName, x.a.EmployeeId,
             x.a.CertificationName, x.a.ActualAmountPaid, null, x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
             docs.GetValueOrDefault(x.a.Id), 4,
             assessmentDates.ContainsKey(x.a.Id) ? $"Assessed {assessmentDates[x.a.Id]:O}" : "Assessment pending",
-            "See delivery records", Convert.ToBase64String(x.a.RowVersion))).ToArray();
+            EmailDeliverySummary(deliveryByApplication.GetValueOrDefault(x.a.Id)), Convert.ToBase64String(x.a.RowVersion))).ToArray();
         return Ok(new PageResult<QueueItem>(items, page, pageSize, total));
     }
 
@@ -102,14 +118,50 @@ public sealed class HrClaimsController : ControllerBase
             .OrderByDescending(x => x.AssessedAt).Select(x => new { x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
         var timeline = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorUserId, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
+        var reportRows = await _db.TniApplicationReports.AsNoTracking()
+            .Where(report => report.ApplicationId == applicationId)
+            .Select(report => new { report.Id, report.ReportType, report.FileSizeBytes, report.GeneratedAt })
+            .ToListAsync(ct);
+        var reportIdsForDetails = reportRows.Select(report => report.Id).ToArray();
+        var reportDeliveries = await _db.TniReportEmailDeliveries.AsNoTracking()
+            .Where(delivery => reportIdsForDetails.Contains(delivery.ReportId))
+            .Select(delivery => new { delivery.ReportId, delivery.Status })
+            .ToListAsync(ct);
+        var reports = reportRows.Select(report => new
+        {
+            report.Id,
+            report.ReportType,
+            report.FileSizeBytes,
+            report.GeneratedAt,
+            EmailStatuses = reportDeliveries.Where(delivery => delivery.ReportId == report.Id)
+                .Select(delivery => delivery.Status).ToArray()
+        }).ToArray();
         return Ok(new { application = new { app.Id, app.ApplicationNumber, app.Status, statusLabel = HrStatusLabel(app.Status), app.EmployeeId, employee.FullName,
             employee.Email, app.CertificationName, app.Provider, app.ExamCode, app.ExamDate, app.Result,
             app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee, app.DiscountAmount,
             app.TaxAmount, app.ActualAmountPaid, app.HrApprovedAmount, app.ReviewerComments, app.CreatedAt, app.ReviewedAt,
             rowVersion = Convert.ToBase64String(app.RowVersion), canCurrentUserDecide =
-                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId }, documents = docs, assessment, timeline });
+                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId }, documents = docs, assessment, timeline, reports });
     }
 
+
+    [HttpGet("{applicationId:guid}/reports/{reportId:guid}/download")]
+    public async Task<IActionResult> DownloadReport(Guid applicationId, Guid reportId, CancellationToken ct)
+    {
+        var report = await _db.TniApplicationReports.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.ApplicationId == applicationId && x.Id == reportId, ct);
+        if (report is null) return NotFound();
+        try
+        {
+            var stream = await _storage.OpenReadAsync(report.StorageKey, ct);
+            var fileName = report.ReportType == TniReportType.HR ? "hr-claim-report.pdf" : "employee-claim-report.pdf";
+            return File(stream, "application/pdf", fileName);
+        }
+        catch (TNI.Application.Abstractions.Storage.DocumentStorageNotFoundException)
+        {
+            return StatusCode(410, new ProblemDetails { Title = "Generated report unavailable", Status = 410 });
+        }
+    }
 
     [HttpGet("{applicationId:guid}/documents/{documentId:guid}/download")]
     public async Task<IActionResult> Download(Guid applicationId, Guid documentId, CancellationToken ct)
@@ -236,6 +288,15 @@ public sealed class HrClaimsController : ControllerBase
             await transaction.RollbackAsync(ct);
             return Conflict(new ProblemDetails { Title = "Document is not awaiting manual review", Detail = ex.Message, Status = 409 });
         }
+    }
+
+    private static string EmailDeliverySummary(TNI.Domain.Enums.TniReportEmailDeliveryStatus[]? statuses)
+    {
+        if (statuses is null || statuses.Length == 0) return "Not queued";
+        if (statuses.All(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Sent)) return "Sent";
+        if (statuses.Any(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Failed)) return "Delivery issue";
+        if (statuses.Any(status => status is TNI.Domain.Enums.TniReportEmailDeliveryStatus.Pending or TNI.Domain.Enums.TniReportEmailDeliveryStatus.Processing)) return "Queued";
+        return "Pending";
     }
 
     private Guid? GetReviewerId() => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;

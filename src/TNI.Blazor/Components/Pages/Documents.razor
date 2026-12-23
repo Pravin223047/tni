@@ -72,6 +72,10 @@
                     <div>
                         <h2 class="text-lg font-bold text-slate-900">Current documents</h2>
                         <p class="mt-1 text-sm text-slate-500">Replace a document only when correction or resubmission is required.</p>
+                        @if (_documents.Count == 4 && _documents.All(document => document.IsCurrent && document.VerificationStatus == 3))
+                        {
+                            <p class="mt-2 text-sm font-semibold text-emerald-700" role="status">Analysis completed successfully. All four required documents are verified.</p>
+                        }
                     </div>
                     <a href="/applications/@_selectedApplicationId" class="text-sm font-semibold text-blue-700">View application</a>
                 </div>
@@ -93,7 +97,6 @@
                                 </div>
                                 <div class="flex flex-wrap gap-2">
                                     <button type="button" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700" @onclick="() => DownloadAsync(document)">Download</button>
-                                    <span class="rounded-lg bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">Analysis and verification are handled in the HR review workflow.</span>
                                     @if (document.IsPendingReplacement)
                                     {
                                         <button type="button" class="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700" @onclick="() => ActivateAsync(document)">Activate</button>
@@ -106,8 +109,9 @@
                 }
             </section>
 
-            <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
-                <h2 class="text-lg font-bold text-slate-900">Upload document</h2>
+            <details class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
+                <summary class="cursor-pointer list-none text-lg font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-blue-100">Upload or replace a document</summary>
+                <p class="mt-2 text-sm text-slate-500">Analysis runs before verification. Verification decisions are made by an HR reviewer.</p>
                 <p class="mt-1 text-sm text-slate-500">Upload a missing document, or replace an existing current document when correction is required.</p>
                 <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
                     <div>
@@ -133,7 +137,7 @@
                 {
                     <p class="mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-800">@_message</p>
                 }
-            </section>
+            </details>
         }
         }
     }
@@ -244,8 +248,8 @@
                 hasCurrentDocument);
             _selectedFile = null;
             _message = hasCurrentDocument
-                ? "Replacement uploaded and submitted for verification."
-                : "Document uploaded successfully.";
+                ? "Replacement uploaded successfully. The updated document will restart the analysis and verification workflow."
+                : "Document uploaded successfully. Analysis and verification will run in the required workflow.";
             await LoadDocumentsAsync();
         }
         catch (SessionExpiredException)
@@ -258,8 +262,18 @@
         }
         catch (Exception exception)
         {
-            Logger.LogError(exception, "Failed to upload document");
-            _message = "The replacement could not be uploaded.";
+            if (exception is ApiRequestException apiException)
+            {
+                Logger.LogWarning("Document upload failed. StatusCode={StatusCode} TraceId={TraceId}", (int)apiException.StatusCode, apiException.TraceId);
+                _message = string.IsNullOrWhiteSpace(apiException.TraceId)
+                    ? apiException.Message
+                    : $"{apiException.Message} Reference: {apiException.TraceId}.";
+            }
+            else
+            {
+                Logger.LogError(exception, "Failed to upload document for application {ApplicationId}", _selectedApplicationId);
+                _message = "The document could not be uploaded. Please retry. If the problem continues, contact support.";
+            }
         }
         finally
         {

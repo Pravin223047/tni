@@ -81,8 +81,19 @@
                         }
                     </nav>
                     <div class="mt-5 border-t border-white/10 px-2 pt-4">
-                        <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
+                        <p class="truncate text-sm font-semibold" title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
                         <p class="mt-1 truncate text-xs text-slate-400">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
+                        <p class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-200">
+                            @if (isTniAdmin || isHrReviewer)
+                            {
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>
+                            }
+                            else
+                            {
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 17a7 7 0 0 1 14 0v.5H3V17Z"/></svg>
+                            }
+                            @(isTniAdmin ? "TNI Administrator" : isHrReviewer ? "HR Reviewer" : "Employee")
+                        </p>
                         <form method="post" action="/auth/session/logout" class="mt-4">
                             <AntiforgeryToken />
                             <button type="submit" class="w-full rounded-lg border border-white/20 px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Sign out</button>
@@ -185,8 +196,19 @@
                 </nav>
 
                 <div class="mt-6 border-t border-white/10 px-2 pt-5">
-                    <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
+                    <p class="truncate text-sm font-semibold" title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
                     <p class="mt-1 truncate text-xs text-slate-400">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
+                        <p class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-200">
+                            @if (isTniAdmin || isHrReviewer)
+                            {
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>
+                            }
+                            else
+                            {
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 17a7 7 0 0 1 14 0v.5H3V17Z"/></svg>
+                            }
+                            @(isTniAdmin ? "TNI Administrator" : isHrReviewer ? "HR Reviewer" : "Employee")
+                        </p>
                 </div>
             </aside>
 

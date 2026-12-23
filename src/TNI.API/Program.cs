@@ -156,7 +156,8 @@ if (app.Environment.IsDevelopment())
     {
         ForwardedHeaders = ForwardedHeaders.XForwardedFor |
                            ForwardedHeaders.XForwardedProto |
-                           ForwardedHeaders.XForwardedHost
+                           ForwardedHeaders.XForwardedHost,
+        ForwardLimit = 2
     };
     forwardedOptions.KnownNetworks.Clear();
     forwardedOptions.KnownProxies.Clear();

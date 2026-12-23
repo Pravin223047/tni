@@ -11,7 +11,7 @@
         "queued" or "pending" or "processing" => "Queued",
         "failed" or "delivery issue" => "Delivery issue",
         "notqueued" => "Not queued",
-        _ => string.IsNullOrWhiteSpace(Status) ? "Unavailable" : Status.Trim()
+        _ => string.IsNullOrWhiteSpace(Status) || Normalized is "notavailable" or "unknown" ? "Not available" : Status.Trim()
     };
     private string Detail => Normalized switch
     {
@@ -19,6 +19,7 @@
         "sent" => "Email successfully sent.",
         "failed" or "delivery issue" => "Email delivery failed. Check delivery details.",
         "notqueued" => "No email dispatch job has been queued.",
+        "notavailable" or "unknown" or "" => "Delivery status has not been provided by the API.",
         _ => Label
     };
     private string CssClass => Normalized switch

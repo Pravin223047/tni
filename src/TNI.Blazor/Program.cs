@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -65,6 +66,22 @@ builder.Services.AddHttpClient<AuthenticatedApiClient>(
     });
 
 var app = builder.Build();
+
+// Honor the reverse-proxy host/protocol used by Dev Tunnels before antiforgery
+// and cookie authentication generate redirects or validate request origins.
+if (app.Environment.IsDevelopment())
+{
+    var forwardedOptions = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor |
+                           ForwardedHeaders.XForwardedProto |
+                           ForwardedHeaders.XForwardedHost,
+        ForwardLimit = 2
+    };
+    forwardedOptions.KnownNetworks.Clear();
+    forwardedOptions.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwardedOptions);
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

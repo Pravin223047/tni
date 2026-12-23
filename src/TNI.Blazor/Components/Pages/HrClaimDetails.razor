@@ -10,7 +10,6 @@
 @using TNI.Blazor.Models.Hr
 @using TNI.Blazor.Components.Hr
 @using TNI.Blazor.Services.Authentication
-@using TNI.Blazor.Services.Hr
 
 @inject HrClaimsService HrClaimsService
 @inject ILogger<HrClaimDetails> Logger
@@ -71,10 +70,10 @@
                     <Detail Label="Certification" Value="@app.CertificationName" />
                     <Detail Label="Provider" Value="@Display(app.Provider)" />
                     <Detail Label="Exam code" Value="@Display(app.ExamCode)" />
-                    <Detail Label="Exam date" Value="@Date(app.ExamDate)" />
+                    <Detail Label="Exam date" Value="@DateOnlyDisplay(app.ExamDate)" />
                     <Detail Label="Result" Value="@Display(app.Result)" />
                     <Detail Label="Approval reference" Value="@Display(app.ApprovalReference)" />
-                    <Detail Label="Approval date" Value="@Date(app.ApprovalDate)" />
+                    <Detail Label="Approval date" Value="@DateOnlyDisplay(app.ApprovalDate)" />
                     <Detail Label="Original exam fee" Value="@Money(app.OriginalExamFee)" />
                     <Detail Label="Discount" Value="@Money(app.DiscountAmount)" />
                     <Detail Label="Tax" Value="@Money(app.TaxAmount)" />
@@ -172,8 +171,34 @@
                 </div>
                 @if (!string.IsNullOrWhiteSpace(_details.Assessment.AssessmentJson))
                 {
-                    <pre class="mt-4 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-950 p-4 text-xs leading-5 text-slate-100">@_details.Assessment.AssessmentJson</pre>
+                    <pre class="mt-4 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-800">@FormatAssessmentJson(_details.Assessment.AssessmentJson)</pre>
                 }
+            }
+        </section>
+
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="text-base font-semibold text-slate-900">Generated reports and email delivery</h2>
+            @if (_details.Reports.Count == 0)
+            {
+                <p class="mt-3 text-sm text-slate-600">No PDF report has been generated for this assessment yet.</p>
+            }
+            else
+            {
+                <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                    @foreach (var report in _details.Reports)
+                    {
+                        <article @key="report.Id" class="rounded-xl border border-slate-200 p-4">
+                            <p class="font-semibold text-slate-900">@ReportName(report.ReportType)</p>
+                            <p class="mt-1 text-xs text-slate-500">Generated @Date(report.GeneratedAt) · @FormatBytes(report.FileSizeBytes)</p>
+                            <p class="mt-2 text-xs text-slate-600">Email: @ReportEmailStatus(report.EmailStatuses)</p>
+                            <button type="button" disabled="@(_downloadingReportId == report.Id)"
+                                    @onclick="() => DownloadReportAsync(report)"
+                                    class="mt-3 inline-flex min-h-9 items-center rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
+                                @(_downloadingReportId == report.Id ? "Downloading…" : "Download PDF")
+                            </button>
+                        </article>
+                    }
+                </div>
             }
         </section>
 
@@ -194,10 +219,10 @@
                                 <p class="text-sm font-semibold text-slate-800">@HumanEvent(item.EventType)</p>
                                 <time class="text-xs text-slate-500">@Date(item.OccurredAtUtc)</time>
                             </div>
-                            <p class="mt-1 text-xs text-slate-600">@Display(item.FromStatus) <span aria-hidden="true">→</span> @Display(item.ToStatus) · @Display(item.ActorRole)</p>
+                            <p class="mt-1 text-xs text-slate-600">@HumanEnum(item.FromStatus) <span aria-hidden="true">→</span> @HumanEnum(item.ToStatus) · @HumanEnum(item.ActorRole)</p>
                             @if (!string.IsNullOrWhiteSpace(item.Remarks))
                             {
-                                <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">@item.Remarks</p>
+                                <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">@FormatTimelineRemarks(item.Remarks)</p>
                             }
                         </li>
                     }
@@ -314,6 +339,7 @@
     private string _manualReviewNotes = string.Empty;
     private bool _isSubmittingManualReview;
     private bool _isRecoveringAssessment;
+    private Guid? _downloadingReportId;
 
     protected override Task OnParametersSetAsync() => LoadDetailsAsync();
 
@@ -582,12 +608,79 @@
         _ => "border-slate-200 bg-slate-100 text-slate-700"
     };
 
+    private static string FormatTimelineRemarks(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        return value.Replace("CorrelationId=", "Reference ID: ", StringComparison.OrdinalIgnoreCase)
+                    .Replace("TraceId=", "Trace reference: ", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string HumanEnum(string? value) => string.IsNullOrWhiteSpace(value)
+        ? "—"
+        : string.Concat(value.Select((character, index) => index > 0 && char.IsUpper(character) ? " " + character : character.ToString()));
+
     private static string HumanEvent(string value) => string.IsNullOrWhiteSpace(value)
         ? "Workflow update"
         : string.Concat(value.Select((character, index) => index > 0 && char.IsUpper(character) ? " " + character : character.ToString()));
 
+    private async Task DownloadReportAsync(HrClaimReport report)
+    {
+        _downloadingReportId = report.Id;
+        try
+        {
+            var bytes = await HrClaimsService.DownloadReportAsync(ApplicationId, report.Id);
+            if (bytes is null || bytes.Length == 0)
+            {
+                _actionError = "The generated PDF is not currently available.";
+                return;
+            }
+            var fileName = report.ReportType.Contains("HR", StringComparison.OrdinalIgnoreCase)
+                ? "hr-claim-report.pdf" : "employee-claim-report.pdf";
+            await JS.InvokeVoidAsync("downloadTniDocument", fileName, Convert.ToBase64String(bytes));
+        }
+        catch (SessionExpiredException)
+        {
+            // The authenticated API client has already redirected to sign-in.
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning("Report download failed for report {ReportId}. ExceptionType={ExceptionType}", report.Id, exception.GetType().Name);
+            _actionError = "The report could not be downloaded. Refresh and try again.";
+        }
+        finally
+        {
+            _downloadingReportId = null;
+        }
+    }
+
+    private static string ReportName(string reportType) =>
+        reportType.Contains("HR", StringComparison.OrdinalIgnoreCase) ? "HR report" : "Employee report";
+
+    private static string ReportEmailStatus(IReadOnlyList<string> statuses)
+    {
+        if (statuses.Count == 0) return "Not queued";
+        if (statuses.All(status => status.Equals("sent", StringComparison.OrdinalIgnoreCase))) return "Sent";
+        if (statuses.Any(status => status.Equals("failed", StringComparison.OrdinalIgnoreCase))) return "Delivery issue";
+        if (statuses.Any(status => status.Equals("pending", StringComparison.OrdinalIgnoreCase) || status.Equals("processing", StringComparison.OrdinalIgnoreCase))) return "Queued";
+        return "Pending";
+    }
+
+    private static string FormatAssessmentJson(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return JsonSerializer.Serialize(document.RootElement, new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
+    }
+
     private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
     private static string Date(DateTime? value) => value.HasValue ? value.Value.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt", CultureInfo.GetCultureInfo("en-IN")) : "—";
+    private static string DateOnlyDisplay(DateTime? value) => value.HasValue ? DateOnly.FromDateTime(value.Value).ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-IN")) : "—";
     private static string Money(decimal? value) => value.HasValue ? value.Value.ToString("C2", CultureInfo.GetCultureInfo("en-IN")) : "—";
     private static string FormatBytes(long bytes) => bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024d:0.0} KB" : $"{bytes / (1024d * 1024d):0.0} MB";
 }

@@ -27,6 +27,9 @@ public sealed class HrClaimsService(AuthenticatedApiClient apiClient)
         return apiClient.GetAsync<HrClaimQueueResponse>($"api/hr/claims?{string.Join("&", query)}", cancellationToken);
     }
 
+    public Task<byte[]?> DownloadReportAsync(Guid applicationId, Guid reportId, CancellationToken cancellationToken = default) =>
+        apiClient.DownloadAsync($"api/hr/claims/{applicationId:D}/reports/{reportId:D}/download", cancellationToken);
+
     public Task<HrClaimDetailsResponse?> GetDetailsAsync(
         Guid applicationId,
         CancellationToken cancellationToken = default) =>

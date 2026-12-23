@@ -6,6 +6,7 @@ public sealed record HrClaimDetailsResponse
     public IReadOnlyList<HrClaimDocument> Documents { get; init; } = Array.Empty<HrClaimDocument>();
     public HrClaimAssessment? Assessment { get; init; }
     public IReadOnlyList<HrClaimTimelineEvent> Timeline { get; init; } = Array.Empty<HrClaimTimelineEvent>();
+    public IReadOnlyList<HrClaimReport> Reports { get; init; } = Array.Empty<HrClaimReport>();
 }
 
 public sealed record HrClaimDetailsApplication
@@ -73,4 +74,13 @@ public sealed record HrAssessmentRecoveryResponse
     public Guid ApplicationId { get; init; }
     public string Status { get; init; } = string.Empty;
     public string? CorrelationId { get; init; }
+}
+
+public sealed record HrClaimReport
+{
+    public Guid Id { get; init; }
+    public string ReportType { get; init; } = string.Empty;
+    public long FileSizeBytes { get; init; }
+    public DateTime GeneratedAt { get; init; }
+    public IReadOnlyList<string> EmailStatuses { get; init; } = Array.Empty<string>();
 }

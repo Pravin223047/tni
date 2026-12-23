@@ -53,7 +53,7 @@
             <label class="block min-w-0">
                 <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search claims</span>
                 <input type="search" value="@_search" @oninput="OnSearchInput" @onkeydown="HandleSearchKeyDown"
-                       placeholder="Claim number, employee, ID or certification"
+                       placeholder="Claim number, AB-100, exam/reference, employee or ID"
                        class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
             </label>
             <label class="block">
@@ -139,7 +139,7 @@
                                 <td class="px-4 py-4 font-semibold tabular-nums text-slate-800">@item.ClaimedAmount.ToString("C0", CultureInfo.GetCultureInfo("en-IN"))</td>
                                 <td class="px-4 py-4"><span class="font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</span><p class="mt-1 text-xs text-slate-500">Current documents</p></td>
                                 <td class="px-4 py-4"><span class="text-xs font-medium text-slate-700">@AssessmentLabel(item)</span></td>
-                                <td class="px-4 py-4"><span class="text-xs text-slate-500" title="The current queue API does not expose per-recipient delivery records.">Not available</span></td>
+                                <td class="px-4 py-4"><span class="text-xs text-slate-500" title="Open claim details for report dispatch information.">View in details</span></td>
                                 <td class="px-4 py-4"><span title="@item.StatusLabel" class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span></td>
                             </tr>
                         }
@@ -160,7 +160,7 @@
                             <div><p class="text-xs text-slate-500">Claimed</p><p class="mt-0.5 font-semibold text-slate-800">@item.ClaimedAmount.ToString("C0", CultureInfo.GetCultureInfo("en-IN"))</p></div>
                             <div><p class="text-xs text-slate-500">Documents</p><p class="mt-0.5 font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</p></div>
                             <div><p class="text-xs text-slate-500">Assessment</p><p class="mt-0.5 text-slate-700">@AssessmentLabel(item)</p></div>
-                            <div><p class="text-xs text-slate-500">Email</p><p class="mt-0.5 text-slate-500" title="Per-recipient delivery records are not exposed by the current queue API.">Not available</p></div>
+                            <div><p class="text-xs text-slate-500">Email</p><p class="mt-0.5 font-medium text-slate-700">@EmailLabel(item.EmailStatus)</p></div>
                         </div>
                         <a href="@($"/hr/claims/{item.ApplicationId:D}")" class="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-100">Review claim details <span class="ml-2" aria-hidden="true">→</span></a>
                     </article>
@@ -178,7 +178,7 @@
             </div>
         </section>
     }
-    <p class="text-xs leading-5 text-slate-500">Open a claim to review employee information, submitted documents, assessment output and workflow history. Decision actions are delivered in the next implementation slice.</p>
+    <p class="text-xs leading-5 text-slate-500">Open a claim to review employee information, documents, assessment results, report delivery and workflow history. HR decision actions are available in claim details.</p>
 </div>
 
 @code {
@@ -247,6 +247,15 @@
         "UnderReview" => "Under Review",
         "InformationRequested" => "Information Requested",
         _ => string.IsNullOrWhiteSpace(item.StatusLabel) ? item.Status : item.StatusLabel
+    };
+
+    private static string EmailLabel(string? status) => status switch
+    {
+        "Sent" => "Sent",
+        "Queued" => "Queued",
+        "Delivery issue" => "Delivery issue",
+        "Not queued" => "Not queued",
+        _ => "Pending"
     };
 
     private static string AssessmentLabel(HrClaimQueueItem item) =>

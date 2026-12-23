@@ -208,6 +208,12 @@ public static class AuthenticationEndpoints
             // This signal is returned only after the API has validated the password.
             return Results.Redirect("/login?verificationRequired=true");
         }
+        catch (ApiRequestException exception)
+        {
+            // Keep the login outcome generic while preserving a safe support reference.
+            var reference = Uri.EscapeDataString(exception.TraceId ?? context.TraceIdentifier);
+            return Results.Redirect($"/login?error=invalid&referenceId={reference}");
+        }
         catch (Exception)
         {
             // Unknown email, incorrect password and unexpected failures remain generic.

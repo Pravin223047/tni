@@ -23,6 +23,7 @@ public sealed class HrClaimsControllerContractTests
     [InlineData("Reject")]
     [InlineData("RequestInformation")]
     [InlineData("Download")]
+    [InlineData("DownloadReport")]
     [InlineData("VerifyDocument")]
     [InlineData("AnalyzeDocument")]
     [InlineData("ResolveManualDocumentReview")]

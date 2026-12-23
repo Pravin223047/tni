@@ -307,6 +307,8 @@ public sealed class AuthenticatedApiClient
             HttpStatusCode.NotFound => "The requested information could not be found.",
             HttpStatusCode.RequestEntityTooLarge => "The selected document is larger than the permitted size.",
             HttpStatusCode.TooManyRequests => "Too many requests. Wait a moment and try again.",
+            HttpStatusCode.GatewayTimeout or HttpStatusCode.RequestTimeout or HttpStatusCode.ServiceUnavailable =>
+                "The service is taking longer than expected. Your data has not been confirmed as saved. Retry in a moment.",
             _ when (int)response.StatusCode >= 500 => "The service could not complete your request. Please try again later.",
             _ => "The request could not be completed. Check the information and try again."
         };

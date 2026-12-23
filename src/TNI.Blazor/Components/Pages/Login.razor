@@ -7,6 +7,7 @@
 <PageTitle>Employee Login | TNI Intelligence</PageTitle>
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 <div class="tni-auth-page"
      style="background-image: url('/background.png'); background-size: cover; background-position: center;">
@@ -102,6 +103,19 @@
                 <a href="/resend-verification" class="font-semibold text-blue-700 hover:underline">Resend verification email</a>
             }
         </nav>
+        <p class="mt-5 text-center text-xs leading-5 text-slate-600">
+            Need help signing in? <a href="/support" class="font-semibold text-blue-700 underline underline-offset-2">Contact support</a>.
+            @if (!string.IsNullOrWhiteSpace(ReferenceId))
+            {
+                <span>Reference ID: <code class="select-all font-semibold text-slate-800">@ReferenceId</code></span>
+                <button type="button" class="ml-1 font-semibold text-blue-700 underline underline-offset-2" @onclick="CopyReferenceAsync">Copy ID</button>
+                @if (!string.IsNullOrWhiteSpace(_copyMessage)) { <span role="status" class="ml-1">@_copyMessage</span> }
+            }
+            else
+            {
+                <span>Include the reference ID shown in any error message.</span>
+            }
+        </p>
 
         <p class="mt-5 text-center text-sm text-slate-600">
             Don't have an account?
@@ -122,6 +136,11 @@
     [SupplyParameterFromQuery(Name = "expired")]
     public bool SessionExpired { get; set; }
 
+    [SupplyParameterFromQuery(Name = "referenceId")]
+    public string? ReferenceId { get; set; }
+
+    private string? _copyMessage;
+
     [SupplyParameterFromQuery(Name = "verificationRequired")]
     public bool VerificationRequired { get; set; }
 
@@ -133,6 +152,15 @@
         if (authenticationState.User.Identity?.IsAuthenticated == true)
         {
             Navigation.NavigateTo("/dashboard", replace: true);
+        }
+    }
+
+    private async Task CopyReferenceAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(ReferenceId))
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", ReferenceId);
+            _copyMessage = "Copied";
         }
     }
 
