@@ -6,7 +6,7 @@ public static class LocalReturnUrlPolicy
     public static string Validate(string? value, string fallback = "/dashboard")
     {
         if (string.IsNullOrWhiteSpace(value) ||
-            !value.StartsWith('/', StringComparison.Ordinal) ||
+            !value.StartsWith("/", StringComparison.Ordinal) ||
             value.StartsWith("//", StringComparison.Ordinal) ||
             value.StartsWith("/\\", StringComparison.Ordinal) ||
             value.Contains('\\') || value.Any(char.IsControl) ||
