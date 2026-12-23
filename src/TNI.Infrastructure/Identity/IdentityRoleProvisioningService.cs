@@ -7,7 +7,7 @@ using TNI.Infrastructure.Identity;
 
 namespace TNI.Infrastructure.Identity;
 
-/// <summary>Creates application roles and optionally grants the configured existing account bootstrap-admin access.</summary>
+/// <summary>Creates application roles and optionally grants the configured existing account initial administrator access.</summary>
 public sealed class IdentityRoleProvisioningService : IHostedService
 {
     private readonly IServiceScopeFactory _scopeFactory;
@@ -42,27 +42,27 @@ public sealed class IdentityRoleProvisioningService : IHostedService
             }
         }
 
-        var bootstrapEmail = _configuration["Identity:BootstrapAdminEmail"]?.Trim();
-        if (string.IsNullOrWhiteSpace(bootstrapEmail))
+        var initialAdminEmail = _configuration["Identity:InitialAdminEmail"]?.Trim();
+        if (string.IsNullOrWhiteSpace(initialAdminEmail))
         {
-            _logger.LogInformation("Identity roles provisioned. No bootstrap administrator configured.");
+            _logger.LogInformation("Identity roles provisioned. No initial administrator configured.");
             return;
         }
 
-        var admin = await users.FindByEmailAsync(bootstrapEmail);
+        var admin = await users.FindByEmailAsync(initialAdminEmail);
         if (admin is null)
         {
-            _logger.LogWarning("Configured bootstrap administrator account was not found; no admin role was assigned.");
+            _logger.LogWarning("Configured initial administrator account was not found; no admin role was assigned.");
             return;
         }
         if (!admin.EmailConfirmed || !admin.IsCompanyEmailVerified)
-            throw new InvalidOperationException("Bootstrap administrator must be an existing verified company account.");
+            throw new InvalidOperationException("Initial administrator must be an existing verified company account.");
         if (!await users.IsInRoleAsync(admin, "TniAdmin"))
         {
             var result = await users.AddToRoleAsync(admin, "TniAdmin");
             if (!result.Succeeded)
-                throw new InvalidOperationException("Could not assign the bootstrap administrator role.");
-            _logger.LogWarning("Bootstrap administrator role assigned to the configured existing account.");
+                throw new InvalidOperationException("Could not assign the initial administrator role.");
+            _logger.LogWarning("Initial administrator role assigned to the configured existing account.");
         }
     }
 
