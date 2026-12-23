@@ -74,9 +74,13 @@ public sealed class MailKitEmailSender : IEmailSender
 
         if (missingSettings.Count > 0)
         {
+            _logger.LogError("SMTP configuration validation failed. MissingOrInvalidKeys={MissingOrInvalidKeys}",
+                string.Join(",", missingSettings));
             throw new InvalidOperationException(
                 $"Email settings are incomplete or invalid: {string.Join(", ", missingSettings)}.");
         }
+        _logger.LogInformation("SMTP configuration validated. HostConfigured={HostConfigured} Port={Port} SenderConfigured={SenderConfigured} StartTlsEnabled={StartTlsEnabled}",
+            !string.IsNullOrWhiteSpace(host), port, !string.IsNullOrWhiteSpace(senderEmail), useStartTls);
 
         var message = new MimeMessage();
 
@@ -143,11 +147,20 @@ public sealed class MailKitEmailSender : IEmailSender
         var port = _configuration.GetValue<int>("EmailSettings:SmtpPort");
         var senderName = _configuration["EmailSettings:SenderName"];
         var useStartTls = _configuration.GetValue<bool>("EmailSettings:UseStartTLS");
-        if (string.IsNullOrWhiteSpace(senderEmail) || string.IsNullOrWhiteSpace(password) ||
-            string.IsNullOrWhiteSpace(host) || port is < 1 or > 65535)
+        var missingSettings = new List<string>();
+        if (string.IsNullOrWhiteSpace(senderEmail)) missingSettings.Add("EmailSettings:SenderEmail");
+        if (string.IsNullOrWhiteSpace(password)) missingSettings.Add("EmailSettings:Password");
+        if (string.IsNullOrWhiteSpace(host)) missingSettings.Add("EmailSettings:SmtpServer");
+        if (port is < 1 or > 65535) missingSettings.Add("EmailSettings:SmtpPort");
+        if (missingSettings.Count > 0)
         {
-            throw new InvalidOperationException("Email settings are incomplete or invalid.");
+            _logger.LogError("SMTP configuration validation failed. MissingOrInvalidKeys={MissingOrInvalidKeys}",
+                string.Join(",", missingSettings));
+            throw new InvalidOperationException(
+                $"Email settings are incomplete or invalid: {string.Join(", ", missingSettings)}.");
         }
+        _logger.LogInformation("SMTP configuration validated. HostConfigured={HostConfigured} Port={Port} SenderConfigured={SenderConfigured} StartTlsEnabled={StartTlsEnabled}",
+            !string.IsNullOrWhiteSpace(host), port, !string.IsNullOrWhiteSpace(senderEmail), useStartTls);
 
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(senderName, senderEmail));

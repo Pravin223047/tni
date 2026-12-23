@@ -58,7 +58,30 @@ public sealed class ApiExceptionHandlingMiddleware(RequestDelegate next, ILogger
         catch (Exception exception)
         {
             var traceId = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier;
-            logger.LogError("Unhandled API exception. ExceptionType={ExceptionType} CorrelationId={CorrelationId} TraceId={TraceId} Path={Path}",
+            var isEnumerationSafeRecovery =
+                HttpMethods.IsPost(context.Request.Method) &&
+                (string.Equals(context.Request.Path.Value, "/api/auth/forgot-password", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(context.Request.Path.Value, "/api/auth/resend-verification", StringComparison.OrdinalIgnoreCase));
+
+            if (isEnumerationSafeRecovery)
+            {
+                logger.LogError(
+                    "Unhandled authentication recovery exception. Generic response returned. ExceptionType={ExceptionType} CorrelationId={CorrelationId} TraceId={TraceId} Path={Path}",
+                    exception.GetType().Name, correlationId, traceId, context.Request.Path.Value);
+                if (context.Response.HasStarted) throw;
+                context.Response.Clear();
+                context.Response.Headers["X-Correlation-ID"] = correlationId;
+                context.Response.Headers["Cache-Control"] = "no-store";
+                context.Response.StatusCode = StatusCodes.Status200OK;
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    Message = "If an eligible account exists for that email address, instructions will be sent shortly."
+                }, cancellationToken: context.RequestAborted);
+                return;
+            }
+
+            logger.LogError(exception,
+                "Unhandled API exception. ExceptionType={ExceptionType} CorrelationId={CorrelationId} TraceId={TraceId} Path={Path}",
                 exception.GetType().Name, correlationId, traceId, context.Request.Path.Value);
             if (context.Response.HasStarted) throw;
             context.Response.Clear();

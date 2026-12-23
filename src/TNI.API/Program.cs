@@ -55,6 +55,23 @@ builder.Services
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (rejected, _) =>
+    {
+        var context = rejected.HttpContext;
+        var correlationId = context.Response.Headers["X-Correlation-ID"].FirstOrDefault()
+            ?? context.Request.Headers["X-Correlation-ID"].FirstOrDefault()
+            ?? System.Diagnostics.Activity.Current?.TraceId.ToString()
+            ?? context.TraceIdentifier;
+        var logger = context.RequestServices.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("TNI.API.AuthenticationRateLimit");
+        logger.LogWarning(
+            "Authentication request rate limited. Path={Path} RemoteIpAvailable={RemoteIpAvailable} CorrelationId={CorrelationId}",
+            context.Request.Path.Value,
+            context.Connection.RemoteIpAddress is not null,
+            correlationId);
+        context.Response.Headers["X-Correlation-ID"] = correlationId;
+        return ValueTask.CompletedTask;
+    };
     static FixedWindowRateLimiterOptions Window(int permits, int minutes) => new()
     {
         PermitLimit = permits, Window = TimeSpan.FromMinutes(minutes),
@@ -62,7 +79,7 @@ builder.Services.AddRateLimiter(options =>
     };
     options.AddPolicy("auth-recovery", context =>
         RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => Window(5, 10)));
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => Window(10, 10)));
     options.AddPolicy("auth-registration", context =>
         RateLimitPartition.GetFixedWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => Window(5, 60)));
@@ -159,19 +176,27 @@ app.Use(async (context, next) =>
             .CreateLogger("TNI.API.AuthenticationHttp");
         context.Response.OnStarting(() =>
         {
-            context.Response.Headers["X-Correlation-ID"] =
-                System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier;
+            if (!context.Response.Headers.ContainsKey("X-Correlation-ID"))
+            {
+                context.Response.Headers["X-Correlation-ID"] =
+                    context.Request.Headers["X-Correlation-ID"].FirstOrDefault()
+                    ?? System.Diagnostics.Activity.Current?.TraceId.ToString()
+                    ?? context.TraceIdentifier;
+            }
             return Task.CompletedTask;
         });
-        logger.LogInformation("Authentication API request received. Method={Method} Path={Path} TraceId={TraceId}",
-            context.Request.Method, context.Request.Path.Value,
-            System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
+        var correlationId = context.Response.Headers["X-Correlation-ID"].FirstOrDefault()
+            ?? context.Request.Headers["X-Correlation-ID"].FirstOrDefault()
+            ?? System.Diagnostics.Activity.Current?.TraceId.ToString()
+            ?? context.TraceIdentifier;
+        logger.LogInformation("Authentication API request received. Method={Method} Path={Path} CorrelationId={CorrelationId}",
+            context.Request.Method, context.Request.Path.Value, correlationId);
         try { await next(); }
         finally
         {
-            logger.LogInformation("Authentication API request completed. StatusCode={StatusCode} TraceId={TraceId}",
+            logger.LogInformation("Authentication API request completed. StatusCode={StatusCode} CorrelationId={CorrelationId}",
                 context.Response.StatusCode,
-                System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
+                context.Response.Headers["X-Correlation-ID"].FirstOrDefault() ?? correlationId);
         }
     }
     else await next();

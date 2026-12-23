@@ -63,6 +63,12 @@ public sealed class AuthController : ControllerBase
     }
 
 
+    private string GetCorrelationId() =>
+        Response.Headers["X-Correlation-ID"].FirstOrDefault()
+        ?? Request.Headers["X-Correlation-ID"].FirstOrDefault()
+        ?? System.Diagnostics.Activity.Current?.TraceId.ToString()
+        ?? HttpContext.TraceIdentifier;
+
     private const string RecoveryMessage =
         "If an eligible account exists for that email address, instructions will be sent shortly.";
 
@@ -73,7 +79,7 @@ public sealed class AuthController : ControllerBase
     public async Task<IActionResult> ForgotPassword(
         [FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
     {
-        var traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? HttpContext.TraceIdentifier;
+        var traceId = GetCorrelationId();
         var stage = "IdentityTokenGeneration";
         try
         {
@@ -96,7 +102,7 @@ public sealed class AuthController : ControllerBase
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Password recovery failed. Stage={Stage} ExceptionType={ExceptionType} TraceId={TraceId}",
+            _logger.LogError("Password recovery failed. Stage={Stage} ExceptionType={ExceptionType} CorrelationId={CorrelationId}",
                 stage, ex.GetType().Name, traceId);
         }
         Response.Headers["Cache-Control"] = "no-store";
@@ -109,7 +115,7 @@ public sealed class AuthController : ControllerBase
     public async Task<IActionResult> ResetPassword(
         [FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
     {
-        var traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? HttpContext.TraceIdentifier;
+        var traceId = GetCorrelationId();
         try
         {
             var succeeded = await _employeeIdentityService.ResetPasswordAsync(
@@ -123,7 +129,7 @@ public sealed class AuthController : ControllerBase
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Password reset failed. ExceptionType={ExceptionType} TraceId={TraceId}", ex.GetType().Name, traceId);
+            _logger.LogError("Password reset failed. ExceptionType={ExceptionType} CorrelationId={CorrelationId}", ex.GetType().Name, traceId);
             return BadRequest(new { Message = "The reset link is invalid, expired, or already used. Request a new link." });
         }
     }
@@ -134,7 +140,7 @@ public sealed class AuthController : ControllerBase
     public async Task<IActionResult> ResendVerification(
         [FromBody] ResendVerificationRequest request, CancellationToken cancellationToken)
     {
-        var traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? HttpContext.TraceIdentifier;
+        var traceId = GetCorrelationId();
         var stage = "IdentityTokenGeneration";
         try
         {
@@ -157,7 +163,7 @@ public sealed class AuthController : ControllerBase
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Verification resend failed. Stage={Stage} ExceptionType={ExceptionType} TraceId={TraceId}",
+            _logger.LogError("Verification resend failed. Stage={Stage} ExceptionType={ExceptionType} CorrelationId={CorrelationId}",
                 stage, ex.GetType().Name, traceId);
         }
         Response.Headers["Cache-Control"] = "no-store";
@@ -171,7 +177,7 @@ public sealed class AuthController : ControllerBase
         [FromBody] RegisterEmployeeCommand command,
         CancellationToken cancellationToken)
     {
-        var traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? HttpContext.TraceIdentifier;
+        var traceId = GetCorrelationId();
         var stage = "FrontendOriginResolution";
         try
         {

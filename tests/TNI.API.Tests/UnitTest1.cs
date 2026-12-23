@@ -110,6 +110,30 @@ public class AuthControllerTests
     }
 
     [Fact]
+    public async Task ForgotPassword_ReturnsGenericOkWhenIdentityServiceThrows()
+    {
+        var controller = CreateController(new ClaimsPrincipal(), new InvalidOperationException("sensitive internal detail"));
+        var result = await controller.ForgotPassword(
+            new ForgotPasswordRequest("person@yash.com"), CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        using var payload = JsonDocument.Parse(JsonSerializer.Serialize(ok.Value));
+        Assert.Contains("If an eligible account exists", payload.RootElement.GetProperty("Message").GetString());
+    }
+
+    [Fact]
+    public async Task ResendVerification_ReturnsGenericOkWhenIdentityServiceThrows()
+    {
+        var controller = CreateController(new ClaimsPrincipal(), new InvalidOperationException("sensitive internal detail"));
+        var result = await controller.ResendVerification(
+            new ResendVerificationRequest("person@yash.com"), CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        using var payload = JsonDocument.Parse(JsonSerializer.Serialize(ok.Value));
+        Assert.Contains("If an eligible account exists", payload.RootElement.GetProperty("Message").GetString());
+    }
+
+    [Fact]
     public async Task ResetPassword_ReturnsBadRequestWhenTokenIsInvalid()
     {
         var controller = CreateController(new ClaimsPrincipal());
@@ -128,11 +152,11 @@ public class AuthControllerTests
             p.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.EmailAddressAttribute), true).Length == 1);
     }
 
-    private static AuthController CreateController(ClaimsPrincipal user)
+    private static AuthController CreateController(ClaimsPrincipal user, Exception? recoveryException = null)
     {
         var controller = new AuthController(
             null!,
-            new StubEmployeeIdentityService(EmailConfirmationStatus.Confirmed),
+            new StubEmployeeIdentityService(EmailConfirmationStatus.Confirmed, recoveryException),
             new StubAuthenticationEmailQueue(),
             new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Verification:BaseUrl"] = "https://localhost" }).Build(),
             NullLogger<AuthController>.Instance);
@@ -147,7 +171,8 @@ public class AuthControllerTests
     }
 
     private sealed class StubEmployeeIdentityService(
-        EmailConfirmationStatus confirmationStatus) : IEmployeeIdentityService
+        EmailConfirmationStatus confirmationStatus,
+        Exception? recoveryException = null) : IEmployeeIdentityService
     {
         public Task<Guid> RegisterEmployeeAsync(
             string employeeId,
@@ -169,13 +194,19 @@ public class AuthControllerTests
             Task.FromResult(confirmationStatus);
 
         public Task<(Guid UserId, string Email, string Token)?> GeneratePasswordResetTokenAsync(
-            string email, CancellationToken cancellationToken) => Task.FromResult<(Guid, string, string)?>(null);
+            string email, CancellationToken cancellationToken) =>
+            recoveryException is null
+                ? Task.FromResult<(Guid, string, string)?>(null)
+                : Task.FromException<(Guid, string, string)?>(recoveryException);
 
         public Task<bool> ResetPasswordAsync(
             Guid userId, string token, string newPassword, CancellationToken cancellationToken) => Task.FromResult(false);
 
         public Task<(Guid UserId, string Email, string Token)?> GenerateEmailVerificationResendTokenAsync(
-            string email, CancellationToken cancellationToken) => Task.FromResult<(Guid, string, string)?>(null);
+            string email, CancellationToken cancellationToken) =>
+            recoveryException is null
+                ? Task.FromResult<(Guid, string, string)?>(null)
+                : Task.FromException<(Guid, string, string)?>(recoveryException);
     }
 
     private sealed class StubAuthenticationEmailQueue : IAuthenticationEmailQueue
