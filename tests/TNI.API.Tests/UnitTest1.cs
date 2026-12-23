@@ -156,8 +156,11 @@ public class AuthControllerTests
             Assert.Contains(emailParameter.GetCustomAttributes(inherit: true), attribute => emailAttribute.IsInstanceOfType(attribute));
             Assert.Contains(emailParameter.GetCustomAttributes(inherit: true), attribute => requiredAttribute.IsInstanceOfType(attribute));
             Assert.Contains(emailParameter.GetCustomAttributes(inherit: true), attribute => stringLengthAttribute.IsInstanceOfType(attribute));
-            Assert.Empty(requestType.GetProperty("Email")!.GetCustomAttributes(inherit: true).Where(attribute =>
-                emailAttribute.IsInstanceOfType(attribute) || requiredAttribute.IsInstanceOfType(attribute) || stringLengthAttribute.IsInstanceOfType(attribute)));
+            Assert.DoesNotContain(
+                requestType.GetProperty("Email")!.GetCustomAttributes(inherit: true),
+                attribute => emailAttribute.IsInstanceOfType(attribute)
+                    || requiredAttribute.IsInstanceOfType(attribute)
+                    || stringLengthAttribute.IsInstanceOfType(attribute));
         }
 
         var resetParameters = typeof(ResetPasswordRequest).GetConstructors().Single().GetParameters();
