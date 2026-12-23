@@ -28,8 +28,10 @@ public static class AuthenticationFrontendOriginResolver
         var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
         var preferred = allowedOrigins.FirstOrDefault(value =>
             Uri.TryCreate(value, UriKind.Absolute, out var allowed) &&
-            (allowed.Host.Contains("devtunnels.ms", StringComparison.OrdinalIgnoreCase) ||
-             allowed.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)));
+            allowed.Host.Contains("devtunnels.ms", StringComparison.OrdinalIgnoreCase))
+            ?? allowedOrigins.FirstOrDefault(value =>
+                Uri.TryCreate(value, UriKind.Absolute, out var allowed) &&
+                allowed.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase));
         if (TryGetTrustedOrigin(preferred, out var allowedOrigin))
             return allowedOrigin;
 

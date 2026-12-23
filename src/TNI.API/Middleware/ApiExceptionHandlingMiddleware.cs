@@ -66,11 +66,14 @@ public sealed class ApiExceptionHandlingMiddleware(RequestDelegate next, ILogger
 
             if (isEnumerationSafeRecovery)
             {
-                var configuration = context.RequestServices.GetRequiredService<IConfiguration>();
+                // Minimal middleware test contexts may not have a service provider.
+                // Configuration is optional here; diagnostic formatting still redacts
+                // email addresses and URLs when no provider is available.
+                var configuration = context.RequestServices?.GetService<IConfiguration>();
                 var safeDetails = AuthenticationEmailDiagnosticFormatter.Format(
                     exception,
-                    configuration["EmailSettings:Password"],
-                    configuration["EmailSettings:SenderEmail"]);
+                    configuration?["EmailSettings:Password"],
+                    configuration?["EmailSettings:SenderEmail"]);
                 logger.LogError(
                     "Unhandled authentication recovery exception. Generic response returned. ExceptionType={ExceptionType} Details={SanitizedExceptionDetails} CorrelationId={CorrelationId} TraceId={TraceId} Path={Path}",
                     exception.GetType().Name, safeDetails, correlationId, traceId, context.Request.Path.Value);
