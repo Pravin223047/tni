@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Security.Claims;
 
 using Microsoft.AspNetCore.Http;
@@ -144,12 +144,28 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public void RecoveryRequests_DeclareEmailValidation()
+    public void AuthenticationRequestValidation_IsAttachedToRecordConstructorParameters()
     {
-        Assert.Contains(typeof(ForgotPasswordRequest).GetProperties(), p =>
-            p.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.EmailAddressAttribute), true).Length == 1);
-        Assert.Contains(typeof(ResendVerificationRequest).GetProperties(), p =>
-            p.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.EmailAddressAttribute), true).Length == 1);
+        var emailAttribute = typeof(System.ComponentModel.DataAnnotations.EmailAddressAttribute);
+        var requiredAttribute = typeof(System.ComponentModel.DataAnnotations.RequiredAttribute);
+        var stringLengthAttribute = typeof(System.ComponentModel.DataAnnotations.StringLengthAttribute);
+
+        foreach (var requestType in new[] { typeof(ForgotPasswordRequest), typeof(ResendVerificationRequest) })
+        {
+            var emailParameter = Assert.Single(requestType.GetConstructors().Single().GetParameters());
+            Assert.Contains(emailParameter.GetCustomAttributes(inherit: true), attribute => emailAttribute.IsInstanceOfType(attribute));
+            Assert.Contains(emailParameter.GetCustomAttributes(inherit: true), attribute => requiredAttribute.IsInstanceOfType(attribute));
+            Assert.Contains(emailParameter.GetCustomAttributes(inherit: true), attribute => stringLengthAttribute.IsInstanceOfType(attribute));
+            Assert.Empty(requestType.GetProperty("Email")!.GetCustomAttributes(inherit: true).Where(attribute =>
+                emailAttribute.IsInstanceOfType(attribute) || requiredAttribute.IsInstanceOfType(attribute) || stringLengthAttribute.IsInstanceOfType(attribute)));
+        }
+
+        var resetParameters = typeof(ResetPasswordRequest).GetConstructors().Single().GetParameters();
+        Assert.Equal(3, resetParameters.Length);
+        Assert.All(resetParameters, parameter =>
+            Assert.Contains(parameter.GetCustomAttributes(inherit: true), attribute => requiredAttribute.IsInstanceOfType(attribute)));
+        Assert.Contains(resetParameters[1].GetCustomAttributes(inherit: true), attribute => stringLengthAttribute.IsInstanceOfType(attribute));
+        Assert.Contains(resetParameters[2].GetCustomAttributes(inherit: true), attribute => stringLengthAttribute.IsInstanceOfType(attribute));
     }
 
     private static AuthController CreateController(ClaimsPrincipal user, Exception? recoveryException = null)
