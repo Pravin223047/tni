@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Configuration;
@@ -23,7 +24,22 @@ public sealed class MailKitFinalDecisionEmailSender(IConfiguration configuration
         var mime = new MimeMessage { MessageId = message.MessageId, Subject = message.Subject };
         mime.From.Add(new MailboxAddress(configuration["EmailSettings:SenderName"] ?? "TNI Intelligence", senderEmail));
         mime.To.Add(MailboxAddress.Parse(message.Recipient));
-        mime.Body = new BodyBuilder { HtmlBody = message.HtmlBody, TextBody = message.PlainTextBody }.ToMessageBody();
+        var body = new BodyBuilder { HtmlBody = message.HtmlBody, TextBody = message.PlainTextBody };
+        if (message.AttachmentBytes is { Length: > 0 } attachmentBytes)
+        {
+            if (string.IsNullOrWhiteSpace(message.AttachmentFileName) ||
+                string.IsNullOrWhiteSpace(message.AttachmentContentType))
+                throw new ArgumentException("Final decision attachment metadata is incomplete.", nameof(message));
+            if (!string.IsNullOrWhiteSpace(message.AttachmentSha256))
+            {
+                var actualHash = Convert.ToHexString(SHA256.HashData(attachmentBytes));
+                if (!string.Equals(actualHash, message.AttachmentSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Final decision attachment integrity check failed.");
+            }
+            body.Attachments.Add(message.AttachmentFileName, attachmentBytes,
+                ContentType.Parse(message.AttachmentContentType));
+        }
+        mime.Body = body.ToMessageBody();
 
         using var client = new SmtpClient();
         await client.ConnectAsync(host, port,

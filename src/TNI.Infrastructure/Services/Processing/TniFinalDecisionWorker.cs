@@ -1,10 +1,13 @@
 using System.Net;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TNI.Application.Abstractions.Email;
+using TNI.Application.Abstractions.Reports;
+using TNI.Application.Features.FinalDecisions.Models;
 using TNI.Domain.Entities;
 using TNI.Infrastructure.Identity;
 using TNI.Infrastructure.Persistence.Context;
@@ -82,8 +85,10 @@ public sealed class TniFinalDecisionWorker(
                 select new
                 {
                     app.ApplicationNumber, app.EmployeeId, app.CertificationName, app.Provider,
-                    app.ExamCode, app.ExamDate, app.Status, app.HrApprovedAmount,
-                    app.ActualAmountPaid, app.ReviewerComments, app.ReviewedAt,
+                    app.ExamCode, app.Category, app.ExamDate, app.Result, app.Status, app.HrApprovedAmount,
+                    app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee,
+                    app.DiscountAmount, app.TaxAmount, app.ActualAmountPaid, app.ReviewerComments,
+                    app.RejectionDisposition, app.ReviewedAt, app.CreatedAt,
                     EmployeeName = employee.FullName, EmployeeEmail = employee.Email
                 }).SingleOrDefaultAsync(ct);
 
@@ -98,6 +103,41 @@ public sealed class TniFinalDecisionWorker(
 
             var (subject, heading, summary) = BuildDecision(job.DecisionType, details.Status.ToString(),
                 details.HrApprovedAmount, details.ReviewerComments);
+            var pdfGenerator = scope.ServiceProvider.GetRequiredService<IFinalDecisionPdfGenerator>();
+            var pdfData = new FinalDecisionPdfData
+            {
+                DecisionType = job.DecisionType,
+                DecisionStatus = details.Status.ToString(),
+                RejectionDisposition = details.RejectionDisposition?.ToString(),
+                ApplicationNumber = details.ApplicationNumber,
+                EmployeeId = details.EmployeeId,
+                EmployeeName = details.EmployeeName ?? "Employee",
+                EmployeeEmail = details.EmployeeEmail,
+                CertificationName = details.CertificationName,
+                Provider = details.Provider,
+                ExamCode = details.ExamCode,
+                Category = details.Category,
+                ExamDate = details.ExamDate,
+                Result = details.Result,
+                SponsorshipApprovedAmount = details.ApprovedAmount,
+                ApprovalReference = details.ApprovalReference,
+                ApprovalDate = details.ApprovalDate,
+                OriginalExamFee = details.OriginalExamFee,
+                DiscountAmount = details.DiscountAmount,
+                TaxAmount = details.TaxAmount,
+                ActualAmountPaid = details.ActualAmountPaid,
+                HrApprovedAmount = details.HrApprovedAmount,
+                ReviewerComments = details.ReviewerComments,
+                ReviewedAt = details.ReviewedAt,
+                ApplicationCreatedAt = details.CreatedAt,
+                Timeline = timeline.Select(x => new FinalDecisionTimelineItem(
+                    x.EventType, x.FromStatus, x.ToStatus, x.Remarks, x.OccurredAtUtc)).ToArray()
+            };
+            var pdfBytes = await pdfGenerator.GenerateAsync(pdfData, ct);
+            if (pdfBytes.Length == 0 || pdfBytes.Length < 5 ||
+                !pdfBytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
+                throw new InvalidOperationException("FinalDecisionPdfGenerationFailed");
+            var pdfHash = Convert.ToHexString(SHA256.HashData(pdfBytes));
             Func<string?, string?> e = WebUtility.HtmlEncode;
             var timelineHtml = timeline.Count == 0
                 ? "<li>No workflow events were recorded.</li>"
@@ -142,8 +182,11 @@ public sealed class TniFinalDecisionWorker(
             var plain = $"TNI Intelligence - {heading}\nApplication: {details.ApplicationNumber}\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nCertification: {details.CertificationName}\nStatus: {details.Status}\nHR-approved amount: {amount}\nActual amount paid: {details.ActualAmountPaid:N2}\nHR remarks: {details.ReviewerComments ?? "None"}\n\n{summary}\n\nTimeline:\n" +
                 string.Join("\n", timeline.Select(x => $"{x.OccurredAtUtc:u} {x.EventType}: {x.FromStatus} -> {x.ToStatus} {x.Remarks}"));
             var sender = scope.ServiceProvider.GetRequiredService<IFinalDecisionEmailSender>();
+            var safeApplicationNumber = string.Concat(details.ApplicationNumber.Select(character =>
+                char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-'));
             await sender.SendAsync(new FinalDecisionEmailMessage(
-                details.EmployeeEmail, subject, html, plain, job.MessageId), ct);
+                details.EmployeeEmail, subject, html, plain, job.MessageId,
+                $"TNI-Claim-Decision-{safeApplicationNumber}.pdf", "application/pdf", pdfBytes, pdfHash), ct);
 
             job.MarkSent(DateTime.UtcNow);
             db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(

@@ -231,6 +231,7 @@ public static class DependencyInjection
         services.AddScoped<
             IApplicationReportGenerator,
             ApplicationReportPdfGenerator>();
+        services.AddScoped<IFinalDecisionPdfGenerator, FinalDecisionPdfGenerator>();
         services.AddScoped<
             IApplicationReportOrchestrator,
             ApplicationReportOrchestrator>();
