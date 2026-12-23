@@ -27,7 +27,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     options.AccessDeniedPath = "/access-denied";
 
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
-    options.SlidingExpiration = true;
+    // Keep the browser cookie on the same absolute lifetime as the API JWT and server-side token cache.
+    // No refresh endpoint exists yet, so sliding the cookie would outlive the JWT.
+    options.SlidingExpiration = false;
 });
 
 builder.Services.AddAuthorization();

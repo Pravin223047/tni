@@ -97,6 +97,10 @@
             var uri = "/api/admin/identity/users?take=100&search=" + Uri.EscapeDataString(_search.Trim());
             _users = await Api.GetAsync<List<IdentityUserRow>>(uri) ?? [];
         }
+        catch (SessionExpiredException)
+        {
+            // The API client has already redirected to sign-in; expiry is not an admin-page error.
+        }
         catch (Exception ex) { _error = ex.Message; }
         finally { _loading = false; }
     }
@@ -109,6 +113,10 @@
             await Api.PutAsync<object, object>($"/api/admin/identity/users/{user.Id:D}/hr-reviewer", new { enabled = !user.HrReviewer });
             _message = user.HrReviewer ? $"HR access removed for {user.Email}." : $"HR access granted to {user.Email}. They must sign in again to refresh their role claims.";
             await LoadAsync();
+        }
+        catch (SessionExpiredException)
+        {
+            // The API client has already redirected to sign-in; expiry is not an admin-page error.
         }
         catch (Exception ex) { _error = ex.Message; }
         finally { _busyUserId = null; }
