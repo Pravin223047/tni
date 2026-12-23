@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddDbContext<TNIIntelligenceDbContext>(options =>
             options.UseSqlServer(
                 configuration.GetConnectionString("TNIConnection")));
+        services.AddHostedService<IdentityRoleProvisioningService>();
         services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(
             options =>
             {

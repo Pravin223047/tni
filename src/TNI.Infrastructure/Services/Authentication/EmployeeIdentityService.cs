@@ -48,6 +48,16 @@ public class EmployeeIdentityService : IEmployeeIdentityService
                 result.Errors.Select(e => e.Description));
             throw new InvalidOperationException(errors);
         }
+
+        // Every public registration creates an employee account only.
+        var employeeRole = await _userManager.AddToRoleAsync(user, "Employee");
+        if (!employeeRole.Succeeded)
+        {
+            await _userManager.DeleteAsync(user);
+            var errors = string.Join("; ", employeeRole.Errors.Select(e => e.Description));
+            throw new InvalidOperationException($"Employee role assignment failed: {errors}");
+        }
+
         return user.Id;
     }
 
