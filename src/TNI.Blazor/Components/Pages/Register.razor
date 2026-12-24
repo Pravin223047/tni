@@ -59,7 +59,7 @@
                                autofocus
                                required
                                aria-required="true"
-                               aria-invalid="@IsInvalid(nameof(RegistrationForm.EmployeeId))"
+                               aria-invalid="@(IsInvalid(nameof(RegistrationForm.EmployeeId)).ToString().ToLowerInvariant())"
                                aria-describedby="employee-id-error"
                                @bind-Value="_form.EmployeeId"
                                autocomplete="username"
@@ -79,7 +79,7 @@
                                type="email"
                                required
                                aria-required="true"
-                               aria-invalid="@IsInvalid(nameof(RegistrationForm.Email))"
+                               aria-invalid="@(IsInvalid(nameof(RegistrationForm.Email)).ToString().ToLowerInvariant())"
                                aria-describedby="email-error"
                                autocomplete="email"
                                placeholder="employee@yash.com"
@@ -97,7 +97,7 @@
                                @bind-Value="_form.FullName"
                                required
                                aria-required="true"
-                               aria-invalid="@IsInvalid(nameof(RegistrationForm.FullName))"
+                               aria-invalid="@(IsInvalid(nameof(RegistrationForm.FullName)).ToString().ToLowerInvariant())"
                                aria-describedby="full-name-error"
                                autocomplete="name"
                                placeholder="Enter your full name"
