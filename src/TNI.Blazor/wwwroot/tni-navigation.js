@@ -31,6 +31,27 @@ window.tniNavigation = (() => {
         }
     }
 
+    async function copyText(text) {
+        await navigator.clipboard.writeText(text);
+    }
+
+    function bindChatComposer(textarea) {
+        if (!textarea || textarea.dataset.tniKeyboardBound === 'true') return;
+        textarea.dataset.tniKeyboardBound = 'true';
+        textarea.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                textarea.closest('form')?.requestSubmit();
+            }
+        });
+    }
+
+    function scrollToBottom(element) {
+        if (!element) return;
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        element.scrollTo({ top: element.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+
     function focusElement(elementId) {
         if (!elementId) return;
         const element = document.getElementById(elementId);
@@ -47,5 +68,5 @@ window.tniNavigation = (() => {
         previousFocus = null;
     }
 
-    return { focusDrawer, focusTrigger, focusElement };
+    return { focusDrawer, focusTrigger, focusElement, copyText, bindChatComposer, scrollToBottom };
 })();

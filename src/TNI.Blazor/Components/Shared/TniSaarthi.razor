@@ -14,6 +14,7 @@
 @inject IConfiguration Configuration
 @inject IWebHostEnvironment Environment
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <div class="tni-saarthi-dock">
     @if (_isOpen)
@@ -23,16 +24,26 @@
                  aria-modal="false"
                  aria-labelledby="tni-saarthi-title"
                  @onkeydown="HandlePanelKeyDown"
-                 class="flex max-h-[min(42rem,calc(100dvh-6.5rem))] w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-2xl shadow-slate-950/20">
-            <header class="flex shrink-0 items-start justify-between gap-3 bg-[#071b45] px-4 py-3.5 text-white">
+                 class="tni-saarthi-panel flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-950/20">
+            <header class="tni-saarthi-header flex shrink-0 items-center justify-between gap-3 px-4 py-3.5 text-white">
                 <div class="flex min-w-0 items-center gap-3">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500 text-sm font-bold" aria-hidden="true">TS</span>
+                    <span class="tni-saarthi-avatar" aria-hidden="true">
+                        <svg viewBox="0 0 32 32" fill="none">
+                            <path d="M16 3.5 18.5 10l6.5 2.5-6.5 2.5L16 21.5l-2.5-6.5L7 12.5 13.5 10 16 3.5Z" fill="currentColor"/>
+                            <path d="m25 19 1.4 3.6L30 24l-3.6 1.4L25 29l-1.4-3.6L20 24l3.6-1.4L25 19Z" fill="currentColor" opacity=".72"/>
+                            <circle cx="9" cy="24" r="2" fill="currentColor" opacity=".72"/>
+                        </svg>
+                    </span>
                     <div class="min-w-0">
                         <h2 id="tni-saarthi-title" class="text-sm font-bold">TNI Saarthi</h2>
-                        <p class="text-xs text-blue-100">Your intelligent guide for TNI</p>
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs text-blue-100">
+                            <span>AI guide for TNI</span><span class="tni-saarthi-online"><span></span> Available</span>
+                        </div>
                     </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
+                    <button type="button" class="tni-saarthi-header-action" @onclick="ToggleHistory" aria-expanded="@_showHistory" aria-controls="tni-saarthi-history">History</button>
+                    <button type="button" class="tni-saarthi-header-action" @onclick="NewChat" disabled="@_isSending" aria-label="Start a new chat" title="New chat">New</button>
                     <button type="button"
                             class="rounded-lg px-2 py-1.5 text-xs font-medium text-blue-100 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white"
                             @onclick="ClearConversation"
@@ -51,24 +62,38 @@
                 </div>
             </header>
 
-            <div class="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5" role="status" aria-live="polite">
-                @if (_serviceStatusLoading)
-                {
-                    <div class="animate-pulse space-y-1.5" aria-label="Checking Azure AI support status">
-                        <div class="h-2.5 w-3/5 rounded bg-slate-200"></div>
-                        <div class="h-2 w-2/5 rounded bg-slate-100"></div>
-                    </div>
-                }
-                else
-                {
-                    <p class="text-[11px] font-medium text-slate-600">@ServiceStatusText</p>
-                    <p class="mt-0.5 text-[10px] text-slate-500">
-                        Common workflow guidance is answered locally. Azure AI assists only when a question needs it.
-                    </p>
-                }
+            <div class="tni-saarthi-status shrink-0 border-b border-slate-200 px-4 py-2.5" role="status" aria-live="polite">
+                <span class="tni-saarthi-status-dot" aria-hidden="true"></span>
+                <div class="min-w-0">
+                    <p class="text-[11px] font-semibold text-slate-700">@(_serviceStatusLoading ? "Checking optional AI assistance…" : ServiceStatusText)</p>
+                    <p class="mt-0.5 text-[10px] text-slate-500">Common TNI workflow guidance is answered locally. Azure AI assists only when needed.</p>
+                </div>
             </div>
 
-            <div class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50 p-3 sm:p-4" aria-live="polite" aria-relevant="additions text">
+            @if (_showHistory)
+            {
+                <section id="tni-saarthi-history" class="shrink-0 border-b border-slate-200 bg-white p-3" aria-label="Recent conversations">
+                    <div class="mb-2 flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Recent chats</h3>
+                        <button type="button" class="tni-saarthi-inline-action" @onclick="() => _showHistory = false">Close</button>
+                    </div>
+                    @if (_chatHistory.Count == 0)
+                    {
+                        <p class="text-xs text-slate-500">Chats started in this open session will appear here.</p>
+                    }
+                    else
+                    {
+                        <div class="max-h-32 space-y-1 overflow-y-auto">
+                            @foreach (var chat in _chatHistory)
+                            {
+                                <button type="button" class="block w-full truncate rounded-lg px-2.5 py-2 text-left text-xs text-slate-700 hover:bg-blue-50" @onclick="() => RestoreChat(chat)">@chat.Title</button>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+
+            <div @ref="_messageList" class="tni-saarthi-messages min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50 p-3 sm:p-4" aria-live="polite" aria-relevant="additions text" aria-label="Conversation">
                 @if (_messages.Count == 0)
                 {
                     <div class="rounded-xl border border-blue-100 bg-white p-3.5">
@@ -96,11 +121,18 @@
                 {
                     @foreach (var message in _messages)
                     {
-                        <article class="max-w-[95%] rounded-xl border px-3 py-2.5 text-sm leading-6 @(message.IsAssistant ? "mr-auto border-slate-200 bg-white text-slate-700" : "ml-auto border-blue-200 bg-blue-50 text-slate-800")">
+                        <article class="tni-saarthi-message max-w-[95%] rounded-xl border px-3 py-2.5 text-sm leading-6 @(message.IsAssistant ? "mr-auto border-slate-200 bg-white text-slate-700" : "ml-auto border-blue-200 bg-blue-50 text-slate-800")">
                             <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide @(message.IsAssistant ? "text-blue-700" : "text-slate-500")">
                                 @(message.IsAssistant ? "TNI Saarthi" : "You")
                             </p>
                             <p class="whitespace-pre-wrap break-words">@message.Content</p>
+                            <div class="mt-1.5 flex items-center justify-between gap-3">
+                                <time class="text-[10px] text-slate-400">@message.CreatedAt.ToLocalTime().ToString("h:mm tt")</time>
+                                @if (message.IsAssistant)
+                                {
+                                    <button type="button" class="tni-saarthi-inline-action" @onclick="() => CopyAnswerAsync(message.Content)" title="Copy answer" aria-label="Copy this answer">Copy</button>
+                                }
+                            </div>
                             @if (message.IsAssistant && message.EscalateToHr)
                             {
                                 <div class="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-900">
@@ -117,6 +149,12 @@
                                     {
                                         <p class="mt-2 text-xs">Use your approved YASH HR support channel; the HR mailbox is not configured.</p>
                                     }
+                                </div>
+                            }
+                            @if (message.IsAssistant && ReferenceEquals(message, _messages.LastOrDefault()))
+                            {
+                                <div class="mt-2 flex justify-end">
+                                    <button type="button" class="tni-saarthi-inline-action" @onclick="RegenerateAsync" disabled="@_isSending" title="Regenerate the latest answer">Regenerate</button>
                                 </div>
                             }
                             @if (message.IsAssistant && !string.IsNullOrWhiteSpace(message.Feedback))
@@ -160,7 +198,7 @@
 
                 @if (_isSending)
                 {
-                    <div class="mr-auto w-[82%] max-w-[95%] rounded-xl border border-slate-200 bg-white px-3 py-3" role="status" aria-label="TNI Saarthi is preparing guidance">
+                    <div class="tni-saarthi-typing mr-auto w-[82%] max-w-[95%] rounded-xl border border-slate-200 bg-white px-3 py-3" role="status" aria-label="TNI Saarthi is preparing guidance">
                         <div class="mb-2 flex items-center gap-2 text-xs font-medium text-slate-600">
                             <span class="h-4 w-4 animate-spin rounded-full border-2 border-blue-100 border-t-blue-700 motion-reduce:animate-none" aria-hidden="true"></span>
                             TNI Saarthi is preparing guidance…
@@ -186,7 +224,7 @@
 
             </div>
 
-            <form class="shrink-0 border-t border-slate-200 bg-white p-3" @onsubmit="SendAsync" @onsubmit:preventDefault>
+            <form class="tni-saarthi-composer shrink-0 border-t border-slate-200 bg-white p-3" @onsubmit="SendAsync" @onsubmit:preventDefault>
                 <label for="tni-saarthi-question" class="sr-only">Ask TNI Saarthi a question</label>
                 <textarea @ref="_questionInput"
                           id="tni-saarthi-question"
@@ -194,19 +232,23 @@
                           @bind:event="oninput"
                           maxlength="1500"
                           rows="2"
-                          placeholder="Ask about a TNI workflow…"
+                          placeholder="Ask Saarthi about a TNI workflow…"
                           disabled="@_isSending"
-                          class="max-h-28 min-h-16 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50"
-                          aria-describedby="tni-saarthi-privacy"></textarea>
+                          class="tni-saarthi-textarea max-h-32 min-h-16 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50"
+                          aria-describedby="tni-saarthi-privacy tni-saarthi-count"></textarea>
+                <div class="mt-1 flex items-center justify-between gap-2">
+                    <span id="tni-saarthi-count" class="text-[10px] tabular-nums text-slate-400">@_question.Length / 1500</span>
+                    <span class="text-[10px] text-slate-400">Enter to send · Shift+Enter for a new line</span>
+                </div>
                 <div class="mt-2 flex items-center justify-between gap-2">
                     <p id="tni-saarthi-privacy" class="min-w-0 text-[10px] leading-4 text-slate-500">
-                        Processed by the configured AI service. Never enter passwords, OTPs, PINs, employee IDs or bank/card details.
+                        Curated TNI guidance is used first; optional AI assists when needed. Never enter passwords, OTPs, PINs, employee IDs or bank/card details.
                     </p>
                     @if (_isSending)
                     {
                         <button type="button"
                                 @onclick="StopSending"
-                                class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-200">
+                                class="tni-saarthi-stop inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-4 py-2 text-xs font-semibold">
                             Stop
                         </button>
                     }
@@ -214,8 +256,8 @@
                     {
                         <button type="submit"
                                 disabled="@string.IsNullOrWhiteSpace(_question)"
-                                class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
-                            Send
+                                class="tni-saarthi-send inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold">
+                            Send <span aria-hidden="true">↑</span>
                         </button>
                     }
                 </div>
@@ -225,12 +267,12 @@
 
     <button @ref="_launcher"
             type="button"
-            aria-label="Open TNI Saarthi, your intelligent guide for TNI"
+            aria-label="@(_isOpen ? "Close Saarthi" : "Ask Saarthi")"
             aria-controls="tni-saarthi-panel"
             aria-expanded="@_isOpen"
             @onclick="TogglePanelAsync"
-            class="flex h-14 w-14 items-center justify-center rounded-full border border-white/80 bg-[#0b3b91] text-white shadow-xl shadow-blue-950/25 transition hover:-translate-y-0.5 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200"
-            title="TNI Saarthi — Your intelligent guide for TNI">
+            class="tni-saarthi-launcher flex h-14 w-14 items-center justify-center rounded-full border border-white/80 bg-[#0b3b91] text-white shadow-xl shadow-blue-950/25 transition hover:-translate-y-0.5 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200"
+            title="Ask Saarthi — AI guide for TNI">
         @if (_isOpen)
         {
             <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
@@ -244,6 +286,10 @@
                 <path d="M8.5 10h7M8.5 13.5h4.5" stroke-width="1.8" stroke-linecap="round" />
             </svg>
         }
+        @if (!_isOpen && _unreadCount > 0)
+        {
+            <span class="tni-saarthi-unread" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
+        }
     </button>
 </div>
 
@@ -251,6 +297,7 @@
     private const int MaximumHistoryMessages = 8;
     private string _question = string.Empty;
     private string? _lastQuestion;
+    private string? _lastAnsweredQuestion;
     private string? _error;
     private bool _isOpen;
     private bool _isSending;
@@ -260,6 +307,12 @@
     private bool _hasServiceStatus;
     private bool _aiServiceConfigured;
     private CancellationTokenSource? _serviceStatusCancellation;
+    private ElementReference _messageList;
+    private bool _scrollMessagesAfterRender;
+    private bool _composerKeyboardBound;
+    private bool _showHistory;
+    private int _unreadCount;
+    private readonly List<ChatSession> _chatHistory = [];
     private bool _isHrReviewer;
     private bool _canAccessIdentityAdministration;
     private string? _signedInEmail;
@@ -269,10 +322,10 @@
 
     private string ServiceStatusText =>
         !_hasServiceStatus
-            ? "Curated TNI guidance is available."
+            ? "Saarthi is ready with curated TNI guidance."
             : _aiServiceConfigured
-                ? "Azure AI assistance is configured; curated guidance is always available."
-                : "Curated TNI guidance is available; Azure AI assistance is not enabled.";
+                ? "Saarthi is available; curated TNI guidance remains the first response."
+                : "Curated TNI guidance is available. Optional AI assistance is unavailable.";
 
     private string CurrentPage
     {
@@ -428,7 +481,9 @@
     private async Task TogglePanelAsync()
     {
         _isOpen = !_isOpen;
+        if (!_isOpen) _composerKeyboardBound = false;
         _error = null;
+        if (_isOpen) _unreadCount = 0;
         if (_isOpen)
         {
             _focusQuestionAfterRender = true;
@@ -443,6 +498,7 @@
     private async Task ClosePanelAsync()
     {
         _isOpen = false;
+        _composerKeyboardBound = false;
         await _launcher.FocusAsync();
     }
 
@@ -460,6 +516,18 @@
         {
             _focusQuestionAfterRender = false;
             await _questionInput.FocusAsync();
+        }
+
+        if (_isOpen && !_composerKeyboardBound)
+        {
+            _composerKeyboardBound = true;
+            await JS.InvokeVoidAsync("tniNavigation.bindChatComposer", _questionInput);
+        }
+
+        if (_scrollMessagesAfterRender && _isOpen)
+        {
+            _scrollMessagesAfterRender = false;
+            await JS.InvokeVoidAsync("tniNavigation.scrollToBottom", _messageList);
         }
     }
 
@@ -549,6 +617,51 @@
         }
     }
 
+    private void ToggleHistory() => _showHistory = !_showHistory;
+
+    private void NewChat()
+    {
+        if (_messages.Count > 0)
+        {
+            var firstQuestion = _messages.FirstOrDefault(message => !message.IsAssistant)?.Content ?? "TNI Saarthi chat";
+            var title = firstQuestion.Length > 48 ? firstQuestion[..48] + "…" : firstQuestion;
+            _chatHistory.Insert(0, new ChatSession(title, [.. _messages]));
+            if (_chatHistory.Count > 8) _chatHistory.RemoveAt(_chatHistory.Count - 1);
+        }
+
+        _messages.Clear();
+        _lastQuestion = null;
+        _lastAnsweredQuestion = null;
+        _error = null;
+        _question = string.Empty;
+        _showHistory = false;
+        _scrollMessagesAfterRender = true;
+    }
+
+    private void RestoreChat(ChatSession chat)
+    {
+        _messages.Clear();
+        _messages.AddRange(chat.Messages);
+        _lastQuestion = null;
+        _lastAnsweredQuestion = null;
+        _error = null;
+        _question = string.Empty;
+        _showHistory = false;
+        _scrollMessagesAfterRender = true;
+    }
+
+    private async Task CopyAnswerAsync(string content)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("tniNavigation.copyText", content);
+        }
+        catch (JSException)
+        {
+            _error = "Copy is unavailable in this browser. Select the answer text to copy it.";
+        }
+    }
+
     private async Task UseSuggestionAsync(string suggestion)
     {
         _question = suggestion;
@@ -562,6 +675,19 @@
             _question = _lastQuestion;
             await SendAsync();
         }
+    }
+
+    private async Task RegenerateAsync()
+    {
+        if (_isSending || string.IsNullOrWhiteSpace(_lastAnsweredQuestion)) return;
+
+        if (_messages.LastOrDefault() is { IsAssistant: true } latestAnswer)
+        {
+            _messages.Remove(latestAnswer);
+        }
+
+        _question = _lastAnsweredQuestion;
+        await SendAsync();
     }
 
     private async Task SendAsync()
@@ -587,6 +713,7 @@
         }
 
         _question = string.Empty;
+        _scrollMessagesAfterRender = true;
         await InvokeAsync(StateHasChanged);
 
         try
@@ -618,7 +745,7 @@
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                _error = "Azure AI assistance is temporarily busy. Common TNI guidance remains available; ask a specific workflow question or use Help & Support.";
+                _error = "Saarthi could not complete the optional AI-assisted answer right now. Curated TNI guidance remains available; try again or use Help & Support.";
                 return;
             }
 
@@ -639,7 +766,7 @@
             if (!response.IsSuccessStatusCode)
             {
                 _error = response.StatusCode == HttpStatusCode.ServiceUnavailable
-                    ? "Azure AI support is not enabled or the configured service is unavailable. Your question was not saved. Try again later or use Help & Support."
+                    ? "Optional AI assistance is temporarily unavailable. Curated TNI guidance remains available; try again later or use Help & Support."
                     : "TNI Saarthi could not complete the request. Retry or use Help & Support.";
                 return;
             }
@@ -658,8 +785,10 @@
                 result.Answer,
                 result.EscalateToHr,
                 result.Citations ?? []));
+            _scrollMessagesAfterRender = true;
+            if (!_isOpen) _unreadCount++;
+            _lastAnsweredQuestion = question;
             _lastQuestion = null;
-            _ = RefreshServiceStatusAsync();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -736,6 +865,7 @@
     {
         _messages.Clear();
         _lastQuestion = null;
+        _lastAnsweredQuestion = null;
         _error = null;
         _question = string.Empty;
     }
@@ -757,6 +887,7 @@
         bool escalateToHr = false,
         IReadOnlyList<string>? citationIds = null)
     {
+        public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
         public bool IsAssistant { get; } = isAssistant;
         public string Content { get; } = content;
         public bool EscalateToHr { get; } = escalateToHr;
@@ -764,6 +895,7 @@
         public string? Feedback { get; set; }
     }
 
+    private sealed record ChatSession(string Title, IReadOnlyList<ChatMessage> Messages);
     private sealed record SupportChatHistoryItem(string Role, string Content);
     private sealed record SupportChatRequest(
         string Question,
