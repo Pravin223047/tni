@@ -144,10 +144,18 @@
                         @foreach (var item in _items)
                         {
                             <tr class="align-top transition hover:bg-slate-50/80">
-                                <td class="px-4 py-4"><a href="@ClaimDetailsUrl(item.ApplicationId)" class="font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p><a href="@ClaimDetailsUrl(item.ApplicationId)" class="mt-2 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-900">Open details →</a></td>
+                                <td class="px-4 py-4">
+                                    <a href="@ClaimDetailsUrl(item.ApplicationId)" class="font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a>
+                                    @if (!string.IsNullOrWhiteSpace(item.ExamCode))
+                                    {
+                                        <p class="mt-1 text-xs font-semibold text-slate-700">Exam code: @item.ExamCode</p>
+                                    }
+                                    <p class="mt-1 text-xs text-slate-500">Submitted: @FormatIndiaDateTime(item.SubmittedAtUtc)</p>
+                                    <a href="@ClaimDetailsUrl(item.ApplicationId)" class="mt-2 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-900">Open details →</a>
+                                </td>
                                 <td class="px-4 py-4"><p class="font-semibold text-slate-800">@item.EmployeeName</p><p class="mt-1 text-xs text-slate-500">@item.EmployeeId</p></td>
                                 <td class="px-4 py-4"><span class="line-clamp-2 text-slate-700">@item.CertificationName</span></td>
-                                <td class="px-4 py-4 font-semibold tabular-nums text-slate-800">@item.ClaimedAmount.ToString("C0", CultureInfo.GetCultureInfo("en-IN"))</td>
+                                <td class="px-4 py-4 font-semibold tabular-nums text-slate-800">@Money(item.ClaimedAmount)</td>
                                 <td class="px-4 py-4"><span class="font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</span><p class="mt-1 text-xs text-slate-500">Current documents</p></td>
                                 <td class="px-4 py-4"><span class="text-xs font-medium text-slate-700">@AssessmentLabel(item)</span></td>
                                 <td class="px-4 py-4"><span class="text-xs font-medium text-slate-700">@EmailLabel(item.EmailStatus)</span></td>
@@ -162,13 +170,20 @@
                 {
                     <article class="rounded-xl border border-slate-200 p-4">
                         <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div class="min-w-0"><a href="@ClaimDetailsUrl(item.ApplicationId)" class="break-all text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p></div>
+                            <div class="min-w-0">
+                                <a href="@ClaimDetailsUrl(item.ApplicationId)" class="break-all text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a>
+                                @if (!string.IsNullOrWhiteSpace(item.ExamCode))
+                                {
+                                    <p class="mt-1 text-xs font-semibold text-slate-700">Exam code: @item.ExamCode</p>
+                                }
+                                <p class="mt-1 text-xs text-slate-500">Submitted: @FormatIndiaDateTime(item.SubmittedAtUtc)</p>
+                            </div>
                             <span title="@item.StatusLabel" class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
                         </div>
                         <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                             <div class="col-span-2"><p class="text-xs text-slate-500">Employee</p><p class="mt-0.5 font-semibold text-slate-800">@item.EmployeeName <span class="font-normal text-slate-500">(@item.EmployeeId)</span></p></div>
                             <div class="col-span-2"><p class="text-xs text-slate-500">Certification</p><p class="mt-0.5 text-slate-800">@item.CertificationName</p></div>
-                            <div><p class="text-xs text-slate-500">Claimed</p><p class="mt-0.5 font-semibold text-slate-800">@item.ClaimedAmount.ToString("C0", CultureInfo.GetCultureInfo("en-IN"))</p></div>
+                            <div><p class="text-xs text-slate-500">Claimed amount</p><p class="mt-0.5 font-semibold tabular-nums text-slate-800">@Money(item.ClaimedAmount)</p></div>
                             <div><p class="text-xs text-slate-500">Documents</p><p class="mt-0.5 font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</p></div>
                             <div><p class="text-xs text-slate-500">Assessment</p><p class="mt-0.5 text-slate-700">@AssessmentLabel(item)</p></div>
                             <div><p class="text-xs text-slate-500">Email</p><p class="mt-0.5 font-medium text-slate-700">@EmailLabel(item.EmailStatus)</p></div>
@@ -369,10 +384,34 @@
         _ => string.IsNullOrWhiteSpace(status) ? "Not available" : status
     };
 
-    private static string AssessmentLabel(HrClaimQueueItem item) =>
-        item.AssessmentSummary.StartsWith("Assessed ", StringComparison.OrdinalIgnoreCase)
-            ? $"Assessment recorded · {item.AssessmentSummary[9..].Replace("T", " ").Split('.')[0]}"
-            : "Assessment pending";
+    private static string AssessmentLabel(HrClaimQueueItem item)
+    {
+        const string assessedPrefix = "Assessed ";
+        if (!item.AssessmentSummary.StartsWith(assessedPrefix, StringComparison.OrdinalIgnoreCase))
+            return "Awaiting assessment";
+
+        var timestamp = item.AssessmentSummary[assessedPrefix.Length..];
+        return DateTime.TryParse(timestamp, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var assessedAtUtc)
+            ? $"Assessment completed · {FormatIndiaDateTime(assessedAtUtc)}"
+            : "Assessment completed";
+    }
+
+    private static string FormatIndiaDateTime(DateTime value)
+    {
+        var utc = value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+        };
+        var timeZoneId = OperatingSystem.IsWindows() ? "India Standard Time" : "Asia/Kolkata";
+        var indiaTime = TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId));
+        return indiaTime.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.GetCultureInfo("en-IN")) + " IST";
+    }
+
+    private static string Money(decimal value) =>
+        value.ToString("C2", CultureInfo.GetCultureInfo("en-IN"));
 
     private static string StatusClass(string status) => status switch
     {

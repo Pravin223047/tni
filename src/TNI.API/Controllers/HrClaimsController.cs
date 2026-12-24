@@ -38,7 +38,7 @@ public sealed class HrClaimsController : ControllerBase
     public sealed record DecisionRequest(decimal? HrApprovedAmount, string? Remarks, string? Reason,
         string? Disposition, string? ExpectedRowVersion);
     public sealed record QueueItem(Guid ApplicationId, string ApplicationNumber, string EmployeeName,
-        string EmployeeId, string CertificationName, decimal ClaimedAmount, decimal? EligibleAmount,
+        string EmployeeId, string CertificationName, string? ExamCode, decimal ClaimedAmount, decimal? EligibleAmount,
         string Status, string StatusLabel, DateTime SubmittedAtUtc, int DocumentCount, int RequiredDocumentCount,
         string AssessmentSummary, string EmailStatus, string RowVersion);
     public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
@@ -96,7 +96,7 @@ public sealed class HrClaimsController : ControllerBase
             .ToDictionary(group => group.Key, group => group.SelectMany(x => x.Statuses).ToArray());
 
         var items = rows.Select(x => new QueueItem(x.a.Id, x.a.ApplicationNumber, x.u.FullName, x.a.EmployeeId,
-            x.a.CertificationName, x.a.ActualAmountPaid, null, x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
+            x.a.CertificationName, x.a.ExamCode, x.a.ActualAmountPaid, null, x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
             docs.GetValueOrDefault(x.a.Id), 4,
             assessmentDates.ContainsKey(x.a.Id) ? $"Assessed {assessmentDates[x.a.Id]:O}" : "Assessment pending",
             EmailDeliverySummary(deliveryByApplication.GetValueOrDefault(x.a.Id)), Convert.ToBase64String(x.a.RowVersion))).ToArray();

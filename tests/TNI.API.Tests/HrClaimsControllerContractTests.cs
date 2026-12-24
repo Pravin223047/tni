@@ -32,4 +32,13 @@ public sealed class HrClaimsControllerContractTests
         Assert.Contains(typeof(HrClaimsController).GetMethods(BindingFlags.Public | BindingFlags.Instance),
             x => x.Name == method);
     }
+    [Fact]
+    public void HrQueueItem_ExposesExamCodeForReviewerSearchContext()
+    {
+        var property = typeof(HrClaimsController.QueueItem).GetProperty("ExamCode");
+
+        Assert.NotNull(property);
+        Assert.Equal(typeof(string), property!.PropertyType);
+    }
+
 }
