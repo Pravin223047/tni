@@ -52,7 +52,7 @@
         <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_13rem_12rem_auto] md:items-end">
             <label class="block min-w-0">
                 <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search claims</span>
-                <input type="search" value="@_search" @oninput="OnSearchInput" @onkeydown="HandleSearchKeyDown"
+                <input type="search" @bind="_search" @bind:event="oninput" @onkeydown="HandleSearchKeyDown"
                        placeholder="Claim number, AB-100, exam/reference, employee or ID"
                        class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
             </label>
@@ -250,7 +250,6 @@
         }
     }
 
-    private void OnSearchInput(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
     private Task HandleSearchKeyDown(KeyboardEventArgs args) => args.Key == "Enter" ? ApplyFiltersAsync() : Task.CompletedTask;
     private async Task ApplyFiltersAsync() { _page = 1; await LoadQueueAsync(); }
     private async Task ClearFiltersAsync()

@@ -183,6 +183,7 @@
                     <Detail Label="Claim amount paid" Value="@Money(app.ActualAmountPaid)" />
                     <Detail Label="Sponsorship approved amount" Value="@Money(app.ApprovedAmount)" />
                     <Detail Label="Sponsorship percentage" Value="Not available in assessment data" />
+                    <Detail Label="Manual review" Value="@AssessmentManualReview(_details.Assessment.AssessmentJson)" />
                     <Detail Label="Recommended payable amount" Value="@AssessmentRecommendedPayable(_details.Assessment.AssessmentJson)" />
                     <Detail Label="Approval reference" Value="@Display(app.ApprovalReference)" />
                     <Detail Label="Decision status" Value="@HumanEnum(app.Status)" />
@@ -194,7 +195,13 @@
                         @foreach (var finding in GetAssessmentFindings(_details.Assessment.AssessmentJson))
                         {
                             <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                                <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">@finding.Label</h4>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">@finding.Label</h4>
+                                    @if (finding.Severity.Equals("Information", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">Information</span>
+                                    }
+                                </div>
                                 <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800">@finding.Value</p>
                             </article>
                         }
@@ -238,7 +245,7 @@
             else
             {
                 <ol class="mt-4 space-y-4">
-                    @foreach (var item in GetDisplayTimeline(_details.Timeline, app.Status))
+                    @foreach (var item in GetDisplayTimeline(_details.Timeline, app.Status, _details.Documents))
                     {
                         <li class="relative border-l-2 border-blue-100 pl-5">
                             <span class="absolute -left-[7px] top-1 h-3 w-3 rounded-full border-2 border-white bg-blue-600"></span>
@@ -247,10 +254,7 @@
                                 <time class="text-xs text-slate-500">@Date(item.OccurredAtUtc)</time>
                             </div>
                             <p class="mt-1 text-xs text-slate-600">@HumanEnum(item.FromStatus) <span aria-hidden="true">→</span> @HumanEnum(item.ToStatus) · @HumanEnum(item.ActorRole)</p>
-                            @if (!string.IsNullOrWhiteSpace(item.Remarks))
-                            {
-                                <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">@FormatTimelineRemarks(item.Remarks)</p>
-                            }
+                            <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">@TimelineOutcome(item, _details.Documents)</p>
                         </li>
                     }
                 </ol>
@@ -646,22 +650,20 @@
     };
 
     private static IReadOnlyList<HrClaimTimelineEvent> GetDisplayTimeline(
-        IReadOnlyList<HrClaimTimelineEvent> timeline, string currentStatus)
+        IReadOnlyList<HrClaimTimelineEvent> timeline, string currentStatus,
+        IReadOnlyList<HrClaimDocument> documents)
     {
-        var ordered = timeline.OrderByDescending(x => x.OccurredAtUtc).ToList();
         var current = currentStatus?.Replace("_", string.Empty, StringComparison.Ordinal) ?? string.Empty;
         var currentIsActive = current.Equals("UnderReview", StringComparison.OrdinalIgnoreCase) ||
                               current.Equals("Submitted", StringComparison.OrdinalIgnoreCase) ||
                               current.Equals("DocumentReviewRequired", StringComparison.OrdinalIgnoreCase);
 
-        return ordered.Where(item =>
+        var relevant = timeline.Where(item =>
         {
             var failed = item.EventType.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase) ||
                          (item.ToStatus?.Contains("Failed", StringComparison.OrdinalIgnoreCase) ?? false);
             if (!failed) return true;
 
-            // Historical worker failures are not presented as the current outcome
-            // when the persisted application state has subsequently advanced.
             var laterSuccessfulEvent = timeline.Any(later =>
                 later.OccurredAtUtc > item.OccurredAtUtc &&
                 (later.EventType.Contains("Completed", StringComparison.OrdinalIgnoreCase) ||
@@ -670,7 +672,74 @@
                  later.ToStatus is not null &&
                  !later.ToStatus.Contains("Failed", StringComparison.OrdinalIgnoreCase)));
             return !currentIsActive && !laterSuccessfulEvent;
-        }).ToArray();
+        });
+
+        // Keep the latest occurrence of repeated workflow transitions. Worker retries
+        // and duplicate audit rows should not flood the employee-facing timeline.
+        return relevant
+            .GroupBy(item => string.Join("|", item.EventType, item.FromStatus, item.ToStatus, item.ActorRole,
+                IsDocumentManualReview(item) ? TimelineDocumentId(item.Remarks) : string.Empty),
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.OrderByDescending(item => item.OccurredAtUtc).First())
+            .OrderByDescending(item => item.OccurredAtUtc)
+            .ToArray();
+    }
+
+    private static bool IsDocumentManualReview(HrClaimTimelineEvent item) =>
+        item.EventType.Contains("ManualReview", StringComparison.OrdinalIgnoreCase) ||
+        item.EventType.Contains("DocumentVerified", StringComparison.OrdinalIgnoreCase);
+
+    private static Guid? TimelineDocumentId(string? remarks)
+    {
+        if (string.IsNullOrWhiteSpace(remarks)) return null;
+        var match = System.Text.RegularExpressions.Regex.Match(remarks,
+            @"(?i)\bDocument\s+(?<id>[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\b");
+        return match.Success && Guid.TryParse(match.Groups["id"].Value, out var id) ? id : null;
+    }
+
+    private static string TimelineOutcome(HrClaimTimelineEvent item, IReadOnlyList<HrClaimDocument> documents)
+    {
+        if (IsDocumentManualReview(item))
+        {
+            var documentId = TimelineDocumentId(item.Remarks);
+            var document = documentId.HasValue
+                ? documents.FirstOrDefault(candidate => candidate.Id == documentId.Value)
+                : null;
+            var documentName = document is null ? null : TimelineDocumentDisplayName(document);
+            return string.IsNullOrWhiteSpace(documentName)
+                ? "The HR reviewer completed a document review."
+                : $"{documentName} was manually reviewed by the HR reviewer.";
+        }
+        var remarks = FormatTimelineRemarks(item.Remarks);
+        if (!string.Equals(remarks, "Workflow details recorded.", StringComparison.Ordinal) &&
+            !string.Equals(remarks, "Workflow status updated.", StringComparison.Ordinal) &&
+            !string.Equals(remarks, "No additional outcome recorded.", StringComparison.Ordinal))
+            return remarks;
+
+        if (item.EventType.Contains("ManualReview", StringComparison.OrdinalIgnoreCase) ||
+            item.EventType.Contains("DocumentVerified", StringComparison.OrdinalIgnoreCase))
+            return "The HR reviewer completed the document review.";
+        if (item.EventType.Contains("ProcessingStarted", StringComparison.OrdinalIgnoreCase))
+            return "Claim processing started.";
+        if (item.EventType.Contains("DocumentReviewRequired", StringComparison.OrdinalIgnoreCase))
+            return "The claim was moved to document review.";
+        if (item.EventType.Contains("AssessmentCompleted", StringComparison.OrdinalIgnoreCase))
+            return "The assessment was completed and recorded.";
+        if (item.EventType.Contains("Submitted", StringComparison.OrdinalIgnoreCase))
+            return "The claim was submitted for review.";
+        return "Workflow status updated.";
+    }
+
+    private static string TimelineDocumentDisplayName(HrClaimDocument document)
+    {
+        var fileName = System.IO.Path.GetFileName(document.OriginalFileName ?? string.Empty).Trim();
+        var stem = System.IO.Path.GetFileNameWithoutExtension(fileName);
+        var looksTechnical = string.IsNullOrWhiteSpace(stem) ||
+            System.Text.RegularExpressions.Regex.IsMatch(stem,
+                @"(?i)^(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{20,})$");
+        if (!looksTechnical) return stem.Replace('_', ' ').Replace('-', ' ').Trim();
+        var type = HumanEnum(document.DocumentType);
+        return string.Equals(type, "Not available", StringComparison.OrdinalIgnoreCase) ? string.Empty : type;
     }
 
     private static string FormatTimelineRemarks(string? value)
@@ -678,10 +747,8 @@
         if (string.IsNullOrWhiteSpace(value)) return "No additional outcome recorded.";
         if (value.Contains("Processing Failed", StringComparison.OrdinalIgnoreCase) ||
             value.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase))
-            return "Processing update recorded.";
+            return "Workflow status updated.";
 
-        // Remarks are historical free text and may contain worker diagnostics.
-        // Prefer known user-facing fields when the payload is structured.
         try
         {
             using var document = JsonDocument.Parse(value);
@@ -694,7 +761,7 @@
                         !string.IsNullOrWhiteSpace(field.GetString()))
                         return SanitizeTimelineText(field.GetString()!);
                 }
-                return "Workflow details recorded.";
+                return "Workflow status updated.";
             }
         }
         catch (JsonException) { }
@@ -702,7 +769,7 @@
         if (System.Text.RegularExpressions.Regex.IsMatch(value,
             @"(?i)\b(?:DocumentsAnalyzed|RequiresManualReview|JobId|DocumentId|ApplicationId|CorrelationId|TraceId|Exception|StackTrace)\b") ||
             System.Text.RegularExpressions.Regex.IsMatch(value, @"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-            return "Workflow details recorded.";
+            return "Workflow status updated.";
 
         return SanitizeTimelineText(value);
     }
@@ -716,9 +783,9 @@
         safe = System.Text.RegularExpressions.Regex.Replace(safe, @"(?m)^\s*at\s+.+$", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", string.Empty,
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\s{2,}", " ").Trim(' ', ';', ',', '|', '-');
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\s{2,}", " ").Trim(' ', ';', ',', '|', '-', '·');
         if (string.IsNullOrWhiteSpace(safe) || safe.Contains('=') || safe.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase))
-            return "Workflow details recorded.";
+            return "Workflow status updated.";
         return safe.Length > 400 ? safe[..400] + "…" : safe;
     }
 
@@ -727,7 +794,8 @@
         if (string.IsNullOrWhiteSpace(value)) return "Not available";
         var text = System.Text.RegularExpressions.Regex.Replace(value.Trim(), @"(?<=[a-z0-9])(?=[A-Z])", " ");
         text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)\bH\s+R\b", "HR");
-        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)\bUnder\s+review\b", "Under Review");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)HRReviewer", "HR Reviewer");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)Under\s+review", "Under Review");
         return text;
     }
 
@@ -735,6 +803,8 @@
     {
         "ProcessingFailed" => "Processing update",
         "DocumentReviewRequired" => "Document review required",
+        "HrDocumentManualReview" or "HRDocumentManualReview" or "DocumentManualReview" => "HR document manually reviewed",
+        "ProcessingStarted" => "Processing started",
         "AssessmentCompleted" => "Assessment completed",
         "Submitted" => "Claim submitted",
         _ => string.IsNullOrWhiteSpace(value) ? "Workflow update" : HumanEnum(value)
@@ -795,7 +865,7 @@
         return "Pending";
     }
 
-    private sealed record AssessmentFinding(string Label, string Value);
+    private sealed record AssessmentFinding(string Label, string Value, string Severity);
 
     private static IReadOnlyList<AssessmentFinding> GetAssessmentFindings(string json)
     {
@@ -837,16 +907,14 @@
                 var description = JsonText(item, "description") ?? JsonText(item, "message");
                 var severity = HumanEnum(JsonText(item, "severity"));
                 var value = string.IsNullOrWhiteSpace(description)
-                    ? severity
-                    : string.IsNullOrWhiteSpace(severity) || severity == "Not available"
-                        ? description.Trim().TrimEnd('·', '|', ';', ',')
-                        : $"{description.Trim().TrimEnd('·', '|', ';', ',')} · {severity}";
-                if (!string.IsNullOrWhiteSpace(description) || severity != "Not available")
+                    ? string.Empty
+                    : FormatAssessmentFindingText(description);
+                if (!string.IsNullOrWhiteSpace(description))
                 {
                     if (System.Text.RegularExpressions.Regex.IsMatch(value,
                         @"(?i)\b(?:DocumentsAnalyzed|RequiresManualReview|JobId|DocumentId|ApplicationId|CorrelationId|TraceId)\s*[:=]"))
                         continue;
-                    findings.Add(new AssessmentFinding(title, value));
+                    findings.Add(new AssessmentFinding(title, value, severity));
                 }
             }
         }
@@ -893,6 +961,29 @@
 
         if (months.HasValue) return months.Value == 3 ? "90 days" : $"{months.Value} months";
         return string.IsNullOrWhiteSpace(decision) ? "Not available" : HumanEnum(decision);
+    }
+
+    private static string AssessmentManualReview(string json)
+    {
+        var value = JsonBoolean(json, "requiresManualReview") ?? JsonBoolean(json, "manualReviewRequired");
+        return value switch
+        {
+            "Yes" => "Required",
+            "No" => "Not required",
+            _ => "Not available"
+        };
+    }
+
+    private static string FormatAssessmentFindingText(string value)
+    {
+        var formatted = value.Trim().TrimEnd('·', '|', ';', ',').Trim();
+        formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
+            @"(?i)\bINR\s*([0-9,]+(?:\.[0-9]{1,2})?)", "₹$1");
+        formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
+            @"(?i)\bunder\s+review\b", "Under Review");
+        formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
+            @"\s*[·|;]+\s*$", string.Empty).Trim();
+        return formatted;
     }
 
     private static string AssessmentRecommendedPayable(string json)
