@@ -52,7 +52,7 @@
         <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_13rem_12rem_auto] md:items-end">
             <label class="block min-w-0">
                 <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search claims</span>
-                <input type="search" @bind="_search" @bind:event="oninput" @onkeydown="HandleSearchKeyDown"
+                <input type="search" value="@_search" @oninput="OnSearchInput" @onkeydown="HandleSearchKeyDown"
                        placeholder="Claim number, AB-100, exam/reference, employee or ID"
                        class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
             </label>
@@ -201,6 +201,8 @@
     private int _documentReviewCount;
     private bool _isLoading = true;
     private int _loadVersion;
+    private CancellationTokenSource? _loadCancellation;
+    private bool _hasLoadedQueue;
     private string? _error;
     private string? _accessDenied;
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
@@ -212,41 +214,82 @@
     private async Task LoadQueueAsync()
     {
         var requestVersion = Interlocked.Increment(ref _loadVersion);
+        var cancellation = new CancellationTokenSource();
+        var previousCancellation = _loadCancellation;
+        _loadCancellation = cancellation;
+        previousCancellation?.Cancel();
+
         var searchSnapshot = _search.Trim();
         var statusSnapshot = _status;
         var sortSnapshot = _sort;
+        var directionSnapshot = _direction;
         var pageSnapshot = _page;
-        _isLoading = true; _error = null; _accessDenied = null;
+        var pageSizeSnapshot = _pageSize;
+        _isLoading = true;
+        _error = null;
+        _accessDenied = null;
         await InvokeAsync(StateHasChanged);
+
         try
         {
-            var result = await HrClaimsService.GetQueueAsync(searchSnapshot, statusSnapshot, sortSnapshot, _direction, pageSnapshot, _pageSize);
-            if (requestVersion != Volatile.Read(ref _loadVersion)) return;
+            var resultTask = HrClaimsService.GetQueueAsync(searchSnapshot, statusSnapshot,
+                sortSnapshot, directionSnapshot, pageSnapshot, pageSizeSnapshot, cancellation.Token);
+            var submittedTask = HrClaimsService.GetQueueAsync(null, "Submitted", "submitted", "desc", 1, 1, cancellation.Token);
+            var underReviewTask = HrClaimsService.GetQueueAsync(null, "UnderReview", "submitted", "desc", 1, 1, cancellation.Token);
+            var documentReviewTask = HrClaimsService.GetQueueAsync(null, "DocumentReviewRequired", "submitted", "desc", 1, 1, cancellation.Token);
+
+            await Task.WhenAll(resultTask, submittedTask, underReviewTask, documentReviewTask);
+            if (requestVersion != Volatile.Read(ref _loadVersion) || cancellation.IsCancellationRequested) return;
+
+            var result = await resultTask;
             _items = result?.Items ?? Array.Empty<HrClaimQueueItem>();
             _totalCount = result?.TotalCount ?? 0;
-            _page = result?.Page ?? _page;
-            var submittedTask = HrClaimsService.GetQueueAsync(null, "Submitted", "submitted", "desc", 1, 1);
-            var underReviewTask = HrClaimsService.GetQueueAsync(null, "UnderReview", "submitted", "desc", 1, 1);
-            var documentReviewTask = HrClaimsService.GetQueueAsync(null, "DocumentReviewRequired", "submitted", "desc", 1, 1);
-            await Task.WhenAll(submittedTask, underReviewTask, documentReviewTask);
-            if (requestVersion != Volatile.Read(ref _loadVersion)) return;
+            _page = result?.Page ?? pageSnapshot;
             _submittedCount = submittedTask.Result?.TotalCount ?? 0;
             _underReviewCount = underReviewTask.Result?.TotalCount ?? 0;
             _documentReviewCount = documentReviewTask.Result?.TotalCount ?? 0;
+            _hasLoadedQueue = true;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // A newer search/filter action or input edit superseded this request.
         }
         catch (SessionExpiredException) { }
         catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
         {
-            _accessDenied = "Your signed-in account does not have the HRReviewer role. Contact the TNI administrator if this access is required.";
+            if (requestVersion == Volatile.Read(ref _loadVersion))
+                _accessDenied = "Your signed-in account does not have the HRReviewer role. Contact the TNI administrator if this access is required.";
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or ApiRequestException)
         {
-            Logger.LogError(ex, "Unable to load the HR claim queue.");
-            _error = ex is ApiRequestException api ? api.Message : "The HR service is temporarily unavailable. Try again.";
+            if (requestVersion == Volatile.Read(ref _loadVersion))
+            {
+                Logger.LogError(ex, "Unable to load the HR claim queue.");
+                _error = ex is ApiRequestException api ? api.Message : "The HR service is temporarily unavailable. Try again.";
+            }
         }
         finally
         {
-            if (requestVersion == Volatile.Read(ref _loadVersion)) _isLoading = false;
+            if (ReferenceEquals(_loadCancellation, cancellation))
+            {
+                _loadCancellation = null;
+                _isLoading = false;
+            }
+            cancellation.Dispose();
+        }
+    }
+
+    private void OnSearchInput(ChangeEventArgs args)
+    {
+        _search = args.Value?.ToString() ?? string.Empty;
+
+        // Once a queue has loaded, typing invalidates any in-flight filtered
+        // response. The first unfiltered load is allowed to finish so the page
+        // does not get stuck with an empty queue while the user starts typing.
+        if (_hasLoadedQueue)
+        {
+            Interlocked.Increment(ref _loadVersion);
+            _loadCancellation?.Cancel();
         }
     }
 

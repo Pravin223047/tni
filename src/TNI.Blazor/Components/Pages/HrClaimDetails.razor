@@ -182,8 +182,8 @@
                     <Detail Label="Retention period" Value="@AssessmentRetention(_details.Assessment.AssessmentJson)" />
                     <Detail Label="Claim amount paid" Value="@Money(app.ActualAmountPaid)" />
                     <Detail Label="Sponsorship approved amount" Value="@Money(app.ApprovedAmount)" />
-                    <Detail Label="Sponsorship percentage" Value="Not available in assessment data" />
-                    <Detail Label="Manual review" Value="@AssessmentManualReview(_details.Assessment.AssessmentJson)" />
+                    <Detail Label="Sponsorship percentage" Value="@AssessmentSponsorshipPercentage(_details.Assessment.AssessmentJson)" />
+                    <Detail Label="Additional manual assessment review" Value="@AssessmentManualReview(_details.Assessment.AssessmentJson)" />
                     <Detail Label="Recommended payable amount" Value="@AssessmentRecommendedPayable(_details.Assessment.AssessmentJson)" />
                     <Detail Label="Approval reference" Value="@Display(app.ApprovalReference)" />
                     <Detail Label="Decision status" Value="@HumanEnum(app.Status)" />
@@ -245,7 +245,7 @@
             else
             {
                 <ol class="mt-4 space-y-4">
-                    @foreach (var item in GetDisplayTimeline(_details.Timeline, app.Status, _details.Documents))
+                    @foreach (var item in GetDisplayTimeline(_details.Timeline, app.Status, _details.Documents, app.CreatedAt))
                     {
                         <li class="relative border-l-2 border-blue-100 pl-5">
                             <span class="absolute -left-[7px] top-1 h-3 w-3 rounded-full border-2 border-white bg-blue-600"></span>
@@ -253,7 +253,10 @@
                                 <p class="text-sm font-semibold text-slate-800">@HumanEvent(item.EventType)</p>
                                 <time class="text-xs text-slate-500">@Date(item.OccurredAtUtc)</time>
                             </div>
-                            <p class="mt-1 text-xs text-slate-600">@HumanEnum(item.FromStatus) <span aria-hidden="true">→</span> @HumanEnum(item.ToStatus) · @HumanEnum(item.ActorRole)</p>
+                            @if (!string.IsNullOrWhiteSpace(TimelineStateSummary(item)))
+                            {
+                                <p class="mt-1 text-xs text-slate-600">@TimelineStateSummary(item)</p>
+                            }
                             <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">@TimelineOutcome(item, _details.Documents)</p>
                         </li>
                     }
@@ -651,20 +654,36 @@
 
     private static IReadOnlyList<HrClaimTimelineEvent> GetDisplayTimeline(
         IReadOnlyList<HrClaimTimelineEvent> timeline, string currentStatus,
-        IReadOnlyList<HrClaimDocument> documents)
+        IReadOnlyList<HrClaimDocument> documents, DateTime createdAt)
     {
+        var events = timeline.ToList();
+
+        // Older records may not have an explicit submission audit event. CreatedAt
+        // is persisted on the submitted application and is used only as that fallback.
+        if (!events.Any(IsSubmissionEvent))
+        {
+            events.Add(new HrClaimTimelineEvent
+            {
+                EventType = "Submitted",
+                ToStatus = "Submitted",
+                ActorRole = "Employee",
+                Remarks = "Claim submitted.",
+                OccurredAtUtc = createdAt
+            });
+        }
+
         var current = currentStatus?.Replace("_", string.Empty, StringComparison.Ordinal) ?? string.Empty;
         var currentIsActive = current.Equals("UnderReview", StringComparison.OrdinalIgnoreCase) ||
                               current.Equals("Submitted", StringComparison.OrdinalIgnoreCase) ||
                               current.Equals("DocumentReviewRequired", StringComparison.OrdinalIgnoreCase);
 
-        var relevant = timeline.Where(item =>
+        var relevant = events.Where(item =>
         {
             var failed = item.EventType.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase) ||
                          (item.ToStatus?.Contains("Failed", StringComparison.OrdinalIgnoreCase) ?? false);
             if (!failed) return true;
 
-            var laterSuccessfulEvent = timeline.Any(later =>
+            var laterSuccessfulEvent = events.Any(later =>
                 later.OccurredAtUtc > item.OccurredAtUtc &&
                 (later.EventType.Contains("Completed", StringComparison.OrdinalIgnoreCase) ||
                  later.EventType.Contains("Verified", StringComparison.OrdinalIgnoreCase) ||
@@ -674,15 +693,36 @@
             return !currentIsActive && !laterSuccessfulEvent;
         });
 
-        // Keep the latest occurrence of repeated workflow transitions. Worker retries
-        // and duplicate audit rows should not flood the employee-facing timeline.
+        // Remove exact duplicate audit rows only. Different document reviews and
+        // retries at different times remain distinct. Display newest events first.
         return relevant
-            .GroupBy(item => string.Join("|", item.EventType, item.FromStatus, item.ToStatus, item.ActorRole,
+            .GroupBy(item => string.Join("|", item.EventType, item.FromStatus, item.ToStatus,
+                item.ActorRole, item.Remarks, item.OccurredAtUtc.Ticks,
                 IsDocumentManualReview(item) ? TimelineDocumentId(item.Remarks) : string.Empty),
                 StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.OrderByDescending(item => item.OccurredAtUtc).First())
+            .Select(group => group.First())
             .OrderByDescending(item => item.OccurredAtUtc)
             .ToArray();
+    }
+
+    private static bool IsSubmissionEvent(HrClaimTimelineEvent item) =>
+        item.EventType.Contains("Submitted", StringComparison.OrdinalIgnoreCase) ||
+        item.EventType.Contains("Submission", StringComparison.OrdinalIgnoreCase);
+
+    private static string TimelineStateSummary(HrClaimTimelineEvent item)
+    {
+        var from = HumanEnum(item.FromStatus);
+        var to = HumanEnum(item.ToStatus);
+        var actor = HumanEnum(item.ActorRole);
+        var sameState = !string.IsNullOrWhiteSpace(item.FromStatus) &&
+                        !string.IsNullOrWhiteSpace(item.ToStatus) &&
+                        string.Equals(item.FromStatus.Replace("_", string.Empty, StringComparison.Ordinal),
+                            item.ToStatus.Replace("_", string.Empty, StringComparison.Ordinal),
+                            StringComparison.OrdinalIgnoreCase);
+
+        if (sameState) return string.Empty;
+        if (string.IsNullOrWhiteSpace(item.FromStatus)) return $"{to} · {actor}";
+        return $"{from} → {to} · {actor}";
     }
 
     private static bool IsDocumentManualReview(HrClaimTimelineEvent item) =>
@@ -732,12 +772,25 @@
 
     private static string TimelineDocumentDisplayName(HrClaimDocument document)
     {
+        // The persisted document type is authoritative and avoids GUID-derived filenames.
+        var friendlyType = document.DocumentType switch
+        {
+            "ExamCertificate" => "Exam certificate",
+            "ExamPaymentReceipt" => "Receipt",
+            "BankStatement" => "Bank document",
+            "SponsorshipApprovalLetter" or "ScholarshipApprovalLetter" => "Sponsorship document",
+            _ => string.Empty
+        };
+        if (!string.IsNullOrWhiteSpace(friendlyType)) return friendlyType;
+
         var fileName = System.IO.Path.GetFileName(document.OriginalFileName ?? string.Empty).Trim();
         var stem = System.IO.Path.GetFileNameWithoutExtension(fileName);
-        var looksTechnical = string.IsNullOrWhiteSpace(stem) ||
-            System.Text.RegularExpressions.Regex.IsMatch(stem,
-                @"(?i)^(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{20,})$");
-        if (!looksTechnical) return stem.Replace('_', ' ').Replace('-', ' ').Trim();
+        var hasGuidPrefix = System.Text.RegularExpressions.Regex.IsMatch(stem,
+            @"(?i)^\s*(?:[0-9a-f]\s*){32}(?:\s+|$)");
+        var isTechnical = string.IsNullOrWhiteSpace(stem) || Guid.TryParse(stem, out _) ||
+            hasGuidPrefix || System.Text.RegularExpressions.Regex.IsMatch(stem, @"(?i)^[0-9a-f]{20,}$");
+        if (!isTechnical) return stem.Replace('_', ' ').Replace('-', ' ').Trim();
+
         var type = HumanEnum(document.DocumentType);
         return string.Equals(type, "Not available", StringComparison.OrdinalIgnoreCase) ? string.Empty : type;
     }
@@ -806,7 +859,7 @@
         "HrDocumentManualReview" or "HRDocumentManualReview" or "DocumentManualReview" => "HR document manually reviewed",
         "ProcessingStarted" => "Processing started",
         "AssessmentCompleted" => "Assessment completed",
-        "Submitted" => "Claim submitted",
+        "Submitted" or "ClaimSubmitted" or "ApplicationSubmitted" => "Claim submitted",
         _ => string.IsNullOrWhiteSpace(value) ? "Workflow update" : HumanEnum(value)
     };
 
@@ -963,6 +1016,17 @@
         return string.IsNullOrWhiteSpace(decision) ? "Not available" : HumanEnum(decision);
     }
 
+    private static string AssessmentSponsorshipPercentage(string json)
+    {
+        var percentage = JsonDecimal(json, "sponsorshipPercentage") ??
+                         JsonDecimal(json, "sponsorshipPercent") ??
+                         JsonDecimal(json, "reimbursementPercentage") ??
+                         JsonDecimal(json, "approvedPercentage");
+        return percentage.HasValue
+            ? $"{percentage.Value.ToString("0.##", CultureInfo.InvariantCulture)}%"
+            : "Not recorded by the assessment";
+    }
+
     private static string AssessmentManualReview(string json)
     {
         var value = JsonBoolean(json, "requiresManualReview") ?? JsonBoolean(json, "manualReviewRequired");
@@ -979,6 +1043,10 @@
         var formatted = value.Trim().TrimEnd('·', '|', ';', ',').Trim();
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
             @"(?i)\bINR\s*([0-9,]+(?:\.[0-9]{1,2})?)", "₹$1");
+        formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
+            @"(?i)(\bamount\s+of\s+)([0-9,]+(?:\.[0-9]{1,2})?)(?![0-9])", "$1₹$2");
+        formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
+            @"(?i)(\bindividual\s+cost\s+)([0-9,]+(?:\.[0-9]{1,2})?)(?![0-9])", "$1₹$2");
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
             @"(?i)\bunder\s+review\b", "Under Review");
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
