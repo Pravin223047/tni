@@ -22,6 +22,7 @@ builder.Logging.AddDebug();
 
 builder.Services.AddSingleton<AuthenticationEmailDeliveryQueue>();
 builder.Services.AddSingleton<TNI.API.Support.TniSaarthiChatQuota>();
+builder.Services.AddSingleton<TNI.API.Support.TniSaarthiAiConcurrencyGate>();
 builder.Services.AddSingleton<IAuthenticationEmailQueue>(sp =>
     sp.GetRequiredService<AuthenticationEmailDeliveryQueue>());
 builder.Services.AddHostedService<AuthenticationEmailDeliveryWorker>();

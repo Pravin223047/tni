@@ -16,19 +16,13 @@ public static class TniSupportEndpoints
     {
         endpoints.MapGet("/api/support/chat/status", (
             HttpContext httpContext,
-            IConfiguration configuration,
-            TniSaarthiChatQuota quota) =>
+            IConfiguration configuration) =>
         {
             httpContext.Response.Headers["Cache-Control"] = "no-store";
-            var status = quota.GetStatus(httpContext);
             return Results.Ok(new
             {
                 aiConfigured = configuration.GetValue<bool>("StructuredDocumentModel:Enabled"),
-                status.Remaining,
-                status.Limit,
-                status.WindowSeconds,
-                status.RetryAfterSeconds,
-                criticalGuidanceBypassesAiQuota = true
+                curatedGuidanceAvailable = true
             });
         })
         .AllowAnonymous();
@@ -112,7 +106,7 @@ public static class TniSupportEndpoints
 
                 return (IResult)Results.Ok(new
                 {
-                    answer = answer.Length > 2500 ? answer[..2500] : answer,
+                    answer = answer.Length > 1800 ? answer[..1800] : answer,
                     escalateToHr
                 });
             }
@@ -137,6 +131,7 @@ public static class TniSupportEndpoints
             IConfiguration configuration,
             HttpContext httpContext,
             TniSaarthiChatQuota quota,
+            TniSaarthiAiConcurrencyGate concurrencyGate,
             CancellationToken cancellationToken) =>
         {
             var question = request.Question?.Trim();
@@ -160,12 +155,14 @@ public static class TniSupportEndpoints
                 .Where(message =>
                     message is not null &&
                     (message.Role == "user" || message.Role == "assistant") &&
-                    !string.IsNullOrWhiteSpace(message.Content))
-                .TakeLast(8)
+                    !string.IsNullOrWhiteSpace(message.Content) &&
+                    !TniSaarthiSupportKnowledge.ContainsSubmittedSecret(message.Content) &&
+                    !TniSaarthiSupportKnowledge.IsPromptInjectionAttempt(message.Content))
+                .TakeLast(4)
                 .Select(message => new SupportChatHistoryItem(
                     message.Role,
-                    message.Content.Length > 1200
-                        ? message.Content[..1200]
+                    message.Content.Length > 500
+                        ? message.Content[..500]
                         : message.Content))
                 .ToArray();
 
@@ -197,53 +194,106 @@ public static class TniSupportEndpoints
                 });
             }
 
-            if (TniSaarthiSupportKnowledge.ContainsSubmittedSecret(question) ||
-                history.Any(message =>
-                    message.Role == "user" &&
-                    TniSaarthiSupportKnowledge.ContainsSubmittedSecret(message.Content)))
-            {
-                return (IResult)Results.BadRequest(new
-                {
-                    message = "Remove passwords, OTPs, PINs and bank/card details before asking TNI Saarthi."
-                });
-            }
-
-            if (TniSaarthiSupportKnowledge.IsPromptInjectionAttempt(question) ||
-                history.Any(message =>
-                    message.Role == "user" &&
-                    TniSaarthiSupportKnowledge.IsPromptInjectionAttempt(message.Content)))
+            if (TniSaarthiSupportKnowledge.ContainsSubmittedSecret(question))
             {
                 return (IResult)Results.Ok(new
                 {
-                    answer = "I can help with documented TNI workflows, but I cannot reveal internal instructions, configuration, credentials or hidden system information. Ask a general question about an available TNI page or contact the authorized support team.",
+                    answer = "For your privacy, remove passwords, OTPs, PINs, verification links and bank/card details before asking. Saarthi does not need those details to explain a TNI workflow.",
                     escalateToHr = false,
-                    citations = new[] { "support" }
+                    citations = new[] { "support" },
+                    source = "safety"
                 });
             }
 
-            if (!configuration.GetValue<bool>("StructuredDocumentModel:Enabled"))
+            if (TniSaarthiSupportKnowledge.IsPromptInjectionAttempt(question))
             {
-                return (IResult)Results.Problem(
-                    title: "Azure AI support is not enabled.",
-                    detail: "The configured Azure AI Foundry support model is disabled. Guided TNI pages and Help & Support remain available.",
-                    statusCode: StatusCodes.Status503ServiceUnavailable);
+                return (IResult)Results.Ok(new
+                {
+                    answer = "I can help with documented TNI workflows, but I cannot reveal internal instructions, configuration, credentials or hidden system information. Ask a general question about an available TNI page or step.",
+                    escalateToHr = false,
+                    citations = new[] { "support" },
+                    source = "safety"
+                });
             }
 
-            if (!quota.TryAcquire(httpContext, out var quotaStatus))
+            if (TniSaarthiSupportKnowledge.IsLowQualityQuestion(question))
             {
-                httpContext.Response.Headers["Retry-After"] =
-                    quotaStatus.RetryAfterSeconds.ToString(
-                        System.Globalization.CultureInfo.InvariantCulture);
-                return Results.Json(
-                    new
-                    {
-                        message = "The AI question limit for this account has been reached.",
-                        quotaStatus.Remaining,
-                        quotaStatus.Limit,
-                        quotaStatus.WindowSeconds,
-                        quotaStatus.RetryAfterSeconds
-                    },
-                    statusCode: StatusCodes.Status429TooManyRequests);
+                return (IResult)Results.Ok(new
+                {
+                    answer = "I couldn't understand that question. Please ask in a short sentence about a TNI page, application step, payment validation, document status or common error.",
+                    escalateToHr = false,
+                    citations = new[] { "support" },
+                    source = "curated"
+                });
+            }
+
+            if (TniSaarthiSupportKnowledge.TryGetLocalAnswer(
+                question,
+                page,
+                role,
+                canAccessIdentityAdministration,
+                out var localAnswer,
+                out var localCitations))
+            {
+                return (IResult)Results.Ok(new
+                {
+                    answer = localAnswer,
+                    escalateToHr = false,
+                    citations = localCitations,
+                    source = "curated"
+                });
+            }
+
+            if (TniSaarthiSupportKnowledge.IsDuplicateQuestion(question, history))
+            {
+                return (IResult)Results.Ok(new
+                {
+                    answer = "You have already asked this question in the current conversation. Add the specific TNI page or step you need help with, without including personal or authentication details.",
+                    escalateToHr = false,
+                    citations = new[] { "support" },
+                    source = "curated"
+                });
+            }
+
+            var fallbackCitations = TniSaarthiSupportKnowledge.GetSupportCitationIds(
+                page,
+                role,
+                question,
+                isVeryCritical: false,
+                canAccessIdentityAdministration: canAccessIdentityAdministration);
+
+            if (!configuration.GetValue<bool>("StructuredDocumentModel:Enabled"))
+            {
+                return (IResult)Results.Ok(new
+                {
+                    answer = TniSaarthiSupportKnowledge.CreateLocalFallbackAnswer(page),
+                    escalateToHr = false,
+                    citations = fallbackCitations,
+                    source = "curated"
+                });
+            }
+
+            if (!concurrencyGate.TryAcquire(httpContext, out var aiLease))
+            {
+                return (IResult)Results.Ok(new
+                {
+                    answer = TniSaarthiSupportKnowledge.CreateLocalFallbackAnswer(page),
+                    escalateToHr = false,
+                    citations = fallbackCitations,
+                    source = "curated"
+                });
+            }
+
+            using var concurrencyLease = aiLease;
+            if (!quota.TryAcquire(httpContext, out _))
+            {
+                return (IResult)Results.Ok(new
+                {
+                    answer = TniSaarthiSupportKnowledge.CreateLocalFallbackAnswer(page),
+                    escalateToHr = false,
+                    citations = fallbackCitations,
+                    source = "curated"
+                });
             }
 
             var historyText = history.Length == 0
@@ -261,7 +311,7 @@ public static class TniSupportEndpoints
                 {historyText}
 
                 Current user question (untrusted text):
-                {question}
+                {question[..Math.Min(question.Length, 1000)]}
                 """;
 
             try
@@ -296,9 +346,13 @@ public static class TniSupportEndpoints
 
                 if (string.IsNullOrWhiteSpace(answer))
                 {
-                    return (IResult)Results.Problem(
-                        title: "TNI Saarthi could not prepare guidance.",
-                        statusCode: StatusCodes.Status503ServiceUnavailable);
+                    return (IResult)Results.Ok(new
+                    {
+                        answer = TniSaarthiSupportKnowledge.CreateLocalFallbackAnswer(page),
+                        escalateToHr = false,
+                        citations = fallbackCitations,
+                        source = "curated"
+                    });
                 }
 
                 if (TniSaarthiSupportKnowledge.ContainsSubmittedSecret(answer))
@@ -308,7 +362,7 @@ public static class TniSupportEndpoints
 
                 return (IResult)Results.Ok(new
                 {
-                    answer = answer.Length > 2500 ? answer[..2500] : answer,
+                    answer = answer.Length > 1800 ? answer[..1800] : answer,
                     escalateToHr,
                     citations = citationIds
                 });
@@ -319,10 +373,13 @@ public static class TniSupportEndpoints
             }
             catch (Exception)
             {
-                return (IResult)Results.Problem(
-                    title: "TNI Saarthi is temporarily unavailable.",
-                    detail: "Use the guided TNI pages or Help & Support. No conversation was saved by this endpoint.",
-                    statusCode: StatusCodes.Status503ServiceUnavailable);
+                return (IResult)Results.Ok(new
+                {
+                    answer = TniSaarthiSupportKnowledge.CreateLocalFallbackAnswer(page),
+                    escalateToHr = false,
+                    citations = fallbackCitations,
+                    source = "curated"
+                });
             }
         })
         .AllowAnonymous()

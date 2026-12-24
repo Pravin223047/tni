@@ -128,6 +128,176 @@ internal static class TniSaarthiSupportKnowledge
                 has permission unless their verified role allows it.
                 """;
 
+
+internal static bool IsLowQualityQuestion(string question)
+{
+    var normalized = question.Trim();
+    if (normalized.Length < 2 ||
+        !Regex.IsMatch(normalized, @"\p{L}{2}", RegexOptions.CultureInvariant) ||
+        Regex.IsMatch(normalized, @"(.)\1{7,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+    {
+        return true;
+    }
+
+    var letters = Regex.Matches(normalized, @"\p{L}").Count;
+    var symbols = Regex.Matches(normalized, @"[^\p{L}\p{N}\s]").Count;
+    if (letters == 0 || symbols > Math.Max(12, letters * 2))
+    {
+        return true;
+    }
+
+    return Regex.IsMatch(
+        normalized,
+        @"^\s*(?:asdf|qwer|zxcv|hjkl|asdfghjkl|qwertyuiop|zxcvbnm|loremipsum|blahblah|testtest)+\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+}
+
+internal static bool IsDuplicateQuestion(
+    string question,
+    IReadOnlyList<TNI.API.Contracts.Support.SupportChatHistoryItem> history)
+{
+    var normalized = NormalizeQuestion(question);
+    return history.Any(message =>
+        message.Role == "user" &&
+        string.Equals(NormalizeQuestion(message.Content), normalized, StringComparison.Ordinal));
+}
+
+internal static bool TryGetLocalAnswer(
+    string question,
+    string page,
+    string role,
+    bool canAccessIdentityAdministration,
+    out string answer,
+    out string[] citations)
+{
+    var normalized = question.ToLowerInvariant();
+    var isAuthenticated = role != "Signed-out visitor";
+    var isHrReviewer = role.Contains("HR Reviewer", StringComparison.Ordinal);
+
+    if (ContainsAny(normalized, "what page am i on", "which page is this", "current page", "where am i"))
+    {
+        var pageName = page switch
+        {
+            "dashboard" => "Dashboard",
+            "applications" => "My Applications",
+            "new-application" or "claim-reimbursement" => "New Claim Reimbursement",
+            "documents" => "Documents",
+            "policy" => "Policy",
+            "resources" => "Resources",
+            "support" => "Help & Support",
+            "hr/claims" when isHrReviewer => "HR Claim Review",
+            "admin/identity/users" when canAccessIdentityAdministration => "Identity & HR access",
+            _ => "the current TNI workspace"
+        };
+        answer = $"You are viewing {pageName}. I can explain the documented steps on this page, but I cannot access private records or change anything.";
+        citations = GetSupportCitationIds(page, role, question, false, canAccessIdentityAdministration);
+        return true;
+    }
+
+    if (ContainsAny(normalized, "what should i include in a support request", "include in a support request", "support request include", "what details for support"))
+    {
+        answer = "Include a short description of the issue, the TNI page and step you were using, when it occurred, the exact error text, and the action you were trying to complete. Add an application reference only when it is relevant. Never include passwords, OTPs, PINs, verification links, employee IDs, full bank/card details or other authentication secrets. For suspected unauthorized access, security incidents, payment discrepancies or missing claim data, contact HR immediately; the expected response target is within one business day.";
+        citations = ["support"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "actual amount paid", "approved sponsorship amount", "payment amount limit", "payment validation"))
+    {
+        answer = "The application validates that Actual Amount Paid does not exceed the Approved Sponsorship Amount. An actual amount below or equal to the approved amount can proceed through this upper-limit check; an amount above it must be corrected. Enter the amount actually paid and use the application's displayed validation message. Any suspected payment discrepancy must be escalated to HR immediately.";
+        citations = isAuthenticated
+            ? ["claim-reimbursement", "policy-guide"]
+            : ["support", "login"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "document types", "which documents", "document names", "sponsorship approval letter", "bank statement", "exam payment receipt", "exam certificate"))
+    {
+        answer = "The HR claim detail page uses these document labels: Sponsorship Approval Letter, Bank Statement, Exam Payment Receipt and Exam Certificate. Check the requirements shown for your application; this list does not mean every document is required for every claim. The document workspace supports PDF, JPG, JPEG and PNG files up to 10 MB each.";
+        citations = isAuthenticated ? ["documents-statuses", "documents-upload"] : ["support", "login"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "verification status", "document status", "pending processing", "requires review", "replace a document"))
+    {
+        answer = "Open the Documents workspace and review the status shown for each uploaded version. Statuses can include Pending, Processing, Verified, Rejected, Requires Review and Failed. Follow the page's replacement instructions before uploading a replacement; an upload does not necessarily activate it. Saarthi cannot verify or reprocess documents.";
+        citations = isAuthenticated ? ["documents-statuses", "documents-upload"] : ["support", "login"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "what can ai assessment decide", "ai assessment versus hr", "ai versus hr", "does ai approve", "who makes final decision"))
+    {
+        answer = "AI assessment in TNI Intelligence provides advisory findings from submitted application and document information. It does not make the final organizational decision. The authorized HR Reviewer retains responsibility for reviewing claim details, documents, assessments and workflow history and making the final decision.";
+        citations = isHrReviewer ? ["hr-claim-review"] : isAuthenticated ? ["applications-list", "support"] : ["support", "login"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "check my application status", "claim status", "application timeline", "where are my applications"))
+    {
+        answer = "Sign in and open My Applications from your employee workspace. Select the relevant application to review the status and available timeline information. Saarthi cannot access your claim record or confirm a status on your behalf.";
+        citations = isAuthenticated ? ["applications-list"] : ["login", "support"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "how do i upload", "upload a document", "file size", "accepted formats"))
+    {
+        answer = "Open the Documents workspace for the relevant application. Accepted formats are PDF, JPG, JPEG and PNG, with a maximum size of 10 MB per file. Check the document type and current version before uploading. For replacement, follow the status and replacement instructions shown on the page.";
+        citations = isAuthenticated ? ["documents-upload", "documents-statuses"] : ["support", "login"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "forgot password", "can't sign in", "cannot sign in", "login help", "company email verification"))
+    {
+        answer = "Use the existing employee sign-in page and the available password-recovery or email-verification options. Check that you are using your official company email address. Never share a password, OTP or verification link with support. If you suspect someone else accessed your account, stop routine troubleshooting and contact HR/IT immediately.";
+        citations = ["login", "forgot-password", "support"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "hr review queue", "review required", "hr reviewer"))
+    {
+        answer = isHrReviewer
+            ? "The HR claim review queue is available to authorized HR Reviewer accounts. Open the queue, find the claim and review its application details, submitted documents, assessment and workflow history. AI findings are advisory; HR retains the final decision. Saarthi cannot perform the review or approve a claim."
+            : "The HR claim review queue is restricted to authorized HR Reviewer accounts. Employees should use My Applications to review their own displayed status and contact their authorized HR/L&D contact when human review is needed.";
+        citations = isHrReviewer ? ["hr-claim-review"] : isAuthenticated ? ["applications-list", "support"] : ["support", "login"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "identity administration", "grant hr access", "revoke hr access", "system administrator"))
+    {
+        answer = canAccessIdentityAdministration
+            ? "Identity & HR access is restricted to System Administrators. It manages HR Reviewer access for existing employee accounts, and company email verification is required before access can be granted. Saarthi can explain the workflow but cannot grant or revoke access."
+            : "Identity & HR access is restricted to System Administrators. Saarthi cannot grant or revoke roles. If you believe your access is incorrect, contact the authorized TNI administrator.";
+        citations = canAccessIdentityAdministration ? ["identity-hr-access"] : ["support"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "hello", "hi saarthi", "good morning", "good afternoon"))
+    {
+        answer = "Hello. I can help explain documented TNI workflows, page navigation, document statuses and common errors. Ask about a specific TNI task, and do not include passwords, OTPs, employee IDs or banking details.";
+        citations = ["support"];
+        return true;
+    }
+
+    answer = string.Empty;
+    citations = [];
+    return false;
+}
+
+internal static string CreateLocalFallbackAnswer(string page)
+{
+    if (page == "support")
+    {
+        return "I can provide guidance from the documented TNI support workflow. Describe the page or step you are using and the non-sensitive error text. Do not include passwords, OTPs, PINs, employee IDs or bank/card details. For suspected unauthorized access, security incidents, payment discrepancies or missing claim data, contact HR immediately.";
+    }
+
+    return "I can help with documented TNI workflows without accessing private account, claim or document records. Ask about the current page, application steps, payment validation, document statuses or common errors. For information not covered by the published workflow, contact the authorized HR/L&D team.";
+}
+
+private static bool ContainsAny(string text, params string[] phrases) =>
+    phrases.Any(phrase => text.Contains(phrase, StringComparison.Ordinal));
+
+private static string NormalizeQuestion(string value) =>
+    Regex.Replace(value.Trim(), @"[\p{P}\p{S}\s]+", " ").Trim().ToLowerInvariant();
+
 internal static string ResolveSupportRole(ClaimsPrincipal user)
 {
     if (user.Identity?.IsAuthenticated != true)
@@ -435,3 +605,66 @@ public sealed record TniSaarthiQuotaStatus(
     int Limit,
     int WindowSeconds,
     int RetryAfterSeconds);
+
+
+/// <summary>
+/// Bounds concurrent Foundry work globally and to one active request per visitor.
+/// Local curated answers do not acquire this gate.
+/// </summary>
+public sealed class TniSaarthiAiConcurrencyGate
+{
+    private const int MaximumConcurrentAiRequests = 8;
+    private readonly SemaphoreSlim _global = new(MaximumConcurrentAiRequests, MaximumConcurrentAiRequests);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _visitors = new();
+
+    public bool TryAcquire(HttpContext context, out IDisposable? lease)
+    {
+        var key = GetVisitorKey(context);
+        var visitorGate = _visitors.GetOrAdd(key, static _ => new SemaphoreSlim(1, 1));
+        if (!visitorGate.Wait(0))
+        {
+            lease = null;
+            return false;
+        }
+
+        if (!_global.Wait(0))
+        {
+            visitorGate.Release();
+            lease = null;
+            return false;
+        }
+
+        lease = new Lease(visitorGate, _global);
+        return true;
+    }
+
+    private static string GetVisitorKey(HttpContext context)
+    {
+        var subject = context.User.Identity?.IsAuthenticated == true
+            ? context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            : null;
+        var source = !string.IsNullOrWhiteSpace(subject)
+            ? "user:" + subject
+            : "anonymous:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+        return Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(source)));
+    }
+
+    private sealed class Lease(SemaphoreSlim visitorGate, SemaphoreSlim globalGate) : IDisposable
+    {
+        private int _released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) != 0)
+            {
+                return;
+            }
+
+            globalGate.Release();
+            visitorGate.Release();
+        }
+    }
+}

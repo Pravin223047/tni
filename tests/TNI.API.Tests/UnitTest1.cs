@@ -402,3 +402,75 @@ public sealed class TniSaarthiChatQuotaTests
         public void Advance(TimeSpan duration) => _now = _now.Add(duration);
     }
 }
+
+
+public sealed class TniSaarthiAiConcurrencyGateTests
+{
+    [Fact]
+    public void Gate_AllowsOnlyOneInflightRequestPerVisitor_AndReleasesForNextRequest()
+    {
+        var gate = new TniSaarthiAiConcurrencyGate();
+        var context = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(
+                new ClaimsIdentity([new Claim("sub", "saarthi-test-user")], "Bearer"))
+        };
+
+        Assert.True(gate.TryAcquire(context, out var firstLease));
+        Assert.NotNull(firstLease);
+        Assert.False(gate.TryAcquire(context, out var overlappingLease));
+        Assert.Null(overlappingLease);
+
+        firstLease!.Dispose();
+
+        Assert.True(gate.TryAcquire(context, out var nextLease));
+        nextLease!.Dispose();
+    }
+
+    [Fact]
+    public void Gate_PartitionsDifferentVisitorsIndependently()
+    {
+        var gate = new TniSaarthiAiConcurrencyGate();
+        var first = CreateContext("visitor-one");
+        var second = CreateContext("visitor-two");
+
+        Assert.True(gate.TryAcquire(first, out var firstLease));
+        Assert.True(gate.TryAcquire(second, out var secondLease));
+
+        firstLease!.Dispose();
+        secondLease!.Dispose();
+    }
+
+
+    [Fact]
+    public void Gate_BoundsGlobalFoundryConcurrency_WithoutBlockingLocalGuidance()
+    {
+        var gate = new TniSaarthiAiConcurrencyGate();
+        var leases = new List<IDisposable>();
+
+        for (var index = 0; index < 8; index++)
+        {
+            Assert.True(gate.TryAcquire(CreateContext($"global-user-{index}"), out var lease));
+            leases.Add(lease!);
+        }
+
+        Assert.False(gate.TryAcquire(CreateContext("global-user-overflow"), out var rejected));
+        Assert.Null(rejected);
+
+        leases[0].Dispose();
+        Assert.True(gate.TryAcquire(CreateContext("global-user-overflow"), out var accepted));
+        accepted!.Dispose();
+
+        foreach (var lease in leases.Skip(1))
+        {
+            lease.Dispose();
+        }
+    }
+
+    private static DefaultHttpContext CreateContext(string subject) =>
+        new()
+        {
+            User = new ClaimsPrincipal(
+                new ClaimsIdentity([new Claim("sub", subject)], "Bearer"))
+        };
+}

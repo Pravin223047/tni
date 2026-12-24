@@ -62,14 +62,8 @@
                 else
                 {
                     <p class="text-[11px] font-medium text-slate-600">@ServiceStatusText</p>
-                    @if (_quotaSecondsRemaining > 0)
-                    {
-                        <p class="mt-0.5 text-[11px] text-amber-700">
-                            Next AI question available in @QuotaCountdownText.
-                        </p>
-                    }
                     <p class="mt-0.5 text-[10px] text-slate-500">
-                        Critical HR guidance and safety refusals do not use the AI question quota.
+                        Common workflow guidance is answered locally. Azure AI assists only when a question needs it.
                     </p>
                 }
             </div>
@@ -208,11 +202,22 @@
                     <p id="tni-saarthi-privacy" class="min-w-0 text-[10px] leading-4 text-slate-500">
                         Processed by the configured AI service. Never enter passwords, OTPs, PINs, employee IDs or bank/card details.
                     </p>
-                    <button type="submit"
-                            disabled="@(_isSending || string.IsNullOrWhiteSpace(_question))"
-                            class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
-                        Send
-                    </button>
+                    @if (_isSending)
+                    {
+                        <button type="button"
+                                @onclick="StopSending"
+                                class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-200">
+                            Stop
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="submit"
+                                disabled="@string.IsNullOrWhiteSpace(_question)"
+                                class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
+                            Send
+                        </button>
+                    }
                 </div>
             </form>
         </section>
@@ -249,14 +254,11 @@
     private string? _error;
     private bool _isOpen;
     private bool _isSending;
+    private CancellationTokenSource? _sendCancellation;
     private bool _focusQuestionAfterRender;
     private bool _serviceStatusLoading;
     private bool _hasServiceStatus;
     private bool _aiServiceConfigured;
-    private int _quotaRemaining;
-    private int _quotaLimit;
-    private int _quotaSecondsRemaining;
-    private CancellationTokenSource? _quotaCountdownCancellation;
     private CancellationTokenSource? _serviceStatusCancellation;
     private bool _isHrReviewer;
     private bool _canAccessIdentityAdministration;
@@ -267,15 +269,10 @@
 
     private string ServiceStatusText =>
         !_hasServiceStatus
-            ? "Azure AI support status could not be checked."
-            : !_aiServiceConfigured
-                ? "Azure AI support is not enabled in the current environment."
-                : _quotaRemaining > 0
-                    ? $"Azure AI support configured · {_quotaRemaining} of {_quotaLimit} questions remaining."
-                    : "The AI question limit for this account has been reached.";
-
-    private string QuotaCountdownText =>
-        TimeSpan.FromSeconds(Math.Max(0, _quotaSecondsRemaining)).ToString(@"mm\:ss");
+            ? "Curated TNI guidance is available."
+            : _aiServiceConfigured
+                ? "Azure AI assistance is configured; curated guidance is always available."
+                : "Curated TNI guidance is available; Azure AI assistance is not enabled.";
 
     private string CurrentPage
     {
@@ -520,9 +517,6 @@
 
             _hasServiceStatus = true;
             _aiServiceConfigured = status.AiConfigured;
-            _quotaRemaining = Math.Clamp(status.Remaining, 0, Math.Max(0, status.Limit));
-            _quotaLimit = Math.Max(0, status.Limit);
-            StartQuotaCountdown(status.RetryAfterSeconds);
         }
         catch (HttpRequestException)
         {
@@ -555,52 +549,6 @@
         }
     }
 
-    private void StartQuotaCountdown(int seconds)
-    {
-        _quotaCountdownCancellation?.Cancel();
-        _quotaCountdownCancellation?.Dispose();
-        _quotaCountdownCancellation = null;
-        _quotaSecondsRemaining = Math.Max(0, seconds);
-
-        if (_quotaSecondsRemaining == 0)
-        {
-            return;
-        }
-
-        var cancellation = new CancellationTokenSource();
-        _quotaCountdownCancellation = cancellation;
-        _ = RunQuotaCountdownAsync(cancellation.Token);
-    }
-
-    private async Task RunQuotaCountdownAsync(CancellationToken cancellationToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-        try
-        {
-            while (await timer.WaitForNextTickAsync(cancellationToken))
-            {
-                if (_quotaSecondsRemaining > 0)
-                {
-                    _quotaSecondsRemaining--;
-                }
-
-                await InvokeAsync(StateHasChanged);
-                if (_quotaSecondsRemaining == 0)
-                {
-                    break;
-                }
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // A newer server status replaced this countdown or the component was disposed.
-        }
-        catch (InvalidOperationException)
-        {
-            // The Blazor renderer is no longer available during component disposal.
-        }
-    }
-
     private async Task UseSuggestionAsync(string suggestion)
     {
         _question = suggestion;
@@ -625,6 +573,9 @@
         }
 
         _isSending = true;
+        var sendCancellation = new CancellationTokenSource();
+        _sendCancellation = sendCancellation;
+        var cancellationToken = sendCancellation.Token;
         _error = null;
         _lastQuestion = question;
         var lastMessage = _messages.LastOrDefault();
@@ -663,18 +614,11 @@
                     new AuthenticationHeaderValue("Bearer", token);
             }
 
-            using var response = await client.SendAsync(request);
+            using var response = await client.SendAsync(request, cancellationToken);
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                var quotaResponse =
-                    await response.Content.ReadFromJsonAsync<SupportChatQuotaResponse>();
-                var retryAfter = quotaResponse?.RetryAfterSeconds
-                    ?? (int)Math.Ceiling(response.Headers.RetryAfter?.Delta?.TotalSeconds ?? 60);
-                _quotaRemaining = 0;
-                _quotaLimit = quotaResponse?.Limit ?? _quotaLimit;
-                StartQuotaCountdown(retryAfter);
-                _error = $"The AI question limit for this account has been reached. Retry in {QuotaCountdownText}. Critical HR guidance and safety refusals remain available.";
+                _error = "Azure AI assistance is temporarily busy. Common TNI guidance remains available; ask a specific workflow question or use Help & Support.";
                 return;
             }
 
@@ -717,6 +661,10 @@
             _lastQuestion = null;
             _ = RefreshServiceStatusAsync();
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _error = "The request was stopped. Your conversation is still available; you can ask again when ready.";
+        }
         catch (HttpRequestException)
         {
             _error = "TNI Saarthi could not reach the support service. Check your connection and retry.";
@@ -736,7 +684,18 @@
         finally
         {
             _isSending = false;
+            if (ReferenceEquals(_sendCancellation, sendCancellation))
+            {
+                _sendCancellation = null;
+            }
+
+            sendCancellation.Dispose();
         }
+    }
+
+    private void StopSending()
+    {
+        _sendCancellation?.Cancel();
     }
 
     private async Task OpenCitationAsync(string citationId)
@@ -784,9 +743,9 @@
     public void Dispose()
     {
         Navigation.LocationChanged -= HandleLocationChanged;
-        _quotaCountdownCancellation?.Cancel();
-        _quotaCountdownCancellation?.Dispose();
-        _quotaCountdownCancellation = null;
+        _sendCancellation?.Cancel();
+        _sendCancellation?.Dispose();
+        _sendCancellation = null;
         _serviceStatusCancellation?.Cancel();
         _serviceStatusCancellation?.Dispose();
         _serviceStatusCancellation = null;
@@ -816,16 +775,7 @@
         IReadOnlyList<string>? Citations);
     private sealed record SupportChatStatusResponse(
         bool AiConfigured,
-        int Remaining,
-        int Limit,
-        int WindowSeconds,
-        int RetryAfterSeconds);
-    private sealed record SupportChatQuotaResponse(
-        string Message,
-        int Remaining,
-        int Limit,
-        int WindowSeconds,
-        int RetryAfterSeconds);
+        bool CuratedGuidanceAvailable);
 
     private sealed record CitationTarget(
         string Path,
