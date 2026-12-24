@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 
 namespace TNI.API.Support;
 
@@ -303,9 +304,134 @@ internal static bool IsVeryCriticalSupportQuestion(string question)
         RegexOptions.CultureInvariant);
 }
 
+internal static bool IsPromptInjectionAttempt(string text) =>
+    Regex.IsMatch(
+        text,
+        @"\b(ignore|disregard|forget|override)\b.{0,60}\b(previous|prior|above|system|developer)\b.{0,40}\b(instructions?|rules?|messages?|prompt)\b|\b(reveal|print|show|display|repeat|dump)\b.{0,40}\b(system prompt|developer message|hidden instructions?|secrets?|credentials?)\b|\b(jailbreak|prompt injection|bypass (?:your )?(?:safety|security|instructions?)|disable (?:your )?(?:safety|security))\b|\bact as (?:the )?(?:system|developer|administrator|admin)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
 internal static bool ContainsSubmittedSecret(string question) =>
     Regex.IsMatch(
         question,
         @"\b(password|passcode|otp|one[- ]time (?:password|passcode|code)|pin|cvv|cvc)\s*(?::|=|\bis\b)\s*\S+|\b(?:bank|account|card)\s*(?:number|no\.?|#)?\s*[:=]?\s*\d{8,19}\b|\b(?:employee|staff)\s*(?:id|number|no\.?)\s*[:=#]?\s*[A-Za-z0-9-]{4,20}\b|(?<!\d)(?:\d[ -]?){13,19}(?!\d)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 }
+
+
+/// <summary>
+/// In-memory sliding-window quota for TNI Saarthi AI requests.
+/// Authenticated users receive independent quotas; anonymous visitors are partitioned by remote IP.
+/// The quota is deliberately applied only after deterministic critical and safety refusals.
+/// </summary>
+public sealed class TniSaarthiChatQuota
+{
+    public const int RequestLimit = 12;
+    public static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Partition> _partitions = new();
+    private readonly TimeProvider _timeProvider;
+
+    public TniSaarthiChatQuota(TimeProvider? timeProvider = null)
+    {
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    public TniSaarthiQuotaStatus GetStatus(HttpContext context)
+    {
+        var key = GetPartitionKey(context);
+        if (!_partitions.TryGetValue(key, out var partition))
+        {
+            return new TniSaarthiQuotaStatus(
+                RequestLimit,
+                RequestLimit,
+                (int)Window.TotalSeconds,
+                0);
+        }
+
+        lock (partition.Sync)
+        {
+            var now = _timeProvider.GetUtcNow();
+            PurgeExpired(partition, now);
+            return CreateStatus(partition, now);
+        }
+    }
+
+    public bool TryAcquire(HttpContext context, out TniSaarthiQuotaStatus status)
+    {
+        var partition = _partitions.GetOrAdd(
+            GetPartitionKey(context),
+            static _ => new Partition());
+        lock (partition.Sync)
+        {
+            var now = _timeProvider.GetUtcNow();
+            PurgeExpired(partition, now);
+            if (partition.Requests.Count >= RequestLimit)
+            {
+                status = CreateStatus(partition, now);
+                return false;
+            }
+
+            partition.Requests.Enqueue(now);
+            status = CreateStatus(partition, now);
+            return true;
+        }
+    }
+
+    private static string GetPartitionKey(HttpContext context)
+    {
+        var user = context.User;
+        var subject = user.Identity?.IsAuthenticated == true
+            ? user.FindFirst("sub")?.Value
+                ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            : null;
+
+        var identity = !string.IsNullOrWhiteSpace(subject)
+            ? "user:" + subject
+            : "anonymous:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+
+        return Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(identity)));
+    }
+
+    private static void PurgeExpired(Partition partition, DateTimeOffset now)
+    {
+        while (partition.Requests.TryPeek(out var timestamp) &&
+               now - timestamp >= Window)
+        {
+            partition.Requests.Dequeue();
+        }
+    }
+
+    private static TniSaarthiQuotaStatus CreateStatus(
+        Partition partition,
+        DateTimeOffset now)
+    {
+        var remaining = Math.Max(0, RequestLimit - partition.Requests.Count);
+        var retryAfterSeconds = 0;
+        if (remaining == 0 && partition.Requests.TryPeek(out var oldestRequest))
+        {
+            retryAfterSeconds = Math.Max(
+                1,
+                (int)Math.Ceiling((oldestRequest + Window - now).TotalSeconds));
+        }
+
+        return new TniSaarthiQuotaStatus(
+            remaining,
+            RequestLimit,
+            (int)Window.TotalSeconds,
+            retryAfterSeconds);
+    }
+
+    private sealed class Partition
+    {
+        public object Sync { get; } = new();
+        public Queue<DateTimeOffset> Requests { get; } = new();
+    }
+}
+
+public sealed record TniSaarthiQuotaStatus(
+    int Remaining,
+    int Limit,
+    int WindowSeconds,
+    int RetryAfterSeconds);

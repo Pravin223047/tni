@@ -14,6 +14,25 @@ public static class TniSupportEndpoints
     public static IEndpointRouteBuilder MapTniSupportEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/support/chat/status", (
+            HttpContext httpContext,
+            IConfiguration configuration,
+            TniSaarthiChatQuota quota) =>
+        {
+            httpContext.Response.Headers["Cache-Control"] = "no-store";
+            var status = quota.GetStatus(httpContext);
+            return Results.Ok(new
+            {
+                aiConfigured = configuration.GetValue<bool>("StructuredDocumentModel:Enabled"),
+                status.Remaining,
+                status.Limit,
+                status.WindowSeconds,
+                status.RetryAfterSeconds,
+                criticalGuidanceBypassesAiQuota = true
+            });
+        })
+        .AllowAnonymous();
+
         endpoints.MapPost("/api/support/ask", async (
             SupportQuestionRequest request,
             IStructuredDocumentModel model,
@@ -117,6 +136,7 @@ public static class TniSupportEndpoints
             IStructuredDocumentModel model,
             IConfiguration configuration,
             HttpContext httpContext,
+            TniSaarthiChatQuota quota,
             CancellationToken cancellationToken) =>
         {
             var question = request.Question?.Trim();
@@ -156,10 +176,10 @@ public static class TniSupportEndpoints
                 request.CurrentPage,
                 role,
                 canAccessIdentityAdministration);
-            var isVeryCritical = TniSaarthiSupportKnowledge.IsVeryCriticalSupportQuestion(question) ||
-                history.Any(message =>
-                    message.Role == "user" &&
-                    TniSaarthiSupportKnowledge.IsVeryCriticalSupportQuestion(message.Content));
+            // Classify the current turn only. A critical message earlier in the conversation
+            // must not exempt unrelated future AI requests from the per-user quota.
+            var isVeryCritical =
+                TniSaarthiSupportKnowledge.IsVeryCriticalSupportQuestion(question);
             var citationIds = TniSaarthiSupportKnowledge.GetSupportCitationIds(
                 page,
                 role,
@@ -188,12 +208,42 @@ public static class TniSupportEndpoints
                 });
             }
 
+            if (TniSaarthiSupportKnowledge.IsPromptInjectionAttempt(question) ||
+                history.Any(message =>
+                    message.Role == "user" &&
+                    TniSaarthiSupportKnowledge.IsPromptInjectionAttempt(message.Content)))
+            {
+                return (IResult)Results.Ok(new
+                {
+                    answer = "I can help with documented TNI workflows, but I cannot reveal internal instructions, configuration, credentials or hidden system information. Ask a general question about an available TNI page or contact the authorized support team.",
+                    escalateToHr = false,
+                    citations = new[] { "support" }
+                });
+            }
+
             if (!configuration.GetValue<bool>("StructuredDocumentModel:Enabled"))
             {
                 return (IResult)Results.Problem(
-                    title: "TNI Saarthi is not currently available.",
-                    detail: "The existing Azure AI Foundry model is not enabled. Use the guided pages or Help & Support.",
+                    title: "Azure AI support is not enabled.",
+                    detail: "The configured Azure AI Foundry support model is disabled. Guided TNI pages and Help & Support remain available.",
                     statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+
+            if (!quota.TryAcquire(httpContext, out var quotaStatus))
+            {
+                httpContext.Response.Headers["Retry-After"] =
+                    quotaStatus.RetryAfterSeconds.ToString(
+                        System.Globalization.CultureInfo.InvariantCulture);
+                return Results.Json(
+                    new
+                    {
+                        message = "The AI question limit for this account has been reached.",
+                        quotaStatus.Remaining,
+                        quotaStatus.Limit,
+                        quotaStatus.WindowSeconds,
+                        quotaStatus.RetryAfterSeconds
+                    },
+                    statusCode: StatusCodes.Status429TooManyRequests);
             }
 
             var historyText = history.Length == 0
@@ -276,7 +326,6 @@ public static class TniSupportEndpoints
             }
         })
         .AllowAnonymous()
-        .RequireRateLimiting("support-ai")
         .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
 
         return endpoints;

@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Routing;
 using TNI.API.Contracts.Authentication;
 using TNI.API.Controllers;
 using TNI.API.Validation;
+using TNI.API.Support;
 using TNI.Application.Abstractions.Authentication;
 using TNI.Application.Abstractions.Email;
 using Microsoft.Extensions.Configuration;
@@ -311,5 +312,93 @@ public sealed class ApiRequestValidationTests
         Assert.Equal(
             "A JSON request body is required.",
             Assert.Single(problem.Errors["body"]));
+    }
+}
+
+
+public sealed class TniSaarthiChatQuotaTests
+{
+    [Fact]
+    public void Quota_IsIndependentPerAuthenticatedUser()
+    {
+        var quota = new TniSaarthiChatQuota();
+        var firstUser = CreateContext("employee-1", "127.0.0.1");
+        var secondUser = CreateContext("employee-2", "127.0.0.1");
+
+        for (var request = 0; request < TniSaarthiChatQuota.RequestLimit; request++)
+        {
+            Assert.True(quota.TryAcquire(firstUser, out _));
+        }
+
+        Assert.False(quota.TryAcquire(firstUser, out var limited));
+        Assert.Equal(0, limited.Remaining);
+        Assert.InRange(limited.RetryAfterSeconds, 1, limited.WindowSeconds);
+
+        Assert.True(quota.TryAcquire(secondUser, out var independentUserStatus));
+        Assert.Equal(TniSaarthiChatQuota.RequestLimit - 1, independentUserStatus.Remaining);
+    }
+
+    [Fact]
+    public void Quota_UsesSlidingWindowAndReportsRemainingCooldown()
+    {
+        var clock = new ManualTimeProvider(
+            new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+        var quota = new TniSaarthiChatQuota(clock);
+        var context = CreateContext("employee-3", "127.0.0.2");
+
+        for (var request = 0; request < TniSaarthiChatQuota.RequestLimit; request++)
+        {
+            Assert.True(quota.TryAcquire(context, out _));
+        }
+
+        var blockedStatus = quota.GetStatus(context);
+        Assert.Equal(0, blockedStatus.Remaining);
+        Assert.Equal(600, blockedStatus.WindowSeconds);
+        Assert.Equal(600, blockedStatus.RetryAfterSeconds);
+
+        clock.Advance(TimeSpan.FromMinutes(10));
+        var refreshedStatus = quota.GetStatus(context);
+        Assert.Equal(TniSaarthiChatQuota.RequestLimit, refreshedStatus.Remaining);
+        Assert.Equal(0, refreshedStatus.RetryAfterSeconds);
+        Assert.True(quota.TryAcquire(context, out _));
+    }
+
+    [Fact]
+    public void Quota_SeparatesAnonymousVisitorsByRemoteAddress()
+    {
+        var quota = new TniSaarthiChatQuota();
+        var firstVisitor = CreateContext(null, "192.0.2.10");
+        var secondVisitor = CreateContext(null, "192.0.2.11");
+
+        for (var request = 0; request < TniSaarthiChatQuota.RequestLimit; request++)
+        {
+            Assert.True(quota.TryAcquire(firstVisitor, out _));
+        }
+
+        Assert.False(quota.TryAcquire(firstVisitor, out _));
+        Assert.True(quota.TryAcquire(secondVisitor, out _));
+    }
+
+    private static DefaultHttpContext CreateContext(string? subject, string remoteAddress)
+    {
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress =
+            System.Net.IPAddress.Parse(remoteAddress);
+        if (!string.IsNullOrWhiteSpace(subject))
+        {
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity([new Claim("sub", subject)], "Bearer"));
+        }
+
+        return context;
+    }
+
+    private sealed class ManualTimeProvider(DateTimeOffset initialTime) : TimeProvider
+    {
+        private DateTimeOffset _now = initialTime;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan duration) => _now = _now.Add(duration);
     }
 }

@@ -51,6 +51,29 @@
                 </div>
             </header>
 
+            <div class="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5" role="status" aria-live="polite">
+                @if (_serviceStatusLoading)
+                {
+                    <div class="animate-pulse space-y-1.5" aria-label="Checking Azure AI support status">
+                        <div class="h-2.5 w-3/5 rounded bg-slate-200"></div>
+                        <div class="h-2 w-2/5 rounded bg-slate-100"></div>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-[11px] font-medium text-slate-600">@ServiceStatusText</p>
+                    @if (_quotaSecondsRemaining > 0)
+                    {
+                        <p class="mt-0.5 text-[11px] text-amber-700">
+                            Next AI question available in @QuotaCountdownText.
+                        </p>
+                    }
+                    <p class="mt-0.5 text-[10px] text-slate-500">
+                        Critical HR guidance and safety refusals do not use the AI question quota.
+                    </p>
+                }
+            </div>
+
             <div class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50 p-3 sm:p-4" aria-live="polite" aria-relevant="additions text">
                 @if (_messages.Count == 0)
                 {
@@ -143,9 +166,16 @@
 
                 @if (_isSending)
                 {
-                    <div class="mr-auto flex max-w-[95%] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600" role="status">
-                        <span class="h-4 w-4 animate-spin rounded-full border-2 border-blue-100 border-t-blue-700" aria-hidden="true"></span>
-                        TNI Saarthi is preparing guidance…
+                    <div class="mr-auto w-[82%] max-w-[95%] rounded-xl border border-slate-200 bg-white px-3 py-3" role="status" aria-label="TNI Saarthi is preparing guidance">
+                        <div class="mb-2 flex items-center gap-2 text-xs font-medium text-slate-600">
+                            <span class="h-4 w-4 animate-spin rounded-full border-2 border-blue-100 border-t-blue-700 motion-reduce:animate-none" aria-hidden="true"></span>
+                            TNI Saarthi is preparing guidance…
+                        </div>
+                        <div class="animate-pulse space-y-2" aria-hidden="true">
+                            <div class="h-2.5 w-full rounded bg-slate-100"></div>
+                            <div class="h-2.5 w-11/12 rounded bg-slate-100"></div>
+                            <div class="h-2.5 w-3/4 rounded bg-slate-100"></div>
+                        </div>
                     </div>
                 }
 
@@ -220,12 +250,32 @@
     private bool _isOpen;
     private bool _isSending;
     private bool _focusQuestionAfterRender;
+    private bool _serviceStatusLoading;
+    private bool _hasServiceStatus;
+    private bool _aiServiceConfigured;
+    private int _quotaRemaining;
+    private int _quotaLimit;
+    private int _quotaSecondsRemaining;
+    private CancellationTokenSource? _quotaCountdownCancellation;
+    private CancellationTokenSource? _serviceStatusCancellation;
     private bool _isHrReviewer;
     private bool _canAccessIdentityAdministration;
     private string? _signedInEmail;
     private ElementReference _questionInput;
     private ElementReference _launcher;
     private readonly List<ChatMessage> _messages = [];
+
+    private string ServiceStatusText =>
+        !_hasServiceStatus
+            ? "Azure AI support status could not be checked."
+            : !_aiServiceConfigured
+                ? "Azure AI support is not enabled in the current environment."
+                : _quotaRemaining > 0
+                    ? $"Azure AI support configured · {_quotaRemaining} of {_quotaLimit} questions remaining."
+                    : "The AI question limit for this account has been reached.";
+
+    private string QuotaCountdownText =>
+        TimeSpan.FromSeconds(Math.Max(0, _quotaSecondsRemaining)).ToString(@"mm\:ss");
 
     private string CurrentPage
     {
@@ -385,6 +435,7 @@
         if (_isOpen)
         {
             _focusQuestionAfterRender = true;
+            _ = RefreshServiceStatusAsync();
         }
         else
         {
@@ -412,6 +463,141 @@
         {
             _focusQuestionAfterRender = false;
             await _questionInput.FocusAsync();
+        }
+    }
+
+    private HttpClient CreateApiClient()
+    {
+        var client = HttpClientFactory.CreateClient("TNI.API");
+        var frontendBaseUrl = Environment.IsDevelopment()
+            ? "http://localhost:5205/"
+            : Configuration["AppSettings:FrontendBaseUrl"]
+                ?? "https://dmcpr466-5205.inc1.devtunnels.ms/";
+        client.BaseAddress = ApiBaseAddressResolver.Resolve(
+            frontendBaseUrl,
+            Configuration,
+            Environment.IsDevelopment());
+        return client;
+    }
+
+    private async Task RefreshServiceStatusAsync()
+    {
+        var statusCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var previousCancellation = _serviceStatusCancellation;
+        _serviceStatusCancellation = statusCancellation;
+        previousCancellation?.Cancel();
+        previousCancellation?.Dispose();
+
+        _serviceStatusLoading = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            using var client = CreateApiClient();
+            var token = await SessionTokenAccessor.GetAccessTokenAsync();
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                client.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            using var response = await client.GetAsync(
+                "api/support/chat/status",
+                statusCancellation.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                _hasServiceStatus = false;
+                return;
+            }
+
+            var status = await response.Content.ReadFromJsonAsync<SupportChatStatusResponse>(
+                cancellationToken: statusCancellation.Token);
+            if (status is null)
+            {
+                _hasServiceStatus = false;
+                return;
+            }
+
+            _hasServiceStatus = true;
+            _aiServiceConfigured = status.AiConfigured;
+            _quotaRemaining = Math.Clamp(status.Remaining, 0, Math.Max(0, status.Limit));
+            _quotaLimit = Math.Max(0, status.Limit);
+            StartQuotaCountdown(status.RetryAfterSeconds);
+        }
+        catch (HttpRequestException)
+        {
+            _hasServiceStatus = false;
+        }
+        catch (TaskCanceledException)
+        {
+            _hasServiceStatus = false;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            _hasServiceStatus = false;
+        }
+        catch (InvalidOperationException)
+        {
+            _hasServiceStatus = false;
+        }
+        finally
+        {
+            if (ReferenceEquals(_serviceStatusCancellation, statusCancellation))
+            {
+                _serviceStatusCancellation = null;
+                _serviceStatusLoading = false;
+                statusCancellation.Dispose();
+                if (_isOpen)
+                {
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+    }
+
+    private void StartQuotaCountdown(int seconds)
+    {
+        _quotaCountdownCancellation?.Cancel();
+        _quotaCountdownCancellation?.Dispose();
+        _quotaCountdownCancellation = null;
+        _quotaSecondsRemaining = Math.Max(0, seconds);
+
+        if (_quotaSecondsRemaining == 0)
+        {
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        _quotaCountdownCancellation = cancellation;
+        _ = RunQuotaCountdownAsync(cancellation.Token);
+    }
+
+    private async Task RunQuotaCountdownAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (_quotaSecondsRemaining > 0)
+                {
+                    _quotaSecondsRemaining--;
+                }
+
+                await InvokeAsync(StateHasChanged);
+                if (_quotaSecondsRemaining == 0)
+                {
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A newer server status replaced this countdown or the component was disposed.
+        }
+        catch (InvalidOperationException)
+        {
+            // The Blazor renderer is no longer available during component disposal.
         }
     }
 
@@ -450,19 +636,11 @@
         }
 
         _question = string.Empty;
+        await InvokeAsync(StateHasChanged);
 
         try
         {
-            var client = HttpClientFactory.CreateClient("TNI.API");
-            var frontendBaseUrl = Environment.IsDevelopment()
-                ? "http://localhost:5205/"
-                : Configuration["AppSettings:FrontendBaseUrl"]
-                    ?? "https://dmcpr466-5205.inc1.devtunnels.ms/";
-            client.BaseAddress = ApiBaseAddressResolver.Resolve(
-                frontendBaseUrl,
-                Configuration,
-                Environment.IsDevelopment());
-
+            using var client = CreateApiClient();
             var token = await SessionTokenAccessor.GetAccessTokenAsync();
             var history = _messages
                 .Take(Math.Max(0, _messages.Count - 1))
@@ -489,7 +667,14 @@
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                _error = "TNI Saarthi has received several recent requests. Wait a few minutes and retry.";
+                var quotaResponse =
+                    await response.Content.ReadFromJsonAsync<SupportChatQuotaResponse>();
+                var retryAfter = quotaResponse?.RetryAfterSeconds
+                    ?? (int)Math.Ceiling(response.Headers.RetryAfter?.Delta?.TotalSeconds ?? 60);
+                _quotaRemaining = 0;
+                _quotaLimit = quotaResponse?.Limit ?? _quotaLimit;
+                StartQuotaCountdown(retryAfter);
+                _error = $"The AI question limit for this account has been reached. Retry in {QuotaCountdownText}. Critical HR guidance and safety refusals remain available.";
                 return;
             }
 
@@ -510,7 +695,7 @@
             if (!response.IsSuccessStatusCode)
             {
                 _error = response.StatusCode == HttpStatusCode.ServiceUnavailable
-                    ? "TNI Saarthi is temporarily unavailable or AI support is not enabled. Try again later or use Help & Support."
+                    ? "Azure AI support is not enabled or the configured service is unavailable. Your question was not saved. Try again later or use Help & Support."
                     : "TNI Saarthi could not complete the request. Retry or use Help & Support.";
                 return;
             }
@@ -530,6 +715,7 @@
                 result.EscalateToHr,
                 result.Citations ?? []));
             _lastQuestion = null;
+            _ = RefreshServiceStatusAsync();
         }
         catch (HttpRequestException)
         {
@@ -598,6 +784,12 @@
     public void Dispose()
     {
         Navigation.LocationChanged -= HandleLocationChanged;
+        _quotaCountdownCancellation?.Cancel();
+        _quotaCountdownCancellation?.Dispose();
+        _quotaCountdownCancellation = null;
+        _serviceStatusCancellation?.Cancel();
+        _serviceStatusCancellation?.Dispose();
+        _serviceStatusCancellation = null;
     }
 
     private sealed class ChatMessage(
@@ -622,6 +814,18 @@
         string Answer,
         bool EscalateToHr,
         IReadOnlyList<string>? Citations);
+    private sealed record SupportChatStatusResponse(
+        bool AiConfigured,
+        int Remaining,
+        int Limit,
+        int WindowSeconds,
+        int RetryAfterSeconds);
+    private sealed record SupportChatQuotaResponse(
+        string Message,
+        int Remaining,
+        int Limit,
+        int WindowSeconds,
+        int RetryAfterSeconds);
 
     private sealed record CitationTarget(
         string Path,
