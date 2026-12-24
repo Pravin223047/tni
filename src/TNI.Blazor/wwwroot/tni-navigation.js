@@ -1,6 +1,8 @@
 window.tniNavigation = (() => {
     let previousFocus = null;
     let activeDrawer = null;
+    const scrollRuns = new WeakMap();
+    const focusTrapBindings = new WeakMap();
 
     function focusDrawer(drawer) {
         if (!drawer) return;
@@ -64,15 +66,121 @@ window.tniNavigation = (() => {
         resizeChatComposer(textarea);
     }
 
-    function scrollToBottom(element, immediate = false) {
-        if (!element) return;
-        requestAnimationFrame(() => {
-            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            element.scrollTo({
-                top: element.scrollHeight,
-                behavior: immediate || reduceMotion ? 'auto' : 'smooth'
+    function scrollToBottom(element) {
+        if (!element) return Promise.resolve();
+
+        const runId = (scrollRuns.get(element) || 0) + 1;
+        scrollRuns.set(element, runId);
+
+        return new Promise(resolve => {
+            let stableFrames = 0;
+            let previousHeight = -1;
+            let lastChangeAt = performance.now();
+            const startedAt = performance.now();
+            const observer = new MutationObserver(() => {
+                stableFrames = 0;
+                lastChangeAt = performance.now();
             });
+            observer.observe(element, {
+                childList: true,
+                subtree: true,
+                characterData: true
+            });
+
+            const resizeObserver = typeof ResizeObserver !== 'undefined'
+                ? new ResizeObserver(() => {
+                    stableFrames = 0;
+                    lastChangeAt = performance.now();
+                })
+                : null;
+            resizeObserver?.observe(element);
+            if (element.lastElementChild) resizeObserver?.observe(element.lastElementChild);
+
+            const finish = () => {
+                observer.disconnect();
+                resizeObserver?.disconnect();
+                resolve();
+            };
+
+            const settle = () => {
+                if (scrollRuns.get(element) !== runId) {
+                    finish();
+                    return;
+                }
+
+                const currentHeight = element.scrollHeight;
+                element.scrollTop = currentHeight;
+                if (currentHeight === previousHeight) {
+                    stableFrames += 1;
+                } else {
+                    previousHeight = currentHeight;
+                    stableFrames = 0;
+                    lastChangeAt = performance.now();
+                }
+
+                const now = performance.now();
+                if ((stableFrames >= 6 && now - lastChangeAt >= 100) ||
+                    now - startedAt >= 2500) {
+                    element.scrollTop = element.scrollHeight;
+                    finish();
+                    return;
+                }
+
+                requestAnimationFrame(settle);
+            };
+
+            requestAnimationFrame(settle);
         });
+    }
+
+    function bindPanelFocusTrap(panel) {
+        if (!panel || focusTrapBindings.has(panel)) return;
+
+        const getFocusable = () => [...panel.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )].filter(item =>
+            item.getAttribute('aria-hidden') !== 'true' &&
+            item.getClientRects().length > 0
+        );
+
+        const handleKeyDown = event => {
+            if (event.key !== 'Tab') return;
+            const items = getFocusable();
+            if (!items.length) {
+                event.preventDefault();
+                panel.focus();
+                return;
+            }
+
+            const first = items[0];
+            const last = items[items.length - 1];
+            if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+                event.preventDefault();
+                first.focus();
+            }
+        };
+
+        const handleFocusIn = event => {
+            if (panel.contains(event.target)) return;
+            const items = getFocusable();
+            (items[0] || panel).focus();
+        };
+
+        panel.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('focusin', handleFocusIn, true);
+        focusTrapBindings.set(panel, { handleKeyDown, handleFocusIn });
+    }
+
+    function unbindPanelFocusTrap(panel) {
+        if (!panel) return;
+        const binding = focusTrapBindings.get(panel);
+        if (!binding) return;
+        panel.removeEventListener('keydown', binding.handleKeyDown);
+        document.removeEventListener('focusin', binding.handleFocusIn, true);
+        focusTrapBindings.delete(panel);
     }
 
     function focusElement(elementId) {
@@ -91,5 +199,14 @@ window.tniNavigation = (() => {
         previousFocus = null;
     }
 
-    return { focusDrawer, focusTrigger, focusElement, copyText, bindChatComposer, scrollToBottom };
+    return {
+        focusDrawer,
+        focusTrigger,
+        focusElement,
+        copyText,
+        bindChatComposer,
+        scrollToBottom,
+        bindPanelFocusTrap,
+        unbindPanelFocusTrap
+    };
 })();

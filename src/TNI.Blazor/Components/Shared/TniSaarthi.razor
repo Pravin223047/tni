@@ -19,9 +19,10 @@
 <div class="tni-saarthi-dock">
     @if (_isOpen)
     {
-        <section id="tni-saarthi-panel"
+        <section @ref="_panel"
+                 id="tni-saarthi-panel"
                  role="dialog"
-                 aria-modal="false"
+                 aria-modal="true"
                  aria-labelledby="tni-saarthi-title"
                  @onkeydown="HandlePanelKeyDown"
                  class="tni-saarthi-panel flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-950/20">
@@ -168,7 +169,7 @@
                             }
                             @if (message.IsAssistant && !string.IsNullOrWhiteSpace(message.Feedback))
                             {
-                                <p class="mt-2 text-[11px] text-slate-500" role="status">Feedback: @message.Feedback</p>
+                                <p class="mt-2 text-[11px] font-medium text-emerald-700" role="status" aria-live="polite">Thanks for your feedback. Recorded as @message.Feedback.</p>
                             }
                             else if (message.IsAssistant)
                             {
@@ -280,22 +281,14 @@
             aria-controls="tni-saarthi-panel"
             aria-expanded="@_isOpen"
             @onclick="TogglePanelAsync"
-            class="tni-saarthi-launcher flex h-14 w-14 items-center justify-center rounded-full border border-white/80 bg-[#0b3b91] text-white shadow-xl shadow-blue-950/25 transition hover:-translate-y-0.5 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200"
+            class="tni-saarthi-launcher flex h-14 items-center justify-center rounded-full shadow-xl transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-blue-200"
             title="Ask Saarthi — AI guide for TNI">
-        @if (_isOpen)
-        {
-            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                <path d="m6 6 12 12M18 6 6 18" stroke-width="2" stroke-linecap="round" />
-            </svg>
-        }
-        else
-        {
-            <svg class="h-6 w-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                <path d="M12 3.5a8.5 8.5 0 0 0-8.5 8.5c0 1.5.4 2.9 1.1 4.1L3.5 20.5l4.6-1.2a8.5 8.5 0 1 0 3.9-15.8Z" stroke-width="1.8" stroke-linejoin="round" />
-                <path d="M8.5 10h7M8.5 13.5h4.5" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-            <span class="tni-saarthi-launcher-label">Ask Saarthi</span>
-        }
+        <svg class="tni-saarthi-launcher-ai-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M16 2.75 19.15 11l8.1 3.15-8.1 3.15L16 25.5l-3.15-8.2L4.75 14.15 12.85 11 16 2.75Z" fill="currentColor"/>
+            <path d="m25.5 19 1.45 3.8 3.8 1.45-3.8 1.45-1.45 3.8-1.45-3.8-3.8-1.45 3.8-1.45L25.5 19Z" fill="currentColor" opacity=".68"/>
+            <circle cx="6" cy="25.5" r="2.1" fill="currentColor" opacity=".55"/>
+        </svg>
+        <span class="tni-saarthi-launcher-label">Ask Saarthi</span>
         @if (!_isOpen && _unreadCount > 0)
         {
             <span class="tni-saarthi-unread" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
@@ -319,8 +312,9 @@
     private bool _aiServiceConfigured;
     private CancellationTokenSource? _serviceStatusCancellation;
     private ElementReference _messageList;
+    private ElementReference _panel;
+    private bool _panelFocusTrapBound;
     private bool _scrollMessagesAfterRender;
-    private bool _scrollMessagesImmediately;
     private bool _composerKeyboardBound;
     private bool _showHistory;
     private int _unreadCount;
@@ -492,26 +486,19 @@
 
     private async Task TogglePanelAsync()
     {
-        _isOpen = !_isOpen;
-        if (!_isOpen)
-        {
-            _composerKeyboardBound = false;
-            _focusLauncherAfterRender = true;
-        }
-        else
-        {
-            _focusLauncherAfterRender = false;
-        }
-        _error = null;
-        if (_isOpen) _unreadCount = 0;
         if (_isOpen)
         {
-            _focusQuestionAfterRender = true;
-            _scrollMessagesAfterRender = true;
-            _scrollMessagesImmediately = true;
-            _ = RefreshServiceStatusAsync();
+            await ClosePanelAsync();
+            return;
         }
 
+        _isOpen = true;
+        _focusLauncherAfterRender = false;
+        _error = null;
+        _unreadCount = 0;
+        _focusQuestionAfterRender = true;
+        _scrollMessagesAfterRender = true;
+        _ = RefreshServiceStatusAsync();
         await InvokeAsync(StateHasChanged);
     }
 
@@ -519,6 +506,11 @@
     {
         _isOpen = false;
         _composerKeyboardBound = false;
+        if (_panelFocusTrapBound)
+        {
+            _panelFocusTrapBound = false;
+            await JS.InvokeVoidAsync("tniNavigation.unbindPanelFocusTrap", _panel);
+        }
         _focusLauncherAfterRender = true;
         await InvokeAsync(StateHasChanged);
     }
@@ -551,11 +543,16 @@
             await JS.InvokeVoidAsync("tniNavigation.bindChatComposer", _questionInput);
         }
 
+        if (_isOpen && !_panelFocusTrapBound)
+        {
+            _panelFocusTrapBound = true;
+            await JS.InvokeVoidAsync("tniNavigation.bindPanelFocusTrap", _panel);
+        }
+
         if (_scrollMessagesAfterRender && _isOpen)
         {
             _scrollMessagesAfterRender = false;
-            await JS.InvokeVoidAsync("tniNavigation.scrollToBottom", _messageList, _scrollMessagesImmediately);
-            _scrollMessagesImmediately = false;
+            await JS.InvokeVoidAsync("tniNavigation.scrollToBottom", _messageList);
         }
     }
 
@@ -740,7 +737,7 @@
 
     private async Task SendAsync()
     {
-        var question = _question.Trim();
+        var question = _question;
         if (string.IsNullOrWhiteSpace(question) || question.Length > 1500 || _isSending)
         {
             return;

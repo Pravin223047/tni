@@ -215,3 +215,51 @@ body::-webkit-scrollbar,
     .tni-saarthi-header-action { transition:none; }
     .tni-saarthi-messages { scroll-behavior:auto; }
 }
+
+
+/* Ask Saarthi launcher — white surface with a rotating 2px AI-gradient rim. */
+@property --saarthi-launcher-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+.tni-saarthi-launcher {
+    box-sizing: border-box;
+    min-width: 9.5rem;
+    min-height: 3.5rem;
+    gap: .55rem;
+    padding: .55rem 1rem;
+    border: 2px solid transparent;
+    color: #174fc7;
+    background:
+        linear-gradient(#fff,#fff) padding-box,
+        conic-gradient(from var(--saarthi-launcher-angle,0deg),#247bff 0deg,#60a5fa 85deg,#8b5cf6 180deg,#22d3ee 265deg,#247bff 360deg) border-box;
+    animation: tni-saarthi-launcher-border 5.5s linear infinite;
+    box-shadow: 0 10px 28px rgb(15 45 100 / .2);
+}
+@keyframes tni-saarthi-launcher-border {
+    to { --saarthi-launcher-angle: 360deg; }
+}
+.tni-saarthi-launcher:hover {
+    color: #0b3b91;
+    background:
+        linear-gradient(#f8fbff,#f8fbff) padding-box,
+        conic-gradient(from var(--saarthi-launcher-angle,0deg),#247bff 0deg,#60a5fa 85deg,#8b5cf6 180deg,#22d3ee 265deg,#247bff 360deg) border-box;
+}
+.tni-saarthi-launcher-ai-icon {
+    display:block;
+    width:1.65rem;
+    height:1.65rem;
+    flex:0 0 1.65rem;
+    color:#247bff;
+}
+.tni-saarthi-launcher-label {
+    color:#174fc7;
+    font-size:.85rem;
+    font-weight:750;
+    line-height:1;
+    white-space:nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+    .tni-saarthi-launcher { animation:none; }
+}
