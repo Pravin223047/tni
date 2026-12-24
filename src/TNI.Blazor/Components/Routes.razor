@@ -3,7 +3,7 @@
 @using TNI.Blazor.Components.Layout
 @inject NavigationManager Navigation
 
-<Router AppAssembly="@typeof(Program).Assembly">
+<Router AppAssembly="@typeof(Program).Assembly" OnNavigateAsync="HandleNavigationAsync">
     <Navigating>
         <PageTitle>Loading | TNI Intelligence</PageTitle>
         <div class="flex min-h-screen items-center justify-center bg-slate-50 px-4" role="status" aria-live="polite">
@@ -109,6 +109,14 @@
 </Router>
 
 @code {
+    // Router renders its Navigating fragment only while OnNavigateAsync is running.
+    // Yield once so the loading shell and loading document title are painted before
+    // the destination component starts its own asynchronous data loading.
+    private static async Task HandleNavigationAsync(NavigationContext context)
+    {
+        await Task.Yield();
+    }
+
     private string LoginUrl =>
         $"/login?returnUrl={Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri))}";
 }
