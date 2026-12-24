@@ -328,7 +328,7 @@
         <section role="dialog" aria-modal="true" aria-labelledby="decision-confirm-title" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <h2 id="decision-confirm-title" class="text-lg font-bold text-slate-900">Confirm @_confirmAction</h2>
             <p class="mt-2 text-sm leading-6 text-slate-600">@DecisionSummary()</p>
-            <p class="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">This action will be recorded in the claim timeline. The API checks the latest row version and prevents employee self-approval.</p>
+            <p class="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Your decision will be recorded in the claim timeline after the latest claim details are checked.</p>
             <div class="mt-5 flex flex-col-reverse justify-end gap-2 sm:flex-row">
                 <button type="button" disabled="@_isSubmittingDecision" @onclick="CloseDecisionConfirmation" class="min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
                 <button type="button" disabled="@_isSubmittingDecision" @onclick="SubmitDecisionAsync" class="min-h-10 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">@(_isSubmittingDecision ? "Submitting…" : "Confirm decision")</button>
@@ -456,7 +456,7 @@
         if (_details is null) return;
         if (!_details.Application.CanCurrentUserDecide)
         {
-            _actionError = "You cannot approve or decide your own claim.";
+            _actionError = "You cannot approve your own claim.";
             return;
         }
         if (!CanDecide(_details.Application.Status))
@@ -538,7 +538,7 @@
         }
         catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
         {
-            _actionError = "The API blocked this decision. Self-approval is not permitted, and your HR authorization may have changed.";
+            _actionError = "You cannot approve your own claim.";
         }
         catch (Exception ex) when (ex is ApiRequestException or HttpRequestException)
         {
@@ -821,7 +821,7 @@
         if (!string.IsNullOrWhiteSpace(document.OriginalFileName))
             return document.OriginalFileName;
 
-        var type = HumanEnum(document.DocumentType);
+        var type = DocumentTypeDisplay(document.DocumentType);
         return string.Equals(type, "Not available", StringComparison.OrdinalIgnoreCase)
             ? string.Empty
             : type;
@@ -882,18 +882,19 @@
             ? value
             : System.Text.RegularExpressions.Regex.Replace(
                 value,
-                @"(?i)\\bManually\\s+Verified\\b",
+                @"(?i)\bmanually\s+verified\b",
                 "Manually verified");
 
-    private static string DocumentTypeDisplay(string? value) => value switch
-    {
-        "SponsorshipApprovalLetter" => "Sponsorship Approval Letter",
-        "ScholarshipApprovalLetter" => "Sponsorship Approval Letter",
-        "BankStatement" => "Bank Statement",
-        "ExamPaymentReceipt" => "Exam Payment Receipt",
-        "ExamCertificate" => "Exam Certificate",
-        _ => HumanEnum(value)
-    };
+    private static string DocumentTypeDisplay(string? value) =>
+        value?.Trim().ToUpperInvariant() switch
+        {
+            "SPONSORSHIPAPPROVALLETTER" or "SCHOLARSHIPAPPROVALLETTER" =>
+                "Sponsorship Approval Letter",
+            "BANKSTATEMENT" => "Bank Statement",
+            "EXAMPAYMENTRECEIPT" => "Exam Payment Receipt",
+            "EXAMCERTIFICATE" => "Exam Certificate",
+            _ => HumanEnum(value)
+        };
 
     private static string HumanEnum(string? value)
     {
