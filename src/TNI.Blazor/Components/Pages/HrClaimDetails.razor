@@ -238,7 +238,7 @@
             else
             {
                 <ol class="mt-4 space-y-4">
-                    @foreach (var item in _details.Timeline.OrderByDescending(x => x.OccurredAtUtc))
+                    @foreach (var item in GetDisplayTimeline(_details.Timeline, app.Status))
                     {
                         <li class="relative border-l-2 border-blue-100 pl-5">
                             <span class="absolute -left-[7px] top-1 h-3 w-3 rounded-full border-2 border-white bg-blue-600"></span>
@@ -645,32 +645,99 @@
         _ => "border-slate-200 bg-slate-100 text-slate-700"
     };
 
+    private static IReadOnlyList<HrClaimTimelineEvent> GetDisplayTimeline(
+        IReadOnlyList<HrClaimTimelineEvent> timeline, string currentStatus)
+    {
+        var ordered = timeline.OrderByDescending(x => x.OccurredAtUtc).ToList();
+        var current = currentStatus?.Replace("_", string.Empty, StringComparison.Ordinal) ?? string.Empty;
+        var currentIsActive = current.Equals("UnderReview", StringComparison.OrdinalIgnoreCase) ||
+                              current.Equals("Submitted", StringComparison.OrdinalIgnoreCase) ||
+                              current.Equals("DocumentReviewRequired", StringComparison.OrdinalIgnoreCase);
+
+        return ordered.Where(item =>
+        {
+            var failed = item.EventType.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase) ||
+                         (item.ToStatus?.Contains("Failed", StringComparison.OrdinalIgnoreCase) ?? false);
+            if (!failed) return true;
+
+            // Historical worker failures are not presented as the current outcome
+            // when the persisted application state has subsequently advanced.
+            var laterSuccessfulEvent = timeline.Any(later =>
+                later.OccurredAtUtc > item.OccurredAtUtc &&
+                (later.EventType.Contains("Completed", StringComparison.OrdinalIgnoreCase) ||
+                 later.EventType.Contains("Verified", StringComparison.OrdinalIgnoreCase) ||
+                 later.EventType.Contains("Submitted", StringComparison.OrdinalIgnoreCase) ||
+                 later.ToStatus is not null &&
+                 !later.ToStatus.Contains("Failed", StringComparison.OrdinalIgnoreCase)));
+            return !currentIsActive && !laterSuccessfulEvent;
+        }).ToArray();
+    }
+
     private static string FormatTimelineRemarks(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return "No additional outcome recorded.";
-        if (value.Contains("Exception", StringComparison.OrdinalIgnoreCase) ||
-            value.Contains("Processing Failed", StringComparison.OrdinalIgnoreCase) ||
+        if (value.Contains("Processing Failed", StringComparison.OrdinalIgnoreCase) ||
             value.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase))
-            return "Processing did not complete. The claim remains available for HR review.";
-        var safe = System.Text.RegularExpressions.Regex.Replace(value,
-            @"(?i)\\b(?:JobId|DocumentId|ApplicationId|CorrelationId|TraceId)\\s*[:=]\\s*[^,;\\s]+", string.Empty);
-        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"(?m)^\\s*at\\s+.+$", string.Empty);
-        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\\s{2,}", " ").Trim(' ', ';', ',', '|');
-        return string.IsNullOrWhiteSpace(safe) ? "No additional outcome recorded." :
-            safe.Length > 400 ? safe[..400] + "…" : safe;
+            return "Processing update recorded.";
+
+        // Remarks are historical free text and may contain worker diagnostics.
+        // Prefer known user-facing fields when the payload is structured.
+        try
+        {
+            using var document = JsonDocument.Parse(value);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var name in new[] { "outcome", "description", "message", "remarks" })
+                {
+                    if (TryProperty(document.RootElement, name, out var field) &&
+                        field.ValueKind == JsonValueKind.String &&
+                        !string.IsNullOrWhiteSpace(field.GetString()))
+                        return SanitizeTimelineText(field.GetString()!);
+                }
+                return "Workflow details recorded.";
+            }
+        }
+        catch (JsonException) { }
+
+        if (System.Text.RegularExpressions.Regex.IsMatch(value,
+            @"(?i)\b(?:DocumentsAnalyzed|RequiresManualReview|JobId|DocumentId|ApplicationId|CorrelationId|TraceId|Exception|StackTrace)\b") ||
+            System.Text.RegularExpressions.Regex.IsMatch(value, @"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            return "Workflow details recorded.";
+
+        return SanitizeTimelineText(value);
     }
 
-    private static string HumanEnum(string? value) => string.IsNullOrWhiteSpace(value)
-        ? "Not available"
-        : string.Concat(value.Select((character, index) => index > 0 && char.IsUpper(character) ? " " + character : character.ToString()));
+    private static string SanitizeTimelineText(string value)
+    {
+        var safe = System.Text.RegularExpressions.Regex.Replace(value,
+            @"(?i)\b(?:JobId|DocumentId|ApplicationId|CorrelationId|TraceId)\s*[:=]\s*[^,;\s]+", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe,
+            @"(?i)\b[A-Za-z0-9_-]*(?:DocumentType|DocumentId|JobId)\s*[:=]\s*[^,;\s]+", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"(?m)^\s*at\s+.+$", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", string.Empty,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\s{2,}", " ").Trim(' ', ';', ',', '|', '-');
+        if (string.IsNullOrWhiteSpace(safe) || safe.Contains('=') || safe.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase))
+            return "Workflow details recorded.";
+        return safe.Length > 400 ? safe[..400] + "…" : safe;
+    }
+
+    private static string HumanEnum(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "Not available";
+        var text = System.Text.RegularExpressions.Regex.Replace(value.Trim(), @"(?<=[a-z0-9])(?=[A-Z])", " ");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)\bH\s+R\b", "HR");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)\bUnder\s+review\b", "Under Review");
+        return text;
+    }
 
     private static string HumanEvent(string value) => value switch
     {
-        "ProcessingFailed" => "Assessment processing failed",
+        "ProcessingFailed" => "Processing update",
         "DocumentReviewRequired" => "Document review required",
         "AssessmentCompleted" => "Assessment completed",
-        _ => string.IsNullOrWhiteSpace(value) ? "Workflow update" :
-            string.Concat(value.Select((character, index) => index > 0 && char.IsUpper(character) ? " " + character : character.ToString()))
+        "Submitted" => "Claim submitted",
+        _ => string.IsNullOrWhiteSpace(value) ? "Workflow update" : HumanEnum(value)
     };
 
     private async Task CopyApplicationReferenceAsync()
@@ -743,8 +810,18 @@
                 AddFindings(policy, findings);
         }
         catch (JsonException) { }
-        return findings;
+        return findings
+            .Where(finding => !string.IsNullOrWhiteSpace(finding.Label) && !string.IsNullOrWhiteSpace(finding.Value))
+            .GroupBy(finding => $"{NormalizeFindingText(finding.Label)}|{NormalizeFindingText(finding.Value)}",
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .GroupBy(finding => NormalizeFindingText(finding.Label), StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToArray();
     }
+
+    private static string NormalizeFindingText(string value) =>
+        System.Text.RegularExpressions.Regex.Replace(value.Trim(), @"\s+", " ").Trim(' ', '·', '|', ';', ',');
 
     private static void AddFindings(JsonElement element, List<AssessmentFinding> findings)
     {
@@ -755,12 +832,22 @@
             foreach (var item in collection.EnumerateArray())
             {
                 if (item.ValueKind != JsonValueKind.Object) continue;
-                var title = JsonText(item, "title") ?? JsonText(item, "rule") ?? "Assessment finding";
+                var title = HumanEnum(JsonText(item, "title") ?? JsonText(item, "category") ??
+                    JsonText(item, "rule") ?? "Assessment finding");
                 var description = JsonText(item, "description") ?? JsonText(item, "message");
                 var severity = HumanEnum(JsonText(item, "severity"));
-                var value = string.IsNullOrWhiteSpace(description) ? severity : $"{description} · {severity}";
+                var value = string.IsNullOrWhiteSpace(description)
+                    ? severity
+                    : string.IsNullOrWhiteSpace(severity) || severity == "Not available"
+                        ? description.Trim().TrimEnd('·', '|', ';', ',')
+                        : $"{description.Trim().TrimEnd('·', '|', ';', ',')} · {severity}";
                 if (!string.IsNullOrWhiteSpace(description) || severity != "Not available")
+                {
+                    if (System.Text.RegularExpressions.Regex.IsMatch(value,
+                        @"(?i)\b(?:DocumentsAnalyzed|RequiresManualReview|JobId|DocumentId|ApplicationId|CorrelationId|TraceId)\s*[:=]"))
+                        continue;
                     findings.Add(new AssessmentFinding(title, value));
+                }
             }
         }
     }
@@ -773,14 +860,24 @@
         var missing = JsonNumber(json, "documentsMissing");
         var analysed = JsonNumber(json, "documentsAnalyzed");
         return missing.HasValue && analysed.HasValue
-            ? missing.Value == 0 ? $"{analysed.Value} documents analysed; none missing" : $"{analysed.Value} analysed; {missing.Value} missing"
+            ? missing.Value == 0 ? $"{analysed.Value} documents reviewed; none missing" : $"{analysed.Value} documents reviewed; {missing.Value} missing"
             : "Not available";
     }
 
     private static string AssessmentBankPayment(string json)
     {
-        var value = JsonBoolean(json, "bankPaymentVerified") ?? JsonBoolean(json, "paymentEvidenceVerified");
-        return value ?? "Not available";
+        var value = JsonBoolean(json, "bankPaymentVerified") ??
+                    JsonBoolean(json, "paymentEvidenceVerified") ??
+                    JsonBoolean(json, "receiptMatched") ??
+                    JsonBoolean(json, "paymentReceiptMatched");
+        if (value is not null) return value;
+
+        // A matched receipt is positive payment evidence even when the legacy
+        // assessment schema did not persist a separate bank-payment boolean.
+        if (System.Text.RegularExpressions.Regex.IsMatch(json,
+            @"(?i)(receipt|payment).{0,80}(matched|verified|reconciled)|(matched|verified|reconciled).{0,80}(receipt|payment)"))
+            return "Yes";
+        return "Not available";
     }
 
     private static string AssessmentRetention(string json)
