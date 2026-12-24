@@ -31,6 +31,14 @@ window.tniNavigation = (() => {
         }
     }
 
+    function focusElement(elementId) {
+        if (!elementId) return;
+        const element = document.getElementById(elementId);
+        if (element && !element.disabled) {
+            element.focus();
+        }
+    }
+
     function focusTrigger(trigger) {
         if (activeDrawer) activeDrawer.removeEventListener('keydown', trapFocus);
         activeDrawer = null;
@@ -39,5 +47,5 @@ window.tniNavigation = (() => {
         previousFocus = null;
     }
 
-    return { focusDrawer, focusTrigger };
+    return { focusDrawer, focusTrigger, focusElement };
 })();
