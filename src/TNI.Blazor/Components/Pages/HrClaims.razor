@@ -5,11 +5,13 @@
 @using System.Net
 @using System.Globalization
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components
 @using TNI.Blazor.Models.Hr
 @using TNI.Blazor.Services.Hr
 @using TNI.Blazor.Services.Authentication
 
 @inject HrClaimsService HrClaimsService
+@inject NavigationManager Navigation
 @inject ILogger<HrClaims> Logger
 
 <PageTitle>@(_isLoading ? "Loading HR claims… | TNI Intelligence" : "HR Claim Review | TNI Intelligence")</PageTitle>
@@ -139,7 +141,7 @@
                         @foreach (var item in _items)
                         {
                             <tr class="align-top transition hover:bg-slate-50/80">
-                                <td class="px-4 py-4"><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="mt-2 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-900">Open details →</a></td>
+                                <td class="px-4 py-4"><a href="@ClaimDetailsUrl(item.ApplicationId)" class="font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p><a href="@ClaimDetailsUrl(item.ApplicationId)" class="mt-2 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-900">Open details →</a></td>
                                 <td class="px-4 py-4"><p class="font-semibold text-slate-800">@item.EmployeeName</p><p class="mt-1 text-xs text-slate-500">@item.EmployeeId</p></td>
                                 <td class="px-4 py-4"><span class="line-clamp-2 text-slate-700">@item.CertificationName</span></td>
                                 <td class="px-4 py-4 font-semibold tabular-nums text-slate-800">@item.ClaimedAmount.ToString("C0", CultureInfo.GetCultureInfo("en-IN"))</td>
@@ -157,7 +159,7 @@
                 {
                     <article class="rounded-xl border border-slate-200 p-4">
                         <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div class="min-w-0"><a href="@($"/hr/claims/{item.ApplicationId:D}")" class="break-all text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p></div>
+                            <div class="min-w-0"><a href="@ClaimDetailsUrl(item.ApplicationId)" class="break-all text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a><p class="mt-1 text-xs text-slate-500">@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p></div>
                             <span title="@item.StatusLabel" class="inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
                         </div>
                         <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -168,7 +170,7 @@
                             <div><p class="text-xs text-slate-500">Assessment</p><p class="mt-0.5 text-slate-700">@AssessmentLabel(item)</p></div>
                             <div><p class="text-xs text-slate-500">Email</p><p class="mt-0.5 font-medium text-slate-700">@EmailLabel(item.EmailStatus)</p></div>
                         </div>
-                        <a href="@($"/hr/claims/{item.ApplicationId:D}")" class="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-100">Review claim details <span class="ml-2" aria-hidden="true">→</span></a>
+                        <a href="@ClaimDetailsUrl(item.ApplicationId)" class="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-100">Review claim details <span class="ml-2" aria-hidden="true">→</span></a>
                     </article>
                 }
             </div>
@@ -202,14 +204,57 @@
     private bool _isLoading = true;
     private int _loadVersion;
     private CancellationTokenSource? _loadCancellation;
-    private bool _hasLoadedQueue;
     private string? _error;
     private string? _accessDenied;
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
     private int FirstItem => _totalCount == 0 ? 0 : ((_page - 1) * _pageSize) + 1;
     private int LastItem => Math.Min(_page * _pageSize, _totalCount);
 
-    protected override Task OnInitializedAsync() => LoadQueueAsync();
+    [SupplyParameterFromQuery(Name = "search")]
+    public string? SearchQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "status")]
+    public string? StatusQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sort")]
+    public string? SortQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "direction")]
+    public string? DirectionQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public int? PageQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "pageSize")]
+    public int? PageSizeQuery { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        _search = SearchQuery ?? string.Empty;
+        _status = StatusQuery ?? string.Empty;
+        _sort = string.IsNullOrWhiteSpace(SortQuery) ? "submitted" : SortQuery;
+        _direction = string.Equals(DirectionQuery, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
+        _page = Math.Max(1, PageQuery ?? 1);
+        _pageSize = Math.Clamp(PageSizeQuery ?? 20, 10, 50);
+        return LoadQueueAsync();
+    }
+
+    private string BuildQueueUrl()
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(_search)) query.Add($"search={Uri.EscapeDataString(_search.Trim())}");
+        if (!string.IsNullOrWhiteSpace(_status)) query.Add($"status={Uri.EscapeDataString(_status)}");
+        query.Add($"sort={Uri.EscapeDataString(_sort)}");
+        query.Add($"direction={Uri.EscapeDataString(_direction)}");
+        query.Add($"page={_page.ToString(CultureInfo.InvariantCulture)}");
+        query.Add($"pageSize={_pageSize.ToString(CultureInfo.InvariantCulture)}");
+        return "/hr/claims?" + string.Join("&", query);
+    }
+
+    private string ClaimDetailsUrl(Guid applicationId) =>
+        $"/hr/claims/{applicationId:D}" + BuildQueueUrl()["/hr/claims".Length..];
+
+    private void PreserveQueueUrl() => Navigation.NavigateTo(BuildQueueUrl(), replace: true);
 
     private async Task LoadQueueAsync()
     {
@@ -248,7 +293,6 @@
             _submittedCount = submittedTask.Result?.TotalCount ?? 0;
             _underReviewCount = underReviewTask.Result?.TotalCount ?? 0;
             _documentReviewCount = documentReviewTask.Result?.TotalCount ?? 0;
-            _hasLoadedQueue = true;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -281,20 +325,13 @@
 
     private void OnSearchInput(ChangeEventArgs args)
     {
+        // Typing only updates the input state. Network requests start only when
+        // Search is submitted, so a slow response cannot overwrite newer text.
         _search = args.Value?.ToString() ?? string.Empty;
-
-        // Once a queue has loaded, typing invalidates any in-flight filtered
-        // response. The first unfiltered load is allowed to finish so the page
-        // does not get stuck with an empty queue while the user starts typing.
-        if (_hasLoadedQueue)
-        {
-            Interlocked.Increment(ref _loadVersion);
-            _loadCancellation?.Cancel();
-        }
     }
 
     private Task HandleSearchKeyDown(KeyboardEventArgs args) => args.Key == "Enter" ? ApplyFiltersAsync() : Task.CompletedTask;
-    private async Task ApplyFiltersAsync() { _page = 1; await LoadQueueAsync(); }
+    private async Task ApplyFiltersAsync() { _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
     private async Task ClearFiltersAsync()
     {
         _search = string.Empty;
@@ -302,13 +339,14 @@
         _sort = "submitted";
         _direction = "desc";
         _page = 1;
+        PreserveQueueUrl();
         await LoadQueueAsync();
     }
-    private async Task OnStatusChanged(ChangeEventArgs args) { _status = args.Value?.ToString() ?? string.Empty; _page = 1; await LoadQueueAsync(); }
-    private async Task OnSortChanged(ChangeEventArgs args) { _sort = args.Value?.ToString() ?? "submitted"; await LoadQueueAsync(); }
-    private async Task OnPageSizeChanged(ChangeEventArgs args) { if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 10, 50); _page = 1; await LoadQueueAsync(); }
-    private async Task PreviousPageAsync() { if (_page > 1) { _page--; await LoadQueueAsync(); } }
-    private async Task NextPageAsync() { if (_page < TotalPages) { _page++; await LoadQueueAsync(); } }
+    private async Task OnStatusChanged(ChangeEventArgs args) { _status = args.Value?.ToString() ?? string.Empty; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
+    private async Task OnSortChanged(ChangeEventArgs args) { _sort = args.Value?.ToString() ?? "submitted"; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
+    private async Task OnPageSizeChanged(ChangeEventArgs args) { if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 10, 50); _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
+    private async Task PreviousPageAsync() { if (_page > 1) { _page--; PreserveQueueUrl(); await LoadQueueAsync(); } }
+    private async Task NextPageAsync() { if (_page < TotalPages) { _page++; PreserveQueueUrl(); await LoadQueueAsync(); } }
 
     private static string HumanStatus(HrClaimQueueItem item) => item.Status switch
     {

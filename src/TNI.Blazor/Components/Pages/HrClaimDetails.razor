@@ -7,6 +7,7 @@
 @using System.Text.Json
 @using System.Net
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components
 @using TNI.Blazor.Models.Hr
 @using TNI.Blazor.Components.Hr
 @using TNI.Blazor.Services.Authentication
@@ -18,7 +19,7 @@
 <PageTitle>@(_isLoading ? "Loading claim details… | TNI Intelligence" : "HR Claim Details | TNI Intelligence")</PageTitle>
 
 <div class="space-y-5">
-    <a href="/hr/claims" class="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+    <a href="@QueueReturnUrl" class="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
         <span aria-hidden="true">←</span> Back to HR queue
     </a>
 
@@ -354,6 +355,39 @@
 
 @code {
     [Parameter] public Guid ApplicationId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "search")]
+    public string? ReturnSearch { get; set; }
+
+    [SupplyParameterFromQuery(Name = "status")]
+    public string? ReturnStatus { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sort")]
+    public string? ReturnSort { get; set; }
+
+    [SupplyParameterFromQuery(Name = "direction")]
+    public string? ReturnDirection { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public int? ReturnPage { get; set; }
+
+    [SupplyParameterFromQuery(Name = "pageSize")]
+    public int? ReturnPageSize { get; set; }
+
+    private string QueueReturnUrl
+    {
+        get
+        {
+            var query = new List<string>();
+            if (!string.IsNullOrWhiteSpace(ReturnSearch)) query.Add($"search={Uri.EscapeDataString(ReturnSearch.Trim())}");
+            if (!string.IsNullOrWhiteSpace(ReturnStatus)) query.Add($"status={Uri.EscapeDataString(ReturnStatus)}");
+            if (!string.IsNullOrWhiteSpace(ReturnSort)) query.Add($"sort={Uri.EscapeDataString(ReturnSort)}");
+            if (!string.IsNullOrWhiteSpace(ReturnDirection)) query.Add($"direction={Uri.EscapeDataString(ReturnDirection)}");
+            if (ReturnPage.HasValue) query.Add($"page={ReturnPage.Value.ToString(CultureInfo.InvariantCulture)}");
+            if (ReturnPageSize.HasValue) query.Add($"pageSize={ReturnPageSize.Value.ToString(CultureInfo.InvariantCulture)}");
+            return "/hr/claims" + (query.Count == 0 ? string.Empty : "?" + string.Join("&", query));
+        }
+    }
 
     private HrClaimDetailsResponse? _details;
     private bool _isLoading = true;
@@ -693,9 +727,19 @@
             return !currentIsActive && !laterSuccessfulEvent;
         });
 
-        // Remove exact duplicate audit rows only. Different document reviews and
-        // retries at different times remain distinct. Display newest events first.
+        // ProcessingStarted is emitted for each retry/requeue. Showing every
+        // superseded start obscures the meaningful workflow. Keep the latest
+        // processing start while retaining all distinct review and decision events.
+        var latestProcessingStart = relevant
+            .Where(item => item.EventType.Contains("ProcessingStarted", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(item => item.OccurredAtUtc)
+            .FirstOrDefault();
+
+        // Remove exact duplicate audit rows and superseded processing starts.
+        // Different document reviews and their original filenames remain distinct.
         return relevant
+            .Where(item => !item.EventType.Contains("ProcessingStarted", StringComparison.OrdinalIgnoreCase) ||
+                           ReferenceEquals(item, latestProcessingStart))
             .GroupBy(item => string.Join("|", item.EventType, item.FromStatus, item.ToStatus,
                 item.ActorRole, item.Remarks, item.OccurredAtUtc.Ticks,
                 IsDocumentManualReview(item) ? TimelineDocumentId(item.Remarks) : string.Empty),
@@ -772,27 +816,15 @@
 
     private static string TimelineDocumentDisplayName(HrClaimDocument document)
     {
-        // The persisted document type is authoritative and avoids GUID-derived filenames.
-        var friendlyType = document.DocumentType switch
-        {
-            "ExamCertificate" => "Exam certificate",
-            "ExamPaymentReceipt" => "Receipt",
-            "BankStatement" => "Bank document",
-            "SponsorshipApprovalLetter" or "ScholarshipApprovalLetter" => "Sponsorship document",
-            _ => string.Empty
-        };
-        if (!string.IsNullOrWhiteSpace(friendlyType)) return friendlyType;
-
-        var fileName = System.IO.Path.GetFileName(document.OriginalFileName ?? string.Empty).Trim();
-        var stem = System.IO.Path.GetFileNameWithoutExtension(fileName);
-        var hasGuidPrefix = System.Text.RegularExpressions.Regex.IsMatch(stem,
-            @"(?i)^\s*(?:[0-9a-f]\s*){32}(?:\s+|$)");
-        var isTechnical = string.IsNullOrWhiteSpace(stem) || Guid.TryParse(stem, out _) ||
-            hasGuidPrefix || System.Text.RegularExpressions.Regex.IsMatch(stem, @"(?i)^[0-9a-f]{20,}$");
-        if (!isTechnical) return stem.Replace('_', ' ').Replace('-', ' ').Trim();
+        // The original uploaded filename is the audit-facing identity. Preserve it
+        // verbatim, including GUIDs or other prefixes supplied by the uploader.
+        if (!string.IsNullOrWhiteSpace(document.OriginalFileName))
+            return document.OriginalFileName;
 
         var type = HumanEnum(document.DocumentType);
-        return string.Equals(type, "Not available", StringComparison.OrdinalIgnoreCase) ? string.Empty : type;
+        return string.Equals(type, "Not available", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : type;
     }
 
     private static string FormatTimelineRemarks(string? value)
@@ -1042,16 +1074,26 @@
     {
         var formatted = value.Trim().TrimEnd('·', '|', ';', ',').Trim();
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
-            @"(?i)\bINR\s*([0-9,]+(?:\.[0-9]{1,2})?)", "₹$1");
+            @"(?i)\bINR\s*(?<amount>[0-9,]+(?:\.[0-9]{1,2})?)",
+            match => "₹" + FormatIndianAmount(match.Groups["amount"].Value));
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
-            @"(?i)(\bamount\s+of\s+)([0-9,]+(?:\.[0-9]{1,2})?)(?![0-9])", "$1₹$2");
+            @"(?i)(\bamount\s+of\s+)(?:₹\s*)?(?<amount>[0-9,]+(?:\.[0-9]{1,2})?)(?![0-9])",
+            match => match.Groups[1].Value + "₹" + FormatIndianAmount(match.Groups["amount"].Value));
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
-            @"(?i)(\bindividual\s+cost\s+)([0-9,]+(?:\.[0-9]{1,2})?)(?![0-9])", "$1₹$2");
+            @"(?i)(\bindividual\s+cost\s+)(?:₹\s*)?(?<amount>[0-9,]+(?:\.[0-9]{1,2})?)(?![0-9])",
+            match => match.Groups[1].Value + "₹" + FormatIndianAmount(match.Groups["amount"].Value));
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
             @"(?i)\bunder\s+review\b", "Under Review");
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
             @"\s*[·|;]+\s*$", string.Empty).Trim();
         return formatted;
+    }
+
+    private static string FormatIndianAmount(string value)
+    {
+        return decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)
+            ? amount.ToString("#,##,##0.##", CultureInfo.GetCultureInfo("en-IN"))
+            : value;
     }
 
     private static string AssessmentRecommendedPayable(string json)
