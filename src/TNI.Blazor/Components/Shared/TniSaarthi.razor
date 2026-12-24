@@ -1,0 +1,673 @@
+@using System.Net
+@using System.Net.Http.Headers
+@using System.Net.Http.Json
+@using System.Net.Mail
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Hosting
+@using Microsoft.Extensions.Configuration
+@using TNI.Blazor.Services.Authentication
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+@inject SessionTokenAccessor SessionTokenAccessor
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IConfiguration Configuration
+@inject IWebHostEnvironment Environment
+@inject NavigationManager Navigation
+
+<div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3">
+    @if (_isOpen)
+    {
+        <section id="tni-saarthi-panel"
+                 role="dialog"
+                 aria-modal="false"
+                 aria-labelledby="tni-saarthi-title"
+                 @onkeydown="HandlePanelKeyDown"
+                 class="flex max-h-[min(42rem,calc(100dvh-6.5rem))] w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-2xl shadow-slate-950/20">
+            <header class="flex shrink-0 items-start justify-between gap-3 bg-[#071b45] px-4 py-3.5 text-white">
+                <div class="flex min-w-0 items-center gap-3">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500 text-sm font-bold" aria-hidden="true">TS</span>
+                    <div class="min-w-0">
+                        <h2 id="tni-saarthi-title" class="text-sm font-bold">TNI Saarthi</h2>
+                        <p class="text-xs text-blue-100">Your intelligent guide for TNI</p>
+                    </div>
+                </div>
+                <div class="flex shrink-0 items-center gap-1">
+                    <button type="button"
+                            class="rounded-lg px-2 py-1.5 text-xs font-medium text-blue-100 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white"
+                            @onclick="ClearConversation"
+                            disabled="@_isSending"
+                            aria-label="Clear conversation">
+                        Clear
+                    </button>
+                    <button type="button"
+                            class="flex h-9 w-9 items-center justify-center rounded-lg text-white transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white"
+                            @onclick="ClosePanelAsync"
+                            aria-label="Close TNI Saarthi">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                            <path d="m6 6 12 12M18 6 6 18" stroke-width="2" stroke-linecap="round" />
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <div class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50 p-3 sm:p-4" aria-live="polite" aria-relevant="additions text">
+                @if (_messages.Count == 0)
+                {
+                    <div class="rounded-xl border border-blue-100 bg-white p-3.5">
+                        <p class="text-sm font-semibold text-slate-900">Hello. I’m TNI Saarthi.</p>
+                        <p class="mt-1.5 text-sm leading-6 text-slate-600">
+                            I can guide you through TNI pages and explain the documented workflow. I cannot access your claim records or make HR, payment or access decisions.
+                        </p>
+                        <p class="mt-2 text-xs leading-5 text-slate-500">
+                            Current area: @_pageLabel. Conversation history stays in this open chat session and is not saved to your browser.
+                        </p>
+                    </div>
+                    <div class="space-y-2">
+                        <p class="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Suggested questions</p>
+                        @foreach (var suggestion in SuggestedQuestions)
+                        {
+                            <button type="button"
+                                    class="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm leading-5 text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                                    @onclick="() => UseSuggestionAsync(suggestion)">
+                                @suggestion
+                            </button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    @foreach (var message in _messages)
+                    {
+                        <article class="max-w-[95%] rounded-xl border px-3 py-2.5 text-sm leading-6 @(message.IsAssistant ? "mr-auto border-slate-200 bg-white text-slate-700" : "ml-auto border-blue-200 bg-blue-50 text-slate-800")">
+                            <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide @(message.IsAssistant ? "text-blue-700" : "text-slate-500")">
+                                @(message.IsAssistant ? "TNI Saarthi" : "You")
+                            </p>
+                            <p class="whitespace-pre-wrap break-words">@message.Content</p>
+                            @if (message.IsAssistant && message.EscalateToHr)
+                            {
+                                <div class="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-900">
+                                    <p class="text-xs font-bold">Very critical — contact HR immediately</p>
+                                    <p class="mt-1 text-xs leading-5">Expected HR response: within one business day. Do not wait for another AI response.</p>
+                                    @if (!string.IsNullOrWhiteSpace(HrMailto))
+                                    {
+                                        <a href="@HrMailto"
+                                           class="mt-2 inline-flex min-h-9 items-center rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 focus:outline-none focus:ring-4 focus:ring-rose-200">
+                                            Email HR support
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <p class="mt-2 text-xs">Use your approved YASH HR support channel; the HR mailbox is not configured.</p>
+                                    }
+                                </div>
+                            }
+                            @if (message.IsAssistant && !string.IsNullOrWhiteSpace(message.Feedback))
+                            {
+                                <p class="mt-2 text-[11px] text-slate-500" role="status">Feedback: @message.Feedback</p>
+                            }
+                            else if (message.IsAssistant)
+                            {
+                                <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
+                                    <span class="text-[11px] text-slate-400">Was this helpful?</span>
+                                    <button type="button" class="rounded-md px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-300" @onclick='() => SetFeedback(message, "Helpful")'>Yes</button>
+                                    <button type="button" class="rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-300" @onclick='() => SetFeedback(message, "Not helpful")'>No</button>
+                                </div>
+                            }
+
+                            @if (message.IsAssistant && message.CitationIds.Count > 0)
+                            {
+                                <nav class="mt-3 border-t border-slate-100 pt-2" aria-label="References for this answer">
+                                    <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">TNI references</p>
+                                    <div class="flex flex-wrap gap-2">
+                                        @foreach (var citationId in message.CitationIds)
+                                        {
+                                            if (CitationTargets.TryGetValue(citationId, out var citationTarget))
+                                            {
+                                                <button type="button"
+                                                        class="inline-flex min-h-8 max-w-full items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-left text-xs font-semibold leading-4 text-blue-800 transition hover:border-blue-300 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
+                                                        aria-label="Open TNI reference: @citationTarget.Label"
+                                                        title="@citationTarget.Label"
+                                                        @onclick="() => OpenCitationAsync(citationId)">
+                                                    <span class="mr-1.5 shrink-0" aria-hidden="true">↗</span>
+                                                    <span class="break-words">@citationTarget.Label</span>
+                                                </button>
+                                            }
+                                        }
+                                    </div>
+                                </nav>
+                            }
+                        </article>
+                    }
+                }
+
+                @if (_isSending)
+                {
+                    <div class="mr-auto flex max-w-[95%] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600" role="status">
+                        <span class="h-4 w-4 animate-spin rounded-full border-2 border-blue-100 border-t-blue-700" aria-hidden="true"></span>
+                        TNI Saarthi is preparing guidance…
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(_error))
+                {
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-900" role="alert">
+                        @_error
+                        @if (!string.IsNullOrWhiteSpace(_lastQuestion))
+                        {
+                            <button type="button" class="mt-2 block font-semibold underline underline-offset-2" @onclick="RetryAsync" disabled="@_isSending">Retry question</button>
+                        }
+                    </div>
+                }
+
+            </div>
+
+            <form class="shrink-0 border-t border-slate-200 bg-white p-3" @onsubmit="SendAsync" @onsubmit:preventDefault>
+                <label for="tni-saarthi-question" class="sr-only">Ask TNI Saarthi a question</label>
+                <textarea @ref="_questionInput"
+                          id="tni-saarthi-question"
+                          @bind="_question"
+                          @bind:event="oninput"
+                          maxlength="1500"
+                          rows="2"
+                          placeholder="Ask about a TNI workflow…"
+                          disabled="@_isSending"
+                          class="max-h-28 min-h-16 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50"
+                          aria-describedby="tni-saarthi-privacy"></textarea>
+                <div class="mt-2 flex items-center justify-between gap-2">
+                    <p id="tni-saarthi-privacy" class="min-w-0 text-[10px] leading-4 text-slate-500">
+                        Processed by the configured AI service. Never enter passwords, OTPs, PINs, employee IDs or bank/card details.
+                    </p>
+                    <button type="submit"
+                            disabled="@(_isSending || string.IsNullOrWhiteSpace(_question))"
+                            class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
+                        Send
+                    </button>
+                </div>
+            </form>
+        </section>
+    }
+
+    <button @ref="_launcher"
+            type="button"
+            aria-label="Open TNI Saarthi, your intelligent guide for TNI"
+            aria-controls="tni-saarthi-panel"
+            aria-expanded="@_isOpen"
+            @onclick="TogglePanelAsync"
+            class="flex h-14 w-14 items-center justify-center rounded-full border border-white/80 bg-[#0b3b91] text-white shadow-xl shadow-blue-950/25 transition hover:-translate-y-0.5 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200"
+            title="TNI Saarthi — Your intelligent guide for TNI">
+        @if (_isOpen)
+        {
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" stroke-width="2" stroke-linecap="round" />
+            </svg>
+        }
+        else
+        {
+            <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <path d="M12 3.5a8.5 8.5 0 0 0-8.5 8.5c0 1.5.4 2.9 1.1 4.1L3.5 20.5l4.6-1.2a8.5 8.5 0 1 0 3.9-15.8Z" stroke-width="1.8" stroke-linejoin="round" />
+                <path d="M8.5 10h7M8.5 13.5h4.5" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+        }
+    </button>
+</div>
+
+@code {
+    private const int MaximumHistoryMessages = 8;
+    private string _question = string.Empty;
+    private string? _lastQuestion;
+    private string? _error;
+    private bool _isOpen;
+    private bool _isSending;
+    private bool _focusQuestionAfterRender;
+    private bool _isHrReviewer;
+    private bool _canAccessIdentityAdministration;
+    private ElementReference _questionInput;
+    private ElementReference _launcher;
+    private readonly List<ChatMessage> _messages = [];
+
+    private string CurrentPage
+    {
+        get
+        {
+            var page = Navigation.ToBaseRelativePath(Navigation.Uri)
+                .Split('?', '#')[0]
+                .Trim('/')
+                .ToLowerInvariant();
+
+            if (page.StartsWith("hr/claims", StringComparison.Ordinal))
+            {
+                return "hr/claims";
+            }
+
+            if (page.StartsWith("admin/identity/users", StringComparison.Ordinal))
+            {
+                return "admin/identity/users";
+            }
+
+            return page.StartsWith("applications/", StringComparison.Ordinal)
+                ? "applications"
+                : page;
+        }
+    }
+
+    private string _pageLabel => GetPageLabel(CurrentPage);
+
+    private static string GetPageLabel(string page)
+    {
+        if (page.StartsWith("hr/claims", StringComparison.Ordinal))
+        {
+            return "HR claim review";
+        }
+
+        if (page.StartsWith("admin/identity/users", StringComparison.Ordinal))
+        {
+            return "Identity administration";
+        }
+
+        return page switch
+        {
+            "dashboard" => "Dashboard",
+            "applications" or "new-application" or "claim-reimbursement" => "Applications and claims",
+            "documents" => "Documents",
+            "policy" => "Policy",
+            "resources" => "Resources",
+            "support" => "Help and Support",
+            "login" => "Sign in",
+            "forgot-password" => "Password recovery",
+            "register" => "Account registration",
+            "verify-email" or "resend-verification" or "reset-password" => "Account verification and recovery",
+            _ => "TNI Intelligence"
+        };
+    }
+
+    private string? HrMailto
+    {
+        get
+        {
+            var configuredEmail = Configuration["ReportEmail:HrEmail"]?.Trim();
+            if (!MailAddress.TryCreate(configuredEmail, out var parsedEmail))
+            {
+                return null;
+            }
+
+            var subject = Uri.EscapeDataString("TNI Intelligence - Very critical support request");
+            var body = Uri.EscapeDataString(
+                "Category: [Access / Payment / Security / Data loss]\r\n" +
+                "Application number: [if applicable]\r\n" +
+                "Support reference ID: [if available]\r\n" +
+                "Expected response target: within one business day\r\n\r\n" +
+                "Description (do not include passwords, OTPs, or banking secrets): ");
+            return $"mailto:{parsedEmail.Address}?subject={subject}&body={body}";
+        }
+    }
+
+    private IReadOnlyList<string> SuggestedQuestions
+    {
+        get
+        {
+            var page = CurrentPage;
+            if (page.StartsWith("hr/claims", StringComparison.Ordinal) &&
+                _isHrReviewer)
+            {
+                return ["How do I use the HR claim review queue?", "What does Review Required mean?", "What can AI assessment decide versus HR?"];
+            }
+
+            if (page.StartsWith("admin/identity", StringComparison.Ordinal) &&
+                _canAccessIdentityAdministration)
+            {
+                return ["How do I find an employee account?", "When can HR Reviewer access be granted?", "What does System Administrator access allow?"];
+            }
+
+            if (page.StartsWith("hr/claims", StringComparison.Ordinal) ||
+                page.StartsWith("admin/identity", StringComparison.Ordinal))
+            {
+                return ["How do I check my application status?", "Where can I find document requirements?", "How do I contact HR support?"];
+            }
+
+            if (page == "dashboard" && _isHrReviewer)
+            {
+                return ["How do I open the HR claim review queue?", "What does Review Required mean?", "How do I find a claim's assessment history?"];
+            }
+
+            if (page == "dashboard" && _canAccessIdentityAdministration)
+            {
+                return ["How do I manage HR Reviewer access?", "Why must company email be verified first?", "How do I find an employee account?"];
+            }
+
+            return page switch
+            {
+                "documents" => ["Which document formats and file sizes are accepted?", "What do document verification statuses mean?", "How do I replace a document safely?"],
+                "applications" or "new-application" or "claim-reimbursement" => ["How do I submit a reimbursement application?", "Where can I check my claim status?", "Which supporting documents are required?"],
+                "policy" => ["Where can I find reimbursement eligibility guidance?", "What evidence should I prepare?", "Who can confirm policy-specific eligibility?"],
+                "login" or "forgot-password" or "register" or "verify-email" or "resend-verification" or "reset-password" => ["How can I recover access to my account?", "What should I do if company email verification fails?", "Where can I get help with sign-in?"],
+                _ => ["How do I check an application or claim status?", "How do document upload and verification work?", "What should I do if I see an access or service error?"]
+            };
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+
+        var authenticationState =
+            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authenticationState.User;
+        _canAccessIdentityAdministration = user.IsInRole("TniAdmin");
+        _isHrReviewer = user.IsInRole("HRReviewer");
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task TogglePanelAsync()
+    {
+        _isOpen = !_isOpen;
+        _error = null;
+        if (_isOpen)
+        {
+            _focusQuestionAfterRender = true;
+        }
+        else
+        {
+            await _launcher.FocusAsync();
+        }
+    }
+
+    private async Task ClosePanelAsync()
+    {
+        _isOpen = false;
+        await _launcher.FocusAsync();
+    }
+
+    private async Task HandlePanelKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            await ClosePanelAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusQuestionAfterRender && _isOpen)
+        {
+            _focusQuestionAfterRender = false;
+            await _questionInput.FocusAsync();
+        }
+    }
+
+    private async Task UseSuggestionAsync(string suggestion)
+    {
+        _question = suggestion;
+        await SendAsync();
+    }
+
+    private async Task RetryAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_lastQuestion))
+        {
+            _question = _lastQuestion;
+            await SendAsync();
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        var question = _question.Trim();
+        if (string.IsNullOrWhiteSpace(question) || question.Length > 1500 || _isSending)
+        {
+            return;
+        }
+
+        _isSending = true;
+        _error = null;
+        _lastQuestion = question;
+        var lastMessage = _messages.LastOrDefault();
+        if (lastMessage is null ||
+            lastMessage.IsAssistant ||
+            !string.Equals(lastMessage.Content, question, StringComparison.Ordinal))
+        {
+            _messages.Add(new ChatMessage(false, question));
+        }
+
+        _question = string.Empty;
+
+        try
+        {
+            var client = HttpClientFactory.CreateClient("TNI.API");
+            var frontendBaseUrl = Environment.IsDevelopment()
+                ? "http://localhost:5205/"
+                : Configuration["AppSettings:FrontendBaseUrl"]
+                    ?? "https://dmcpr466-5205.inc1.devtunnels.ms/";
+            client.BaseAddress = ApiBaseAddressResolver.Resolve(
+                frontendBaseUrl,
+                Configuration,
+                Environment.IsDevelopment());
+
+            var token = await SessionTokenAccessor.GetAccessTokenAsync();
+            var history = _messages
+                .Take(Math.Max(0, _messages.Count - 1))
+                .TakeLast(MaximumHistoryMessages)
+                .Select(message => new SupportChatHistoryItem(
+                    message.IsAssistant ? "assistant" : "user",
+                    message.Content.Length > 1500 ? message.Content[..1500] : message.Content))
+                .ToArray();
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                "api/support/chat")
+            {
+                Content = JsonContent.Create(
+                    new SupportChatRequest(question, CurrentPage, history))
+            };
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                request.Headers.Authorization =
+                    new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            using var response = await client.SendAsync(request);
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                _error = "TNI Saarthi has received several recent requests. Wait a few minutes and retry.";
+                return;
+            }
+
+            if (response.StatusCode == HttpStatusCode.BadRequest)
+            {
+                var pendingMessage = _messages.LastOrDefault();
+                if (pendingMessage is { IsAssistant: false } &&
+                    string.Equals(pendingMessage.Content, question, StringComparison.Ordinal))
+                {
+                    _messages.Remove(pendingMessage);
+                }
+
+                _lastQuestion = null;
+                _error = "Remove passwords, OTPs, PINs and bank/card details, then try again with a general question.";
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _error = response.StatusCode == HttpStatusCode.ServiceUnavailable
+                    ? "TNI Saarthi is temporarily unavailable or AI support is not enabled. Try again later or use Help & Support."
+                    : "TNI Saarthi could not complete the request. Retry or use Help & Support.";
+                return;
+            }
+
+            var result = await response.Content.ReadFromJsonAsync<SupportChatResponse>();
+            if (result is null || string.IsNullOrWhiteSpace(result.Answer) ||
+                result.Citations is null || result.Citations.Count == 0 ||
+                result.Citations.Any(citationId => !CitationTargets.ContainsKey(citationId)))
+            {
+                _error = "TNI Saarthi could not provide guidance with verified TNI references. Please retry.";
+                return;
+            }
+
+            _messages.Add(new ChatMessage(
+                true,
+                result.Answer,
+                result.EscalateToHr,
+                result.Citations ?? []));
+            _lastQuestion = null;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "TNI Saarthi could not reach the support service. Check your connection and retry.";
+        }
+        catch (InvalidOperationException)
+        {
+            _error = "The support service is not configured correctly. Use Help & Support or contact HR.";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            _error = "TNI Saarthi returned an unreadable response. Please retry.";
+        }
+        catch (TaskCanceledException)
+        {
+            _error = "TNI Saarthi took too long to respond. Please retry.";
+        }
+        finally
+        {
+            _isSending = false;
+        }
+    }
+
+    private async Task OpenCitationAsync(string citationId)
+    {
+        if (!CitationTargets.TryGetValue(citationId, out var target))
+        {
+            _error = "This reference is not available. Ask TNI Saarthi for guidance again.";
+            return;
+        }
+
+        var authenticationState =
+            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authenticationState.User;
+
+        if (target.RequiresAuthentication &&
+            user.Identity?.IsAuthenticated != true)
+        {
+            _error = "Sign in to TNI Intelligence before opening this reference.";
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(target.RequiredRole) &&
+            !user.IsInRole(target.RequiredRole))
+        {
+            _error = "Your account does not have permission to open this TNI reference.";
+            return;
+        }
+
+        Navigation.NavigateTo(target.Path);
+    }
+
+    private static void SetFeedback(ChatMessage message, string feedback)
+    {
+        message.Feedback = feedback;
+    }
+
+    private void ClearConversation()
+    {
+        _messages.Clear();
+        _lastQuestion = null;
+        _error = null;
+        _question = string.Empty;
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
+    }
+
+    private sealed class ChatMessage(
+        bool isAssistant,
+        string content,
+        bool escalateToHr = false,
+        IReadOnlyList<string>? citationIds = null)
+    {
+        public bool IsAssistant { get; } = isAssistant;
+        public string Content { get; } = content;
+        public bool EscalateToHr { get; } = escalateToHr;
+        public IReadOnlyList<string> CitationIds { get; } = citationIds ?? [];
+        public string? Feedback { get; set; }
+    }
+
+    private sealed record SupportChatHistoryItem(string Role, string Content);
+    private sealed record SupportChatRequest(
+        string Question,
+        string CurrentPage,
+        IReadOnlyList<SupportChatHistoryItem> History);
+    private sealed record SupportChatResponse(
+        string Answer,
+        bool EscalateToHr,
+        IReadOnlyList<string>? Citations);
+
+    private sealed record CitationTarget(
+        string Path,
+        string Label,
+        bool RequiresAuthentication,
+        string? RequiredRole = null);
+
+    private static readonly IReadOnlyDictionary<string, CitationTarget> CitationTargets =
+        new Dictionary<string, CitationTarget>(StringComparer.Ordinal)
+        {
+            ["support-critical"] = new(
+                "/support#support-critical-escalation",
+                "Help & Support · Critical HR escalation",
+                false),
+            ["support"] = new(
+                "/support#support-ai-heading",
+                "Help & Support",
+                false),
+            ["login"] = new(
+                "/login",
+                "Sign in",
+                false),
+            ["forgot-password"] = new(
+                "/forgot-password#recovery-email",
+                "Password recovery",
+                false),
+            ["dashboard-quick-actions"] = new(
+                "/dashboard#quick-actions",
+                "Dashboard · Quick actions",
+                true),
+            ["applications-list"] = new(
+                "/applications#applications-list",
+                "My Applications",
+                true),
+            ["claim-reimbursement"] = new(
+                "/new-application",
+                "Claim Reimbursement",
+                true),
+            ["documents-statuses"] = new(
+                "/documents#document-statuses",
+                "Documents · Current status",
+                true),
+            ["documents-upload"] = new(
+                "/documents#document-type",
+                "Documents · Upload and replace",
+                true),
+            ["policy-guide"] = new(
+                "/policy#policy-guide",
+                "Policy Guide",
+                true),
+            ["resources-guides"] = new(
+                "/resources#resources-guides",
+                "Resources & Guides",
+                true),
+            ["hr-claim-review"] = new(
+                "/hr/claims#hr-claim-review",
+                "HR Claim Review",
+                true,
+                "HRReviewer"),
+            ["identity-hr-access"] = new(
+                "/admin/identity/users#identity-hr-access",
+                "Identity & HR access",
+                true,
+                "TniAdmin")
+        };
+}

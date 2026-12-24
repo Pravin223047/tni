@@ -17,7 +17,8 @@
 
 <body>
     <a class="tni-skip-link" href="#main-content">Skip to main content</a>
-    <Routes @rendermode="RenderMode.InteractiveServer"/>
+    <Routes @rendermode="RenderMode.InteractiveServer" />
+    <TniSaarthi @rendermode="RenderMode.InteractiveServer" />
     <script>
         window.downloadTniDocument = (fileName, base64) => {
             const link = document.createElement("a");
