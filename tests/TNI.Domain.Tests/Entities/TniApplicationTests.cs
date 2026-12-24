@@ -107,7 +107,7 @@ public class TniApplicationTests
                 actualAmountPaid: 5741m,
                 paymentNotes: null));
 
-        Assert.Equal(nameof(TniApplication.ActualAmountPaid), exception.ParamName);
+        Assert.Equal("actualAmountPaid", exception.ParamName);
         Assert.Equal(
             "Actual amount paid cannot exceed the approved sponsorship amount.",
             exception.Message.Split(Environment.NewLine)[0]);
