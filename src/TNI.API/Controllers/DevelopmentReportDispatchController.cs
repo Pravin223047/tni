@@ -82,14 +82,34 @@ public sealed class DevelopmentReportDispatchController(
             .Select(x => new { ReportType = x.ReportType.ToString(), Status = x.Status.ToString(), x.RecipientEmail, x.RecipientUserId, x.AttemptCount, x.LastErrorCode, x.SentAtUtc })
             .ToListAsync(ct);
 
-        var hrEmail = configuration["ReportEmail:HrEmail"]?.Trim();
-        if (string.IsNullOrWhiteSpace(hrEmail)) hrEmail = "pravin.kshirsagar@yash.com";
-        var normalizedHrEmail = hrEmail.ToUpperInvariant();
-        var hrIdentityLinked = await db.Users.AsNoTracking().AnyAsync(x => x.NormalizedEmail == normalizedHrEmail, ct);
+        var configuredHrEmail = configuration["ReportEmail:HrEmail"]?.Trim();
+        var hasValidHrEmail = System.Net.Mail.MailAddress.TryCreate(
+            configuredHrEmail,
+            out var parsedHrEmail);
+        var hrEmail = hasValidHrEmail ? parsedHrEmail!.Address : null;
+        var hrIdentityLinked = false;
+        if (hrEmail is not null)
+        {
+            var normalizedHrEmail = hrEmail.ToUpperInvariant();
+            hrIdentityLinked = await db.Users.AsNoTracking().AnyAsync(
+                x => x.NormalizedEmail == normalizedHrEmail,
+                ct);
+        }
 
-        return Ok(new { assessmentId, workerEnabled = dispatchOptions.Value.Enabled, job, generations,
-            deliveries, hrRecipientDiagnostic = new { configuredEmail = hrEmail, identityUserLinked = hrIdentityLinked,
-                status = "ConfiguredRecipient" } });
+        return Ok(new
+        {
+            assessmentId,
+            workerEnabled = dispatchOptions.Value.Enabled,
+            job,
+            generations,
+            deliveries,
+            hrRecipientDiagnostic = new
+            {
+                configuredEmail = hrEmail,
+                identityUserLinked = hrIdentityLinked,
+                status = hrEmail is null ? "NotConfigured" : "ConfiguredRecipient"
+            }
+        });
     }
 
     [HttpPost("{assessmentId:guid}/retry")]

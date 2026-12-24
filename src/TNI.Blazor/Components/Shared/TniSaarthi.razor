@@ -2,6 +2,7 @@
 @using System.Net.Http.Headers
 @using System.Net.Http.Json
 @using System.Net.Mail
+@using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Hosting
 @using Microsoft.Extensions.Configuration
@@ -14,7 +15,7 @@
 @inject IWebHostEnvironment Environment
 @inject NavigationManager Navigation
 
-<div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3">
+<div class="tni-saarthi-dock">
     @if (_isOpen)
     {
         <section id="tni-saarthi-panel"
@@ -221,6 +222,7 @@
     private bool _focusQuestionAfterRender;
     private bool _isHrReviewer;
     private bool _canAccessIdentityAdministration;
+    private string? _signedInEmail;
     private ElementReference _questionInput;
     private ElementReference _launcher;
     private readonly List<ChatMessage> _messages = [];
@@ -285,7 +287,12 @@
         get
         {
             var configuredEmail = Configuration["ReportEmail:HrEmail"]?.Trim();
-            if (!MailAddress.TryCreate(configuredEmail, out var parsedEmail))
+            if (!MailAddress.TryCreate(configuredEmail, out var parsedEmail) ||
+                (!string.IsNullOrWhiteSpace(_signedInEmail) &&
+                 string.Equals(
+                     parsedEmail.Address,
+                     _signedInEmail,
+                     StringComparison.OrdinalIgnoreCase)))
             {
                 return null;
             }
@@ -339,6 +346,8 @@
                 "documents" => ["Which document formats and file sizes are accepted?", "What do document verification statuses mean?", "How do I replace a document safely?"],
                 "applications" or "new-application" or "claim-reimbursement" => ["How do I submit a reimbursement application?", "Where can I check my claim status?", "Which supporting documents are required?"],
                 "policy" => ["Where can I find reimbursement eligibility guidance?", "What evidence should I prepare?", "Who can confirm policy-specific eligibility?"],
+                "resources" => ["Where can I find reimbursement eligibility guidance?", "Which supporting documents are required?", "How do I start a claim reimbursement application?"],
+                "support" => ["What should I do for a very critical account or payment issue?", "How do I contact HR support?", "What should I include in a support request?"],
                 "login" or "forgot-password" or "register" or "verify-email" or "resend-verification" or "reset-password" => ["How can I recover access to my account?", "What should I do if company email verification fails?", "Where can I get help with sign-in?"],
                 _ => ["How do I check an application or claim status?", "How do document upload and verification work?", "What should I do if I see an access or service error?"]
             };
@@ -354,6 +363,14 @@
         var user = authenticationState.User;
         _canAccessIdentityAdministration = user.IsInRole("TniAdmin");
         _isHrReviewer = user.IsInRole("HRReviewer");
+        var emailClaim = user.FindFirst(ClaimTypes.Email)?.Value
+            ?? user.FindFirst("email")?.Value;
+        var candidateEmail = MailAddress.TryCreate(emailClaim, out var signedInAddress)
+            ? signedInAddress.Address
+            : user.Identity?.Name;
+        _signedInEmail = MailAddress.TryCreate(candidateEmail, out var currentUserAddress)
+            ? currentUserAddress.Address
+            : null;
     }
 
     private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)

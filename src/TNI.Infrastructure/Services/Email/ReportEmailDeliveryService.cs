@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -61,17 +62,42 @@ public sealed class ReportEmailDeliveryService(
         {
             try
             {
-                hrEmail = configuration["ReportEmail:HrEmail"]?.Trim();
-                if (string.IsNullOrWhiteSpace(hrEmail))
-                    hrEmail = "pravin.kshirsagar@yash.com";
+                var configuredHrEmail = configuration["ReportEmail:HrEmail"]?.Trim();
+                if (MailAddress.TryCreate(configuredHrEmail, out var parsedHrEmail))
+                {
+                    hrEmail = parsedHrEmail.Address;
+                    if (employeeRecipient?.Email is { Length: > 0 } employeeEmail &&
+                        string.Equals(
+                            employeeEmail.Trim(),
+                            hrEmail,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        hrEmail = null;
+                    }
+                }
 
-                // Link the configured mailbox to Identity only when a matching user exists.
-                var normalizedHrEmail = hrEmail.ToUpperInvariant();
-                hrUserId = await db.Users.AsNoTracking()
-                    .Where(x => x.NormalizedEmail == normalizedHrEmail)
-                    .Select(x => (Guid?)x.Id)
-                    .SingleOrDefaultAsync(ct);
-                await deliveries.GetOrCreateAsync(hrReport.Id, hrUserId, hrEmail, hrReport.ReportType, ct);
+                if (string.IsNullOrWhiteSpace(hrEmail))
+                {
+                    failures.Add("HrRecipientUnavailable");
+                    logger.LogWarning(
+                        "Configured HR report recipient is missing, invalid or matches the employee recipient. AssessmentId={AssessmentId} ErrorCode=HrRecipientUnavailable",
+                        assessmentId);
+                }
+                else
+                {
+                    // Link the independently configured HR mailbox to Identity only when a matching user exists.
+                    var normalizedHrEmail = hrEmail.ToUpperInvariant();
+                    hrUserId = await db.Users.AsNoTracking()
+                        .Where(x => x.NormalizedEmail == normalizedHrEmail)
+                        .Select(x => (Guid?)x.Id)
+                        .SingleOrDefaultAsync(ct);
+                    await deliveries.GetOrCreateAsync(
+                        hrReport.Id,
+                        hrUserId,
+                        hrEmail,
+                        hrReport.ReportType,
+                        ct);
+                }
             }
             catch (Exception ex)
             {
@@ -106,11 +132,14 @@ public sealed class ReportEmailDeliveryService(
 
         if (hrReport is not null && !string.IsNullOrWhiteSpace(hrEmail))
         {
-            try { await DeliverAsync(hrReport, hrUserId, hrEmail, true, ct); }
+            try
+            {
+                await DeliverAsync(hrReport, hrUserId, hrEmail, true, ct);
+            }
             catch (Exception ex)
             {
-                logger.LogError(ex, "HR report delivery failed independently. AssessmentId={AssessmentId} RecipientEmail={RecipientEmail} ErrorCode={ErrorCode}",
-                    assessmentId, hrEmail, Classify(ex));
+                logger.LogError(ex, "HR report delivery failed independently. AssessmentId={AssessmentId} ErrorCode={ErrorCode}",
+                    assessmentId, Classify(ex));
                 failures.Add(Classify(ex));
             }
         }

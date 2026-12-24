@@ -9,21 +9,18 @@
 @using System.Net.Http.Json
 @using System.Text.Json
 @using System.Net.Mail
+@using System.Security.Claims
 @using TNI.Blazor.Services.Authentication
 @inject IConfiguration Configuration
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IHttpClientFactory HttpClientFactory
 @inject IWebHostEnvironment Environment
 
 <PageTitle>Help &amp; Support | TNI Intelligence</PageTitle>
 
 @{
-    var configuredHrEmail = Configuration["ReportEmail:HrEmail"]?.Trim();
-    var hrEmail = MailAddress.TryCreate(configuredHrEmail, out var parsedHrEmail)
-        ? parsedHrEmail.Address
-        : null;
-    var hrMailto = string.IsNullOrWhiteSpace(hrEmail)
-        ? null
-        : $"mailto:{hrEmail}?subject={Uri.EscapeDataString("TNI Intelligence - Very critical support request")}&body={Uri.EscapeDataString("Category: [Access / Payment / Security / Data loss]\r\nApplication number: [if applicable]\r\nSupport reference ID: [if available]\r\nExpected response target: within one business day\r\n\r\nDescription (do not include passwords, OTPs, or banking secrets): ")}";
+    var hrEmail = HrSupportEmail;
+    var hrMailto = BuildHrMailto(hrEmail);
 }
 
 <div class="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
@@ -211,6 +208,58 @@
 
 @code {
     private string _question = string.Empty;
+    private string? _signedInEmail;
+
+    private string? HrSupportEmail
+    {
+        get
+        {
+            var configuredEmail = Configuration["ReportEmail:HrEmail"]?.Trim();
+            if (!MailAddress.TryCreate(configuredEmail, out var parsedEmail) ||
+                (!string.IsNullOrWhiteSpace(_signedInEmail) &&
+                 string.Equals(
+                     parsedEmail.Address,
+                     _signedInEmail,
+                     StringComparison.OrdinalIgnoreCase)))
+            {
+                return null;
+            }
+
+            return parsedEmail.Address;
+        }
+    }
+
+    private static string? BuildHrMailto(string? hrEmail)
+    {
+        if (string.IsNullOrWhiteSpace(hrEmail))
+        {
+            return null;
+        }
+
+        var subject = Uri.EscapeDataString("TNI Intelligence - Very critical support request");
+        var body = Uri.EscapeDataString(
+            "Category: [Access / Payment / Security / Data loss]\r\n" +
+            "Application number: [if applicable]\r\n" +
+            "Support reference ID: [if available]\r\n" +
+            "Expected response target: within one business day\r\n\r\n" +
+            "Description (do not include passwords, OTPs, or banking secrets): ");
+        return $"mailto:{hrEmail}?subject={subject}&body={body}";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState =
+            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authenticationState.User;
+        var emailClaim = user.FindFirst(ClaimTypes.Email)?.Value
+            ?? user.FindFirst("email")?.Value;
+        var candidateEmail = MailAddress.TryCreate(emailClaim, out var signedInAddress)
+            ? signedInAddress.Address
+            : user.Identity?.Name;
+        _signedInEmail = MailAddress.TryCreate(candidateEmail, out var currentUserAddress)
+            ? currentUserAddress.Address
+            : null;
+    }
     private string? _aiAnswer;
     private string? _aiError;
     private bool _aiEscalateToHr;
