@@ -262,7 +262,7 @@
                                    class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                         </label>
 
-                        <div class="ml-auto flex items-center gap-2 sm:gap-4">
+                        <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
                             <a href="/dashboard#notifications"
                                aria-label="View notifications"
                                class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
@@ -270,14 +270,22 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
                                 </svg>
                             </a>
-                            <a href="/dashboard#employee-profile" title="@(string.IsNullOrWhiteSpace(displayName) ? "Account profile" : displayName)"
-                               class="flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                            <a href="/dashboard#employee-profile"
+                               title="@(string.IsNullOrWhiteSpace(displayName) ? "Account profile" : displayName)"
+                               aria-label="@(string.IsNullOrWhiteSpace(displayName) ? "Account profile" : $"Account profile for {displayName}")"
+                               class="flex min-w-0 max-w-[min(24rem,32vw)] items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
                                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
                                     @initials
                                 </span>
                                 <span class="hidden min-w-0 sm:block">
-                                    <span class="block max-w-40 truncate text-sm font-semibold text-slate-800">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</span>
-                                    <span class="block max-w-40 truncate text-xs text-slate-500">ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</span>
+                                    <span class="block max-w-64 truncate text-sm font-semibold text-slate-800"
+                                          title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">
+                                        @(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)
+                                    </span>
+                                    <span class="block max-w-64 truncate text-xs text-slate-500"
+                                          title="@(string.IsNullOrWhiteSpace(employeeId) ? "Employee ID unavailable" : $"Employee ID: {employeeId}")">
+                                        ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)
+                                    </span>
                                 </span>
                             </a>
                             <form method="post" action="/auth/session/logout">
