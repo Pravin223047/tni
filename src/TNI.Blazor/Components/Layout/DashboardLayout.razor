@@ -31,6 +31,7 @@
             var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);
             var isResourcesPage = currentPage.Equals("resources", StringComparison.OrdinalIgnoreCase);
             var isHrClaimsPage = currentPage.Equals("hr/claims", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("hr/claims/", StringComparison.OrdinalIgnoreCase);
+            var isIdentityAdministrationPage = currentPage.Equals("admin/identity/users", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("admin/identity/users/", StringComparison.OrdinalIgnoreCase);
             var isHrReviewer = auth.User.IsInRole("HRReviewer");
             var isTniAdmin = auth.User.IsInRole("TniAdmin") || auth.User.IsInRole("SystemAdmin");
             var isSystemAdmin = auth.User.IsInRole("SystemAdmin") || auth.User.IsInRole("TniAdmin");
@@ -78,7 +79,12 @@
                         }
                         @if (isTniAdmin)
                         {
-                            <a href="/admin/identity/users" class="tni-sidebar-link">Identity Administration</a>
+                            <a href="/admin/identity/users"
+                               aria-current="@(isIdentityAdministrationPage ? "page" : null)"
+                               @onclick="CloseMobileNavigationAsync"
+                               class="tni-sidebar-link @(isIdentityAdministrationPage ? "tni-sidebar-link-active" : "")">
+                                Identity Administration
+                            </a>
                         }
                     </nav>
                     <div class="mt-5 border-t border-white/10 px-2 pt-4">
@@ -192,7 +198,16 @@
                     }
                     @if (isTniAdmin)
                     {
-                        <a href="/admin/identity/users" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10 hover:text-white">Identity Administration</a>
+                        <a href="/admin/identity/users"
+                           aria-current="@(isIdentityAdministrationPage ? "page" : null)"
+                           class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isIdentityAdministrationPage ? "bg-blue-600 text-white shadow-lg shadow-blue-950/20" : "text-slate-200 hover:bg-white/10 hover:text-white")">
+                            <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20" />
+                                <circle cx="10" cy="7.5" r="3.5" stroke-width="1.8" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m17 4 4 1.5v3c0 2.6-1.7 4.8-4 5.8-2.3-1-4-3.2-4-5.8v-3L17 4Z" />
+                            </svg>
+                            Identity Administration
+                        </a>
                     }
                 </nav>
 
