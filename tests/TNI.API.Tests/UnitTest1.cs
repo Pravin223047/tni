@@ -474,3 +474,272 @@ public sealed class TniSaarthiAiConcurrencyGateTests
                 new ClaimsIdentity([new Claim("sub", subject)], "Bearer"))
         };
 }
+
+
+public sealed class TniSaarthiIntentRoutingTests
+{
+    [Fact]
+    public void ExplicitVeryCriticalQuestion_IsEscalatedWithoutFoundryRouting()
+    {
+        Assert.True(TniSaarthiSupportKnowledge.IsVeryCriticalSupportQuestion(
+            "What should I do for a very critical account or payment issue?"));
+    }
+
+    [Fact]
+    public void OutsideTniQuestion_IsAnsweredLocallyWithoutFoundryRouting()
+    {
+        Assert.True(TniSaarthiSupportKnowledge.IsOutsideTniScope("What is Google?"));
+        Assert.False(TniSaarthiSupportKnowledge.IsAmbiguousQuestion("What is Google?"));
+    }
+
+    [Fact]
+    public void TniWorkflowQuestion_RemainsEligibleForTniGuidance()
+    {
+        Assert.False(TniSaarthiSupportKnowledge.IsOutsideTniScope(
+            "How do I check my TNI application payment status?"));
+    }
+
+    [Theory]
+    [InlineData("What should I do?")]
+    [InlineData("How does this work?")]
+    [InlineData("What is the status?")]
+    public void AmbiguousQuestion_RequestsContextLocally(string question)
+    {
+        Assert.True(TniSaarthiSupportKnowledge.IsAmbiguousQuestion(question));
+    }
+
+    [Fact]
+    public void AmbiguousDetection_DoesNotHideSpecificTniQuestions()
+    {
+        Assert.False(TniSaarthiSupportKnowledge.IsAmbiguousQuestion(
+            "Please help me with my claim payment."));
+    }
+
+    [Fact]
+    public void DocumentReviewRequired_IsNotMisclassifiedAsHrQueue()
+    {
+        var answered = TniSaarthiSupportKnowledge.TryGetLocalAnswer(
+            "What does Review Required mean?",
+            "applications",
+            "Employee",
+            canAccessIdentityAdministration: false,
+            out var answer,
+            out var citations);
+
+        Assert.True(answered);
+        Assert.Contains("Document Review Required", answer, StringComparison.Ordinal);
+        Assert.Contains("no action is needed from the employee", answer, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("HR claim review queue", answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("applications-list", citations);
+        Assert.Contains("documents-statuses", citations);
+        Assert.DoesNotContain("hr-claim-review", citations);
+    }
+
+    [Fact]
+    public void ReviewRequiredCitation_UsesApplicationAndDocumentGuidanceNotOnlyHrQueue()
+    {
+        var citations = TniSaarthiSupportKnowledge.GetSupportCitationIds(
+            "applications",
+            "HR Reviewer",
+            "What does Review Required mean?",
+            isVeryCritical: false,
+            canAccessIdentityAdministration: false);
+
+        Assert.Contains("applications-list", citations);
+        Assert.Contains("documents-statuses", citations);
+        Assert.Contains("hr-claim-review", citations);
+    }
+
+    [Fact]
+    public void HrContactGuidance_UsesApprovedChannelWithoutInventingMailbox()
+    {
+        var answered = TniSaarthiSupportKnowledge.TryGetLocalAnswer(
+            "How do I contact HR support?",
+            "support",
+            "Employee",
+            canAccessIdentityAdministration: false,
+            out var answer,
+            out var citations);
+
+        Assert.True(answered);
+        Assert.Contains("when it is displayed", answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not guess or substitute an email address", answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("support-critical", citations);
+    }
+
+
+    [Theory]
+    [InlineData("Which supporting documents are required?")]
+    [InlineData("What documents do I need to upload for my claim?")]
+    [InlineData("Kaun kaun se documents chahiye aur next step kya hai?")]
+    [InlineData("कौन-कौन से दस्तावेज़ आवश्यक हैं और अगला चरण क्या है?")]
+    [InlineData("certificate receipt bank sponsorship next")]
+    public void SupportingDocumentsQuestion_ReturnsCompleteFourDocumentChecklistAndNextStep(string question)
+    {
+        var answered = TniSaarthiSupportKnowledge.TryGetLocalAnswer(
+            question,
+            "new-application",
+            "Employee",
+            canAccessIdentityAdministration: false,
+            out var answer,
+            out var citations);
+
+        Assert.True(answered);
+        Assert.Contains("Sponsorship Approval Letter", answer, StringComparison.Ordinal);
+        Assert.Contains("Bank Statement", answer, StringComparison.Ordinal);
+        Assert.Contains("Exam Payment Receipt", answer, StringComparison.Ordinal);
+        Assert.Contains("Exam Certificate", answer, StringComparison.Ordinal);
+        Assert.Contains("Step 4 (Documents)", answer, StringComparison.Ordinal);
+        Assert.Contains("Step 5 (Review & Submit)", answer, StringComparison.Ordinal);
+        Assert.Contains("10 MB", answer, StringComparison.Ordinal);
+        Assert.Contains("policy-guide", citations);
+        Assert.Contains("claim-reimbursement", citations);
+        Assert.Contains("documents-upload", citations);
+    }
+
+    [Theory]
+    [InlineData("Which supporting documents are required?")]
+    [InlineData("Kaun kaun se documents chahiye?")]
+    [InlineData("कौन-कौन से दस्तावेज़ आवश्यक हैं?")]
+    public void SupportingDocumentsCitation_UsesPolicyApplicationAndUploadReferences(string question)
+    {
+        var citations = TniSaarthiSupportKnowledge.GetSupportCitationIds(
+            "new-application",
+            "Employee",
+            question,
+            isVeryCritical: false,
+            canAccessIdentityAdministration: false);
+
+        Assert.Equal(
+            new[] { "policy-guide", "claim-reimbursement", "documents-upload" },
+            citations);
+    }
+
+    [Fact]
+    public void SupportingDocumentsQuestion_SignedOutUsesOnlyPublicSupportCitations()
+    {
+        var answered = TniSaarthiSupportKnowledge.TryGetLocalAnswer(
+            "Which supporting documents are required?",
+            "support",
+            "Signed-out visitor",
+            canAccessIdentityAdministration: false,
+            out var answer,
+            out var citations);
+
+        Assert.True(answered);
+        Assert.Contains("Sponsorship Approval Letter", answer, StringComparison.Ordinal);
+        Assert.Contains("Exam Certificate", answer, StringComparison.Ordinal);
+        Assert.Contains("support", citations);
+        Assert.Contains("login", citations);
+        Assert.DoesNotContain("policy-guide", citations);
+        Assert.DoesNotContain("claim-reimbursement", citations);
+    }
+
+    [Fact]
+    public void Greeting_DoesNotReturnIrrelevantCitation()
+    {
+        var answered = TniSaarthiSupportKnowledge.TryGetLocalAnswer(
+            "Hi",
+            "support",
+            "Signed-out visitor",
+            canAccessIdentityAdministration: false,
+            out _,
+            out var citations);
+
+        Assert.True(answered);
+        Assert.Empty(citations);
+    }
+}
+
+public sealed class TniSaarthiAnswerCacheTests
+{
+    [Fact]
+    public void CacheKey_NormalizesQuestionAndPartitionsBySessionPageRoleAndLanguage()
+    {
+        var firstContext = CreateContext("session-1", "employee-1");
+        var equivalentContext = CreateContext("session-1", "employee-1");
+        var otherSession = CreateContext("session-2", "employee-1");
+
+        var first = TniSaarthiSupportKnowledge.CreateAnswerCacheKey(
+            firstContext, "Employee", "documents", "Which supporting documents are required?");
+        var normalized = TniSaarthiSupportKnowledge.CreateAnswerCacheKey(
+            equivalentContext, "Employee", "documents", " WHICH supporting documents are required! ");
+        var differentSession = TniSaarthiSupportKnowledge.CreateAnswerCacheKey(
+            otherSession, "Employee", "documents", "Which supporting documents are required?");
+        var differentPage = TniSaarthiSupportKnowledge.CreateAnswerCacheKey(
+            firstContext, "Employee", "applications", "Which supporting documents are required?");
+        var differentRole = TniSaarthiSupportKnowledge.CreateAnswerCacheKey(
+            firstContext, "HR Reviewer", "documents", "Which supporting documents are required?");
+        var differentLanguage = TniSaarthiSupportKnowledge.CreateAnswerCacheKey(
+            firstContext, "Employee", "documents", "Kaun se supporting documents chahiye?");
+
+        Assert.Equal(first, normalized);
+        Assert.NotEqual(first, differentSession);
+        Assert.NotEqual(first, differentPage);
+        Assert.NotEqual(first, differentRole);
+        Assert.NotEqual(first, differentLanguage);
+    }
+
+    [Fact]
+    public async Task IdenticalConcurrentRequests_AreCoalescedAndCached()
+    {
+        var cache = new TniSaarthiAnswerCache();
+        var completion = new TaskCompletionSource<TniSaarthiCachedAnswer>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var factoryCalls = 0;
+        Task<TniSaarthiCachedAnswer> Factory()
+        {
+            Interlocked.Increment(ref factoryCalls);
+            return completion.Task;
+        }
+
+        var first = cache.GetOrCreateAsync("same-key", Factory, CancellationToken.None);
+        var second = cache.GetOrCreateAsync("same-key", Factory, CancellationToken.None);
+        completion.SetResult(new TniSaarthiCachedAnswer(
+            "Cached TNI guidance", false, ["documents-statuses"], "ai"));
+
+        var results = await Task.WhenAll(first, second);
+        var third = await cache.GetOrCreateAsync(
+            "same-key",
+            () => throw new InvalidOperationException("A cached request must not call the provider."),
+            CancellationToken.None);
+
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal("Cached TNI guidance", results[0].Answer);
+        Assert.Equal(results[0], results[1]);
+        Assert.Equal(results[0], third);
+    }
+
+    [Fact]
+    public async Task NonAiFallback_IsNotRetainedAsSuccessfulAiCacheEntry()
+    {
+        var cache = new TniSaarthiAnswerCache();
+        var calls = 0;
+
+        async Task<TniSaarthiCachedAnswer> Factory()
+        {
+            Interlocked.Increment(ref calls);
+            await Task.Yield();
+            return new TniSaarthiCachedAnswer("Local fallback", false, [], "curated");
+        }
+
+        await cache.GetOrCreateAsync("fallback-key", Factory, CancellationToken.None);
+        await cache.GetOrCreateAsync("fallback-key", Factory, CancellationToken.None);
+
+        Assert.Equal(2, calls);
+    }
+
+    private static DefaultHttpContext CreateContext(string sessionId, string subject)
+    {
+        var context = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim("sub", subject),
+                new Claim("TniSessionId", sessionId)
+            ], "Bearer"))
+        };
+        context.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
+        return context;
+    }
+}

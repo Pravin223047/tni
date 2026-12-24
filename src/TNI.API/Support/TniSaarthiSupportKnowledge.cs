@@ -10,7 +10,7 @@ internal static class TniSaarthiSupportKnowledge
                 You are the general support assistant for TNI Intelligence.
                 Answer only non-critical, general how-to questions about navigating the application,
                 understanding ordinary workflow steps, and locating existing support resources.
-                Be concise, factual, and use plain English.
+                Be concise and factual. Reply in the language used by the user: English, Hindi (Devanagari), or natural Hinglish. Keep official TNI page and document names in their exact English form.
                 You do not have access to user accounts, application records, uploaded documents,
                 payment systems, or HR decisions. Never imply that you checked or changed user data.
                 Never approve or reject a claim, calculate or promise a reimbursement, grant or revoke
@@ -25,7 +25,7 @@ internal static class TniSaarthiSupportKnowledge
 
     internal const string ChatSystemInstructions = """
                 You are TNI Saarthi — Your intelligent guide for TNI Intelligence.
-                Provide concise, safe, plain-English guidance using only the curated knowledge below.
+                Provide concise, safe guidance using only the curated knowledge below. Reply in the language used by the user: English, Hindi (Devanagari), or natural Hinglish. Keep official TNI page names, workflow step names and document names in their exact English form.
                 For how-to questions, give short numbered steps and name the exact relevant TNI page.
                 The API attaches verified TNI reference chips separately. Do not invent,
                 cite, or output URLs, page paths, section IDs, or source references yourself.
@@ -76,11 +76,17 @@ internal static class TniSaarthiSupportKnowledge
                    application timeline for displayed status. Any amount/payment discrepancy is
                    very critical and must be escalated to HR immediately.
                 5. DOCUMENTS:
-                   The document workspace supports PDF, JPG, JPEG and PNG files, up to 10 MB each.
-                   Users can view uploaded document versions, download available documents, and
-                   see analysis and verification statuses. Upload a missing document through the
-                   workspace. For replacement, review the current status and the page's replacement
-                   instructions; do not assume that an upload automatically activates a replacement.
+                   A standard TNI reimbursement application requires all four supporting documents:
+                   (1) Sponsorship Approval Letter — company-issued sponsorship approval evidence;
+                   (2) Bank Statement — showing the relevant debit transaction for the exam payment;
+                   (3) Exam Payment Receipt — the official exam-provider receipt showing payment details;
+                   and (4) Exam Certificate — the actual certificate issued after completing the examination.
+                   In New Claim Reimbursement, upload all four at Step 4 (Documents), then review the
+                   details and files at Step 5 (Review & Submit). Accepted formats are PDF, JPG, JPEG
+                   and PNG, up to 10 MB per file. The Documents workspace supports viewing uploaded
+                   versions, downloading available documents, and checking analysis and verification
+                   statuses. For replacement, follow the current status and page instructions; do not
+                   assume an upload automatically activates a replacement.
                 6. ANALYSIS:
                    Document analysis extracts information and supports assessment. AI-generated
                    findings are advisory and may require human review. Do not treat an AI assessment
@@ -152,14 +158,29 @@ internal static bool IsLowQualityQuestion(string question)
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 }
 
-internal static bool IsDuplicateQuestion(
-    string question,
-    IReadOnlyList<TNI.API.Contracts.Support.SupportChatHistoryItem> history)
+internal static string CreateAnswerCacheKey(
+    HttpContext context,
+    string role,
+    string page,
+    string question)
 {
-    var normalized = NormalizeQuestion(question);
-    return history.Any(message =>
-        message.Role == "user" &&
-        string.Equals(NormalizeQuestion(message.Content), normalized, StringComparison.Ordinal));
+    var sessionId = context.User.FindFirst("TniSessionId")?.Value;
+    var subject = context.User.FindFirst("sub")?.Value
+        ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    var sessionPartition = context.User.Identity?.IsAuthenticated == true
+        ? $"user:{subject ?? "authenticated"}:session:{sessionId ?? "unknown"}"
+        : $"anonymous:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}:{context.Request.Headers["User-Agent"].ToString()}";
+
+    var normalizedQuestion = NormalizeQuestion(question);
+    var language = ContainsDevanagari(question)
+        ? "hi"
+        : IsHindiOrHinglish(question)
+            ? "hinglish"
+            : "en";
+    var cacheIdentity = string.Join("|", sessionPartition, role, page, language, normalizedQuestion);
+    return Convert.ToHexString(
+        System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(cacheIdentity)));
 }
 
 internal static bool TryGetLocalAnswer(
@@ -194,6 +215,31 @@ internal static bool TryGetLocalAnswer(
         return true;
     }
 
+    if (ContainsAny(
+        normalized,
+        "document review required",
+        "review required status",
+        "what does review required mean",
+        "what does review required status mean",
+        "review required on my application",
+        "review required"))
+    {
+        answer = "Document Review Required is an application status indicating that manual document verification is in progress. HR will review the document, and no action is needed from the employee unless the application separately shows Information Requested. This is different from an individual document's Requires Review verification status, which indicates that the document needs human review.";
+        citations = isAuthenticated
+            ? isHrReviewer
+                ? ["applications-list", "documents-statuses", "hr-claim-review"]
+                : ["applications-list", "documents-statuses"]
+            : ["support", "login"];
+        return true;
+    }
+
+    if (ContainsAny(normalized, "how do i contact hr", "contact hr support", "email hr support", "hr support email", "how to reach hr"))
+    {
+        answer = "Open Help & Support and use the Email HR support action when it is displayed. If no email action is available, use your approved YASH HR support channel. Saarthi does not guess or substitute an email address. Never send passwords, OTPs, PINs, verification links or banking secrets.";
+        citations = ["support-critical", "support"];
+        return true;
+    }
+
     if (ContainsAny(normalized, "what should i include in a support request", "include in a support request", "support request include", "what details for support"))
     {
         answer = "Include a short description of the issue, the TNI page and step you were using, when it occurred, the exact error text, and the action you were trying to complete. Add an application reference only when it is relevant. Never include passwords, OTPs, PINs, verification links, employee IDs, full bank/card details or other authentication secrets. For suspected unauthorized access, security incidents, payment discrepancies or missing claim data, contact HR immediately; the expected response target is within one business day.";
@@ -210,10 +256,16 @@ internal static bool TryGetLocalAnswer(
         return true;
     }
 
-    if (ContainsAny(normalized, "document types", "which documents", "document names", "sponsorship approval letter", "bank statement", "exam payment receipt", "exam certificate"))
+    if (IsSupportingDocumentsQuestion(normalized))
     {
-        answer = "The HR claim detail page uses these document labels: Sponsorship Approval Letter, Bank Statement, Exam Payment Receipt and Exam Certificate. Check the requirements shown for your application; this list does not mean every document is required for every claim. The document workspace supports PDF, JPG, JPEG and PNG files up to 10 MB each.";
-        citations = isAuthenticated ? ["documents-statuses", "documents-upload"] : ["support", "login"];
+        answer = IsHindiOrHinglish(question)
+            ? "Is TNI reimbursement application ke liye ye chaaron supporting documents required hain:\n1. Sponsorship Approval Letter — company-issued sponsorship approval letter.\n2. Bank Statement — exam payment ka relevant debit transaction dikhane wala bank statement.\n3. Exam Payment Receipt — exam provider ki official receipt, jisme payment details hon.\n4. Exam Certificate — exam complete karne ke baad issue hua actual certificate.\n\nNext step: New Claim Reimbursement mein Step 4 (Documents) par ye chaaron files upload karein. Uske baad Step 5 (Review & Submit) par details aur files check karke application submit karein. Accepted formats: PDF, JPG, JPEG, PNG; maximum 10 MB per file."
+            : ContainsDevanagari(question)
+                ? "TNI reimbursement application के लिए ये चारों supporting documents आवश्यक हैं:\n1. Sponsorship Approval Letter — कंपनी द्वारा जारी sponsorship approval letter.\n2. Bank Statement — exam payment का संबंधित debit transaction दिखाने वाला bank statement.\n3. Exam Payment Receipt — exam provider की official receipt, जिसमें payment details हों.\n4. Exam Certificate — परीक्षा पूरी होने के बाद जारी किया गया वास्तविक certificate.\n\nअगला चरण: New Claim Reimbursement में Step 4 (Documents) पर चारों फ़ाइलें upload करें। फिर Step 5 (Review & Submit) पर विवरण और फ़ाइलें जाँचकर application submit करें। स्वीकार्य formats: PDF, JPG, JPEG, PNG; हर फ़ाइल अधिकतम 10 MB की हो सकती है।"
+                : "For a TNI reimbursement application, all four supporting documents are required:\n1. Sponsorship Approval Letter — the company-issued sponsorship approval letter.\n2. Bank Statement — the statement showing the relevant debit transaction for the exam payment.\n3. Exam Payment Receipt — the official exam-provider receipt showing payment details.\n4. Exam Certificate — the actual certificate issued after completing the examination.\n\nNext step: In New Claim Reimbursement, upload all four files at Step 4 (Documents). Then review the details and uploaded files at Step 5 (Review & Submit) before submitting. Accepted formats: PDF, JPG, JPEG and PNG; maximum 10 MB per file.";
+        citations = isAuthenticated
+            ? ["policy-guide", "claim-reimbursement", "documents-upload"]
+            : ["support", "login"];
         return true;
     }
 
@@ -231,7 +283,7 @@ internal static bool TryGetLocalAnswer(
         return true;
     }
 
-    if (ContainsAny(normalized, "check my application status", "claim status", "application timeline", "where are my applications"))
+    if (ContainsAny(normalized, "check my application status", "my application status", "what is my application status", "application status", "payment status", "claim status", "application timeline", "where are my applications"))
     {
         answer = "Sign in and open My Applications from your employee workspace. Select the relevant application to review the status and available timeline information. Saarthi cannot access your claim record or confirm a status on your behalf.";
         citations = isAuthenticated ? ["applications-list"] : ["login", "support"];
@@ -252,7 +304,7 @@ internal static bool TryGetLocalAnswer(
         return true;
     }
 
-    if (ContainsAny(normalized, "hr review queue", "review required", "hr reviewer"))
+    if (ContainsAny(normalized, "hr review queue", "how do i use the hr claim review", "review a claim", "claim review", "hr reviewer"))
     {
         answer = isHrReviewer
             ? "The HR claim review queue is available to authorized HR Reviewer accounts. Open the queue, find the claim and review its application details, submitted documents, assessment and workflow history. AI findings are advisory; HR retains the final decision. Saarthi cannot perform the review or approve a claim."
@@ -270,16 +322,93 @@ internal static bool TryGetLocalAnswer(
         return true;
     }
 
-    if (ContainsAny(normalized, "hello", "hi saarthi", "good morning", "good afternoon"))
+    if (normalized is "hi" or "hey" or "hi there" ||
+        ContainsAny(normalized, "hello", "hi saarthi", "good morning", "good afternoon"))
     {
         answer = "Hello. I can help explain documented TNI workflows, page navigation, document statuses and common errors. Ask about a specific TNI task, and do not include passwords, OTPs, employee IDs or banking details.";
-        citations = ["support"];
+        citations = [];
         return true;
     }
 
     answer = string.Empty;
     citations = [];
     return false;
+}
+
+internal static bool IsSupportingDocumentsQuestion(string normalizedQuestion) =>
+    ContainsAny(
+        normalizedQuestion,
+        "which supporting documents", "what supporting documents", "required supporting documents",
+        "supporting documents", "supporting documents required", "supporting documents needed", "which documents are required",
+        "what documents are required", "documents required", "required documents", "document checklist",
+        "which documents", "what documents", "documents needed", "what do i upload", "what should i upload",
+        "document types", "document names", "need bank statement", "bank statement required",
+        "is bank statement required", "need exam certificate", "certificate required", "receipt required",
+        "sponsorship letter required", "certificate receipt bank sponsorship",
+        "kaun se documents", "kaunse documents", "kon se documents", "koun se documents",
+        "kaun kaun se document", "kaun kaun se documents", "kya kya documents", "kaun se kagaz",
+        "kaunse kagaz", "jaruri documents", "zaroori documents", "documents chahiye", "document chahiye",
+        "kya upload karna", "kya kya upload", "documents upload", "document upload kaise", "document ki list",
+        "supporting document kaun", "supporting documents kaun",
+        "कौन-कौन से दस्तावेज़", "कौन-कौन से दस्तावेज", "कौन से दस्तावेज़", "कौन से दस्तावेज",
+        "कौन से कागज़", "कौन-कौन से कागज़", "क्या-क्या दस्तावेज़", "आवश्यक दस्तावेज़",
+        "जरूरी दस्तावेज़", "दस्तावेज़ चाहिए", "सहायक दस्तावेज़");
+
+private static bool ContainsDevanagari(string question) =>
+    Regex.IsMatch(question, @"[\u0900-\u097F]", RegexOptions.CultureInvariant);
+
+private static bool IsHindiOrHinglish(string question) =>
+    !ContainsDevanagari(question) && ContainsAny(
+        question.ToLowerInvariant(),
+        "kaun", "kon se", "koun", "kya kya", "chahiye", "jaruri", "zaroori", "batao", "bataye",
+        "kaise", "kahan", "karna", "karein", "hoga", "hai kya", "iske", "ke liye", "upload karein");
+
+internal static bool IsAmbiguousQuestion(string question)
+{
+    if (!IsOutsideTniScope(question))
+    {
+        return false;
+    }
+
+    var normalized = NormalizeQuestion(question);
+    return ContainsAny(
+        normalized,
+        "what should i do",
+        "what do i do",
+        "what about this",
+        "how does this work",
+        "how do i do this",
+        "can you help me",
+        "help me with this",
+        "tell me more",
+        "what does this mean",
+        "why is this happening",
+        "what is the status",
+        "what is status",
+        "status please",
+        "status",
+        "i need help",
+        "please help",
+        "explain this");
+}
+
+internal static bool IsOutsideTniScope(string question)
+{
+    var normalized = NormalizeQuestion(question);
+    return !(ContainsAny(
+        normalized,
+        "tni", "saarthi", "dashboard", "my applications", "application", "claim",
+        "reimbursement", "payment", "sponsorship", "exam", "document", "upload",
+        "verification", "verified", "analysis", "assessment", "reviewer",
+        "identity", "employee", "company email", "sign in", "signin", "login",
+        "password", "account recovery", "forgot password", "otp", "policy", "resource",
+        "support", "help desk", "help & support", "401", "403", "404", "409", "429",
+        "500", "502", "503", "504", "azure ai", "azure ai foundry", "foundry",
+        "service unavailable", "access denied", "file size", "pdf", "jpg", "jpeg", "png",
+        "actual amount paid", "approved amount", "bank statement", "payment receipt",
+        "certificate", "approval reference", "workflow", "claim history",
+        "application timeline", "email verification", "resend verification", "reset password") ||
+        Regex.IsMatch(normalized, @"\bhr\b", RegexOptions.CultureInvariant));
 }
 
 internal static string CreateLocalFallbackAnswer(string page)
@@ -296,7 +425,10 @@ private static bool ContainsAny(string text, params string[] phrases) =>
     phrases.Any(phrase => text.Contains(phrase, StringComparison.Ordinal));
 
 private static string NormalizeQuestion(string value) =>
-    Regex.Replace(value.Trim(), @"[\p{P}\p{S}\s]+", " ").Trim().ToLowerInvariant();
+    Regex.Replace(
+        value.Normalize(System.Text.NormalizationForm.FormKC).Trim(),
+        @"[\p{P}\p{S}\s]+",
+        " ").Trim().ToLowerInvariant();
 
 internal static string ResolveSupportRole(ClaimsPrincipal user)
 {
@@ -388,10 +520,27 @@ internal static string[] GetSupportCitationIds(
             : ["support"];
     }
 
+    if (normalizedQuestion.Contains("document review required", StringComparison.Ordinal) ||
+        normalizedQuestion.Contains("review required", StringComparison.Ordinal) ||
+        normalizedQuestion.Contains("requires review", StringComparison.Ordinal))
+    {
+        return isAuthenticated
+            ? isHrReviewer
+                ? ["applications-list", "documents-statuses", "hr-claim-review"]
+                : ["applications-list", "documents-statuses"]
+            : ["support", "login"];
+    }
+
+    if (IsSupportingDocumentsQuestion(normalizedQuestion))
+    {
+        return isAuthenticated
+            ? ["policy-guide", "claim-reimbursement", "documents-upload"]
+            : ["support", "login"];
+    }
+
     if (isHrReviewer &&
         (normalizedQuestion.Contains("hr review", StringComparison.Ordinal) ||
          normalizedQuestion.Contains("claim review", StringComparison.Ordinal) ||
-         normalizedQuestion.Contains("review required", StringComparison.Ordinal) ||
          normalizedQuestion.Contains("assessment history", StringComparison.Ordinal)))
     {
         return ["hr-claim-review"];
@@ -470,7 +619,7 @@ internal static bool IsVeryCriticalSupportQuestion(string question)
     var normalized = question.ToLowerInvariant();
     return Regex.IsMatch(
         normalized,
-        @"\b(unauthori[sz]ed|account (?:is |was )?(?:hacked|compromised|accessed)|someone (?:accessed|logged into) my account|security (?:incident|breach|issue|leak)|payment (?:(?:amount|is) )?(?:discrepancy|missing|incorrect|unauthori[sz]ed|wrong)|reimbursement (?:(?:amount|is) )?(?:discrepancy|missing|incorrect|wrong)|(?:lost|missing) claim data|claim data (?:lost|missing)|data loss|lost data|data leak|password (?:was )?(?:stolen|compromised|exposed)|claim (?:has )?(?:disappeared|gone missing)|money (?:is )?missing|wrong amount paid)\b",
+        @"\b(very critical (?:account|payment|security|claim|data)(?: or (?:account|payment|security|claim|data))? (?:issue|matter)|unauthori[sz]ed|account (?:is |was )?(?:hacked|compromised|accessed)|someone (?:accessed|logged into) my account|security (?:incident|breach|issue|leak)|payment (?:(?:amount|is) )?(?:discrepancy|missing|incorrect|unauthori[sz]ed|wrong)|reimbursement (?:(?:amount|is) )?(?:discrepancy|missing|incorrect|wrong)|(?:lost|missing) claim data|claim data (?:lost|missing)|data loss|lost data|data leak|password (?:was )?(?:stolen|compromised|exposed)|claim (?:has )?(?:disappeared|gone missing)|money (?:is )?missing|wrong amount paid)\b",
         RegexOptions.CultureInvariant);
 }
 
@@ -668,3 +817,92 @@ public sealed class TniSaarthiAiConcurrencyGate
         }
     }
 }
+
+
+/// <summary>
+/// Short-lived, session- and context-partitioned answer cache. Concurrent identical requests
+/// share one in-flight operation; only the resulting safe response is retained in memory.
+/// </summary>
+public sealed class TniSaarthiAnswerCache
+{
+    private const int MaximumCachedAnswers = 4096;
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, CacheEntry> _answers = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<TniSaarthiCachedAnswer>>> _inflight = new();
+
+    public bool TryGet(string key, out TniSaarthiCachedAnswer answer)
+    {
+        if (_answers.TryGetValue(key, out var entry))
+        {
+            if (entry.ExpiresAtUtc > DateTimeOffset.UtcNow)
+            {
+                answer = entry.Answer;
+                return true;
+            }
+
+            _answers.TryRemove(key, out _);
+        }
+
+        answer = default!;
+        return false;
+    }
+
+    public async Task<TniSaarthiCachedAnswer> GetOrCreateAsync(
+        string key,
+        Func<Task<TniSaarthiCachedAnswer>> factory,
+        CancellationToken cancellationToken)
+    {
+        if (TryGet(key, out var cached))
+        {
+            return cached;
+        }
+
+        var operation = _inflight.GetOrAdd(
+            key,
+            _ => new Lazy<Task<TniSaarthiCachedAnswer>>(
+                () => CreateAndCacheAsync(key, factory),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+
+        return await operation.Value.WaitAsync(cancellationToken);
+    }
+
+    private async Task<TniSaarthiCachedAnswer> CreateAndCacheAsync(
+        string key,
+        Func<Task<TniSaarthiCachedAnswer>> factory)
+    {
+        try
+        {
+            var answer = await factory();
+            if (answer.Source == "ai")
+            {
+                if (_answers.Count >= MaximumCachedAnswers)
+                {
+                    var now = DateTimeOffset.UtcNow;
+                    foreach (var expired in _answers.Where(pair => pair.Value.ExpiresAtUtc <= now))
+                    {
+                        _answers.TryRemove(expired.Key, out _);
+                    }
+                }
+
+                if (_answers.Count < MaximumCachedAnswers || _answers.ContainsKey(key))
+                {
+                    _answers[key] = new CacheEntry(answer, DateTimeOffset.UtcNow.Add(Lifetime));
+                }
+            }
+
+            return answer;
+        }
+        finally
+        {
+            _inflight.TryRemove(key, out _);
+        }
+    }
+
+    private sealed record CacheEntry(TniSaarthiCachedAnswer Answer, DateTimeOffset ExpiresAtUtc);
+}
+
+public sealed record TniSaarthiCachedAnswer(
+    string Answer,
+    bool EscalateToHr,
+    string[] Citations,
+    string Source);
