@@ -596,6 +596,7 @@
 
 @code {
     private const long MaxFileSize = 10 * 1024 * 1024;
+    private const int PaymentStep = 2;
     private const int DocumentStep = 3;
     private const int ReviewStep = 4;
     private const int StepCount = 5;
@@ -676,6 +677,7 @@
     private string? SubmitSuccess { get; set; }
 
     private bool IsSubmitting { get; set; }
+    private string? _pendingFocusElementId;
     private Guid _submissionKey;
     private bool _submissionKeyReady;
     private const string SubmissionKeyStorageName = "tni.claim-reimbursement.submission-key";
@@ -717,6 +719,20 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_pendingFocusElementId is not null)
+        {
+            var elementId = _pendingFocusElementId;
+            _pendingFocusElementId = null;
+            try
+            {
+                await JS.InvokeVoidAsync("tniNavigation.focusElement", elementId);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The browser circuit may close before deferred focus is applied.
+            }
+        }
+
         if (!firstRender) return;
         try
         {
@@ -811,6 +827,16 @@
         {
             CurrentStep++;
             FileError = null;
+
+            if (CurrentStep == PaymentStep && !ValidateCrossFieldRules())
+            {
+                var actualAmountField = new FieldIdentifier(
+                    Application,
+                    nameof(TniApplicationModel.ActualAmountPaid));
+
+                if (ApplicationEditContext.GetValidationMessages(actualAmountField).Any())
+                    _pendingFocusElementId = "ActualAmountPaid";
+            }
         }
     }
 
@@ -871,42 +897,70 @@
             nameof(TniApplicationModel.TaxAmount),
             nameof(TniApplicationModel.ActualAmountPaid)
         };
+
         foreach (var name in crossFieldNames)
             CrossFieldValidationMessages.Clear(new FieldIdentifier(Application, name));
 
         var valid = true;
+
         void AddError(string propertyName, string message)
         {
-            CrossFieldValidationMessages.Add(new FieldIdentifier(Application, propertyName), message);
+            CrossFieldValidationMessages.Add(
+                new FieldIdentifier(Application, propertyName),
+                message);
             valid = false;
         }
 
         var today = DateTime.UtcNow.Date;
-        if (Application.ExamDate is DateTime examDate && examDate.Date > today)
-            AddError(nameof(TniApplicationModel.ExamDate), "Exam date cannot be in the future.");
 
-        if (Application.ApprovalDate is DateTime approvalDate && approvalDate.Date > today)
-            AddError(nameof(TniApplicationModel.ApprovalDate), "Approval date cannot be in the future.");
-
-        if (Application.OriginalExamFee is decimal originalFee && Application.DiscountAmount is decimal discount && discount > originalFee)
-            AddError(nameof(TniApplicationModel.DiscountAmount), "Discount cannot exceed the original exam fee.");
-
-        if (Application.OriginalExamFee is decimal fee && Application.ActualAmountPaid is decimal paid)
+        if (CurrentStep == 0 &&
+            Application.ExamDate is DateTime examDate &&
+            examDate.Date > today)
         {
-            var expectedPaid = decimal.Round(
-                fee - (Application.DiscountAmount ?? 0m) + (Application.TaxAmount ?? 0m),
-                2,
-                MidpointRounding.AwayFromZero);
-            if (decimal.Round(paid, 2, MidpointRounding.AwayFromZero) != expectedPaid)
-                AddError(nameof(TniApplicationModel.ActualAmountPaid), "Actual amount paid must equal original exam fee minus discount plus tax.");
+            AddError(nameof(TniApplicationModel.ExamDate), "Exam date cannot be in the future.");
         }
 
-        if (Application.ApprovedAmount is decimal approvedAmount &&
-            Application.ActualAmountPaid is decimal actualPaid &&
-            actualPaid > approvedAmount)
-            AddError(
-                nameof(TniApplicationModel.ActualAmountPaid),
-                "Actual amount paid cannot exceed the approved sponsorship amount.");
+        if (CurrentStep == 1 &&
+            Application.ApprovalDate is DateTime approvalDate &&
+            approvalDate.Date > today)
+        {
+            AddError(nameof(TniApplicationModel.ApprovalDate), "Approval date cannot be in the future.");
+        }
+
+        if (CurrentStep == PaymentStep)
+        {
+            if (Application.OriginalExamFee is decimal originalFee &&
+                Application.DiscountAmount is decimal discount &&
+                discount > originalFee)
+            {
+                AddError(nameof(TniApplicationModel.DiscountAmount), "Discount cannot exceed the original exam fee.");
+            }
+
+            if (Application.OriginalExamFee is decimal fee &&
+                Application.ActualAmountPaid is decimal paid)
+            {
+                var expectedPaid = decimal.Round(
+                    fee - (Application.DiscountAmount ?? 0m) + (Application.TaxAmount ?? 0m),
+                    2,
+                    MidpointRounding.AwayFromZero);
+
+                if (decimal.Round(paid, 2, MidpointRounding.AwayFromZero) != expectedPaid)
+                {
+                    AddError(
+                        nameof(TniApplicationModel.ActualAmountPaid),
+                        "Actual amount paid must equal original exam fee minus discount plus tax.");
+                }
+            }
+
+            if (Application.ApprovedAmount is decimal approvedAmount &&
+                Application.ActualAmountPaid is decimal actualPaid &&
+                actualPaid > approvedAmount)
+            {
+                AddError(
+                    nameof(TniApplicationModel.ActualAmountPaid),
+                    "Actual amount paid cannot exceed the approved sponsorship amount.");
+            }
+        }
 
         return valid;
     }
