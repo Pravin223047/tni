@@ -60,7 +60,10 @@ public static class AuthenticationEndpoints
         catch (AntiforgeryValidationException)
         {
             context.Response.Headers["Cache-Control"] = "no-store";
-            return Results.Redirect("/login?securityTokenExpired=true");
+            var requestedReturnUrl = SafeReturnUrl(
+                LocalReturnUrlPolicy.ReadQueryValue(context.Request.Query, "returnUrl"));
+            return Results.Redirect(
+                $"/login?securityTokenExpired=true&returnUrl={Uri.EscapeDataString(requestedReturnUrl)}");
         }
 
         var form = await context.Request.ReadFormAsync(
@@ -258,6 +261,13 @@ public static class AuthenticationEndpoints
         }
         catch (AntiforgeryValidationException)
         {
+            // A stale logout form must not leave the old cookie active; otherwise
+            // Login.razor immediately recognises the user and redirects away.
+            var sessionIdOnInvalidForm = context.User.FindFirst("TniSessionId")?.Value;
+            if (!string.IsNullOrWhiteSpace(sessionIdOnInvalidForm))
+                cache.Remove($"{SessionKeyPrefix}{sessionIdOnInvalidForm}");
+
+            await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             context.Response.Headers["Cache-Control"] = "no-store";
             return Results.Redirect("/login?securityTokenExpired=true");
         }

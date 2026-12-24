@@ -69,7 +69,7 @@ else
         }
 
         <form method="post"
-              action="/auth/session/login"
+              action="/auth/session/login?returnUrl=@Uri.EscapeDataString(SafeReturnUrl)"
               class="space-y-5">
             <AntiforgeryToken />
             <input type="hidden" name="ReturnUrl" value="@SafeReturnUrl" />
