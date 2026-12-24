@@ -786,7 +786,14 @@
     private static string AssessmentRetention(string json)
     {
         var months = JsonNumber(json, "retentionPeriodMonths");
-        var decision = JsonText(json, "retentionDecision");
+        string? decision = null;
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            decision = JsonText(document.RootElement, "retentionDecision");
+        }
+        catch (JsonException) { }
+
         if (months.HasValue) return months.Value == 3 ? "90 days" : $"{months.Value} months";
         return string.IsNullOrWhiteSpace(decision) ? "Not available" : HumanEnum(decision);
     }
