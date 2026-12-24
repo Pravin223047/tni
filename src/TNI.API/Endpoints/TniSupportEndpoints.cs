@@ -68,15 +68,6 @@ public static class TniSupportEndpoints
                 });
             }
 
-            if (TniSaarthiSupportKnowledge.IsLowQualityQuestion(question))
-            {
-                return (IResult)Results.Ok(new
-                {
-                    answer = "Please ask a short, clear question about a TNI page, application step, document status or support issue.",
-                    escalateToHr = false
-                });
-            }
-
             if (TniSaarthiSupportKnowledge.TryGetLocalAnswer(
                 question,
                 "support",
@@ -89,6 +80,17 @@ public static class TniSupportEndpoints
                 {
                     answer = localAnswer,
                     escalateToHr = false
+                });
+            }
+
+            if (TniSaarthiSupportKnowledge.IsLowQualityQuestion(question))
+            {
+                return (IResult)Results.Ok(new
+                {
+                    answer = "I couldn't understand that message. Please enter a clear TNI-related question, such as sign-in help, application steps, document requirements or a displayed error.",
+                    escalateToHr = false,
+                    citations = Array.Empty<string>(),
+                    source = "clarification"
                 });
             }
 
@@ -268,17 +270,8 @@ public static class TniSupportEndpoints
                 });
             }
 
-            if (TniSaarthiSupportKnowledge.IsLowQualityQuestion(question))
-            {
-                return (IResult)Results.Ok(new
-                {
-                    answer = "I couldn't understand that question. Please ask in a short sentence about a TNI page, application step, payment validation, document status or common error.",
-                    escalateToHr = false,
-                    citations = Array.Empty<string>(),
-                    source = "clarification"
-                });
-            }
-
+            // Deterministic greetings and curated TNI answers must be resolved before
+            // low-quality/out-of-scope routing so they never consume an Azure request.
             if (TniSaarthiSupportKnowledge.TryGetLocalAnswer(
                 question,
                 page,
@@ -293,6 +286,17 @@ public static class TniSupportEndpoints
                     escalateToHr = false,
                     citations = localCitations,
                     source = "curated"
+                });
+            }
+
+            if (TniSaarthiSupportKnowledge.IsLowQualityQuestion(question))
+            {
+                return (IResult)Results.Ok(new
+                {
+                    answer = "I couldn't understand that message. Please enter a clear TNI-related question, such as sign-in help, application steps, document requirements or a displayed error.",
+                    escalateToHr = false,
+                    citations = Array.Empty<string>(),
+                    source = "clarification"
                 });
             }
 

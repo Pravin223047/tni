@@ -152,10 +152,18 @@ internal static bool IsLowQualityQuestion(string question)
         return true;
     }
 
-    return Regex.IsMatch(
+    if (Regex.IsMatch(
         normalized,
-        @"^\s*(?:asdf|qwer|zxcv|hjkl|asdfghjkl|qwertyuiop|zxcvbnm|loremipsum|blahblah|testtest)+\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        @"^\s*(?:asdf\w*|qwer\w*|zxcv\w*|hjkl\w*|qwertyuiop|zxcvbnm|lorem\w*|blah+|test+|xxxxx+|aaaaa+|zzzzz+)+\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+    {
+        return true;
+    }
+
+    // Reject obvious Latin keyboard mashing without classifying short words such as
+    // "who" as gibberish; non-Latin scripts continue through their normal language path.
+    return !ContainsDevanagari(normalized) &&
+        Regex.IsMatch(normalized, @"\b[bcdfghjklmnpqrstvwxyz]{6,}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 }
 
 internal static string CreateAnswerCacheKey(
@@ -297,9 +305,16 @@ internal static bool TryGetLocalAnswer(
         return true;
     }
 
-    if (ContainsAny(normalized, "forgot password", "can't sign in", "cannot sign in", "login help", "company email verification"))
+    if (ContainsAny(
+        normalized,
+        "forgot password", "can't sign in", "cannot sign in", "login help",
+        "company email verification", "recover access to my account", "recover my account",
+        "account recovery", "locked out of my account", "account is locked", "unlock my account",
+        "can't access my account", "cannot access my account", "regain access to my account",
+        "get back into my account", "can't log in to my account", "cannot log in to my account",
+        "lost access to my account"))
     {
-        answer = "Use the existing employee sign-in page and the available password-recovery or email-verification options. Check that you are using your official company email address. Never share a password, OTP or verification link with support. If you suspect someone else accessed your account, stop routine troubleshooting and contact HR/IT immediately.";
+        answer = "To recover access, open the TNI employee sign-in page and use the available Forgot password or account-recovery option. Follow the verification instructions sent through the registered company-email workflow, then sign in again. If your company email is not verified, use the available email-verification or resend-verification option. Never share your password, OTP or verification link. If you suspect unauthorized access, stop routine recovery and contact HR/IT immediately.";
         citations = ["login", "forgot-password", "support"];
         return true;
     }
@@ -322,10 +337,12 @@ internal static bool TryGetLocalAnswer(
         return true;
     }
 
-    if (normalized is "hi" or "hey" or "hi there" ||
-        ContainsAny(normalized, "hello", "hi saarthi", "good morning", "good afternoon"))
+    if (normalized is "hi" or "hey" or "hi there" or "hello" or "नमस्ते" or "नमस्कार" or "हाय" or "हेलो" ||
+        ContainsAny(normalized, "hello", "hi saarthi", "good morning", "good afternoon", "good evening", "who are you", "what are you"))
     {
-        answer = "Hello. I can help explain documented TNI workflows, page navigation, document statuses and common errors. Ask about a specific TNI task, and do not include passwords, OTPs, employee IDs or banking details.";
+        answer = ContainsDevanagari(question)
+            ? "नमस्ते! मैं TNI के documented workflows, sign-in, applications, documents और सामान्य errors समझाने में मदद कर सकता हूँ। अपना TNI-संबंधित सवाल पूछें। Password, OTP, PIN या bank details साझा न करें।"
+            : "Hello. I can help explain documented TNI workflows, sign-in, applications, documents and common errors. Ask about a specific TNI task, and do not include passwords, OTPs, PINs or banking details.";
         citations = [];
         return true;
     }
@@ -371,6 +388,11 @@ internal static bool IsAmbiguousQuestion(string question)
     }
 
     var normalized = NormalizeQuestion(question);
+    if (normalized is "who" or "what" or "why" or "how" or "where" or "when")
+    {
+        return true;
+    }
+
     return ContainsAny(
         normalized,
         "what should i do",
@@ -389,6 +411,8 @@ internal static bool IsAmbiguousQuestion(string question)
         "status",
         "i need help",
         "please help",
+        "help",
+        "can you help",
         "explain this");
 }
 
@@ -550,6 +574,13 @@ internal static string[] GetSupportCitationIds(
         normalizedQuestion.Contains("sign in", StringComparison.Ordinal) ||
         normalizedQuestion.Contains("password", StringComparison.Ordinal) ||
         normalizedQuestion.Contains("account recovery", StringComparison.Ordinal) ||
+        normalizedQuestion.Contains("recover access to my account", StringComparison.Ordinal) ||
+        normalizedQuestion.Contains("recover my account", StringComparison.Ordinal) ||
+        normalizedQuestion.Contains("locked out of my account", StringComparison.Ordinal) ||
+        normalizedQuestion.Contains("get back into my account", StringComparison.Ordinal) ||
+        normalizedQuestion.Contains("can't log in to my account", StringComparison.Ordinal) ||
+        normalizedQuestion.Contains("cannot log in to my account", StringComparison.Ordinal) ||
+        normalizedQuestion.Contains("lost access to my account", StringComparison.Ordinal) ||
         normalizedQuestion.Contains("verification email", StringComparison.Ordinal) ||
         normalizedQuestion.Contains("company email", StringComparison.Ordinal))
     {

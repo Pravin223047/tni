@@ -649,6 +649,78 @@ public sealed class TniSaarthiIntentRoutingTests
         Assert.True(answered);
         Assert.Empty(citations);
     }
+
+    [Theory]
+    [InlineData("Hi")]
+    [InlineData("Hello")]
+    [InlineData("Good morning")]
+    [InlineData("Who are you?")]
+    [InlineData("नमस्ते")]
+    public void Greeting_IsResolvedLocallyWithoutAzureOrCitations(string question)
+    {
+        var answered = TniSaarthiSupportKnowledge.TryGetLocalAnswer(
+            question,
+            "support",
+            "Signed-out visitor",
+            canAccessIdentityAdministration: false,
+            out var answer,
+            out var citations);
+
+        Assert.True(answered);
+        Assert.NotEmpty(answer);
+        Assert.Empty(citations);
+    }
+
+    [Fact]
+    public void AccountRecoveryQuestion_IsResolvedByCuratedGuidance()
+    {
+        var answered = TniSaarthiSupportKnowledge.TryGetLocalAnswer(
+            "How can I recover access to my account?",
+            "login",
+            "Signed-out visitor",
+            canAccessIdentityAdministration: false,
+            out var answer,
+            out var citations);
+
+        Assert.True(answered);
+        Assert.Contains("Forgot password", answer, StringComparison.Ordinal);
+        Assert.Contains("verification", answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("login", citations);
+        Assert.Contains("forgot-password", citations);
+    }
+
+    [Fact]
+    public void GeneralOutOfScopeQuestion_IsClassifiedForLocalRefusalNotAzure()
+    {
+        Assert.True(TniSaarthiSupportKnowledge.IsOutsideTniScope("What is Google?"));
+        Assert.False(TniSaarthiSupportKnowledge.IsAmbiguousQuestion("What is Google?"));
+    }
+
+    [Fact]
+    public void SingleWordWho_IsClarificationRatherThanAzureQuestion()
+    {
+        Assert.True(TniSaarthiSupportKnowledge.IsAmbiguousQuestion("who"));
+    }
+
+    [Theory]
+    [InlineData("asdfgh")]
+    [InlineData("qwerty")]
+    [InlineData("hjdskf")]
+    [InlineData("??????")]
+    public void Gibberish_IsRejectedLocallyBeforeAzure(string question)
+    {
+        Assert.True(TniSaarthiSupportKnowledge.IsLowQualityQuestion(question));
+    }
+
+    [Theory]
+    [InlineData("hi")]
+    [InlineData("who")]
+    [InlineData("नमस्ते")]
+    [InlineData("Kaun se documents chahiye?")]
+    public void ValidShortOrNonEnglishQuestions_AreNotMisclassifiedAsGibberish(string question)
+    {
+        Assert.False(TniSaarthiSupportKnowledge.IsLowQualityQuestion(question));
+    }
 }
 
 public sealed class TniSaarthiAnswerCacheTests
