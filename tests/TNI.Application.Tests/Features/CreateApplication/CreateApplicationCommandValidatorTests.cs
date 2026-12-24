@@ -9,7 +9,7 @@ public sealed class CreateApplicationCommandValidatorTests
     private static CreateApplicationCommand ValidCommand(
         DateOnly? examDate = null,
         DateOnly? approvalDate = null,
-        decimal approvedAmount = 800m,
+        decimal approvedAmount = 1000m,
         decimal originalFee = 1000m,
         decimal discount = 100m,
         decimal tax = 18m,
@@ -66,11 +66,48 @@ public sealed class CreateApplicationCommandValidatorTests
     }
 
     [Fact]
-    public void Validate_RejectsApprovedAmountAboveActualPaidAmount()
+    public void Validate_RejectsActualPaidAmountAboveApprovedSponsorshipAmount()
     {
-        var result = _validator.Validate(ValidCommand(approvedAmount: 919m));
+        var result = _validator.Validate(ValidCommand(
+            approvedAmount: 5471m,
+            originalFee: 5741m,
+            discount: 0m,
+            tax: 0m,
+            actualPaid: 5741m));
 
-        Assert.Contains(result.Errors, error => error.PropertyName == nameof(CreateApplicationCommand.ApprovedAmount));
+        Assert.Contains(result.Errors, error =>
+            error.PropertyName == nameof(CreateApplicationCommand.ActualAmountPaid) &&
+            error.ErrorMessage == "Actual amount paid cannot exceed the approved sponsorship amount.");
+    }
+
+    [Fact]
+    public void Validate_AcceptsActualPaidAmountBelowApprovedSponsorshipAmount()
+    {
+        var result = _validator.Validate(ValidCommand(
+            approvedAmount: 5471m,
+            originalFee: 4865m,
+            discount: 2432.50m,
+            tax: 437.85m,
+            actualPaid: 2870.35m));
+
+        Assert.DoesNotContain(result.Errors, error =>
+            error.PropertyName == nameof(CreateApplicationCommand.ActualAmountPaid) &&
+            error.ErrorMessage == "Actual amount paid cannot exceed the approved sponsorship amount.");
+    }
+
+    [Fact]
+    public void Validate_AcceptsActualPaidAmountEqualToApprovedSponsorshipAmount()
+    {
+        var result = _validator.Validate(ValidCommand(
+            approvedAmount: 5471m,
+            originalFee: 5471m,
+            discount: 0m,
+            tax: 0m,
+            actualPaid: 5471m));
+
+        Assert.DoesNotContain(result.Errors, error =>
+            error.PropertyName == nameof(CreateApplicationCommand.ActualAmountPaid) &&
+            error.ErrorMessage == "Actual amount paid cannot exceed the approved sponsorship amount.");
     }
 
     [Fact]

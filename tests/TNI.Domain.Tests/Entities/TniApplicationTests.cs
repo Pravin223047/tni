@@ -84,6 +84,63 @@ public class TniApplicationTests
     }
 
     [Fact]
+    public void Create_RejectsActualAmountPaidAboveApprovedSponsorshipAmount()
+    {
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            TniApplication.Create(
+                employeeUserId: EmployeeUserId,
+                employeeId: "YASH1001",
+                applicationNumber: "TNI-2026-OVER-APPROVED",
+                certificationName: "AZ-204",
+                provider: "Microsoft",
+                examCode: "AZ-204",
+                category: "Cloud Certification",
+                examDate: new DateTime(2026, 12, 15),
+                result: "Passed",
+                approvedAmount: 5471m,
+                approvalReference: "SCH-2026-001",
+                approvalDate: new DateTime(2026, 11, 1),
+                sponsorshipNotes: null,
+                originalExamFee: 4865m,
+                discountAmount: 2432.50m,
+                taxAmount: 437.85m,
+                actualAmountPaid: 5741m,
+                paymentNotes: null));
+
+        Assert.Equal(nameof(TniApplication.ActualAmountPaid), exception.ParamName);
+        Assert.Equal(
+            "Actual amount paid cannot exceed the approved sponsorship amount.",
+            exception.Message.Split(Environment.NewLine)[0]);
+    }
+
+    [Fact]
+    public void Create_AcceptsActualAmountPaidEqualToApprovedSponsorshipAmount()
+    {
+        var application = TniApplication.Create(
+            employeeUserId: EmployeeUserId,
+            employeeId: "YASH1001",
+            applicationNumber: "TNI-2026-EQUAL-APPROVED",
+            certificationName: "AZ-204",
+            provider: "Microsoft",
+            examCode: "AZ-204",
+            category: "Cloud Certification",
+            examDate: new DateTime(2026, 12, 15),
+            result: "Passed",
+            approvedAmount: 5471m,
+            approvalReference: "SCH-2026-001",
+            approvalDate: new DateTime(2026, 11, 1),
+            sponsorshipNotes: null,
+            originalExamFee: 5471m,
+            discountAmount: 0m,
+            taxAmount: 0m,
+            actualAmountPaid: 5471m,
+            paymentNotes: null);
+
+        Assert.Equal(5471m, application.ApprovedAmount);
+        Assert.Equal(5471m, application.ActualAmountPaid);
+    }
+
+    [Fact]
     public void Create_WithoutIdempotencyMetadata_RemainsBackwardCompatible()
     {
         var application = CreateValidApplication();

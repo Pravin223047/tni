@@ -139,6 +139,11 @@ public class TniApplication
                 nameof(actualAmountPaid),
                 "Actual amount paid must be greater than zero.");
 
+        if (actualAmountPaid > approvedAmount)
+            throw new ArgumentOutOfRangeException(
+                nameof(actualAmountPaid),
+                "Actual amount paid cannot exceed the approved sponsorship amount.");
+
         // Date validation
         if (examDate == default)
             throw new ArgumentException(

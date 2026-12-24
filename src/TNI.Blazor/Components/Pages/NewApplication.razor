@@ -703,7 +703,7 @@
              (Application.OriginalExamFee is null || Application.ActualAmountPaid is null ||
               decimal.Round(Application.ActualAmountPaid.Value, 2, MidpointRounding.AwayFromZero) ==
               decimal.Round(Application.OriginalExamFee.Value - (Application.DiscountAmount ?? 0m) + (Application.TaxAmount ?? 0m), 2, MidpointRounding.AwayFromZero)) &&
-             (Application.ApprovedAmount is null || Application.ActualAmountPaid is null || Application.ApprovedAmount.Value <= Application.ActualAmountPaid.Value),
+             (Application.ApprovedAmount is null || Application.ActualAmountPaid is null || Application.ActualAmountPaid.Value <= Application.ApprovedAmount.Value),
         _ => true
     };
 
@@ -901,8 +901,12 @@
                 AddError(nameof(TniApplicationModel.ActualAmountPaid), "Actual amount paid must equal original exam fee minus discount plus tax.");
         }
 
-        if (Application.ApprovedAmount is decimal approvedAmount && Application.ActualAmountPaid is decimal actualPaid && approvedAmount > actualPaid)
-            AddError(nameof(TniApplicationModel.ApprovedAmount), "Approved amount cannot exceed the actual amount paid.");
+        if (Application.ApprovedAmount is decimal approvedAmount &&
+            Application.ActualAmountPaid is decimal actualPaid &&
+            actualPaid > approvedAmount)
+            AddError(
+                nameof(TniApplicationModel.ActualAmountPaid),
+                "Actual amount paid cannot exceed the approved sponsorship amount.");
 
         return valid;
     }
@@ -992,7 +996,9 @@
 
     private void GoToStep(int step)
     {
+        ClearCurrentStepValidation();
         CurrentStep = Math.Clamp(step, 0, ReviewStep - 1);
+        FileError = null;
         SubmitError = null;
     }
 
