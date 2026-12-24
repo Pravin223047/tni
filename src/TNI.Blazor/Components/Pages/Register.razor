@@ -56,7 +56,7 @@
                         Employee ID <span class="text-blue-700" aria-hidden="true">*</span>
                     </label>
                     <InputText id="EmployeeId"
-                               autofocus
+                               autofocus="@IsInvalid(nameof(RegistrationForm.EmployeeId))"
                                required
                                aria-required="true"
                                aria-invalid="@(IsInvalid(nameof(RegistrationForm.EmployeeId)).ToString().ToLowerInvariant())"
@@ -75,6 +75,7 @@
                         Company Email <span class="text-blue-700" aria-hidden="true">*</span>
                     </label>
                     <InputText id="Email"
+                               autofocus="@IsInvalid(nameof(RegistrationForm.Email))"
                                @bind-Value="_form.Email"
                                type="email"
                                required
@@ -94,6 +95,7 @@
                         Full Name <span class="text-blue-700" aria-hidden="true">*</span>
                     </label>
                     <InputText id="FullName"
+                               autofocus="@IsInvalid(nameof(RegistrationForm.FullName))"
                                @bind-Value="_form.FullName"
                                required
                                aria-required="true"
@@ -114,6 +116,7 @@
                     <PasswordField Id="Password" @bind-Value="_form.Password"
                                    Autocomplete="new-password" Placeholder="Create a password"
                                    AccessibleName="password"
+                                   AutoFocus="@IsInvalid(nameof(RegistrationForm.Password))"
                                    AriaInvalid="@IsInvalid(nameof(RegistrationForm.Password))"
                                    AriaDescribedBy="password-requirements password-error"
                                    InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
@@ -129,6 +132,7 @@
                     <PasswordField Id="ConfirmPassword" @bind-Value="_form.ConfirmPassword"
                                    Autocomplete="new-password" Placeholder="Confirm your password"
                                    AccessibleName="password confirmation"
+                                   AutoFocus="@IsInvalid(nameof(RegistrationForm.ConfirmPassword))"
                                    AriaInvalid="@IsInvalid(nameof(RegistrationForm.ConfirmPassword))"
                                    AriaDescribedBy="confirm-password-error"
                                    InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
@@ -171,6 +175,7 @@
     private bool _isSuccess;
     private string _message = string.Empty;
     private readonly HashSet<string> _invalidFields = new(StringComparer.Ordinal);
+    private string? _pendingFocusElementId;
 
     private bool IsInvalid(string fieldName) => _invalidFields.Contains(fieldName);
 
@@ -178,7 +183,7 @@
         ? "border-emerald-200 bg-emerald-50 text-emerald-800"
         : "border-rose-200 bg-rose-50 text-rose-800";
 
-    private async Task HandleInvalidSubmitAsync(EditContext editContext)
+    private Task HandleInvalidSubmitAsync(EditContext editContext)
     {
         _invalidFields.Clear();
 
@@ -215,12 +220,28 @@
                 _ => "EmployeeId"
             };
 
-            await JS.InvokeVoidAsync("tniNavigation.focusElement", elementId);
+            _pendingFocusElementId = elementId;
         }
+
+        return Task.CompletedTask;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_pendingFocusElementId is null)
+        {
+            return;
+        }
+
+        var elementId = _pendingFocusElementId;
+        _pendingFocusElementId = null;
+
+        await JS.InvokeVoidAsync("tniNavigation.focusElement", elementId);
     }
 
     private async Task HandleRegisterAsync()
     {
+        _pendingFocusElementId = null;
         _invalidFields.Clear();
         _message = string.Empty;
         _isSuccess = false;
