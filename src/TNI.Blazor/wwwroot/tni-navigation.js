@@ -35,6 +35,16 @@ window.tniNavigation = (() => {
         await navigator.clipboard.writeText(text);
     }
 
+    function resizeChatComposer(textarea) {
+        if (!textarea) return;
+        textarea.style.height = 'auto';
+        const maxHeight = 144;
+        const nextHeight = Math.min(Math.max(textarea.scrollHeight, 68), maxHeight);
+        textarea.style.height = `${nextHeight}px`;
+        textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
+        textarea.scrollTop = textarea.scrollHeight;
+    }
+
     function bindChatComposer(textarea) {
         if (!textarea || textarea.dataset.tniKeyboardBound === 'true') return;
         textarea.dataset.tniKeyboardBound = 'true';
@@ -42,14 +52,27 @@ window.tniNavigation = (() => {
             if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
                 event.preventDefault();
                 textarea.closest('form')?.requestSubmit();
+                return;
+            }
+
+            if (event.key === 'Enter' && event.shiftKey) {
+                // Keep the browser's native newline insertion and caret behavior.
+                requestAnimationFrame(() => resizeChatComposer(textarea));
             }
         });
+        textarea.addEventListener('input', () => resizeChatComposer(textarea));
+        resizeChatComposer(textarea);
     }
 
-    function scrollToBottom(element) {
+    function scrollToBottom(element, immediate = false) {
         if (!element) return;
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        element.scrollTo({ top: element.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
+        requestAnimationFrame(() => {
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            element.scrollTo({
+                top: element.scrollHeight,
+                behavior: immediate || reduceMotion ? 'auto' : 'smooth'
+            });
+        });
     }
 
     function focusElement(elementId) {

@@ -26,7 +26,7 @@
                  @onkeydown="HandlePanelKeyDown"
                  class="tni-saarthi-panel flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-950/20">
             <header class="tni-saarthi-header flex shrink-0 items-center justify-between gap-3 px-4 py-3.5 text-white">
-                <div class="flex min-w-0 items-center gap-3">
+                <div class="tni-saarthi-header-brand flex min-w-0 items-center gap-3">
                     <span class="tni-saarthi-avatar" aria-hidden="true">
                         <svg viewBox="0 0 32 32" fill="none">
                             <path d="M16 3.5 18.5 10l6.5 2.5-6.5 2.5L16 21.5l-2.5-6.5L7 12.5 13.5 10 16 3.5Z" fill="currentColor"/>
@@ -37,29 +37,24 @@
                     <div class="min-w-0">
                         <h2 id="tni-saarthi-title" class="text-sm font-bold">TNI Saarthi</h2>
                         <div class="flex flex-wrap items-center gap-1.5 text-xs text-blue-100">
-                            <span>AI guide for TNI</span><span class="tni-saarthi-online"><span></span> Available</span>
+                            <span>AI guide for TNI</span><span class="tni-saarthi-online"><span></span> @(_isSending ? "Thinking" : "Available")</span>
                         </div>
                     </div>
                 </div>
-                <div class="flex shrink-0 items-center gap-1">
-                    <button type="button" class="tni-saarthi-header-action" @onclick="ToggleHistory" aria-expanded="@_showHistory" aria-controls="tni-saarthi-history">History</button>
-                    <button type="button" class="tni-saarthi-header-action" @onclick="NewChat" disabled="@_isSending" aria-label="Start a new chat" title="New chat">New</button>
-                    <button type="button"
-                            class="rounded-lg px-2 py-1.5 text-xs font-medium text-blue-100 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white"
-                            @onclick="ClearConversation"
-                            disabled="@_isSending"
-                            aria-label="Clear conversation">
-                        Clear
+                <nav class="tni-saarthi-header-actions" aria-label="Saarthi conversation actions">
+                    <button type="button" class="tni-saarthi-header-action" @onclick="ToggleHistory" aria-expanded="@_showHistory" aria-controls="tni-saarthi-history" title="Conversation history">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.3-5.8L3.5 8.5M3.5 4.5v4h4M12 7v5l3.2 2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>History</span>
                     </button>
-                    <button type="button"
-                            class="flex h-9 w-9 items-center justify-center rounded-lg text-white transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white"
-                            @onclick="ClosePanelAsync"
-                            aria-label="Close TNI Saarthi">
-                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                            <path d="m6 6 12 12M18 6 6 18" stroke-width="2" stroke-linecap="round" />
-                        </svg>
+                    <button type="button" class="tni-saarthi-header-action" @onclick="NewChat" disabled="@_isSending" title="Start a new chat">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-width="1.8" stroke-linecap="round"/></svg><span>New</span>
                     </button>
-                </div>
+                    <button type="button" class="tni-saarthi-header-action" @onclick="ClearConversation" disabled="@_isSending" title="Clear current conversation">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 3v6m4-6v6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Clear</span>
+                    </button>
+                    <button type="button" class="tni-saarthi-header-action" @onclick="ClosePanelAsync" title="Close Saarthi" aria-label="Close TNI Saarthi">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke-width="1.8" stroke-linecap="round"/></svg><span>Close</span>
+                    </button>
+                </nav>
             </header>
 
             <div class="tni-saarthi-status shrink-0 border-b border-slate-200 px-4 py-2.5" role="status" aria-live="polite">
@@ -77,18 +72,28 @@
                         <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Recent chats</h3>
                         <button type="button" class="tni-saarthi-inline-action" @onclick="() => _showHistory = false">Close</button>
                     </div>
-                    @if (_chatHistory.Count == 0)
+                    @if (_messages.Count > 0)
                     {
-                        <p class="text-xs text-slate-500">Chats started in this open session will appear here.</p>
+                        <button type="button" class="tni-saarthi-history-item" @onclick="KeepCurrentConversation">
+                            <span class="font-semibold">Current conversation</span>
+                            <span class="block truncate text-[11px] text-slate-500">@CurrentConversationTitle</span>
+                        </button>
                     }
-                    else
+                    @if (_chatHistory.Count > 0)
                     {
                         <div class="max-h-32 space-y-1 overflow-y-auto">
                             @foreach (var chat in _chatHistory)
                             {
-                                <button type="button" class="block w-full truncate rounded-lg px-2.5 py-2 text-left text-xs text-slate-700 hover:bg-blue-50" @onclick="() => RestoreChat(chat)">@chat.Title</button>
+                                <button type="button" class="tni-saarthi-history-item" @onclick="() => RestoreChat(chat)">
+                                    <span class="block truncate">@chat.Title</span>
+                                    <span class="block text-[10px] text-slate-400">@chat.Messages.Count messages</span>
+                                </button>
                             }
                         </div>
+                    }
+                    @if (_messages.Count == 0 && _chatHistory.Count == 0)
+                    {
+                        <p class="text-xs text-slate-500">Chats from this open session will appear here.</p>
                     }
                 </section>
             }
@@ -130,7 +135,9 @@
                                 <time class="text-[10px] text-slate-400">@message.CreatedAt.ToLocalTime().ToString("h:mm tt")</time>
                                 @if (message.IsAssistant)
                                 {
-                                    <button type="button" class="tni-saarthi-inline-action" @onclick="() => CopyAnswerAsync(message.Content)" title="Copy answer" aria-label="Copy this answer">Copy</button>
+                                    <button type="button" class="tni-saarthi-inline-action" @onclick="() => CopyAnswerAsync(message)" title="Copy answer" aria-label="Copy this answer">
+                                        <svg class="tni-saarthi-action-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><rect x="7" y="6" width="9" height="11" rx="1.5" stroke-width="1.5"/><path d="M13 6V4.8A1.8 1.8 0 0 0 11.2 3H5.8A1.8 1.8 0 0 0 4 4.8v8.4A1.8 1.8 0 0 0 5.8 15H7" stroke-width="1.5"/></svg><span>@(message.IsCopied ? "Copied" : "Copy")</span>
+                                    </button>
                                 }
                             </div>
                             @if (message.IsAssistant && message.EscalateToHr)
@@ -154,7 +161,9 @@
                             @if (message.IsAssistant && ReferenceEquals(message, _messages.LastOrDefault()))
                             {
                                 <div class="mt-2 flex justify-end">
-                                    <button type="button" class="tni-saarthi-inline-action" @onclick="RegenerateAsync" disabled="@_isSending" title="Regenerate the latest answer">Regenerate</button>
+                                    <button type="button" class="tni-saarthi-inline-action" @onclick="RegenerateAsync" disabled="@_isSending" title="Regenerate the latest answer">
+                                        <svg class="tni-saarthi-action-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M16 8a6 6 0 0 0-10.8-2L3.5 8M3.5 4.5V8h3.5M4 12a6 6 0 0 0 10.8 2l1.7-2M16.5 15.5V12H13" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Regenerate</span>
+                                    </button>
                                 </div>
                             }
                             @if (message.IsAssistant && !string.IsNullOrWhiteSpace(message.Feedback))
@@ -184,7 +193,7 @@
                                                         aria-label="Open TNI reference: @citationTarget.Label"
                                                         title="@citationTarget.Label"
                                                         @onclick="() => OpenCitationAsync(citationId)">
-                                                    <span class="mr-1.5 shrink-0" aria-hidden="true">↗</span>
+                                                    <svg class="tni-saarthi-citation-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M7 13 13 7M8 7h5v5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                                     <span class="break-words">@citationTarget.Label</span>
                                                 </button>
                                             }
@@ -249,7 +258,7 @@
                         <button type="button"
                                 @onclick="StopSending"
                                 class="tni-saarthi-stop inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-4 py-2 text-xs font-semibold">
-                            Stop
+                            <svg class="tni-saarthi-action-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1.5"/></svg><span>Stop</span>
                         </button>
                     }
                     else
@@ -257,7 +266,7 @@
                         <button type="submit"
                                 disabled="@string.IsNullOrWhiteSpace(_question)"
                                 class="tni-saarthi-send inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold">
-                            Send <span aria-hidden="true">↑</span>
+                            <svg class="tni-saarthi-action-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M10 15V4m0 0L5.5 8.5M10 4l4.5 4.5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Send</span>
                         </button>
                     }
                 </div>
@@ -281,10 +290,11 @@
         }
         else
         {
-            <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+            <svg class="h-6 w-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
                 <path d="M12 3.5a8.5 8.5 0 0 0-8.5 8.5c0 1.5.4 2.9 1.1 4.1L3.5 20.5l4.6-1.2a8.5 8.5 0 1 0 3.9-15.8Z" stroke-width="1.8" stroke-linejoin="round" />
                 <path d="M8.5 10h7M8.5 13.5h4.5" stroke-width="1.8" stroke-linecap="round" />
             </svg>
+            <span class="tni-saarthi-launcher-label">Ask Saarthi</span>
         }
         @if (!_isOpen && _unreadCount > 0)
         {
@@ -303,12 +313,14 @@
     private bool _isSending;
     private CancellationTokenSource? _sendCancellation;
     private bool _focusQuestionAfterRender;
+    private bool _focusLauncherAfterRender;
     private bool _serviceStatusLoading;
     private bool _hasServiceStatus;
     private bool _aiServiceConfigured;
     private CancellationTokenSource? _serviceStatusCancellation;
     private ElementReference _messageList;
     private bool _scrollMessagesAfterRender;
+    private bool _scrollMessagesImmediately;
     private bool _composerKeyboardBound;
     private bool _showHistory;
     private int _unreadCount;
@@ -481,25 +493,34 @@
     private async Task TogglePanelAsync()
     {
         _isOpen = !_isOpen;
-        if (!_isOpen) _composerKeyboardBound = false;
+        if (!_isOpen)
+        {
+            _composerKeyboardBound = false;
+            _focusLauncherAfterRender = true;
+        }
+        else
+        {
+            _focusLauncherAfterRender = false;
+        }
         _error = null;
         if (_isOpen) _unreadCount = 0;
         if (_isOpen)
         {
             _focusQuestionAfterRender = true;
+            _scrollMessagesAfterRender = true;
+            _scrollMessagesImmediately = true;
             _ = RefreshServiceStatusAsync();
         }
-        else
-        {
-            await _launcher.FocusAsync();
-        }
+
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task ClosePanelAsync()
     {
         _isOpen = false;
         _composerKeyboardBound = false;
-        await _launcher.FocusAsync();
+        _focusLauncherAfterRender = true;
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task HandlePanelKeyDown(KeyboardEventArgs args)
@@ -518,6 +539,12 @@
             await _questionInput.FocusAsync();
         }
 
+        if (_focusLauncherAfterRender && !_isOpen)
+        {
+            _focusLauncherAfterRender = false;
+            await _launcher.FocusAsync();
+        }
+
         if (_isOpen && !_composerKeyboardBound)
         {
             _composerKeyboardBound = true;
@@ -527,7 +554,8 @@
         if (_scrollMessagesAfterRender && _isOpen)
         {
             _scrollMessagesAfterRender = false;
-            await JS.InvokeVoidAsync("tniNavigation.scrollToBottom", _messageList);
+            await JS.InvokeVoidAsync("tniNavigation.scrollToBottom", _messageList, _scrollMessagesImmediately);
+            _scrollMessagesImmediately = false;
         }
     }
 
@@ -617,18 +645,30 @@
         }
     }
 
+    private string CurrentConversationTitle =>
+        _messages.FirstOrDefault(message => !message.IsAssistant)?.Content is { Length: > 0 } title
+            ? (title.Length > 64 ? title[..64] + "…" : title)
+            : "TNI Saarthi conversation";
+
     private void ToggleHistory() => _showHistory = !_showHistory;
+
+    private void KeepCurrentConversation()
+    {
+        _showHistory = false;
+        _scrollMessagesAfterRender = true;
+    }
+
+    private void ArchiveCurrentConversation()
+    {
+        if (_messages.Count == 0) return;
+        var title = CurrentConversationTitle;
+        _chatHistory.Insert(0, new ChatSession(title, [.. _messages], _lastAnsweredQuestion));
+        if (_chatHistory.Count > 8) _chatHistory.RemoveAt(_chatHistory.Count - 1);
+    }
 
     private void NewChat()
     {
-        if (_messages.Count > 0)
-        {
-            var firstQuestion = _messages.FirstOrDefault(message => !message.IsAssistant)?.Content ?? "TNI Saarthi chat";
-            var title = firstQuestion.Length > 48 ? firstQuestion[..48] + "…" : firstQuestion;
-            _chatHistory.Insert(0, new ChatSession(title, [.. _messages]));
-            if (_chatHistory.Count > 8) _chatHistory.RemoveAt(_chatHistory.Count - 1);
-        }
-
+        ArchiveCurrentConversation();
         _messages.Clear();
         _lastQuestion = null;
         _lastAnsweredQuestion = null;
@@ -640,21 +680,29 @@
 
     private void RestoreChat(ChatSession chat)
     {
+        _chatHistory.Remove(chat);
+        if (_messages.Count > 0)
+        {
+            ArchiveCurrentConversation();
+        }
+
         _messages.Clear();
         _messages.AddRange(chat.Messages);
         _lastQuestion = null;
-        _lastAnsweredQuestion = null;
+        _lastAnsweredQuestion = chat.LastAnsweredQuestion;
         _error = null;
         _question = string.Empty;
         _showHistory = false;
         _scrollMessagesAfterRender = true;
     }
 
-    private async Task CopyAnswerAsync(string content)
+    private async Task CopyAnswerAsync(ChatMessage message)
     {
         try
         {
-            await JS.InvokeVoidAsync("tniNavigation.copyText", content);
+            await JS.InvokeVoidAsync("tniNavigation.copyText", message.Content);
+            foreach (var item in _messages) item.IsCopied = false;
+            message.IsCopied = true;
         }
         catch (JSException)
         {
@@ -868,6 +916,8 @@
         _lastAnsweredQuestion = null;
         _error = null;
         _question = string.Empty;
+        _showHistory = false;
+        _scrollMessagesAfterRender = true;
     }
 
     public void Dispose()
@@ -893,9 +943,13 @@
         public bool EscalateToHr { get; } = escalateToHr;
         public IReadOnlyList<string> CitationIds { get; } = citationIds ?? [];
         public string? Feedback { get; set; }
+        public bool IsCopied { get; set; }
     }
 
-    private sealed record ChatSession(string Title, IReadOnlyList<ChatMessage> Messages);
+    private sealed record ChatSession(
+        string Title,
+        IReadOnlyList<ChatMessage> Messages,
+        string? LastAnsweredQuestion);
     private sealed record SupportChatHistoryItem(string Role, string Content);
     private sealed record SupportChatRequest(
         string Question,
