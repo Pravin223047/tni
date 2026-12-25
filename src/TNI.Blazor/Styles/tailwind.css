@@ -56,8 +56,9 @@ body::-webkit-scrollbar,
 .tni-saarthi-panel {
     box-sizing: border-box;
     width: min(34rem, calc(100vw - 2rem));
-    height: min(46rem, calc(100dvh - 2rem));
-    min-height: 26rem;
+    height: min(46rem, calc(100dvh - 7rem));
+    min-height: min(22rem, calc(100dvh - 7rem));
+    max-height: calc(100dvh - 7rem);
     border: 2px solid transparent;
     border-radius: 1.35rem;
     background:
@@ -296,8 +297,9 @@ body::-webkit-scrollbar,
     }
     .tni-saarthi-panel {
         width: min(30rem, 40vw);
-        height: min(40rem, calc(100dvh - 5rem));
-        min-height: min(24rem, calc(100dvh - 5rem));
+        height: min(40rem, calc(100dvh - 7rem));
+        min-height: min(22rem, calc(100dvh - 7rem));
+        max-height: calc(100dvh - 7rem);
     }
 }
 

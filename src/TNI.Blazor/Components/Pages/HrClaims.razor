@@ -243,11 +243,11 @@
                 <label class="flex items-center gap-2 text-sm text-slate-600">Rows per page
                     <select value="@_pageSize" @onchange="OnPageSizeChanged" class="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-800"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select>
                 </label>
-                <div class="flex items-center justify-between gap-2 sm:justify-end">
-                    <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" class="inline-flex h-9 min-w-24 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
-                    <span class="min-w-20 text-center text-sm tabular-nums text-slate-600">Page @_page of @TotalPages</span>
-                    <button type="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages || _isLoading)" class="inline-flex h-9 min-w-20 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
-                </div>
+                <nav class="flex items-center justify-between gap-2 sm:justify-end" aria-label="HR claim queue pagination">
+                    <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" aria-label="Previous HR claims page" class="inline-flex h-9 min-w-24 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+                    <span class="min-w-20 text-center text-sm tabular-nums text-slate-600" aria-live="polite" aria-atomic="true">Page @_page of @TotalPages</span>
+                    <button type="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages || _isLoading)" aria-label="Next HR claims page" class="inline-flex h-9 min-w-20 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+                </nav>
             </div>
         </section>
     }

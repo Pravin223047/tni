@@ -302,6 +302,7 @@
     private string _search = string.Empty;
     private string? _lastSearchTextParameter;
     private ElementReference _searchInput;
+    private bool _focusSearchAfterRender;
     private string _statusFilter = string.Empty;
     private string _sort = "newest";
     private int _page = 1;
@@ -319,7 +320,7 @@
             var term = _search.Trim();
             if (term.Length > 0)
             {
-                var isApplicationId = Guid.TryParse(term, out var applicationId);
+                var isApplicationId = Guid.TryParseExact(term, "D", out var applicationId);
                 query = query.Where(x =>
                     (isApplicationId && x.Id == applicationId)
                     || string.Equals(x.Id.ToString("D"), term, StringComparison.OrdinalIgnoreCase)
@@ -372,11 +373,21 @@
 
     private void ResetPage() => _page = 1;
 
-    private async Task ClearSearchAsync()
+    private Task ClearSearchAsync()
     {
         _search = string.Empty;
         ResetPage();
-        await _searchInput.FocusAsync();
+        _focusSearchAfterRender = true;
+        return Task.CompletedTask;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusSearchAfterRender)
+        {
+            _focusSearchAfterRender = false;
+            await _searchInput.FocusAsync();
+        }
     }
 
     private void PreviousPage() => _page = Math.Max(1, _page - 1);
