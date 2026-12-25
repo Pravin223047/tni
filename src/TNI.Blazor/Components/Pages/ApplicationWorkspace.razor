@@ -26,7 +26,21 @@
         <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-[0.16em] text-blue-200">Application workspace</p>
-                <div class="mt-2 flex min-w-0 flex-wrap items-center gap-2"><h1 class="min-w-0 max-w-full break-all text-xl font-bold sm:text-3xl" title="@(_application?.ApplicationNumber ?? ApplicationId.ToString())">@(_application?.ApplicationNumber ?? "Application details")</h1><button type="button" class="shrink-0 rounded-lg border border-white/40 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/10" @onclick="CopyApplicationIdAsync">Copy ID</button></div>
+                <div class="mt-2 flex min-w-0 flex-wrap items-center gap-3">
+                    <div class="min-w-0">
+                        <h1 class="max-w-full break-all text-xl font-bold sm:text-3xl" title="@(_application?.ApplicationNumber ?? ApplicationId.ToString())">@(_application?.ApplicationNumber ?? "Application details")</h1>
+                        <p class="mt-1 break-all text-xs text-blue-100">Application reference: <code class="select-all">@ApplicationId.ToString("D")</code></p>
+                    </div>
+                    <button type="button"
+                            class="shrink-0 rounded-lg border border-white/40 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#031d51]"
+                            aria-label="Copy application reference"
+                            title="Copy application reference"
+                            @onclick="CopyApplicationIdAsync">Copy application reference</button>
+                    @if (!string.IsNullOrWhiteSpace(_copyReferenceStatus))
+                    {
+                        <span class="text-xs font-medium text-blue-100" role="status" aria-live="polite">@_copyReferenceStatus</span>
+                    }
+                </div>
             </div>
             @if (_application is not null)
             {
@@ -235,6 +249,8 @@
     private string? _documentActionMessage;
     private string? _workflowMessage;
     private CancellationTokenSource? _pollingCts;
+    private CancellationTokenSource? _copyFeedbackCts;
+    private string? _copyReferenceStatus;
 
     private string AssessmentLabel => _assessment is null ? "Waiting" :
         _assessment.RequiresManualReview ? "Under Review" :
@@ -267,7 +283,50 @@
 
     private Task RetryLoadAsync() => LoadAndProcessAsync(CancellationToken.None);
 
-    private Task CopyApplicationIdAsync() => JS.InvokeVoidAsync("navigator.clipboard.writeText", ApplicationId.ToString()).AsTask();
+    private async Task CopyApplicationIdAsync()
+    {
+        _copyFeedbackCts?.Cancel();
+        _copyFeedbackCts?.Dispose();
+
+        var feedbackCts = new CancellationTokenSource();
+        var feedbackToken = feedbackCts.Token;
+        _copyFeedbackCts = feedbackCts;
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", ApplicationId.ToString("D"));
+            if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
+            _copyReferenceStatus = "Application reference copied.";
+        }
+        catch (JSException)
+        {
+            if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
+            _copyReferenceStatus = "Clipboard unavailable. Select the application reference shown above and copy it manually.";
+        }
+        catch (InvalidOperationException)
+        {
+            if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
+            _copyReferenceStatus = "Clipboard unavailable. Select the application reference shown above and copy it manually.";
+        }
+
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4), feedbackToken);
+            if (ReferenceEquals(_copyFeedbackCts, feedbackCts))
+            {
+                _copyReferenceStatus = null;
+                _copyFeedbackCts = null;
+                await InvokeAsync(StateHasChanged);
+                feedbackCts.Dispose();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer copy action replaces the previous transient feedback.
+        }
+    }
 
     private async Task LoadAndProcessAsync(CancellationToken ct)
     {
@@ -473,5 +532,8 @@
     {
         _pollingCts?.Cancel();
         _pollingCts?.Dispose();
+        _copyFeedbackCts?.Cancel();
+        _copyFeedbackCts?.Dispose();
+        _copyFeedbackCts = null;
     }
 }
