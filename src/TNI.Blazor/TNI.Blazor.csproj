@@ -6,6 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <Target Name="RestoreTailwindDependencies"
+          BeforeTargets="BuildTailwindCSS"
+          Condition="!Exists('$(MSBuildProjectDirectory)/node_modules/@tailwindcss/cli/package.json')">
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="npm ci --no-audit --no-fund" />
+  </Target>
+
   <Target Name="BuildTailwindCSS" BeforeTargets="ResolveProjectStaticWebAssets">
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="npm run build:css" />
   </Target>
