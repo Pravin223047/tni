@@ -22,9 +22,13 @@ public sealed record AzureConfigurationSources(
 
 public static class AzureConfigurationBootstrapper
 {
-    private static readonly TimeSpan CredentialProcessTimeout = TimeSpan.FromSeconds(8);
+    // Azure CLI token acquisition can take longer on a cold local session.
+    private static readonly TimeSpan CredentialProcessTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan AzureRequestTimeout = TimeSpan.FromSeconds(8);
-    private static readonly TimeSpan AppConfigurationStartupTimeout = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan AppConfigurationStartupTimeout = TimeSpan.FromSeconds(45);
+    private const int AzureRetryCount = 2;
+    private static readonly TimeSpan AzureRetryDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan AzureRetryMaxDelay = TimeSpan.FromSeconds(3);
     private static readonly (string SecretName, string ConfigurationKey)[] RequiredKeyVaultSecrets =
     [
         ("Jwt--SecretKey", "Jwt:SecretKey"),
@@ -100,15 +104,22 @@ public static class AzureConfigurationBootstrapper
             {
                 ProcessTimeout = CredentialProcessTimeout
             };
-            options.Retry.MaxRetries = 0;
-            options.Retry.NetworkTimeout = AzureRequestTimeout;
+            ConfigureRetry(options.Retry);
             return new AzureCliCredential(options);
         }
 
         var managedIdentityOptions = new ManagedIdentityCredentialOptions();
-        managedIdentityOptions.Retry.MaxRetries = 0;
-        managedIdentityOptions.Retry.NetworkTimeout = AzureRequestTimeout;
+        ConfigureRetry(managedIdentityOptions.Retry);
         return new ManagedIdentityCredential(managedIdentityOptions);
+    }
+
+    private static void ConfigureRetry(RetryOptions retry)
+    {
+        retry.MaxRetries = AzureRetryCount;
+        retry.Delay = AzureRetryDelay;
+        retry.MaxDelay = AzureRetryMaxDelay;
+        retry.Mode = RetryMode.Exponential;
+        retry.NetworkTimeout = AzureRequestTimeout;
     }
 
     public static IReadOnlyDictionary<string, string?> GetLegacyAliasValues(
@@ -183,8 +194,7 @@ public static class AzureConfigurationBootstrapper
 
                     options.ConfigureClientOptions(clientOptions =>
                     {
-                        clientOptions.Retry.MaxRetries = 0;
-                        clientOptions.Retry.NetworkTimeout = AzureRequestTimeout;
+                        ConfigureRetry(clientOptions.Retry);
                     });
                     options.ConfigureStartupOptions(startupOptions =>
                         startupOptions.Timeout = AppConfigurationStartupTimeout);
@@ -234,8 +244,7 @@ public static class AzureConfigurationBootstrapper
             try
             {
                 var secretClientOptions = new SecretClientOptions();
-                secretClientOptions.Retry.MaxRetries = 0;
-                secretClientOptions.Retry.NetworkTimeout = AzureRequestTimeout;
+                ConfigureRetry(secretClientOptions.Retry);
                 var secretClient = new SecretClient(vaultUri, credential, secretClientOptions);
 
                 var keyVaultBuilder = new ConfigurationBuilder();
