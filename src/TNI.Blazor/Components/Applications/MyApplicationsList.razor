@@ -39,7 +39,7 @@
         <div class="grid min-w-0 grid-cols-1 gap-3 border-b border-blue-50 p-4 sm:grid-cols-[minmax(0,2fr)_minmax(12rem,1fr)_minmax(12rem,1fr)]">
             <label class="min-w-0 text-xs font-semibold text-slate-700">
                 Search applications
-                <input class="form-input mt-1 w-full" type="search" placeholder="Application ID, certification, provider or approval reference"
+                <input class="form-input mt-1 w-full" type="search" placeholder="Application ID, application reference, certification, provider or approval reference"
                        @bind="_search" @bind:event="oninput" @bind:after="ResetPage" />
             </label>
             <label class="min-w-0 text-xs font-semibold text-slate-700">
@@ -57,7 +57,7 @@
                 <select class="form-input mt-1 h-11 w-full min-w-0" @bind="_sort" @bind:after="ResetPage">
                     <option value="newest">Newest first</option>
                     <option value="oldest">Oldest first</option>
-                    <option value="id">Application ID</option>
+                    <option value="id">Application reference</option>
                     <option value="status">Status</option>
                 </select>
             </label>
@@ -73,7 +73,7 @@
                 <table class="tni-applications-table w-full min-w-[980px] table-fixed text-left text-xs text-slate-700">
                     <thead class="bg-blue-50/80 font-semibold text-slate-800">
                         <tr>
-                            <th scope="col" class="w-[16%] px-4 py-3">Application ID</th>
+                            <th scope="col" class="w-[16%] px-4 py-3">Application reference</th>
                             <th scope="col" class="w-[20%] px-4 py-3">Certification / Training</th>
                             <th scope="col" class="w-[12%] px-4 py-3">Provider</th>
                             <th scope="col" class="w-[12%] px-4 py-3">Submitted On</th>
@@ -100,7 +100,7 @@
                                         {
                                             <span class="tni-application-id tni-id-short min-w-0 flex-1 truncate" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                         }
-                                        <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
+                                        <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
                                 @if (CopyStatusFor(application.Id) == "Copied")
                                 {
                                     <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -138,7 +138,7 @@
                     <article @key="application.Id" class="min-w-0 rounded-2xl border border-blue-100 bg-white p-4">
                         <div class="flex min-w-0 items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="text-xs font-medium text-slate-500">Application ID</p>
+                                <p class="text-xs font-medium text-slate-500">Application reference</p>
                                 <div class="mt-1 flex min-w-0 flex-nowrap items-center gap-x-2">
                                     @if (OnApplicationSelected.HasDelegate)
                                     {
@@ -152,7 +152,7 @@
                                     {
                                         <span class="min-w-0 flex-1 truncate font-semibold text-slate-900" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                     }
-                                    <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
+                                    <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
                                 @if (CopyStatusFor(application.Id) == "Copied")
                                 {
                                     <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -228,7 +228,10 @@
 
         try
         {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", applicationId.ToString("D"));
+            var applicationReference = Applications.FirstOrDefault(x => x.Id == applicationId)?.ApplicationNumber;
+            if (string.IsNullOrWhiteSpace(applicationReference))
+                throw new InvalidOperationException("Application reference is unavailable.");
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", applicationReference);
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
             _copyReferenceStatus = "Copied";
         }
@@ -297,12 +300,17 @@
         get
         {
             IEnumerable<MyApplicationSummary> query = Applications;
-            if (!string.IsNullOrWhiteSpace(_search))
-                query = query.Where(x => x.Id.ToString("D").Contains(_search, StringComparison.OrdinalIgnoreCase)
-                    || x.ApplicationNumber.Contains(_search, StringComparison.OrdinalIgnoreCase)
-                    || x.CertificationName.Contains(_search, StringComparison.OrdinalIgnoreCase)
-                    || x.Provider.Contains(_search, StringComparison.OrdinalIgnoreCase)
-                    || x.ApprovalReference.Contains(_search, StringComparison.OrdinalIgnoreCase));
+            var term = _search.Trim();
+            if (term.Length > 0)
+            {
+                var isApplicationId = Guid.TryParse(term, out var applicationId);
+                query = query.Where(x =>
+                    (isApplicationId && x.Id == applicationId)
+                    || string.Equals(x.ApplicationNumber, term, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(x.ApprovalReference, term, StringComparison.OrdinalIgnoreCase)
+                    || x.CertificationName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || x.Provider.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
             if (!string.IsNullOrWhiteSpace(_statusFilter))
                 query = query.Where(x => Normalize(x.Status) == _statusFilter);
             query = _sort switch

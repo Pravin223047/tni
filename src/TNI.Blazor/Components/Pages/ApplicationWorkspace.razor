@@ -30,9 +30,9 @@
                     <div class="min-w-0">
                         <h1 class="max-w-full break-all text-xl font-bold sm:text-3xl" title="@(_application?.ApplicationNumber ?? ApplicationId.ToString())">@(_application?.ApplicationNumber ?? "Application details")</h1>
                         <div class="mt-1 flex min-w-0 flex-nowrap items-center gap-x-2 text-xs text-blue-100">
-                            <span class="shrink-0">Application reference:</span>
+                            <span class="shrink-0">Application ID:</span>
                             <code class="min-w-0 flex-1 truncate select-all">@ApplicationId.ToString("D")</code>
-                            <button type="button" class="tni-copy-button" aria-label="@(_copyReferenceStatus == "Copied" ? "Application reference copied" : _copyReferenceStatus == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" data-tooltip="@(_copyReferenceStatus == "Copied" ? "Application reference copied" : _copyReferenceStatus == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" @onclick="CopyApplicationIdAsync">
+                            <button type="button" class="tni-copy-button" aria-label="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" data-tooltip="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" @onclick="CopyApplicationIdAsync">
                                 @if (_copyReferenceStatus == "Copied")
                                 {
                                     <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -47,7 +47,7 @@
                                 }
                             </button>
                         </div>
-                        <span class="tni-copy-feedback sr-only" role="status" aria-live="polite">@(_copyReferenceStatus == "Failed" ? "Copy failed. Select the reference above and copy it manually." : _copyReferenceStatus == "Copied" ? "Application reference copied." : " ")</span>
+                        <span class="tni-copy-feedback sr-only" role="status" aria-live="polite">@(_copyReferenceStatus == "Failed" ? "Copy failed. Select the Application ID above and copy it manually." : _copyReferenceStatus == "Copied" ? "Application ID copied." : " ")</span>
                     </div>
                 </div>
             </div>

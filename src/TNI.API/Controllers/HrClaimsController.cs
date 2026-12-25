@@ -58,9 +58,14 @@ public sealed class HrClaimsController : ControllerBase
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            query = query.Where(x => x.a.ApplicationNumber.Contains(term) ||
+            var isApplicationId = Guid.TryParse(term, out var applicationId);
+            var normalizedTerm = term.ToLower();
+            query = query.Where(x =>
+                (isApplicationId && x.a.Id == applicationId) ||
+                x.a.ApplicationNumber.ToLower() == normalizedTerm ||
+                (x.a.ApprovalReference != null && x.a.ApprovalReference.ToLower() == normalizedTerm) ||
                 x.a.CertificationName.Contains(term) || x.a.EmployeeId.Contains(term) ||
-                (x.a.ExamCode ?? "").Contains(term) || (x.a.ApprovalReference ?? "").Contains(term) ||
+                (x.a.ExamCode ?? "").Contains(term) ||
                 x.u.FullName.Contains(term) || (x.u.Email ?? "").Contains(term));
         }
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<TniApplicationStatus>(status, true, out var parsed))
