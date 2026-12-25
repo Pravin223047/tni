@@ -150,12 +150,22 @@
                                 <td class="px-4 py-4">
                                     <div class="flex min-w-0 flex-wrap items-center gap-2">
                                         <a href="@ClaimDetailsUrl(item.ApplicationId)" class="min-w-0 break-all font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a>
-                                        <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : "Copy application reference")" title="Copy application reference" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
-                                            <span>@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Copied" : "Copy")</span>
-                                        </button>
+                                        <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
+                                @if (CopyStatusFor(item.ApplicationId) == "Copied")
+                                {
+                                    <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                                }
+                                else if (CopyStatusFor(item.ApplicationId) == "Failed")
+                                {
+                                    <svg class="tni-copy-icon tni-copy-failure" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
+                                }
+                                else
+                                {
+                                    <svg class="tni-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                                }
+                            </button>
                                     </div>
-                                    <span class="tni-copy-feedback text-blue-700" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId)</span>
+                                    <span class="tni-copy-feedback sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId)</span>
                                     @if (!string.IsNullOrWhiteSpace(item.ExamCode))
                                     {
                                         <p class="mt-1 text-xs font-semibold text-slate-700">Exam code: @item.ExamCode</p>
@@ -183,12 +193,22 @@
                             <div class="min-w-0">
                                 <div class="flex min-w-0 flex-wrap items-center gap-2">
                                     <a href="@ClaimDetailsUrl(item.ApplicationId)" class="min-w-0 break-all text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a>
-                                    <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : "Copy application reference")" title="Copy application reference" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
-                                        <span>@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Copied" : "Copy")</span>
-                                    </button>
+                                    <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
+                                @if (CopyStatusFor(item.ApplicationId) == "Copied")
+                                {
+                                    <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                                }
+                                else if (CopyStatusFor(item.ApplicationId) == "Failed")
+                                {
+                                    <svg class="tni-copy-icon tni-copy-failure" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
+                                }
+                                else
+                                {
+                                    <svg class="tni-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                                }
+                            </button>
                                 </div>
-                                <span class="tni-copy-feedback text-blue-700" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId)</span>
+                                <span class="tni-copy-feedback sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId)</span>
                                 @if (!string.IsNullOrWhiteSpace(item.ExamCode))
                                 {
                                     <p class="mt-1 text-xs font-semibold text-slate-700">Exam code: @item.ExamCode</p>
