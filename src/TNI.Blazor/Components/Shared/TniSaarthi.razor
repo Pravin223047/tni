@@ -26,7 +26,7 @@
                  aria-modal="true"
                  aria-labelledby="tni-saarthi-title"
                  @onkeydown="HandlePanelKeyDown"
-                 class="pointer-events-auto absolute top-[calc(4rem+env(safe-area-inset-top))] @SaarthiPanelPositionClass box-border @SaarthiPanelHeightClass max-h-[calc(100dvh-14rem-env(safe-area-inset-bottom))] w-[min(30rem,calc(100vw-2rem))] min-h-0 isolate rounded-2xl p-[2px] shadow-xl before:pointer-events-none before:absolute before:inset-0 before:z-0 before:rounded-2xl before:content-[''] before:bg-[conic-gradient(from_0deg,#2563eb_0deg,#4f46e5_90deg,#8b5cf6_180deg,#6d28d9_270deg,#2563eb_360deg)] before:animate-[spin_7s_linear_infinite] motion-reduce:before:animate-none">
+                 class="pointer-events-auto absolute top-[calc(4rem+env(safe-area-inset-top))] @SaarthiPanelPositionClass box-border @SaarthiPanelHeightClass max-h-[calc(100dvh-14rem-env(safe-area-inset-bottom))] w-[min(30rem,calc(100vw-2rem))] min-h-0 isolate rounded-2xl p-[2px] shadow-xl before:pointer-events-none before:absolute before:inset-0 before:z-0 before:rounded-2xl before:content-[''] before:bg-[conic-gradient(from_0deg,#2563eb_0deg,#4f46e5_90deg,#8b5cf6_180deg,#6d28d9_270deg,#2563eb_360deg)] before:animate-[spin_7s_linear_infinite] motion-reduce:before:animate-none overflow-hidden">
             <div class="relative z-10 flex h-full min-h-0 flex-col overflow-hidden rounded-[calc(1rem-2px)] bg-white text-blue-900">
             <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-blue-100 bg-white px-3 py-3.5 text-blue-800 sm:flex-nowrap sm:gap-3 sm:px-4">
                 <div class="flex min-w-0 items-center gap-3">
@@ -292,7 +292,7 @@
             @onmouseleave="HandleLauncherMouseLeave"
             @onfocus="HandleLauncherFocus"
             @onblur="HandleLauncherBlur"
-            class="pointer-events-auto absolute @SaarthiLauncherBottomClass right-[max(1rem,env(safe-area-inset-right))] group isolate flex h-[3.375rem] min-h-[3.375rem] min-w-[3.375rem] shrink-0 items-center justify-center overflow-visible rounded-full bg-transparent p-0 text-blue-700 shadow-none transition-[width,border-radius] duration-200 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-inset motion-reduce:transition-none before:pointer-events-none before:absolute before:inset-0 before:z-0 before:rounded-full before:content-[''] before:bg-[conic-gradient(from_0deg,#2563eb_0deg,#4f46e5_90deg,#8b5cf6_180deg,#6d28d9_270deg,#2563eb_360deg)] before:animate-[spin_5.5s_linear_infinite] motion-reduce:before:animate-none @SaarthiLauncherWidthClass">
+            class="pointer-events-auto absolute @SaarthiLauncherBottomClass right-[max(1rem,env(safe-area-inset-right))] group isolate flex h-[3.375rem] min-h-[3.375rem] min-w-[3.375rem] shrink-0 items-center justify-center overflow-hidden rounded-full bg-transparent p-0 text-blue-700 shadow-none transition-[width,border-radius] duration-200 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-inset motion-reduce:transition-none before:pointer-events-none before:absolute before:inset-0 before:z-0 before:rounded-full before:content-[''] before:bg-[conic-gradient(from_0deg,#2563eb_0deg,#4f46e5_90deg,#8b5cf6_180deg,#6d28d9_270deg,#2563eb_360deg)] before:animate-[spin_5.5s_linear_infinite] motion-reduce:before:animate-none @SaarthiLauncherWidthClass">
         <span class="pointer-events-none absolute inset-[2px] z-10 rounded-full bg-white" aria-hidden="true"></span>
         <svg class="pointer-events-none absolute top-1/2 z-20 block h-7 w-7 shrink-0 -translate-x-1/2 -translate-y-1/2 text-blue-600 transition-[left] duration-200 ease-out @SaarthiLauncherIconPositionClass" viewBox="0 0 32 32" fill="none" aria-hidden="true">
             <path d="M16 2.75 19.15 11l8.1 3.15-8.1 3.15L16 25.5l-3.15-8.2L4.75 14.15 12.85 11 16 2.75Z" fill="currentColor"/>
@@ -302,7 +302,7 @@
         <span class="pointer-events-none absolute left-[3.875rem] top-1/2 z-20 -translate-y-1/2 whitespace-nowrap text-sm font-bold leading-none text-blue-700 transition-opacity duration-150 @SaarthiLauncherLabelVisibilityClass">Ask Saarthi</span>
         @if (!_isOpen && _unreadCount > 0)
         {
-            <span class="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-red-600 px-1 text-[.62rem] font-extrabold leading-none text-white" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
+            <span class="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-red-600 px-1 text-[.62rem] font-extrabold leading-none text-white" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
         }
     </button>
 </div>
@@ -358,8 +358,8 @@
 
     private string SaarthiLauncherBottomClass =>
         CurrentPage == "documents"
-            ? "bottom-[calc(4rem+env(safe-area-inset-bottom))]"
-            : "bottom-[max(0px,env(safe-area-inset-bottom))]";
+            ? "bottom-[calc(8rem+env(safe-area-inset-bottom))]"
+            : "bottom-[max(1rem,env(safe-area-inset-bottom))]";
 
     private string SaarthiLauncherWidthClass =>
         _isOpen || _launcherExpanded ? "w-44 rounded-full" : "w-[3.375rem]";
@@ -569,7 +569,7 @@
         _error = null;
         _unreadCount = 0;
         _focusQuestionAfterRender = true;
-        _scrollMessagesAfterRender = true;
+        _scrollMessagesAfterRender = _messages.Count > 0;
         _ = RefreshServiceStatusAsync();
         await InvokeAsync(StateHasChanged);
     }
