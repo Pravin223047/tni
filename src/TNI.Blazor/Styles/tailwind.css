@@ -284,6 +284,56 @@ body::-webkit-scrollbar,
     white-space: nowrap;
 }
 
+
+
+/* Keep the open desktop assistant in a reserved side lane instead of covering page content. */
+@media (min-width: 641px) {
+    body:has(.tni-saarthi-panel) #main-content {
+        width: calc(100% - min(42vw, 32rem));
+        max-width: none;
+        margin-left: 0;
+        margin-right: min(42vw, 32rem);
+    }
+    .tni-saarthi-panel {
+        width: min(30rem, 40vw);
+        height: min(40rem, calc(100dvh - 5rem));
+        min-height: min(24rem, calc(100dvh - 5rem));
+    }
+}
+
+/* Dismissible Saarthi launcher tooltip; anchored to the trigger and viewport-bounded. */
+.tni-saarthi-launcher::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + .6rem);
+    z-index: 60;
+    width: max-content;
+    max-width: min(16rem, calc(100vw - 2rem));
+    padding: .45rem .7rem;
+    border: 1px solid rgb(148 163 184 / .35);
+    border-radius: .55rem;
+    background: #0f172a;
+    color: #fff;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.2rem;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(.15rem);
+    transition: opacity .12s ease, transform .12s ease, visibility .12s ease;
+}
+.tni-saarthi-launcher:hover:not([data-tooltip-dismissed="true"])::after,
+.tni-saarthi-launcher:focus-visible:not([data-tooltip-dismissed="true"])::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
 /* Shared fixed-size, icon-only copy control and non-layout live feedback. */
 button:not(:disabled) { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }

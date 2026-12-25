@@ -58,10 +58,20 @@
         <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_13rem_12rem_auto] md:items-end">
             <label class="block min-w-0">
                 <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search claims</span>
-                <input type="search" value="@_search" @oninput="OnSearchChanged"
-                       autocomplete="off" spellcheck="false"
-                       placeholder="Application ID, application reference, approval reference, exam, employee"
-                       class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                <div class="relative min-w-0">
+                    <input @ref="_searchInput" id="hr-claims-search" type="text" value="@_search" @oninput="OnSearchChanged"
+                           autocomplete="off" spellcheck="false" aria-label="Search claims"
+                           placeholder="Application ID, application reference, approval reference, exam, employee"
+                           class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                    @if (!string.IsNullOrEmpty(_search))
+                    {
+                        <button type="button" @onclick="ClearSearchAsync"
+                                aria-label="Clear HR claim search" title="Clear HR claim search"
+                                class="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600">
+                            <span aria-hidden="true" class="text-xl leading-none">×</span>
+                        </button>
+                    }
+                </div>
             </label>
             <label class="block">
                 <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Status</span>
@@ -309,6 +319,7 @@
 
     private IReadOnlyList<HrClaimQueueItem> _items = Array.Empty<HrClaimQueueItem>();
     private string _search = string.Empty;
+    private ElementReference _searchInput;
     private string _status = string.Empty;
     private string _sort = "submitted";
     private string _direction = "desc";
@@ -442,10 +453,18 @@
 
     private async Task OnSearchChanged(ChangeEventArgs args)
     {
-        _search = args.Value?.ToString()?.Trim() ?? string.Empty;
+        _search = args.Value?.ToString() ?? string.Empty;
         _page = 1;
         PreserveQueueUrl();
         await LoadQueueAsync();
+    }
+    private async Task ClearSearchAsync()
+    {
+        _search = string.Empty;
+        _page = 1;
+        PreserveQueueUrl();
+        await LoadQueueAsync();
+        await _searchInput.FocusAsync();
     }
     private async Task ApplyFiltersAsync() { _search = _search.Trim(); _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
     private async Task ClearFiltersAsync()
