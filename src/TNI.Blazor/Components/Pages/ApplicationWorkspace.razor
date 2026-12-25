@@ -29,16 +29,17 @@
                 <div class="mt-2 flex min-w-0 flex-wrap items-center gap-3">
                     <div class="min-w-0">
                         <h1 class="max-w-full break-all text-xl font-bold sm:text-3xl" title="@(_application?.ApplicationNumber ?? ApplicationId.ToString())">@(_application?.ApplicationNumber ?? "Application details")</h1>
-                        <p class="mt-1 break-all text-xs text-blue-100">Application reference: <code class="select-all">@ApplicationId.ToString("D")</code></p>
-                    </div>
-                    <div class="flex min-w-[8.25rem] flex-col items-start gap-1">
-                        <button type="button" class="tni-copy-button"
+                        <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-blue-100">
+                            <span>Application reference:</span>
+                            <code class="min-w-0 max-w-full break-all select-all">@ApplicationId.ToString("D")</code>
+                            <button type="button" class="tni-copy-button shrink-0"
                                 aria-label="@(_copyReferenceStatus == "Copied" ? "Application reference copied" : "Copy application reference")"
                                 title="Copy application reference"
                                 @onclick="CopyApplicationIdAsync">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
-                            <span>@(_copyReferenceStatus == "Copied" ? "Copied" : "Copy")</span>
-                        </button>
+                                <span>@(_copyReferenceStatus == "Copied" ? "Copied" : "Copy")</span>
+                            </button>
+                        </div>
                         <span class="tni-copy-feedback text-blue-100" role="status" aria-live="polite">@(_copyReferenceStatus == "Failed" ? "Copy failed. Select the reference above and copy it manually." : _copyReferenceStatus == "Copied" ? "Application reference copied." : " ")</span>
                     </div>
                 </div>

@@ -87,28 +87,28 @@
                         {
                             <tr @key="application.Id">
                                 <td class="px-4 py-4 font-medium text-slate-900">
-                                    @if (OnApplicationSelected.HasDelegate)
-                                    {
-                                        <button type="button" title="@application.ApplicationNumber"
-                                                class="tni-application-id tni-id-short text-left text-blue-700 underline decoration-blue-200 underline-offset-2"
-                                                @onclick="() => OnApplicationSelected.InvokeAsync(application)">
-                                            @ShortId(application.ApplicationNumber)
-                                        </button>
-                                    }
-                                    else
-                                    {
-                                        <span class="tni-application-id tni-id-short" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
-                                    }
-                                    <div class="mt-2 flex flex-col items-start gap-1">
-                                        <button type="button" class="tni-copy-button"
+                                    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                        @if (OnApplicationSelected.HasDelegate)
+                                        {
+                                            <button type="button" title="@application.ApplicationNumber"
+                                                    class="tni-application-id tni-id-short max-w-full truncate text-left text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                    @onclick="() => OnApplicationSelected.InvokeAsync(application)">
+                                                @ShortId(application.ApplicationNumber)
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="tni-application-id tni-id-short max-w-full truncate" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
+                                        }
+                                        <button type="button" class="tni-copy-button shrink-0"
                                                 aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : "Copy application reference")"
                                                 title="Copy application reference"
                                                 @onclick="() => CopyApplicationReferenceAsync(application.Id)">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
                                             <span>@(CopyStatusFor(application.Id) == "Copied" ? "Copied" : "Copy")</span>
                                         </button>
-                                        <span class="tni-copy-feedback text-blue-700" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
                                     </div>
+                                    <span class="tni-copy-feedback text-blue-700" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
                                 </td>
                                 <td class="break-words px-4 py-4">@application.CertificationName</td>
                                 <td class="break-words px-4 py-4">@application.Provider</td>
@@ -132,28 +132,28 @@
                         <div class="flex min-w-0 items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="text-xs font-medium text-slate-500">Application ID</p>
-                                @if (OnApplicationSelected.HasDelegate)
-                                {
-                                    <button type="button" title="@application.ApplicationNumber"
-                                            class="mt-1 block max-w-full truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
-                                            @onclick="() => OnApplicationSelected.InvokeAsync(application)">
-                                        @ShortId(application.ApplicationNumber)
-                                    </button>
-                                }
-                                else
-                                {
-                                    <span class="mt-1 block max-w-full truncate font-semibold text-slate-900" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
-                                }
-                                <div class="mt-2 flex flex-col items-start gap-1">
-                                    <button type="button" class="tni-copy-button"
+                                <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                    @if (OnApplicationSelected.HasDelegate)
+                                    {
+                                        <button type="button" title="@application.ApplicationNumber"
+                                                class="max-w-full truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                @onclick="() => OnApplicationSelected.InvokeAsync(application)">
+                                            @ShortId(application.ApplicationNumber)
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="max-w-full truncate font-semibold text-slate-900" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
+                                    }
+                                    <button type="button" class="tni-copy-button shrink-0"
                                             aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : "Copy application reference")"
                                             title="Copy application reference"
                                             @onclick="() => CopyApplicationReferenceAsync(application.Id)">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
                                         <span>@(CopyStatusFor(application.Id) == "Copied" ? "Copied" : "Copy")</span>
                                     </button>
-                                    <span class="tni-copy-feedback text-blue-700" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
                                 </div>
+                                <span class="tni-copy-feedback text-blue-700" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
                             </div>
                             <ApplicationStatusBadge Status="@application.Status" />
                         </div>
