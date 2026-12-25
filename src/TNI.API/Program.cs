@@ -27,10 +27,11 @@ using (var configurationLoggerFactory = LoggerFactory.Create(logging =>
 }))
 {
     var configurationLogger = configurationLoggerFactory.CreateLogger("TNI.API.AzureConfiguration");
-    AzureConfigurationBootstrapper.AddSources(
-        builder.Configuration, configurationLogger);
-    AzureConfigurationBootstrapper.EnsureJwtSigningKey(
+    var azureConfigurationSources = AzureConfigurationBootstrapper.AddSources(
         builder.Configuration, builder.Environment, configurationLogger);
+    AzureConfigurationBootstrapper.EnsureJwtSigningKey(
+        builder.Configuration, builder.Environment, configurationLogger,
+        azureConfigurationSources.KeyVaultConfiguration);
 }
 
 builder.Services.AddSingleton<AuthenticationEmailDeliveryQueue>();

@@ -840,15 +840,79 @@ public sealed class AzureConfigurationBootstrapperTests
             AzureConfigurationBootstrapper.GetConfiguredSourceNames(configuration));
     }
 
+    [Theory]
+    [InlineData("Development", "AzureCliCredential")]
+    [InlineData("Production", "ManagedIdentityCredential")]
+    public void CredentialSelection_IsEnvironmentSpecific(string environmentName, string expectedCredential)
+    {
+        Assert.Equal(expectedCredential,
+            AzureConfigurationBootstrapper.GetCredentialType(new TestHostEnvironment(environmentName)));
+    }
+
+    [Fact]
+    public void LegacyAppConfigurationAliases_MapToCanonicalKeys()
+    {
+        var appConfiguration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["EmailSettings:SmtpHost"] = "smtp.example.test",
+                ["EmailSettings:FromName"] = "TNI Mail",
+                ["OpenAI:Enabled"] = "true",
+                ["OpenAI:Provider"] = "AzureAIFoundry",
+                ["OpenAI:Endpoint"] = "https://example.openai.azure.com/",
+                ["OpenAI:DeploymentName"] = "tni-model"
+            })
+            .Build();
+
+        var aliases = AzureConfigurationBootstrapper.GetLegacyAliasValues(appConfiguration);
+
+        Assert.Equal("smtp.example.test", aliases["EmailSettings:SmtpServer"]);
+        Assert.Equal("TNI Mail", aliases["EmailSettings:SenderName"]);
+        Assert.Equal("true", aliases["StructuredDocumentModel:Enabled"]);
+        Assert.Equal("AzureAIFoundry", aliases["StructuredDocumentModel:Provider"]);
+        Assert.Equal("https://example.openai.azure.com/", aliases["StructuredDocumentModel:Endpoint"]);
+        Assert.Equal("tni-model", aliases["StructuredDocumentModel:DeploymentName"]);
+    }
+
+    [Fact]
+    public void CanonicalAppConfigurationKeys_TakePrecedenceOverLegacyAliases()
+    {
+        var appConfiguration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["EmailSettings:SmtpHost"] = "legacy.example.test",
+                ["EmailSettings:SmtpServer"] = "canonical.example.test",
+                ["EmailSettings:FromName"] = "Legacy name",
+                ["EmailSettings:SenderName"] = "Canonical name"
+            })
+            .Build();
+
+        var aliases = AzureConfigurationBootstrapper.GetLegacyAliasValues(appConfiguration);
+
+        Assert.DoesNotContain("EmailSettings:SmtpServer", aliases.Keys);
+        Assert.DoesNotContain("EmailSettings:SenderName", aliases.Keys);
+    }
+
     [Fact]
     public void AddSources_WithoutEndpoints_UsesNoAzureProvider()
     {
         var configuration = new ConfigurationManager();
         var sources = AzureConfigurationBootstrapper.AddSources(
-            configuration, NullLogger.Instance);
+            configuration, new TestHostEnvironment("Development"), NullLogger.Instance);
 
         Assert.False(sources.AppConfigurationLoaded);
         Assert.False(sources.KeyVaultLoaded);
+    }
+
+    [Fact]
+    public void AddSources_WithoutEndpoints_FailsProductionWithCorrelationId()
+    {
+        var configuration = new ConfigurationManager();
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            AzureConfigurationBootstrapper.AddSources(
+                configuration, new TestHostEnvironment("Production"), NullLogger.Instance));
+
+        Assert.Contains("CorrelationId=", exception.Message);
     }
 
     [Fact]
@@ -861,7 +925,7 @@ public sealed class AzureConfigurationBootstrapperTests
 
         Assert.Throws<InvalidOperationException>(() =>
             AzureConfigurationBootstrapper.EnsureJwtSigningKey(
-                configuration, environment, NullLogger.Instance));
+                configuration, environment, NullLogger.Instance, keyVaultConfiguration: null));
     }
 
     [Fact]
@@ -874,7 +938,7 @@ public sealed class AzureConfigurationBootstrapperTests
             System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
 
         var loadedFromAzure = AzureConfigurationBootstrapper.EnsureJwtSigningKey(
-            configuration, environment, logger);
+            configuration, environment, logger, keyVaultConfiguration: null);
         var firstKey = configuration["Jwt:SecretKey"];
 
         Assert.False(loadedFromAzure);
@@ -883,7 +947,7 @@ public sealed class AzureConfigurationBootstrapperTests
 
         var secondConfiguration = new ConfigurationManager();
         AzureConfigurationBootstrapper.EnsureJwtSigningKey(
-            secondConfiguration, environment, logger);
+            secondConfiguration, environment, logger, keyVaultConfiguration: null);
         Assert.NotEqual(firstKey, secondConfiguration["Jwt:SecretKey"]);
     }
 
@@ -895,7 +959,7 @@ public sealed class AzureConfigurationBootstrapperTests
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             AzureConfigurationBootstrapper.EnsureJwtSigningKey(
-                configuration, environment, NullLogger.Instance));
+                configuration, environment, NullLogger.Instance, keyVaultConfiguration: null));
 
         Assert.Contains("CorrelationId=", exception.Message);
         Assert.Null(configuration["Jwt:SecretKey"]);
