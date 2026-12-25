@@ -89,41 +89,52 @@
         padding:.55rem .7rem!important;text-align:left!important;font-size:.75rem!important;color:#334155!important;background:#fff!important;
     }
     #tni-saarthi-panel .tni-saarthi-history-item:hover { border-color:#bfdbfe!important;background:#eff6ff!important; }
-    @@keyframes tni-saarthi-launcher-ring { to { transform:rotate(360deg); } }
     #tni-saarthi-launcher {
         position:relative!important;isolation:isolate!important;box-sizing:border-box!important;display:inline-flex!important;
-        width:3.5rem!important;height:3.5rem!important;min-width:3.5rem!important;min-height:3.5rem!important;
-        flex:0 0 3.5rem!important;align-items:center!important;justify-content:center!important;gap:0!important;
-        overflow:visible!important;border:0!important;border-radius:50%!important;padding:0!important;
-        color:#2563eb!important;background:transparent!important;box-shadow:0 8px 20px rgb(30 64 175 / .16)!important;
+        width:4rem!important;min-width:4rem!important;max-width:calc(100vw - 2.5rem)!important;
+        height:3.5rem!important;min-height:3.5rem!important;flex:0 0 auto!important;
+        align-items:center!important;justify-content:flex-start!important;gap:0!important;
+        overflow:visible!important;border:0!important;border-radius:999px!important;padding:0 0 0 .75rem!important;
+        color:#1d4ed8!important;background:transparent!important;box-shadow:0 8px 20px rgb(30 64 175 / .14)!important;
         pointer-events:auto!important;z-index:1!important;
+        transition:width .2s ease,box-shadow .2s ease!important;
     }
     #tni-saarthi-launcher::before {
         content:""!important;position:absolute!important;inset:-2px!important;z-index:0!important;
-        border-radius:50%!important;background:conic-gradient(from 0deg,#2563eb 0%,#4f46e5 28%,#8b5cf6 58%,#6d28d9 78%,#2563eb 100%)!important;
-        animation:tni-saarthi-launcher-ring 2.4s linear infinite!important;pointer-events:none!important;
+        border-radius:999px!important;
+        background:conic-gradient(from var(--saarthi-angle,0deg),#2563eb 0%,#4f46e5 28%,#8b5cf6 58%,#6d28d9 78%,#2563eb 100%)!important;
+        animation:tni-saarthi-border 2.4s linear infinite!important;pointer-events:none!important;
     }
     #tni-saarthi-launcher::after {
         content:""!important;position:absolute!important;inset:0!important;z-index:0!important;
-        border-radius:50%!important;background:#fff!important;pointer-events:none!important;
+        border-radius:999px!important;background:#fff!important;pointer-events:none!important;
     }
     #tni-saarthi-launcher:focus-visible { outline:3px solid #60a5fa!important;outline-offset:5px!important; }
     #tni-saarthi-launcher .tni-saarthi-launcher-ai-icon {
-        position:relative!important;z-index:1!important;display:block!important;width:1.65rem!important;height:1.65rem!important;
-        flex:0 0 1.65rem!important;color:#2563eb!important;
+        position:absolute!important;left:50%!important;top:50%!important;z-index:1!important;
+        display:block!important;width:1.65rem!important;height:1.65rem!important;flex:0 0 1.65rem!important;
+        color:#2563eb!important;transform:translate(-50%,-50%)!important;
+        transition:left .2s ease!important;
     }
     #tni-saarthi-launcher .tni-saarthi-launcher-label {
-        position:absolute!important;top:50%!important;left:calc(100% + .5rem)!important;width:max-content!important;
-        max-width:calc(100vw - 11rem)!important;box-sizing:border-box!important;
-        transform:translateY(-50%)!important;padding:.4rem .2rem!important;
-        border:0!important;border-radius:0!important;
+        position:absolute!important;top:50%!important;left:3.25rem!important;
+        width:max-content!important;max-width:calc(100% - 3.75rem)!important;box-sizing:border-box!important;
+        transform:translateY(-50%)!important;padding:0!important;border:0!important;border-radius:0!important;
         color:#1d4ed8!important;background:transparent!important;box-shadow:none!important;
-        font-size:.9rem!important;font-weight:750!important;line-height:1.2!important;white-space:nowrap!important;
-        opacity:0!important;visibility:hidden!important;pointer-events:auto!important;z-index:2!important;
-        transition:opacity .12s ease .08s,visibility .12s ease .08s!important;
+        font-size:.88rem!important;font-weight:750!important;line-height:1.2!important;white-space:nowrap!important;
+        opacity:0!important;visibility:hidden!important;pointer-events:none!important;z-index:2!important;
+        transition:opacity .12s ease .06s,visibility .12s ease .06s!important;
+    }
+    #tni-saarthi-launcher:hover,
+    #tni-saarthi-launcher:focus-visible {
+        width:min(11rem,calc(100vw - 2.5rem))!important;
+        box-shadow:0 10px 24px rgb(30 64 175 / .2)!important;
+    }
+    #tni-saarthi-launcher:hover .tni-saarthi-launcher-ai-icon,
+    #tni-saarthi-launcher:focus-visible .tni-saarthi-launcher-ai-icon {
+        left:1.15rem!important;
     }
     #tni-saarthi-launcher:hover .tni-saarthi-launcher-label,
-    #tni-saarthi-launcher:focus .tni-saarthi-launcher-label,
     #tni-saarthi-launcher:focus-visible .tni-saarthi-launcher-label { opacity:1!important;visibility:visible!important; }
     @@media (max-width:640px) {
         .tni-saarthi-dock:has(#tni-saarthi-panel) {
@@ -144,7 +155,8 @@
         #tni-saarthi-panel .tni-saarthi-messages { padding-bottom:1rem!important; }
     }
     @@media (prefers-reduced-motion:reduce) {
-        #tni-saarthi-panel,#tni-saarthi-launcher,#tni-saarthi-launcher .tni-saarthi-launcher-ai-icon,
+        #tni-saarthi-panel,#tni-saarthi-launcher,#tni-saarthi-launcher::before,
+        #tni-saarthi-launcher .tni-saarthi-launcher-ai-icon,
         #tni-saarthi-launcher .tni-saarthi-launcher-label { animation:none!important;transition:none!important; }
     }
 </style>
@@ -152,7 +164,7 @@
 <div class="tni-saarthi-dock"
      style="@(_isOpen
         ? "position:fixed!important;inset:0!important;z-index:120!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;justify-content:flex-end!important;gap:.75rem!important;padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))!important;pointer-events:none!important;"
-        : "position:fixed!important;right:calc(1rem + 7.5rem + env(safe-area-inset-right))!important;bottom:calc(5rem + env(safe-area-inset-bottom))!important;z-index:120!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:.75rem!important;padding:0!important;pointer-events:none!important;")">
+        : "position:fixed!important;right:calc(1.25rem + env(safe-area-inset-right))!important;bottom:calc(9rem + env(safe-area-inset-bottom))!important;z-index:120!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:.75rem!important;padding:0!important;pointer-events:none!important;")">
     @if (_isOpen)
     {
         <section @ref="_panel"
