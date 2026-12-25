@@ -451,3 +451,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .tni-copy-button:disabled {
     cursor: not-allowed;
 }
+
+/* M12: keep the final HR pagination controls clear of the fixed Saarthi launcher and device safe area. */
+.tni-hr-queue-safe-bottom {
+    padding-bottom: calc(8rem + env(safe-area-inset-bottom));
+}

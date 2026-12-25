@@ -19,7 +19,7 @@
 
 <PageTitle>@(_isLoading ? "Loading HR claims… | TNI Intelligence" : "HR Claim Review | TNI Intelligence")</PageTitle>
 
-<div class="space-y-6">
+<div class="space-y-6 tni-hr-queue-safe-bottom">
     <section class="relative isolate overflow-hidden rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl shadow-blue-950/10 sm:px-8 sm:py-9">
         <div class="absolute inset-0 bg-gradient-to-r from-[#031d51]/95 via-[#052b67]/85 to-blue-700/55"></div>
         <div class="relative z-10 flex flex-wrap items-end justify-between gap-5">
@@ -388,6 +388,18 @@
         return LoadQueueAsync();
     }
 
+    protected override async Task OnParametersSetAsync()
+    {
+        var querySearch = SearchQuery ?? string.Empty;
+        if (string.Equals(_search, querySearch, StringComparison.Ordinal))
+            return;
+
+        CancelPendingSearch();
+        _search = querySearch;
+        _page = Math.Max(1, PageQuery ?? 1);
+        await LoadQueueAsync();
+    }
+
     private string BuildQueueUrl()
     {
         var query = new List<string>();
@@ -404,6 +416,9 @@
         $"/hr/claims/{applicationId:D}" + BuildQueueUrl()["/hr/claims".Length..];
 
     private void PreserveQueueUrl() => Navigation.NavigateTo(BuildQueueUrl(), replace: true);
+
+    private ValueTask UpdateQueueUrlWithoutNavigationAsync() =>
+        JS.InvokeVoidAsync("history.replaceState", null, string.Empty, BuildQueueUrl());
 
     private async Task LoadQueueAsync()
     {
@@ -481,7 +496,7 @@
 
         if (string.IsNullOrWhiteSpace(_search))
         {
-            PreserveQueueUrl();
+            await UpdateQueueUrlWithoutNavigationAsync();
             await LoadQueueAsync();
             return;
         }
@@ -493,7 +508,7 @@
             await Task.Delay(TimeSpan.FromMilliseconds(250), debounce.Token);
             if (ReferenceEquals(_searchDebounceCts, debounce))
             {
-                PreserveQueueUrl();
+                await UpdateQueueUrlWithoutNavigationAsync();
                 await LoadQueueAsync();
             }
         }
@@ -512,8 +527,8 @@
         _loadCancellation?.Cancel();
         _search = string.Empty;
         _page = 1;
-        PreserveQueueUrl();
         _focusSearchAfterRender = true;
+        await UpdateQueueUrlWithoutNavigationAsync();
         await LoadQueueAsync();
     }
 
