@@ -11,6 +11,10 @@ using TNI.API.Contracts.Authentication;
 using TNI.API.Controllers;
 using TNI.API.Validation;
 using TNI.API.Support;
+using TNI.API.Infrastructure;
+using Microsoft.Extensions.Hosting;
+using Azure.Extensions.AspNetCore.Configuration.Secrets;
+using Azure.Security.KeyVault.Secrets;
 using TNI.Application.Abstractions.Authentication;
 using TNI.Application.Abstractions.Email;
 using Microsoft.Extensions.Configuration;
@@ -813,5 +817,118 @@ public sealed class TniSaarthiAnswerCacheTests
         };
         context.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
         return context;
+    }
+}
+
+
+public sealed class AzureConfigurationBootstrapperTests
+{
+    [Fact]
+    public void GetConfiguredSourceNames_ReportsOnlyConfiguredAzureEndpoints()
+    {
+        var configuration = new ConfigurationManager();
+        Assert.Empty(AzureConfigurationBootstrapper.GetConfiguredSourceNames(configuration));
+
+        configuration["Azure:AppConfiguration:Endpoint"] = "https://example.azconfig.io";
+        Assert.Equal(
+            new[] { "Azure App Configuration" },
+            AzureConfigurationBootstrapper.GetConfiguredSourceNames(configuration));
+
+        configuration["Azure:KeyVault:VaultUri"] = "https://example.vault.azure.net/";
+        Assert.Equal(
+            new[] { "Azure App Configuration", "Azure Key Vault" },
+            AzureConfigurationBootstrapper.GetConfiguredSourceNames(configuration));
+    }
+
+    [Fact]
+    public void AddSources_WithoutEndpoints_UsesNoAzureProvider()
+    {
+        var configuration = new ConfigurationManager();
+        var sources = AzureConfigurationBootstrapper.AddSources(
+            configuration, NullLogger.Instance);
+
+        Assert.False(sources.AppConfigurationLoaded);
+        Assert.False(sources.KeyVaultLoaded);
+    }
+
+    [Fact]
+    public void EnsureJwtSigningKey_DoesNotTrustNonKeyVaultConfigurationInProduction()
+    {
+        var configuration = new ConfigurationManager();
+        var environment = new TestHostEnvironment("Production");
+        configuration["Jwt:SecretKey"] = Convert.ToBase64String(
+            System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            AzureConfigurationBootstrapper.EnsureJwtSigningKey(
+                configuration, environment, NullLogger.Instance));
+    }
+
+    [Fact]
+    public void EnsureJwtSigningKey_UsesEphemeralKeyOnlyForDevelopmentFallback()
+    {
+        var configuration = new ConfigurationManager();
+        var logger = NullLogger.Instance;
+        var environment = new TestHostEnvironment("Development");
+        configuration["Jwt:SecretKey"] = Convert.ToBase64String(
+            System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+
+        var loadedFromAzure = AzureConfigurationBootstrapper.EnsureJwtSigningKey(
+            configuration, environment, logger);
+        var firstKey = configuration["Jwt:SecretKey"];
+
+        Assert.False(loadedFromAzure);
+        Assert.NotNull(firstKey);
+        Assert.True(System.Text.Encoding.UTF8.GetByteCount(firstKey) >= 32);
+
+        var secondConfiguration = new ConfigurationManager();
+        AzureConfigurationBootstrapper.EnsureJwtSigningKey(
+            secondConfiguration, environment, logger);
+        Assert.NotEqual(firstKey, secondConfiguration["Jwt:SecretKey"]);
+    }
+
+    [Fact]
+    public void EnsureJwtSigningKey_RejectsMissingProductionSecretWithCorrelationId()
+    {
+        var configuration = new ConfigurationManager();
+        var environment = new TestHostEnvironment("Production");
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            AzureConfigurationBootstrapper.EnsureJwtSigningKey(
+                configuration, environment, NullLogger.Instance));
+
+        Assert.Contains("CorrelationId=", exception.Message);
+        Assert.Null(configuration["Jwt:SecretKey"]);
+    }
+
+    [Theory]
+    [InlineData("Jwt--SecretKey", "Jwt:SecretKey")]
+    [InlineData("EmailSettings--Password", "EmailSettings:Password")]
+    [InlineData("EmailSettings--SenderEmail", "EmailSettings:SenderEmail")]
+    [InlineData("Identity--InitialAdminEmail", "Identity:InitialAdminEmail")]
+    public void KeyVaultSecretNames_MapToExpectedConfigurationKeys(
+        string secretName, string configurationKey)
+    {
+        var manager = new KeyVaultSecretManager();
+        Assert.Equal(configurationKey, manager.GetKey(new KeyVaultSecret(secretName, string.Empty)));
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("short", false)]
+    [InlineData("a-key-that-is-at-least-32-bytes-long", true)]
+    public void IsValidJwtSigningKey_EnforcesMinimumKeyLength(string? key, bool expected)
+    {
+        Assert.Equal(expected, AzureConfigurationBootstrapper.IsValidJwtSigningKey(key));
+    }
+
+    private sealed class TestHostEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+        public string ApplicationName { get; set; } = "TNI.API.Tests";
+        public string ContentRootPath { get; set; } = string.Empty;
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
+            new Microsoft.Extensions.FileProviders.NullFileProvider();
     }
 }

@@ -9,16 +9,29 @@ using TNI.Infrastructure;
 using TNI.API.Swagger;
 using TNI.API.Validation;
 using TNI.API.Middleware;
-using TNI.API.Infrastructure;
 using TNI.API.Endpoints;
 using TNI.Application.Abstractions.Email;
 using Microsoft.AspNetCore.HttpOverrides;
+using TNI.API.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
+
+using (var configurationLoggerFactory = LoggerFactory.Create(logging =>
+{
+    logging.AddConsole();
+    logging.SetMinimumLevel(LogLevel.Information);
+}))
+{
+    var configurationLogger = configurationLoggerFactory.CreateLogger("TNI.API.AzureConfiguration");
+    AzureConfigurationBootstrapper.AddSources(
+        builder.Configuration, configurationLogger);
+    AzureConfigurationBootstrapper.EnsureJwtSigningKey(
+        builder.Configuration, builder.Environment, configurationLogger);
+}
 
 builder.Services.AddSingleton<AuthenticationEmailDeliveryQueue>();
 builder.Services.AddSingleton<TNI.API.Support.TniSaarthiChatQuota>();
