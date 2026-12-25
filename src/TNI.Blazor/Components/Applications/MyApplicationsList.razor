@@ -40,7 +40,8 @@
             <label class="min-w-0 text-xs font-semibold text-slate-700">
                 Search applications
                 <span class="relative mt-1 block">
-                    <input @ref="_searchInput" class="form-input w-full pr-10" type="text" placeholder="Application ID, application reference, certification, provider or approval reference"
+                    <input @ref="_searchInput" class="form-input w-full pr-10" type="text" aria-label="Search employee applications"
+                           placeholder="Application ID, application reference, certification, provider or approval reference"
                            @bind="_search" @bind:event="oninput" @bind:after="ResetPage" />
                     @if (!string.IsNullOrEmpty(_search))
                     {
@@ -299,6 +300,7 @@
     [Parameter] public EventCallback<MyApplicationSummary> OnApplicationSelected { get; set; }
 
     private string _search = string.Empty;
+    private string? _lastSearchTextParameter;
     private ElementReference _searchInput;
     private string _statusFilter = string.Empty;
     private string _sort = "newest";
@@ -320,6 +322,7 @@
                 var isApplicationId = Guid.TryParse(term, out var applicationId);
                 query = query.Where(x =>
                     (isApplicationId && x.Id == applicationId)
+                    || string.Equals(x.Id.ToString("D"), term, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(x.ApplicationNumber, term, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(x.ApprovalReference, term, StringComparison.OrdinalIgnoreCase)
                     || x.CertificationName.Contains(term, StringComparison.OrdinalIgnoreCase)
@@ -344,12 +347,17 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!string.IsNullOrWhiteSpace(SearchText) && _search != SearchText)
+        if (!string.Equals(SearchText, _lastSearchTextParameter, StringComparison.Ordinal))
         {
-            _search = SearchText;
-            _page = 1;
+            _lastSearchTextParameter = SearchText;
+            var incomingSearch = SearchText ?? string.Empty;
+            if (!string.Equals(_search, incomingSearch, StringComparison.Ordinal))
+            {
+                _search = incomingSearch;
+                _page = 1;
+            }
         }
-        _page = Math.Min(_page, TotalPages);
+        _page = Math.Clamp(_page, 1, TotalPages);
         foreach (var application in Applications.Where(x => !_loadedStatusIds.Contains(x.Id)).Take(20))
         {
             _loadedStatusIds.Add(application.Id);
