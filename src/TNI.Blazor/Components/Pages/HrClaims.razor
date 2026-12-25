@@ -62,7 +62,7 @@
                     <input @ref="_searchInput" id="hr-claims-search" type="text" value="@_search" @oninput="OnSearchChanged"
                            autocomplete="off" spellcheck="false" aria-label="Search claims"
                            placeholder="Application ID, application reference, approval reference, exam, employee"
-                           class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                           class="hr-claims-search-input h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                     @if (!string.IsNullOrEmpty(_search))
                     {
                         <button type="button" @onclick="ClearSearchAsync"
@@ -243,7 +243,7 @@
                 <label class="flex items-center gap-2 text-sm text-slate-600">Rows per page
                     <select value="@_pageSize" @onchange="OnPageSizeChanged" class="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-800"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select>
                 </label>
-                <nav class="flex items-center justify-between gap-2 sm:justify-end" aria-label="HR claim queue pagination">
+                <nav class="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end" aria-label="HR claim queue pagination">
                     <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" aria-label="Previous HR claims page" class="inline-flex h-9 min-w-24 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
                     <span class="min-w-20 text-center text-sm tabular-nums text-slate-600" aria-live="polite" aria-atomic="true">Page @_page of @TotalPages</span>
                     <button type="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages || _isLoading)" aria-label="Next HR claims page" class="inline-flex h-9 min-w-20 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
@@ -476,11 +476,12 @@
     {
         _search = args.Value?.ToString() ?? string.Empty;
         _page = 1;
-        PreserveQueueUrl();
-
         CancelPendingSearch();
+        _loadCancellation?.Cancel();
+
         if (string.IsNullOrWhiteSpace(_search))
         {
+            PreserveQueueUrl();
             await LoadQueueAsync();
             return;
         }
@@ -491,7 +492,10 @@
         {
             await Task.Delay(TimeSpan.FromMilliseconds(250), debounce.Token);
             if (ReferenceEquals(_searchDebounceCts, debounce))
+            {
+                PreserveQueueUrl();
                 await LoadQueueAsync();
+            }
         }
         catch (OperationCanceledException) when (debounce.IsCancellationRequested) { }
         finally
@@ -505,6 +509,7 @@
     private async Task ClearSearchAsync()
     {
         CancelPendingSearch();
+        _loadCancellation?.Cancel();
         _search = string.Empty;
         _page = 1;
         PreserveQueueUrl();

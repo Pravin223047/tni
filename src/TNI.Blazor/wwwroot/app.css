@@ -175,3 +175,32 @@ button:disabled { cursor: not-allowed; opacity: .55; }
     vertical-align: top;
     line-height: 1.25rem;
 }
+
+
+/* M12: keep HR search text scrollable and reserve space for its clear control. */
+.hr-claims-search-input {
+    box-sizing: border-box;
+    min-width: 0;
+    padding-right: 3rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    text-overflow: clip;
+    white-space: pre;
+}
+
+/* M12: keep Saarthi's desktop lane from narrowing or overlaying queue pagination. */
+@media (min-width: 641px) {
+    body:has(.tni-saarthi-panel) #main-content {
+        box-sizing: border-box;
+        min-width: 0;
+        flex: 0 1 auto;
+    }
+}
+
+/* M12: copy controls remain clearly interactive and keyboard-visible. */
+.tni-copy-button {
+    cursor: pointer;
+}
+.tni-copy-button:disabled {
+    cursor: not-allowed;
+}
