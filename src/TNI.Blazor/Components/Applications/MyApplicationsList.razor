@@ -100,7 +100,7 @@
                                         {
                                             <span class="tni-application-id tni-id-short min-w-0 flex-1 truncate" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                         }
-                                        <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
+                                        <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" title="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
                                 @if (CopyStatusFor(application.Id) == "Copied")
                                 {
                                     <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -152,7 +152,7 @@
                                     {
                                         <span class="min-w-0 flex-1 truncate font-semibold text-slate-900" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                     }
-                                    <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
+                                    <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" title="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
                                 @if (CopyStatusFor(application.Id) == "Copied")
                                 {
                                     <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -214,7 +214,7 @@
         CopyStatusFor(applicationId) switch
         {
             "Copied" => "Application reference copied.",
-            "Failed" => "Copy failed. Use the application reference shown in the dialog.",
+            "Failed" => "Copy failed. Select the application reference beside this control and copy it manually.",
             _ => " "
         };
 
@@ -225,6 +225,7 @@
         var feedbackCts = new CancellationTokenSource();
         _copyFeedbackCts = feedbackCts;
         _copyFeedbackApplicationId = applicationId;
+        _copyReferenceStatus = null;
 
         try
         {

@@ -72,7 +72,7 @@
                             <h3 id="application-reference-title" class="font-bold text-slate-900">Application ID</h3>
                             <div class="mt-2 flex min-w-0 flex-nowrap items-center gap-x-2">
                                 <code class="min-w-0 flex-1 truncate text-sm text-slate-700 select-all">@Application.Id.ToString("D")</code>
-                                <button type="button" class="tni-copy-button" aria-label="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" data-tooltip="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" @onclick="CopyApplicationReferenceAsync">
+                                <button type="button" class="tni-copy-button" aria-label="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" title="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" data-tooltip="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" @onclick="CopyApplicationReferenceAsync">
                                 @if (_copyReferenceStatus == "Copied")
                                 {
                                     <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -88,7 +88,7 @@
                             </button>
                             </div>
                         </div>
-                        <p class="tni-copy-feedback sr-only" role="status" aria-live="polite">@(_copyReferenceStatus == "Failed" ? "Copy failed. Select the Application ID above and copy it manually." : _copyReferenceStatus == "Copied" ? "Application ID copied." : " ")</p>
+                        <p class="tni-copy-feedback sr-only" role="status" aria-live="polite">@(_copyReferenceStatus == "Failed" ? "Copy Application ID failed. Select the Application ID above and copy it manually." : _copyReferenceStatus == "Copied" ? "Application ID copied." : " ")</p>
                     </section>
 
                     <section class="rounded-2xl border border-blue-100 p-4 sm:p-5">
@@ -288,6 +288,7 @@
 
         var feedbackCts = new CancellationTokenSource();
         _copyFeedbackCts = feedbackCts;
+        _copyReferenceStatus = null;
 
         try
         {

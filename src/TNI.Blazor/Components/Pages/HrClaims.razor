@@ -150,7 +150,7 @@
                                 <td class="px-4 py-4">
                                     <div class="flex min-w-0 flex-nowrap items-center gap-2">
                                         <a href="@ClaimDetailsUrl(item.ApplicationId)" class="min-w-0 flex-1 truncate font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a>
-                                        <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
+                                        <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" title="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
                                 @if (CopyStatusFor(item.ApplicationId) == "Copied")
                                 {
                                     <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -193,7 +193,7 @@
                             <div class="min-w-0">
                                 <div class="flex min-w-0 flex-nowrap items-center gap-2">
                                     <a href="@ClaimDetailsUrl(item.ApplicationId)" class="min-w-0 flex-1 truncate text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a>
-                                    <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
+                                    <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" title="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
                                 @if (CopyStatusFor(item.ApplicationId) == "Copied")
                                 {
                                     <svg class="tni-copy-icon tni-copy-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -253,7 +253,7 @@
     private string CopyFeedbackFor(Guid applicationId) => CopyStatusFor(applicationId) switch
     {
         "Copied" => "Application reference copied.",
-        "Failed" => "Copy failed. Please select the application reference manually.",
+        "Failed" => "Copy application reference failed. Select the application reference beside this control and copy it manually.",
         _ => " "
     };
 
@@ -264,6 +264,7 @@
         var cts = new CancellationTokenSource();
         _copyFeedbackCts = cts;
         _copyFeedbackApplicationId = applicationId;
+        _copyReferenceStatus = null;
         try
         {
             var applicationReference = _items.FirstOrDefault(x => x.ApplicationId == applicationId)?.ApplicationNumber;
