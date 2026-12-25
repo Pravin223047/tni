@@ -29,9 +29,9 @@
                 <div class="mt-2 flex min-w-0 flex-wrap items-center gap-3">
                     <div class="min-w-0">
                         <h1 class="max-w-full break-all text-xl font-bold sm:text-3xl" title="@(_application?.ApplicationNumber ?? ApplicationId.ToString())">@(_application?.ApplicationNumber ?? "Application details")</h1>
-                        <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-blue-100">
-                            <span>Application reference:</span>
-                            <code class="min-w-0 max-w-full break-all select-all">@ApplicationId.ToString("D")</code>
+                        <div class="mt-1 flex min-w-0 flex-nowrap items-center gap-x-2 text-xs text-blue-100">
+                            <span class="shrink-0">Application reference:</span>
+                            <code class="min-w-0 flex-1 truncate select-all">@ApplicationId.ToString("D")</code>
                             <button type="button" class="tni-copy-button" aria-label="@(_copyReferenceStatus == "Copied" ? "Application reference copied" : _copyReferenceStatus == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" data-tooltip="@(_copyReferenceStatus == "Copied" ? "Application reference copied" : _copyReferenceStatus == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" @onclick="CopyApplicationIdAsync">
                                 @if (_copyReferenceStatus == "Copied")
                                 {

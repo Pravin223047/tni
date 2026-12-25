@@ -46,8 +46,8 @@
                     <p class="text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">HR claim review</p>
                     <h1 class="mt-2 break-all text-2xl font-bold tracking-tight sm:text-3xl">@app.ApplicationNumber</h1>
                     <p class="mt-2 text-sm text-blue-100">@app.CertificationName</p>
-                    <div class="mt-3 flex min-w-0 flex-wrap items-center gap-2 text-xs text-blue-100">
-                        <span class="min-w-0 break-all">Application reference: <code class="select-all">@ApplicationId.ToString("D")</code></span>
+                    <div class="mt-3 flex min-w-0 flex-nowrap items-center gap-2 text-xs text-blue-100">
+                        <span class="min-w-0 flex-1 truncate">Application reference: <code class="select-all">@ApplicationId.ToString("D")</code></span>
                         <button type="button" class="tni-copy-button tni-copy-button-inverse" aria-label="@(_copyReferenceStatus == "Copied" ? "Application reference copied" : _copyReferenceStatus == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" data-tooltip="@(_copyReferenceStatus == "Copied" ? "Application reference copied" : _copyReferenceStatus == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" @onclick="CopyApplicationReferenceAsync">
                                 @if (_copyReferenceStatus == "Copied")
                                 {

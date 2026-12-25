@@ -87,18 +87,18 @@
                         {
                             <tr @key="application.Id">
                                 <td class="px-4 py-4 font-medium text-slate-900">
-                                    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                    <div class="flex min-w-0 flex-nowrap items-center gap-x-2">
                                         @if (OnApplicationSelected.HasDelegate)
                                         {
                                             <button type="button" title="@application.ApplicationNumber"
-                                                    class="tni-application-id tni-id-short max-w-full truncate text-left text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                    class="tni-application-id tni-id-short min-w-0 flex-1 truncate text-left text-blue-700 underline decoration-blue-200 underline-offset-2"
                                                     @onclick="() => OnApplicationSelected.InvokeAsync(application)">
                                                 @ShortId(application.ApplicationNumber)
                                             </button>
                                         }
                                         else
                                         {
-                                            <span class="tni-application-id tni-id-short max-w-full truncate" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
+                                            <span class="tni-application-id tni-id-short min-w-0 flex-1 truncate" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                         }
                                         <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
                                 @if (CopyStatusFor(application.Id) == "Copied")
@@ -139,18 +139,18 @@
                         <div class="flex min-w-0 items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="text-xs font-medium text-slate-500">Application ID</p>
-                                <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                <div class="mt-1 flex min-w-0 flex-nowrap items-center gap-x-2">
                                     @if (OnApplicationSelected.HasDelegate)
                                     {
                                         <button type="button" title="@application.ApplicationNumber"
-                                                class="max-w-full truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                class="min-w-0 flex-1 truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
                                                 @onclick="() => OnApplicationSelected.InvokeAsync(application)">
                                             @ShortId(application.ApplicationNumber)
                                         </button>
                                     }
                                     else
                                     {
-                                        <span class="max-w-full truncate font-semibold text-slate-900" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
+                                        <span class="min-w-0 flex-1 truncate font-semibold text-slate-900" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                     }
                                     <button type="button" class="tni-copy-button" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" data-tooltip="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
                                 @if (CopyStatusFor(application.Id) == "Copied")
@@ -298,7 +298,8 @@
         {
             IEnumerable<MyApplicationSummary> query = Applications;
             if (!string.IsNullOrWhiteSpace(_search))
-                query = query.Where(x => x.ApplicationNumber.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                query = query.Where(x => x.Id.ToString("D").Contains(_search, StringComparison.OrdinalIgnoreCase)
+                    || x.ApplicationNumber.Contains(_search, StringComparison.OrdinalIgnoreCase)
                     || x.CertificationName.Contains(_search, StringComparison.OrdinalIgnoreCase)
                     || x.Provider.Contains(_search, StringComparison.OrdinalIgnoreCase)
                     || x.ApprovalReference.Contains(_search, StringComparison.OrdinalIgnoreCase));
