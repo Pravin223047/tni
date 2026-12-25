@@ -93,34 +93,29 @@
         position:relative!important;box-sizing:border-box!important;display:inline-flex!important;
         width:3.5rem!important;height:3.5rem!important;min-width:3.5rem!important;min-height:3.5rem!important;
         flex:0 0 3.5rem!important;align-items:center!important;justify-content:center!important;gap:0!important;
-        overflow:hidden!important;border:2px solid #d97706!important;border-radius:999px!important;padding:0!important;
+        overflow:visible!important;border:2px solid #d97706!important;border-radius:999px!important;padding:0!important;
         color:#78350f!important;background:linear-gradient(145deg,#fcd34d,#f59e0b)!important;
         box-shadow:0 10px 28px rgb(15 45 100 / .2)!important;
-        transition:width .2s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease!important;
         pointer-events:auto!important;
-    }
-    #tni-saarthi-launcher:hover,#tni-saarthi-launcher:focus,#tni-saarthi-launcher:focus-visible {
-        width:10rem!important;min-width:10rem!important;flex-basis:10rem!important;border-color:#93c5fd!important;
-        color:#1e3a8a!important;background:linear-gradient(105deg,#fff 0%,#eff6ff 65%,#dbeafe 100%)!important;
-        box-shadow:0 12px 30px rgb(30 64 175 / .24)!important;
     }
     #tni-saarthi-launcher:focus-visible { outline:3px solid #60a5fa!important;outline-offset:3px!important; }
     #tni-saarthi-launcher .tni-saarthi-launcher-ai-icon {
         position:relative!important;z-index:1!important;display:block!important;width:1.65rem!important;height:1.65rem!important;
-        flex:0 0 1.65rem!important;color:#78350f!important;transition:transform .2s ease!important;
+        flex:0 0 1.65rem!important;color:#78350f!important;
     }
-    #tni-saarthi-launcher:hover .tni-saarthi-launcher-ai-icon,
-    #tni-saarthi-launcher:focus .tni-saarthi-launcher-ai-icon,
-    #tni-saarthi-launcher:focus-visible .tni-saarthi-launcher-ai-icon { transform:translateX(-3rem)!important; }
     #tni-saarthi-launcher .tni-saarthi-launcher-label {
-        position:absolute!important;top:50%!important;left:4rem!important;width:5.5rem!important;
-        transform:translateY(-50%)!important;color:#173f91!important;font-size:.85rem!important;
-        font-weight:750!important;line-height:1!important;white-space:nowrap!important;opacity:0!important;
-        pointer-events:none!important;transition:opacity .12s ease .08s!important;
+        position:absolute!important;top:50%!important;left:calc(100% + .5rem)!important;width:max-content!important;
+        max-width:calc(100vw - 6rem)!important;box-sizing:border-box!important;
+        transform:translateY(-50%)!important;padding:.55rem .75rem!important;
+        border:1px solid #bfdbfe!important;border-radius:.6rem!important;
+        color:#173f91!important;background:#fff!important;box-shadow:0 8px 20px rgb(15 45 100 / .16)!important;
+        font-size:.85rem!important;font-weight:750!important;line-height:1!important;white-space:nowrap!important;
+        opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+        transition:opacity .12s ease .08s,visibility .12s ease .08s!important;
     }
     #tni-saarthi-launcher:hover .tni-saarthi-launcher-label,
     #tni-saarthi-launcher:focus .tni-saarthi-launcher-label,
-    #tni-saarthi-launcher:focus-visible .tni-saarthi-launcher-label { opacity:1!important; }
+    #tni-saarthi-launcher:focus-visible .tni-saarthi-launcher-label { opacity:1!important;visibility:visible!important; }
     @@media (max-width:640px) {
         .tni-saarthi-dock:has(#tni-saarthi-panel) {
             inset:0!important;padding:0!important;align-items:stretch!important;justify-content:stretch!important;
