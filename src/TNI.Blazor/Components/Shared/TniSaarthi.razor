@@ -16,7 +16,9 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<div class="tni-saarthi-dock">
+<div class="tni-saarthi-dock @( _isOpen
+    ? "!fixed !inset-0 !z-[100] !flex !flex-col !items-end !justify-end !gap-3 !p-4 !pointer-events-none"
+    : "!fixed !inset-auto !right-[max(1rem,env(safe-area-inset-right))] !bottom-[max(1rem,env(safe-area-inset-bottom))] !z-[100] !flex !flex-col !items-end !gap-3 !p-0")">
     @if (_isOpen)
     {
         <section @ref="_panel"
@@ -25,7 +27,7 @@
                  aria-modal="true"
                  aria-labelledby="tni-saarthi-title"
                  @onkeydown="HandlePanelKeyDown"
-                 class="tni-saarthi-panel flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-950/20">
+                 class="tni-saarthi-panel !pointer-events-auto !z-[100] !w-[min(30rem,40vw)] !h-[min(40rem,calc(100dvh-7rem))] !max-h-[calc(100dvh-7rem)] max-[640px]:!fixed max-[640px]:!inset-0 max-[640px]:!h-dvh max-[640px]:!w-screen max-[640px]:!max-h-dvh flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-950/20">
             <header class="tni-saarthi-header flex shrink-0 items-center justify-between gap-3 px-4 py-3.5 text-white">
                 <div class="tni-saarthi-header-brand flex min-w-0 items-center gap-3">
                     <span class="tni-saarthi-avatar" aria-hidden="true">
@@ -284,16 +286,15 @@
             aria-controls="tni-saarthi-panel"
             aria-expanded="@_isOpen"
             @onclick="TogglePanelAsync"
-            class="tni-saarthi-launcher group flex h-14 w-14! min-w-0! items-center justify-center gap-0! rounded-full border-amber-500! bg-amber-400! bg-none! p-0! text-amber-950! shadow-xl transition-[width,gap,padding] duration-200 animate-none! hover:w-36! hover:gap-2! hover:px-4! focus-visible:w-36! focus-visible:gap-2! focus-visible:px-4! focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200 motion-reduce:transition-none">
+            class="tni-saarthi-launcher relative flex h-14 w-14 min-h-14 min-w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-500 bg-amber-400 p-0 text-amber-950 shadow-xl transition-colors duration-200 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200 motion-reduce:transition-none @(_isOpen ? "hidden" : "")">
         <svg class="tni-saarthi-launcher-ai-icon text-amber-950!" viewBox="0 0 32 32" fill="none" aria-hidden="true">
             <path d="M16 2.75 19.15 11l8.1 3.15-8.1 3.15L16 25.5l-3.15-8.2L4.75 14.15 12.85 11 16 2.75Z" fill="currentColor"/>
             <path d="m25.5 19 1.45 3.8 3.8 1.45-3.8 1.45-1.45 3.8-1.45-3.8-3.8-1.45 3.8-1.45L25.5 19Z" fill="currentColor" opacity=".68"/>
             <circle cx="6" cy="25.5" r="2.1" fill="currentColor" opacity=".55"/>
         </svg>
-        <span class="tni-saarthi-launcher-label max-w-0 overflow-hidden text-amber-950! opacity-0 transition-[max-width,opacity] duration-200 group-hover:max-w-24 group-hover:opacity-100 group-focus-within:max-w-24 group-focus-within:opacity-100 motion-reduce:transition-none">Ask Saarthi</span>
         @if (!_isOpen && _unreadCount > 0)
         {
-            <span class="tni-saarthi-unread opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
+            <span class="tni-saarthi-unread absolute right-1 top-1 opacity-100" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
         }
     </button>
 </div>
