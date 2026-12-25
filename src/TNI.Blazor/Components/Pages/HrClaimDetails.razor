@@ -44,19 +44,39 @@
             <div class="relative z-10 flex flex-wrap items-start justify-between gap-5">
                 <div class="min-w-0">
                     <p class="text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">HR claim review</p>
-                    <h1 class="mt-2 break-all text-2xl font-bold tracking-tight sm:text-3xl">@app.ApplicationNumber</h1>
+                    <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-blue-200">Application Reference</p>
+                    <div class="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+                        <h1 class="min-w-0 break-all text-2xl font-bold tracking-tight sm:text-3xl">@app.ApplicationNumber</h1>
+                        <span class="group relative inline-flex shrink-0">
+                            <button type="button" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/5 text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
+                                    aria-label="Copy application reference"
+                                    aria-describedby="hr-detail-copy-application-reference-tooltip"
+                                    @onclick="CopyApplicationReferenceAsync">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" stroke-width="1.8"/><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" stroke-width="1.8"/></svg>
+                            </button>
+                            <span id="hr-detail-copy-application-reference-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100 @(_copyApplicationReferenceStatus is null ? "" : "hidden")">Copy application reference</span>
+                        </span>
+                    </div>
+                    @if (_copyApplicationReferenceStatus == "Copied")
+                    {
+                        <p class="mt-1 text-xs font-semibold text-emerald-200" role="status" aria-live="polite">Application reference copied</p>
+                    }
+                    else if (_copyApplicationReferenceStatus == "Failed")
+                    {
+                        <p class="mt-1 text-xs font-semibold text-rose-200" role="status" aria-live="polite">Copy application reference failed. Select the Application Reference above and copy it manually.</p>
+                    }
                     <p class="mt-2 text-sm text-blue-100">@app.CertificationName</p>
                     <div class="mt-3 inline-flex min-w-0 max-w-full items-center gap-2 align-middle text-xs text-blue-100">
                         <span class="group relative inline-flex min-w-0 max-w-[calc(100%-2.5rem)]">
                             <span tabindex="0" aria-describedby="hr-detail-application-id-tooltip" class="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">Application ID: <code class="select-all">@ApplicationId.ToString("D")</code></span>
-                            <span id="hr-detail-application-id-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">Full Application ID: @ApplicationId.ToString("D")</span>
+                            <span id="hr-detail-application-id-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Full Application ID: @ApplicationId.ToString("D")</span>
                         </span>
-                        <span class="group relative inline-flex shrink-0"><button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/30 bg-white/5 p-0 align-middle text-white leading-none whitespace-nowrap transition-colors hover:border-white/55 hover:bg-white/10 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy Application ID" aria-describedby="hr-detail-copy-application-id-tooltip" @onclick="CopyApplicationReferenceAsync">
-                                @if (_copyReferenceStatus == "Copied")
+                        <span class="group relative inline-flex shrink-0"><button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/30 bg-white/5 p-0 align-middle text-white leading-none whitespace-nowrap transition-colors hover:border-white/55 hover:bg-white/10 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy application ID" aria-describedby="hr-detail-copy-application-id-tooltip" @onclick="CopyApplicationIdAsync">
+                                @if (_copyApplicationIdStatus == "Copied")
                                 {
                                     <svg class="block h-4 w-4 shrink-0 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                                 }
-                                else if (_copyReferenceStatus == "Failed")
+                                else if (_copyApplicationIdStatus == "Failed")
                                 {
                                     <svg class="block h-4 w-4 shrink-0 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
                                 }
@@ -65,13 +85,13 @@
                                     <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
                                 }
                             </button>
-                                            <span id="hr-detail-copy-application-id-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")</span></span>
+                                            <span id="hr-detail-copy-application-id-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100 @(_copyApplicationIdStatus is null ? "" : "hidden")">Copy application ID</span></span>
                     </div>
-                    <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackText</span>
+                    <span class="mt-1 block text-xs font-semibold @( _copyApplicationIdStatus == "Failed" ? "text-rose-200" : "text-emerald-200")" role="status" aria-live="polite">@(_copyApplicationIdStatus == "Copied" ? "Application ID copied" : _copyApplicationIdStatus == "Failed" ? "Copy application ID failed. Select the Application ID above and copy it manually." : string.Empty)</span>
                 </div>
                 <span class="group relative inline-flex max-w-full">
                     <span tabindex="0" aria-describedby="hr-detail-status-tooltip" class="inline-flex max-w-full items-center rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white">@ShortStatus(app.Status)</span>
-                    <span id="hr-detail-status-tooltip" role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">@app.StatusLabel</span>
+                    <span id="hr-detail-status-tooltip" role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100">@app.StatusLabel</span>
                 </span>
             </div>
         </section>
@@ -429,15 +449,10 @@
     private bool _isSubmittingManualReview;
     private bool _isRecoveringAssessment;
     private Guid? _downloadingReportId;
-    private string? _copyReferenceStatus;
+    private string? _copyApplicationIdStatus;
     private CancellationTokenSource? _copyFeedbackCts;
-    private string CopyFeedbackText => _copyReferenceStatus switch
-    {
-        "Copied" => "Application ID copied.",
-        "Failed" => "Copy Application ID failed. Select the Application ID above and copy it manually.",
-        _ => " "
-    };
-
+    private string? _copyApplicationReferenceStatus;
+    private CancellationTokenSource? _copyApplicationReferenceFeedbackCts;
     private int _detailsLoadVersion;
 
     protected override Task OnParametersSetAsync() => LoadDetailsAsync();
@@ -447,7 +462,11 @@
         _copyFeedbackCts?.Cancel();
         _copyFeedbackCts?.Dispose();
         _copyFeedbackCts = null;
-        _copyReferenceStatus = null;
+        _copyApplicationReferenceFeedbackCts?.Cancel();
+        _copyApplicationReferenceFeedbackCts?.Dispose();
+        _copyApplicationReferenceFeedbackCts = null;
+        _copyApplicationReferenceStatus = null;
+        _copyApplicationIdStatus = null;
         var requestVersion = Interlocked.Increment(ref _detailsLoadVersion);
         _isLoading = true;
         _error = null;
@@ -951,26 +970,68 @@
 
     private async Task CopyApplicationReferenceAsync()
     {
+        if (_details?.Application is null || string.IsNullOrWhiteSpace(_details.Application.ApplicationNumber))
+            return;
+
+        _copyApplicationReferenceFeedbackCts?.Cancel();
+        _copyApplicationReferenceFeedbackCts?.Dispose();
+        var feedbackCts = new CancellationTokenSource();
+        _copyApplicationReferenceFeedbackCts = feedbackCts;
+        _copyApplicationReferenceStatus = null;
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", _details.Application.ApplicationNumber);
+            if (!ReferenceEquals(_copyApplicationReferenceFeedbackCts, feedbackCts)) return;
+            _copyApplicationReferenceStatus = "Copied";
+        }
+        catch (JSException)
+        {
+            if (!ReferenceEquals(_copyApplicationReferenceFeedbackCts, feedbackCts)) return;
+            _copyApplicationReferenceStatus = "Failed";
+        }
+        catch (InvalidOperationException)
+        {
+            if (!ReferenceEquals(_copyApplicationReferenceFeedbackCts, feedbackCts)) return;
+            _copyApplicationReferenceStatus = "Failed";
+        }
+
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), feedbackCts.Token);
+            if (ReferenceEquals(_copyApplicationReferenceFeedbackCts, feedbackCts))
+            {
+                _copyApplicationReferenceStatus = null;
+                _copyApplicationReferenceFeedbackCts = null;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally { feedbackCts.Dispose(); }
+    }
+
+    private async Task CopyApplicationIdAsync()
+    {
         _copyFeedbackCts?.Cancel();
         _copyFeedbackCts?.Dispose();
         var feedbackCts = new CancellationTokenSource();
         _copyFeedbackCts = feedbackCts;
-        _copyReferenceStatus = null;
+        _copyApplicationIdStatus = null;
         try
         {
             await JS.InvokeVoidAsync("navigator.clipboard.writeText", ApplicationId.ToString("D"));
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
-            _copyReferenceStatus = "Copied";
+            _copyApplicationIdStatus = "Copied";
         }
         catch (JSException)
         {
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
-            _copyReferenceStatus = "Failed";
+            _copyApplicationIdStatus = "Failed";
         }
         catch (InvalidOperationException)
         {
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
-            _copyReferenceStatus = "Failed";
+            _copyApplicationIdStatus = "Failed";
         }
         await InvokeAsync(StateHasChanged);
         try
@@ -978,7 +1039,7 @@
             await Task.Delay(TimeSpan.FromSeconds(3), feedbackCts.Token);
             if (ReferenceEquals(_copyFeedbackCts, feedbackCts))
             {
-                _copyReferenceStatus = null;
+                _copyApplicationIdStatus = null;
                 _copyFeedbackCts = null;
                 await InvokeAsync(StateHasChanged);
             }
@@ -992,6 +1053,9 @@
         _copyFeedbackCts?.Cancel();
         _copyFeedbackCts?.Dispose();
         _copyFeedbackCts = null;
+        _copyApplicationReferenceFeedbackCts?.Cancel();
+        _copyApplicationReferenceFeedbackCts?.Dispose();
+        _copyApplicationReferenceFeedbackCts = null;
     }
 
     private async Task DownloadReportAsync(HrClaimReport report)

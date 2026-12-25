@@ -16,9 +16,139 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<div class="tni-saarthi-dock @( _isOpen
-    ? "!fixed !inset-0 !z-[100] !flex !flex-col !items-end !justify-end !gap-3 !p-4 !pointer-events-none"
-    : "!fixed !inset-auto !right-[max(1rem,env(safe-area-inset-right))] !bottom-[max(1rem,env(safe-area-inset-bottom))] !z-[100] !flex !flex-col !items-end !gap-3 !p-0")">
+
+<style>
+    /* Component-owned Saarthi styles: intentionally kept inside this existing Razor component. */
+    @@property --saarthi-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    @@keyframes tni-saarthi-border { to { --saarthi-angle: 360deg; } }
+    @@keyframes tni-saarthi-enter {
+        from { opacity: 0; transform: translateY(12px) scale(.985); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    #tni-saarthi-panel { animation: tni-saarthi-border 7s linear infinite; }
+    #tni-saarthi-panel > .tni-saarthi-header {
+        position:relative!important;z-index:10!important;display:flex!important;flex:0 0 auto!important;
+        flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;
+        gap:.55rem .8rem!important;min-width:0!important;padding:.85rem 1rem!important;
+        color:#fff!important;background:linear-gradient(115deg,#071b45 0%,#0b2d69 65%,#123f91 100%)!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-header-brand { flex:1 1 9rem!important;min-width:0!important; }
+    #tni-saarthi-panel .tni-saarthi-avatar {
+        display:grid!important;width:2.65rem!important;height:2.65rem!important;flex:0 0 2.65rem!important;
+        place-items:center!important;border:1px solid rgb(255 255 255 / .28)!important;border-radius:50%!important;
+        color:#fff!important;background:linear-gradient(145deg,#398cff,#1756d8)!important;
+        box-shadow:0 5px 16px rgb(3 29 81 / .28)!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-avatar svg { display:block!important;width:1.55rem!important;height:1.55rem!important; }
+    #tni-saarthi-panel .tni-saarthi-online { display:inline-flex!important;align-items:center!important;gap:.35rem!important;color:#bfdbfe!important;font-size:.68rem!important;white-space:nowrap!important; }
+    #tni-saarthi-panel .tni-saarthi-online span,#tni-saarthi-panel .tni-saarthi-status-dot {
+        width:.45rem!important;height:.45rem!important;flex:0 0 .45rem!important;border-radius:50%!important;
+        background:#34d399!important;box-shadow:0 0 0 3px rgb(52 211 153 / .13)!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-header-actions {
+        display:flex!important;flex:1 1 100%!important;flex-wrap:wrap!important;align-items:center!important;
+        justify-content:flex-end!important;gap:.25rem!important;min-width:0!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-header-action {
+        display:inline-flex!important;min-height:2.25rem!important;align-items:center!important;justify-content:center!important;
+        gap:.35rem!important;border:1px solid transparent!important;border-radius:.6rem!important;
+        padding:.35rem .48rem!important;color:#e0edff!important;background:transparent!important;
+        font-size:.7rem!important;font-weight:650!important;line-height:1!important;white-space:nowrap!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-header-action svg { display:block!important;width:1rem!important;height:1rem!important;flex:0 0 1rem!important; }
+    #tni-saarthi-panel .tni-saarthi-header-action:hover:not(:disabled) { color:#fff!important;border-color:rgb(255 255 255 / .16)!important;background:rgb(255 255 255 / .12)!important; }
+    #tni-saarthi-panel .tni-saarthi-header-action:disabled { opacity:.45!important;cursor:not-allowed!important; }
+    #tni-saarthi-panel .tni-saarthi-status { display:flex!important;flex:0 0 auto!important;align-items:center!important;gap:.65rem!important;background:#fff!important; }
+    #tni-saarthi-panel .tni-saarthi-status-dot { flex:0 0 .45rem!important; }
+    #tni-saarthi-panel .tni-saarthi-messages {
+        display:block!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;
+        overflow-x:hidden!important;overscroll-behavior:contain!important;scroll-padding-block:1rem!important;
+        scrollbar-width:thin!important;scrollbar-color:#94a3b8 #eef2f7!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-messages::-webkit-scrollbar { width:.5rem!important; }
+    #tni-saarthi-panel .tni-saarthi-messages::-webkit-scrollbar-track { margin:.55rem 0!important;border-radius:999px!important;background:#eef2f7!important; }
+    #tni-saarthi-panel .tni-saarthi-messages::-webkit-scrollbar-thumb { border:1px solid #eef2f7!important;border-radius:999px!important;background:#94a3b8!important; }
+    #tni-saarthi-panel .tni-saarthi-composer { display:block!important;flex:0 0 auto!important;padding:.75rem!important;padding-bottom:max(.8rem,env(safe-area-inset-bottom))!important; }
+    #tni-saarthi-panel .tni-saarthi-textarea {
+        box-sizing:border-box!important;display:block!important;width:100%!important;height:4.25rem!important;
+        min-height:4.25rem!important;max-height:9rem!important;overflow-y:auto!important;resize:vertical!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-message { overflow-wrap:anywhere!important;box-shadow:0 1px 2px rgb(15 23 42 / .04)!important; }
+    #tni-saarthi-panel .tni-saarthi-send,#tni-saarthi-panel .tni-saarthi-stop {
+        display:inline-flex!important;min-height:2.5rem!important;min-width:5.2rem!important;
+        align-items:center!important;justify-content:center!important;gap:.45rem!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-send { color:#fff!important;background:#174fc7!important; }
+    #tni-saarthi-panel .tni-saarthi-send:disabled { opacity:.45!important;cursor:not-allowed!important; }
+    #tni-saarthi-panel .tni-saarthi-stop { color:#9f1239!important;border:1px solid #fecdd3!important;background:#fff1f2!important; }
+    #tni-saarthi-panel .tni-saarthi-action-icon,#tni-saarthi-panel .tni-saarthi-citation-icon {
+        display:block!important;width:1rem!important;height:1rem!important;flex:0 0 1rem!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-history-item {
+        display:block!important;width:100%!important;border:1px solid #e2e8f0!important;border-radius:.65rem!important;
+        padding:.55rem .7rem!important;text-align:left!important;font-size:.75rem!important;color:#334155!important;background:#fff!important;
+    }
+    #tni-saarthi-panel .tni-saarthi-history-item:hover { border-color:#bfdbfe!important;background:#eff6ff!important; }
+    #tni-saarthi-launcher {
+        position:relative!important;box-sizing:border-box!important;display:inline-flex!important;
+        width:3.5rem!important;height:3.5rem!important;min-width:3.5rem!important;min-height:3.5rem!important;
+        flex:0 0 3.5rem!important;align-items:center!important;justify-content:center!important;gap:0!important;
+        overflow:hidden!important;border:2px solid #d97706!important;border-radius:999px!important;padding:0!important;
+        color:#78350f!important;background:linear-gradient(145deg,#fcd34d,#f59e0b)!important;
+        box-shadow:0 10px 28px rgb(15 45 100 / .2)!important;
+        transition:width .2s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease!important;
+        pointer-events:auto!important;
+    }
+    #tni-saarthi-launcher:hover,#tni-saarthi-launcher:focus,#tni-saarthi-launcher:focus-visible {
+        width:10rem!important;min-width:10rem!important;flex-basis:10rem!important;border-color:#93c5fd!important;
+        color:#1e3a8a!important;background:linear-gradient(105deg,#fff 0%,#eff6ff 65%,#dbeafe 100%)!important;
+        box-shadow:0 12px 30px rgb(30 64 175 / .24)!important;
+    }
+    #tni-saarthi-launcher:focus-visible { outline:3px solid #60a5fa!important;outline-offset:3px!important; }
+    #tni-saarthi-launcher .tni-saarthi-launcher-ai-icon {
+        position:relative!important;z-index:1!important;display:block!important;width:1.65rem!important;height:1.65rem!important;
+        flex:0 0 1.65rem!important;color:#78350f!important;transition:transform .2s ease!important;
+    }
+    #tni-saarthi-launcher:hover .tni-saarthi-launcher-ai-icon,
+    #tni-saarthi-launcher:focus .tni-saarthi-launcher-ai-icon,
+    #tni-saarthi-launcher:focus-visible .tni-saarthi-launcher-ai-icon { transform:translateX(-3rem)!important; }
+    #tni-saarthi-launcher .tni-saarthi-launcher-label {
+        position:absolute!important;top:50%!important;left:4rem!important;width:5.5rem!important;
+        transform:translateY(-50%)!important;color:#173f91!important;font-size:.85rem!important;
+        font-weight:750!important;line-height:1!important;white-space:nowrap!important;opacity:0!important;
+        pointer-events:none!important;transition:opacity .12s ease .08s!important;
+    }
+    #tni-saarthi-launcher:hover .tni-saarthi-launcher-label,
+    #tni-saarthi-launcher:focus .tni-saarthi-launcher-label,
+    #tni-saarthi-launcher:focus-visible .tni-saarthi-launcher-label { opacity:1!important; }
+    @@media (max-width:640px) {
+        .tni-saarthi-dock:has(#tni-saarthi-panel) {
+            inset:0!important;padding:0!important;align-items:stretch!important;justify-content:stretch!important;
+        }
+        #tni-saarthi-panel {
+            position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+            max-height:100dvh!important;min-height:0!important;border-radius:0!important;
+            padding-top:env(safe-area-inset-top)!important;padding-bottom:env(safe-area-inset-bottom)!important;
+        }
+        #tni-saarthi-panel > .tni-saarthi-header {
+            padding-right:max(.75rem,env(safe-area-inset-right))!important;
+            padding-left:max(.75rem,env(safe-area-inset-left))!important;
+        }
+        #tni-saarthi-panel .tni-saarthi-header-brand { flex:1 1 100%!important; }
+        #tni-saarthi-panel .tni-saarthi-header-actions { width:100%!important;flex:1 1 100%!important;justify-content:space-between!important;gap:.2rem!important; }
+        #tni-saarthi-panel .tni-saarthi-header-action { flex:1 1 0!important;padding:.4rem .2rem!important;font-size:.66rem!important; }
+        #tni-saarthi-panel .tni-saarthi-messages { padding-bottom:1rem!important; }
+    }
+    @@media (prefers-reduced-motion:reduce) {
+        #tni-saarthi-panel,#tni-saarthi-launcher,#tni-saarthi-launcher .tni-saarthi-launcher-ai-icon,
+        #tni-saarthi-launcher .tni-saarthi-launcher-label { animation:none!important;transition:none!important; }
+    }
+</style>
+
+<div class="tni-saarthi-dock"
+     style="@(_isOpen
+        ? "position:fixed!important;inset:0!important;z-index:100!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;justify-content:flex-end!important;gap:.75rem!important;padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))!important;pointer-events:none!important;"
+        : "position:fixed!important;right:calc(1rem + env(safe-area-inset-right))!important;bottom:calc(1rem + env(safe-area-inset-bottom))!important;z-index:100!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:.75rem!important;padding:0!important;pointer-events:none!important;")">
     @if (_isOpen)
     {
         <section @ref="_panel"
@@ -27,8 +157,9 @@
                  aria-modal="true"
                  aria-labelledby="tni-saarthi-title"
                  @onkeydown="HandlePanelKeyDown"
-                 class="tni-saarthi-panel !pointer-events-auto !z-[100] !w-[min(30rem,40vw)] !h-[min(40rem,calc(100dvh-7rem))] !max-h-[calc(100dvh-7rem)] max-[640px]:!fixed max-[640px]:!inset-0 max-[640px]:!h-dvh max-[640px]:!w-screen max-[640px]:!max-h-dvh flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-950/20">
-            <header class="tni-saarthi-header flex shrink-0 items-center justify-between gap-3 px-4 py-3.5 text-white">
+                 class="tni-saarthi-overlay"
+                 style="position:relative!important;z-index:101!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;width:min(30rem,calc(100vw - 2rem))!important;height:min(40rem,calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)))!important;max-height:calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;min-height:0!important;overflow:hidden!important;border:2px solid transparent!important;border-radius:1rem!important;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(from var(--saarthi-angle,0deg),#247bff,#60a5fa,#8b5cf6,#22d3ee,#247bff) border-box!important;box-shadow:0 24px 60px rgb(15 23 42 / .24)!important;pointer-events:auto!important;">
+            <header class="tni-saarthi-header relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-3.5 text-white sm:flex-nowrap sm:gap-3 sm:px-4">
                 <div class="tni-saarthi-header-brand flex min-w-0 items-center gap-3">
                     <span class="tni-saarthi-avatar" aria-hidden="true">
                         <svg viewBox="0 0 32 32" fill="none">
@@ -44,7 +175,7 @@
                         </div>
                     </div>
                 </div>
-                <nav class="tni-saarthi-header-actions" aria-label="Saarthi conversation actions">
+                <nav class="tni-saarthi-header-actions flex max-w-full flex-wrap items-center justify-end gap-1 sm:flex-nowrap sm:gap-2" aria-label="Saarthi conversation actions">
                     <button type="button" class="tni-saarthi-header-action" @onclick="ToggleHistory" aria-expanded="@_showHistory" aria-controls="tni-saarthi-history">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.3-5.8L3.5 8.5M3.5 4.5v4h4M12 7v5l3.2 2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>History</span>
                     </button>
@@ -80,7 +211,7 @@
                         <button type="button" class="tni-saarthi-history-item group relative" aria-describedby="saarthi-current-conversation-tooltip" @onclick="KeepCurrentConversation">
                             <span class="font-semibold">Current conversation</span>
                             <span class="block truncate text-[11px] text-slate-500">@CurrentConversationTitle</span>
-                            <span id="saarthi-current-conversation-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@CurrentConversationTitle</span>
+                            <span id="saarthi-current-conversation-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">@CurrentConversationTitle</span>
                         </button>
                     }
                     @if (_chatHistory.Count > 0)
@@ -92,7 +223,7 @@
                                 <button type="button" class="tni-saarthi-history-item group relative" aria-describedby="@tooltipId" @onclick="() => RestoreChat(chat)">
                                     <span class="block truncate">@chat.Title</span>
                                     <span class="block text-[10px] text-slate-400">@chat.Messages.Count messages</span>
-                                    <span id="@tooltipId" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@chat.Title</span>
+                                    <span id="@tooltipId" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">@chat.Title</span>
                                 </button>
                             }
                         </div>
@@ -281,17 +412,19 @@
     }
 
     <button @ref="_launcher"
+            id="tni-saarthi-launcher"
             type="button"
             aria-label="Ask Saarthi"
             aria-controls="tni-saarthi-panel"
             aria-expanded="@_isOpen"
             @onclick="TogglePanelAsync"
-            class="tni-saarthi-launcher relative flex h-14 w-14 min-h-14 min-w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-500 bg-amber-400 p-0 text-amber-950 shadow-xl transition-colors duration-200 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200 motion-reduce:transition-none @(_isOpen ? "hidden" : "")">
-        <svg class="tni-saarthi-launcher-ai-icon text-amber-950!" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            class="tni-saarthi-launcher relative flex h-14 w-14 min-h-14 min-w-14 shrink-0 items-center justify-center overflow-hidden rounded-full shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 motion-reduce:transition-none @(_isOpen ? "hidden" : "")">
+        <svg class="tni-saarthi-launcher-ai-icon shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
             <path d="M16 2.75 19.15 11l8.1 3.15-8.1 3.15L16 25.5l-3.15-8.2L4.75 14.15 12.85 11 16 2.75Z" fill="currentColor"/>
             <path d="m25.5 19 1.45 3.8 3.8 1.45-3.8 1.45-1.45 3.8-1.45-3.8-3.8-1.45 3.8-1.45L25.5 19Z" fill="currentColor" opacity=".68"/>
             <circle cx="6" cy="25.5" r="2.1" fill="currentColor" opacity=".55"/>
         </svg>
+        <span class="tni-saarthi-launcher-label">Ask Saarthi</span>
         @if (!_isOpen && _unreadCount > 0)
         {
             <span class="tni-saarthi-unread absolute right-1 top-1 opacity-100" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>

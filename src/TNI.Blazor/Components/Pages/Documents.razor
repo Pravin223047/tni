@@ -47,12 +47,12 @@
         else
         {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
-            <label for="application-select" class="mb-1.5 block text-sm font-semibold text-slate-700">Application</label>
+            <label for="application-select" class="mb-1.5 block text-sm font-semibold text-slate-700">Application Reference</label>
             <select id="application-select" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" value="@(_selectedApplicationId == Guid.Empty ? string.Empty : _selectedApplicationId.ToString())" @onchange="SelectedApplicationChanged">
                 <option value="">Select an application</option>
                 @foreach (var application in _applications)
                 {
-                    <option value="@application.Id">@application.ApplicationNumber — @application.CertificationName</option>
+                    <option value="@application.Id">Application Reference: @application.ApplicationNumber — @application.CertificationName</option>
                 }
             </select>
             @if (_selectedApplicationId != Guid.Empty)
@@ -60,7 +60,7 @@
                 var selectedApplication = _applications.FirstOrDefault(application => application.Id == _selectedApplicationId);
                 if (selectedApplication is not null)
                 {
-                    <p class="mt-2 break-words text-xs text-slate-600" aria-live="polite">Selected: @selectedApplication.CertificationName</p>
+                    <p class="mt-2 break-words text-xs text-slate-600" aria-live="polite">Selected Application Reference: @selectedApplication.ApplicationNumber — @selectedApplication.CertificationName</p>
                 }
             }
         </section>

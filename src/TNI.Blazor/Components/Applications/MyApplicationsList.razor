@@ -46,10 +46,12 @@
                     @if (!string.IsNullOrEmpty(_search))
                     {
                         <button type="button"
-                                class="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+                                class="group absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
                                 aria-label="Clear employee application search"
+                                aria-describedby="my-applications-clear-tooltip"
                                 @onclick="ClearSearchAsync">
                             <span aria-hidden="true" class="text-lg leading-none">×</span>
+                            <span id="my-applications-clear-tooltip" role="tooltip" class="pointer-events-none invisible absolute right-0 bottom-full z-50 mb-2 w-max max-w-[min(16rem,calc(100vw-2rem))] rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Clear application search</span>
                         </button>
                     }
                 </span>
@@ -103,7 +105,7 @@
                                         <span class="group relative inline-flex min-w-0">
                                             @if (OnApplicationSelected.HasDelegate)
                                             {
-                                                <button type="button" aria-describedby="@($"application-reference-desktop-{application.Id:N}")"
+                                                <button type="button" aria-label="@($"Open application reference {application.ApplicationNumber}")" aria-describedby="@($"application-reference-desktop-{application.Id:N}")"
                                                         class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap tni-application-id tni-id-short truncate text-blue-700 underline decoration-blue-200 underline-offset-2"
                                                         @onclick="() => OnApplicationSelected.InvokeAsync(application)">
                                                     @ShortId(application.ApplicationNumber)
@@ -112,13 +114,14 @@
                                             else
                                             {
                                                 <a href="@($"/applications/{application.Id:D}")"
+                                                   aria-label="@($"Open application reference {application.ApplicationNumber}")"
                                                    aria-describedby="@($"application-reference-desktop-{application.Id:N}")"
                                                    class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap tni-application-id tni-id-short truncate text-blue-700 underline decoration-blue-200 underline-offset-2">
                                                     @ShortId(application.ApplicationNumber)
                                                 </a>
                                             }
                                             <span id="@($"application-reference-desktop-{application.Id:N}")" role="tooltip"
-                                                  class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                                                  class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">
                                                 @application.ApplicationNumber
                                             </span>
                                         </span>
@@ -141,7 +144,7 @@
                                                 }
                                             </button>
                                             <span id="@($"application-copy-desktop-{application.Id:N}")" role="tooltip"
-                                                  class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                                                  class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:translate-y-0 group-active:opacity-100 @(string.IsNullOrEmpty(CopyStatusFor(application.Id)) ? "" : "hidden")">
                                                 Copy application reference
                                             </span>
                                         </span>
@@ -182,7 +185,7 @@
                                         <span class="group relative inline-flex min-w-0">
                                             @if (OnApplicationSelected.HasDelegate)
                                             {
-                                                <button type="button" aria-describedby="@($"application-reference-mobile-{application.Id:N}")"
+                                                <button type="button" aria-label="@($"Open application reference {application.ApplicationNumber}")" aria-describedby="@($"application-reference-mobile-{application.Id:N}")"
                                                         class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
                                                         @onclick="() => OnApplicationSelected.InvokeAsync(application)">
                                                     @ShortId(application.ApplicationNumber)
@@ -191,13 +194,14 @@
                                             else
                                             {
                                                 <a href="@($"/applications/{application.Id:D}")"
+                                                   aria-label="@($"Open application reference {application.ApplicationNumber}")"
                                                    aria-describedby="@($"application-reference-mobile-{application.Id:N}")"
                                                    class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2">
                                                     @ShortId(application.ApplicationNumber)
                                                 </a>
                                             }
                                             <span id="@($"application-reference-mobile-{application.Id:N}")" role="tooltip"
-                                                  class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                                                  class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">
                                                 @application.ApplicationNumber
                                             </span>
                                         </span>
@@ -220,7 +224,7 @@
                                                 }
                                             </button>
                                             <span id="@($"application-copy-mobile-{application.Id:N}")" role="tooltip"
-                                                  class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                                                  class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:translate-y-0 group-active:opacity-100 @(string.IsNullOrEmpty(CopyStatusFor(application.Id)) ? "" : "hidden")">
                                                 Copy application reference
                                             </span>
                                         </span>
@@ -259,9 +263,9 @@
                             <option value="5">5</option><option value="10">10</option><option value="20">20</option>
                         </select>
                     </label>
-                    <button type="button" class="tni-page-button inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50" disabled="@(_page <= 1)" aria-label="Previous page" @onclick="PreviousPage">Previous</button>
+                    <button type="button" class="tni-page-button inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50" disabled="@(_page <= 1)" aria-disabled="@(_page <= 1)" aria-disabled="@(_page <= 1)" aria-label="Previous page" @onclick="PreviousPage"><svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="m12.5 4.5-7 5.5 7 5.5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Previous</span></button>
                     <span class="tni-page-indicator" aria-live="polite">Page @_page of @TotalPages</span>
-                    <button type="button" class="tni-page-button inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50" disabled="@(_page >= TotalPages)" aria-label="Next page" @onclick="NextPage">Next</button>
+                    <button type="button" class="tni-page-button inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50" disabled="@(_page >= TotalPages)" aria-disabled="@(_page >= TotalPages)" aria-disabled="@(_page >= TotalPages)" aria-label="Next page" @onclick="NextPage"><span>Next</span><svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="m7.5 4.5 7 5.5-7 5.5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                 </nav>
             </div>
         }
