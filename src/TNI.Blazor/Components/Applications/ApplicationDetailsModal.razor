@@ -70,8 +70,8 @@
                     <section class="rounded-2xl border border-blue-100 p-4 sm:p-5" aria-labelledby="application-reference-title">
                         <div class="min-w-0">
                             <h3 id="application-reference-title" class="font-bold text-slate-900">Application ID</h3>
-                            <div class="mt-2 flex min-w-0 flex-nowrap items-center gap-x-2">
-                                <code class="min-w-0 flex-1 truncate text-sm text-slate-700 select-all">@Application.Id.ToString("D")</code>
+                            <div class="mt-2 tni-copy-group">
+                                <code class="tni-copy-value text-sm text-slate-700 select-all">@Application.Id.ToString("D")</code>
                                 <button type="button" class="tni-copy-button" aria-label="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" title="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" data-tooltip="@(_copyReferenceStatus == "Copied" ? "Application ID copied" : _copyReferenceStatus == "Failed" ? "Copy Application ID failed. Activate to retry." : "Copy Application ID")" @onclick="CopyApplicationReferenceAsync">
                                 @if (_copyReferenceStatus == "Copied")
                                 {
