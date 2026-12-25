@@ -317,6 +317,8 @@
         _copyFeedbackCts = null;
         _searchDebounceCts?.Cancel();
         _searchDebounceCts = null;
+        _loadCancellation?.Cancel();
+        _loadCancellation = null;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -349,6 +351,7 @@
     private int _underReviewCount;
     private int _documentReviewCount;
     private bool _isLoading = true;
+    private bool _queueCountsLoaded;
     private int _loadVersion;
     private CancellationTokenSource? _loadCancellation;
     private string? _error;
@@ -441,9 +444,16 @@
         {
             var resultTask = HrClaimsService.GetQueueAsync(searchSnapshot, statusSnapshot,
                 sortSnapshot, directionSnapshot, pageSnapshot, pageSizeSnapshot, cancellation.Token);
-            var submittedTask = HrClaimsService.GetQueueAsync(null, "Submitted", "submitted", "desc", 1, 1, cancellation.Token);
-            var underReviewTask = HrClaimsService.GetQueueAsync(null, "UnderReview", "submitted", "desc", 1, 1, cancellation.Token);
-            var documentReviewTask = HrClaimsService.GetQueueAsync(null, "DocumentReviewRequired", "submitted", "desc", 1, 1, cancellation.Token);
+            var refreshCounts = !_queueCountsLoaded;
+            var submittedTask = refreshCounts
+                ? HrClaimsService.GetQueueAsync(null, "Submitted", "submitted", "desc", 1, 1, cancellation.Token)
+                : Task.FromResult<HrClaimQueueResponse?>(null);
+            var underReviewTask = refreshCounts
+                ? HrClaimsService.GetQueueAsync(null, "UnderReview", "submitted", "desc", 1, 1, cancellation.Token)
+                : Task.FromResult<HrClaimQueueResponse?>(null);
+            var documentReviewTask = refreshCounts
+                ? HrClaimsService.GetQueueAsync(null, "DocumentReviewRequired", "submitted", "desc", 1, 1, cancellation.Token)
+                : Task.FromResult<HrClaimQueueResponse?>(null);
 
             await Task.WhenAll(resultTask, submittedTask, underReviewTask, documentReviewTask);
             if (requestVersion != Volatile.Read(ref _loadVersion) || cancellation.IsCancellationRequested) return;
@@ -452,9 +462,13 @@
             _items = result?.Items ?? Array.Empty<HrClaimQueueItem>();
             _totalCount = result?.TotalCount ?? 0;
             _page = result?.Page ?? pageSnapshot;
-            _submittedCount = submittedTask.Result?.TotalCount ?? 0;
-            _underReviewCount = underReviewTask.Result?.TotalCount ?? 0;
-            _documentReviewCount = documentReviewTask.Result?.TotalCount ?? 0;
+            if (refreshCounts)
+            {
+                _submittedCount = submittedTask.Result?.TotalCount ?? 0;
+                _underReviewCount = underReviewTask.Result?.TotalCount ?? 0;
+                _documentReviewCount = documentReviewTask.Result?.TotalCount ?? 0;
+                _queueCountsLoaded = true;
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -480,6 +494,7 @@
             {
                 _loadCancellation = null;
                 _isLoading = false;
+                await InvokeAsync(StateHasChanged);
             }
             cancellation.Dispose();
         }
@@ -547,6 +562,7 @@
         CancelPendingSearch();
         _search = string.Empty;
         _status = string.Empty;
+        _queueCountsLoaded = false;
         _sort = "submitted";
         _direction = "desc";
         _page = 1;
@@ -554,7 +570,7 @@
         await UpdateQueueUrlWithoutNavigationAsync();
         await LoadQueueAsync();
     }
-    private async Task OnStatusChanged(ChangeEventArgs args) { CancelPendingSearch(); _status = args.Value?.ToString() ?? string.Empty; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
+    private async Task OnStatusChanged(ChangeEventArgs args) { CancelPendingSearch(); _status = args.Value?.ToString() ?? string.Empty; _queueCountsLoaded = false; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
     private async Task OnSortChanged(ChangeEventArgs args) { CancelPendingSearch(); _sort = args.Value?.ToString() ?? "submitted"; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
     private async Task OnPageSizeChanged(ChangeEventArgs args) { CancelPendingSearch(); if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 10, 50); _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
     private async Task PreviousPageAsync() { CancelPendingSearch(); if (_page > 1) { _page--; PreserveQueueUrl(); await LoadQueueAsync(); } }

@@ -214,3 +214,11 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .tni-employee-applications-safe-bottom {
     padding-bottom: calc(8rem + env(safe-area-inset-bottom));
 }
+
+/* M12: reserve a desktop content lane for the fixed Saarthi launcher so it cannot cover pagination controls. */
+@media (min-width: 1024px) {
+    body:has(.tni-saarthi-dock):not(:has(.tni-saarthi-panel)) #main-content {
+        box-sizing: border-box;
+        padding-right: 11rem;
+    }
+}
