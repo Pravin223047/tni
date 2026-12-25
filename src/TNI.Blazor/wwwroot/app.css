@@ -43,10 +43,10 @@
 /* Keep the open desktop assistant in a reserved side lane instead of covering page content. */
 @media (min-width: 641px) {
     body:has(.tni-saarthi-panel) #main-content {
-        width: calc(100% - min(42vw, 32rem));
+        width: calc(100% - min(calc(40vw + 2rem), 32rem));
         max-width: none;
         margin-left: 0;
-        margin-right: min(42vw, 32rem);
+        margin-right: min(calc(40vw + 2rem), 32rem);
     }
     .tni-saarthi-panel {
         width: min(30rem, 40vw);

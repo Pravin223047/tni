@@ -315,11 +315,32 @@
         _copyFeedbackCts?.Cancel();
         _copyFeedbackCts?.Dispose();
         _copyFeedbackCts = null;
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusSearchAfterRender)
+        {
+            _focusSearchAfterRender = false;
+            await _searchInput.FocusAsync();
+        }
+    }
+
+    private void CancelPendingSearch()
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = null;
     }
 
     private IReadOnlyList<HrClaimQueueItem> _items = Array.Empty<HrClaimQueueItem>();
     private string _search = string.Empty;
     private ElementReference _searchInput;
+    private CancellationTokenSource? _searchDebounceCts;
+    private bool _focusSearchAfterRender;
     private string _status = string.Empty;
     private string _sort = "submitted";
     private string _direction = "desc";
@@ -456,19 +477,52 @@
         _search = args.Value?.ToString() ?? string.Empty;
         _page = 1;
         PreserveQueueUrl();
-        await LoadQueueAsync();
+
+        CancelPendingSearch();
+        if (string.IsNullOrWhiteSpace(_search))
+        {
+            await LoadQueueAsync();
+            return;
+        }
+
+        var debounce = new CancellationTokenSource();
+        _searchDebounceCts = debounce;
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), debounce.Token);
+            if (ReferenceEquals(_searchDebounceCts, debounce))
+                await LoadQueueAsync();
+        }
+        catch (OperationCanceledException) when (debounce.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(_searchDebounceCts, debounce))
+                _searchDebounceCts = null;
+            debounce.Dispose();
+        }
     }
+
     private async Task ClearSearchAsync()
     {
+        CancelPendingSearch();
         _search = string.Empty;
         _page = 1;
         PreserveQueueUrl();
+        _focusSearchAfterRender = true;
         await LoadQueueAsync();
-        await _searchInput.FocusAsync();
     }
-    private async Task ApplyFiltersAsync() { _search = _search.Trim(); _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
+
+    private async Task ApplyFiltersAsync()
+    {
+        CancelPendingSearch();
+        _search = _search.Trim();
+        _page = 1;
+        PreserveQueueUrl();
+        await LoadQueueAsync();
+    }
     private async Task ClearFiltersAsync()
     {
+        CancelPendingSearch();
         _search = string.Empty;
         _status = string.Empty;
         _sort = "submitted";
@@ -477,11 +531,11 @@
         PreserveQueueUrl();
         await LoadQueueAsync();
     }
-    private async Task OnStatusChanged(ChangeEventArgs args) { _status = args.Value?.ToString() ?? string.Empty; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
-    private async Task OnSortChanged(ChangeEventArgs args) { _sort = args.Value?.ToString() ?? "submitted"; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
-    private async Task OnPageSizeChanged(ChangeEventArgs args) { if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 10, 50); _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
-    private async Task PreviousPageAsync() { if (_page > 1) { _page--; PreserveQueueUrl(); await LoadQueueAsync(); } }
-    private async Task NextPageAsync() { if (_page < TotalPages) { _page++; PreserveQueueUrl(); await LoadQueueAsync(); } }
+    private async Task OnStatusChanged(ChangeEventArgs args) { CancelPendingSearch(); _status = args.Value?.ToString() ?? string.Empty; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
+    private async Task OnSortChanged(ChangeEventArgs args) { CancelPendingSearch(); _sort = args.Value?.ToString() ?? "submitted"; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
+    private async Task OnPageSizeChanged(ChangeEventArgs args) { CancelPendingSearch(); if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 10, 50); _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
+    private async Task PreviousPageAsync() { CancelPendingSearch(); if (_page > 1) { _page--; PreserveQueueUrl(); await LoadQueueAsync(); } }
+    private async Task NextPageAsync() { CancelPendingSearch(); if (_page < TotalPages) { _page++; PreserveQueueUrl(); await LoadQueueAsync(); } }
 
     private static string HumanStatus(HrClaimQueueItem item) => item.Status switch
     {

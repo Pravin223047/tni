@@ -253,13 +253,22 @@
                                 <circle cx="11" cy="11" r="7" stroke-width="1.8" />
                                 <path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" />
                             </svg>
-                            <input type="search"
+                            <input @ref="_headerSearchInput"
+                                   type="text"
                                    placeholder="Search ID, certification or approval reference..."
                                    aria-label="Search applications"
                                    @bind="_searchTerm"
                                    @bind:event="oninput"
                                    @onkeydown="HandleSearchKeyDown"
-                                   class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                                   class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                            @if (!string.IsNullOrEmpty(_searchTerm))
+                            {
+                                <button type="button" @onclick="ClearHeaderSearchAsync"
+                                        aria-label="Clear application search" title="Clear application search"
+                                        class="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600">
+                                    <span aria-hidden="true" class="text-xl leading-none">×</span>
+                                </button>
+                            }
                         </label>
 
                         <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
@@ -309,6 +318,8 @@
 
 @code {
     private string? _searchTerm;
+    private ElementReference _headerSearchInput;
+    private bool _focusHeaderSearchAfterRender;
     private bool _isMobileNavigationOpen;
     private ElementReference _mobileDrawer;
     private ElementReference _mobileMenuButton;
@@ -333,6 +344,12 @@
             _focusDrawerAfterRender = false;
             await JS.InvokeVoidAsync("tniNavigation.focusDrawer", _mobileDrawer);
         }
+
+        if (_focusHeaderSearchAfterRender)
+        {
+            _focusHeaderSearchAfterRender = false;
+            await _headerSearchInput.FocusAsync();
+        }
     }
 
     private async Task CloseMobileNavigationAsync()
@@ -352,6 +369,13 @@
         {
             await CloseMobileNavigationAsync();
         }
+    }
+
+    private Task ClearHeaderSearchAsync()
+    {
+        _searchTerm = string.Empty;
+        _focusHeaderSearchAfterRender = true;
+        return Task.CompletedTask;
     }
 
     private void HandleSearchKeyDown(KeyboardEventArgs args)
