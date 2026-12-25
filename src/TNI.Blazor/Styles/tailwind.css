@@ -266,27 +266,6 @@ body::-webkit-scrollbar,
 }
 
 
-/* Keep each identifier and its copy control together as one intrinsic-width group. */
-.tni-copy-group {
-    display: inline-flex;
-    align-items: center;
-    gap: .5rem;
-    min-width: 0;
-    max-width: 100%;
-    vertical-align: middle;
-}
-.tni-copy-value {
-    display: block;
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: calc(100% - 2.5rem);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-
-
 /* Keep the open desktop assistant in a reserved side lane instead of covering page content. */
 @media (min-width: 641px) {
     body:has(.tni-saarthi-panel) #main-content {
@@ -336,78 +315,8 @@ body::-webkit-scrollbar,
     transform: translateY(0);
 }
 
-/* Shared fixed-size, icon-only copy control and non-layout live feedback. */
 button:not(:disabled) { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
-.tni-copy-button {
-    position: relative;
-    display: inline-flex;
-    flex: 0 0 2rem;
-    width: 2rem;
-    min-width: 2rem;
-    height: 2rem;
-    min-height: 2rem;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid #bfdbfe;
-    border-radius: .5rem;
-    padding: 0;
-    background: #fff;
-    color: #1d4ed8;
-    line-height: 1;
-    vertical-align: middle;
-    white-space: nowrap;
-    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
-}
-.tni-copy-button:hover:not(:disabled) { background: #eff6ff; border-color: #93c5fd; }
-.tni-copy-button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; z-index: 30; }
-.tni-copy-button:disabled { opacity: .55; cursor: not-allowed; }
-.tni-copy-button svg { display: block; width: 1rem; height: 1rem; flex: 0 0 1rem; }
-.tni-copy-button .tni-copy-success { color: #16a34a; }
-.tni-copy-button .tni-copy-failure { color: #dc2626; }
-.tni-copy-button-inverse { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.05); color: #fff; }
-.tni-copy-button-inverse:hover:not(:disabled) { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.55); }
-.tni-copy-feedback {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
-.tni-copy-button::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + .4rem);
-    z-index: 50;
-    width: max-content;
-    max-width: 14rem;
-    padding: .35rem .55rem;
-    border-radius: .375rem;
-    background: #0f172a;
-    color: #fff;
-    font-size: .6875rem;
-    font-weight: 500;
-    line-height: 1rem;
-    white-space: normal;
-    text-align: center;
-    pointer-events: none;
-    opacity: 0;
-    visibility: hidden;
-    transform: translate(-50%, .15rem);
-    transition: opacity .12s ease, transform .12s ease, visibility .12s ease;
-}
-.tni-copy-button:hover::after,
-.tni-copy-button:focus-visible::after {
-    opacity: 1;
-    visibility: visible;
-    transform: translate(-50%, 0);
-}
-
 /* Shared wrapping status badge: long fallback statuses stay inside their layout cell. */
 .tni-status-badge {
     display: inline-flex;
@@ -424,48 +333,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 }
 
 
-/* M12: keep HR search text scrollable and reserve space for its clear control. */
-.hr-claims-search-input {
-    box-sizing: border-box;
-    min-width: 0;
-    padding-right: 3rem;
-    overflow-x: auto;
-    overflow-y: hidden;
-    text-overflow: clip;
-    white-space: pre;
-}
 
-/* M12: keep Saarthi's desktop lane from narrowing or overlaying queue pagination. */
-@media (min-width: 641px) {
-    body:has(.tni-saarthi-panel) #main-content {
-        box-sizing: border-box;
-        min-width: 0;
-        flex: 0 1 auto;
-    }
-}
 
-/* M12: copy controls remain clearly interactive and keyboard-visible. */
-.tni-copy-button {
-    cursor: pointer;
-}
-.tni-copy-button:disabled {
-    cursor: not-allowed;
-}
 
-/* M12: keep the final HR pagination controls clear of the fixed Saarthi launcher and device safe area. */
-.tni-hr-queue-safe-bottom {
-    padding-bottom: calc(8rem + env(safe-area-inset-bottom));
-}
 
-/* M12: keep employee application pagination above the fixed Saarthi launcher and device safe area. */
-.tni-employee-applications-safe-bottom {
-    padding-bottom: calc(8rem + env(safe-area-inset-bottom));
-}
 
-/* M12: reserve a desktop content lane for the fixed Saarthi launcher so it cannot cover pagination controls. */
-@media (min-width: 1024px) {
-    body:has(.tni-saarthi-dock):not(:has(.tni-saarthi-panel)) #main-content {
-        box-sizing: border-box;
-        padding-right: 11rem;
-    }
-}
