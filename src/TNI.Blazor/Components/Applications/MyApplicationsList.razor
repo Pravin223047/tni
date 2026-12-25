@@ -1,8 +1,11 @@
 @using TNI.Blazor.Models.Applications
 @using TNI.Blazor.Services.Applications
 @using TNI.Blazor.Services.Authentication
+@using Microsoft.JSInterop
+@implements IDisposable
 @inject MyApplicationsService ApplicationsService
 @inject ILogger<MyApplicationsList> Logger
+@inject IJSRuntime JS
 
 <section id="applications"
          class="scroll-mt-24 overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
@@ -96,6 +99,16 @@
                                     {
                                         <span class="tni-application-id tni-id-short" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                     }
+                                    <div class="mt-2 flex flex-col items-start gap-1">
+                                        <button type="button" class="tni-copy-button"
+                                                aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : "Copy application reference")"
+                                                title="Copy application reference"
+                                                @onclick="() => CopyApplicationReferenceAsync(application.Id)">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                                            <span>@(CopyStatusFor(application.Id) == "Copied" ? "Copied" : "Copy")</span>
+                                        </button>
+                                        <span class="tni-copy-feedback text-blue-700" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
+                                    </div>
                                 </td>
                                 <td class="break-words px-4 py-4">@application.CertificationName</td>
                                 <td class="break-words px-4 py-4">@application.Provider</td>
@@ -131,6 +144,16 @@
                                 {
                                     <span class="mt-1 block max-w-full truncate font-semibold text-slate-900" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
                                 }
+                                <div class="mt-2 flex flex-col items-start gap-1">
+                                    <button type="button" class="tni-copy-button"
+                                            aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : "Copy application reference")"
+                                            title="Copy application reference"
+                                            @onclick="() => CopyApplicationReferenceAsync(application.Id)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                                        <span>@(CopyStatusFor(application.Id) == "Copied" ? "Copied" : "Copy")</span>
+                                    </button>
+                                    <span class="tni-copy-feedback text-blue-700" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
+                                </div>
                             </div>
                             <ApplicationStatusBadge Status="@application.Status" />
                         </div>
@@ -166,6 +189,75 @@
 </section>
 
 @code {
+    private CancellationTokenSource? _copyFeedbackCts;
+    private Guid? _copyFeedbackApplicationId;
+    private string? _copyReferenceStatus;
+
+    private string CopyStatusFor(Guid applicationId) =>
+        _copyFeedbackApplicationId == applicationId ? _copyReferenceStatus ?? string.Empty : string.Empty;
+
+    private string CopyFeedbackFor(Guid applicationId) =>
+        CopyStatusFor(applicationId) switch
+        {
+            "Copied" => "Application reference copied.",
+            "Failed" => "Copy failed. Use the application reference shown in the dialog.",
+            _ => " "
+        };
+
+    private async Task CopyApplicationReferenceAsync(Guid applicationId)
+    {
+        _copyFeedbackCts?.Cancel();
+        _copyFeedbackCts?.Dispose();
+        var feedbackCts = new CancellationTokenSource();
+        _copyFeedbackCts = feedbackCts;
+        _copyFeedbackApplicationId = applicationId;
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", applicationId.ToString("D"));
+            if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
+            _copyReferenceStatus = "Copied";
+        }
+        catch (JSException)
+        {
+            if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
+            _copyReferenceStatus = "Failed";
+        }
+        catch (InvalidOperationException)
+        {
+            if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
+            _copyReferenceStatus = "Failed";
+        }
+
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), feedbackCts.Token);
+            if (ReferenceEquals(_copyFeedbackCts, feedbackCts))
+            {
+                _copyReferenceStatus = null;
+                _copyFeedbackApplicationId = null;
+                _copyFeedbackCts = null;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer copy action supersedes this transient feedback.
+        }
+        finally
+        {
+            feedbackCts.Dispose();
+        }
+    }
+
+    public void Dispose()
+    {
+        _copyFeedbackCts?.Cancel();
+        _copyFeedbackCts?.Dispose();
+        _copyFeedbackCts = null;
+    }
+
     [Parameter] public string Title { get; set; } = "Recent Applications";
     [Parameter] public string? SearchText { get; set; }
     [Parameter] public string Description { get; set; } = "Track the progress of your submitted applications.";

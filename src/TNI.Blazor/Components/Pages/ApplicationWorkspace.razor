@@ -31,15 +31,16 @@
                         <h1 class="max-w-full break-all text-xl font-bold sm:text-3xl" title="@(_application?.ApplicationNumber ?? ApplicationId.ToString())">@(_application?.ApplicationNumber ?? "Application details")</h1>
                         <p class="mt-1 break-all text-xs text-blue-100">Application reference: <code class="select-all">@ApplicationId.ToString("D")</code></p>
                     </div>
-                    <button type="button"
-                            class="shrink-0 rounded-lg border border-white/40 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#031d51]"
-                            aria-label="Copy application reference"
-                            title="Copy application reference"
-                            @onclick="CopyApplicationIdAsync">Copy application reference</button>
-                    @if (!string.IsNullOrWhiteSpace(_copyReferenceStatus))
-                    {
-                        <span class="text-xs font-medium text-blue-100" role="status" aria-live="polite">@_copyReferenceStatus</span>
-                    }
+                    <div class="flex min-w-[8.25rem] flex-col items-start gap-1">
+                        <button type="button" class="tni-copy-button"
+                                aria-label="@(_copyReferenceStatus == "Copied" ? "Application reference copied" : "Copy application reference")"
+                                title="Copy application reference"
+                                @onclick="CopyApplicationIdAsync">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                            <span>@(_copyReferenceStatus == "Copied" ? "Copied" : "Copy")</span>
+                        </button>
+                        <span class="tni-copy-feedback text-blue-100" role="status" aria-live="polite">@(_copyReferenceStatus == "Failed" ? "Copy failed. Select the reference above and copy it manually." : _copyReferenceStatus == "Copied" ? "Application reference copied." : " ")</span>
+                    </div>
                 </div>
             </div>
             @if (_application is not null)
@@ -296,17 +297,17 @@
         {
             await JS.InvokeVoidAsync("navigator.clipboard.writeText", ApplicationId.ToString("D"));
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
-            _copyReferenceStatus = "Application reference copied.";
+            _copyReferenceStatus = "Copied";
         }
         catch (JSException)
         {
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
-            _copyReferenceStatus = "Clipboard unavailable. Select the application reference shown above and copy it manually.";
+            _copyReferenceStatus = "Failed";
         }
         catch (InvalidOperationException)
         {
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts)) return;
-            _copyReferenceStatus = "Clipboard unavailable. Select the application reference shown above and copy it manually.";
+            _copyReferenceStatus = "Failed";
         }
 
         await InvokeAsync(StateHasChanged);

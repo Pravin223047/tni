@@ -74,17 +74,15 @@
                                 <code class="mt-2 block break-all text-sm text-slate-700 select-all">@Application.Id.ToString("D")</code>
                             </div>
                             <button type="button"
-                                    class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-                                    aria-label="Copy application reference"
+                                    class="tni-copy-button shrink-0"
+                                    aria-label="@(_copyReferenceStatus == "Copied" ? "Application reference copied" : "Copy application reference")"
                                     title="Copy application reference"
                                     @onclick="CopyApplicationReferenceAsync">
-                                Copy application reference
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                                <span>@(_copyReferenceStatus == "Copied" ? "Copied" : "Copy")</span>
                             </button>
                         </div>
-                        @if (!string.IsNullOrWhiteSpace(_copyReferenceStatus))
-                        {
-                            <p class="mt-3 text-sm font-medium text-blue-800" role="status" aria-live="polite">@_copyReferenceStatus</p>
-                        }
+                        <p class="tni-copy-feedback mt-2 text-blue-800" role="status" aria-live="polite">@(_copyReferenceStatus == "Failed" ? "Copy failed. Select the reference above and copy it manually." : _copyReferenceStatus == "Copied" ? "Application reference copied." : " ")</p>
                     </section>
 
                     <section class="rounded-2xl border border-blue-100 p-4 sm:p-5">
@@ -291,21 +289,21 @@
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts))
                 return;
 
-            _copyReferenceStatus = "Application reference copied.";
+            _copyReferenceStatus = "Copied";
         }
         catch (JSException)
         {
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts))
                 return;
 
-            _copyReferenceStatus = "Clipboard unavailable. Select the application reference above and copy it manually.";
+            _copyReferenceStatus = "Failed";
         }
         catch (InvalidOperationException)
         {
             if (!ReferenceEquals(_copyFeedbackCts, feedbackCts))
                 return;
 
-            _copyReferenceStatus = "Clipboard unavailable. Select the application reference above and copy it manually.";
+            _copyReferenceStatus = "Failed";
         }
 
         await InvokeAsync(StateHasChanged);
