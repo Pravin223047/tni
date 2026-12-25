@@ -239,7 +239,7 @@ public static class AzureConfigurationBootstrapper
                 var secretClient = new SecretClient(vaultUri, credential, secretClientOptions);
 
                 var keyVaultBuilder = new ConfigurationBuilder();
-                keyVaultBuilder.AddAzureKeyVault(secretClient);
+                keyVaultBuilder.AddAzureKeyVault(secretClient, new KeyVaultSecretManager());
                 // Build forces Key Vault enumeration and secret loading inside this try/catch.
                 keyVaultConfiguration = keyVaultBuilder.Build();
                 keyVaultKeyCount = CountLoadedKeys(keyVaultConfiguration);
