@@ -3,6 +3,7 @@
 @using TNI.Blazor.Components.Layout
 @inject NavigationManager Navigation
 
+<div class="min-h-svh w-full lg:has-[.tni-saarthi-panel]:pr-[min(calc(40vw+2rem),32rem)]">
 <Router AppAssembly="@typeof(Program).Assembly" OnNavigateAsync="HandleNavigationAsync">
     <Navigating>
         <PageTitle>Loading | TNI Intelligence</PageTitle>
@@ -65,7 +66,7 @@
                 </div>
             </NotAuthorized>
         </AuthorizeRouteView>
-        <FocusOnNavigate RouteData="@routeData" Selector="#main-content" />
+        <FocusOnNavigate RouteData="@routeData" Selector="#page-content" />
     </Found>
 
     <NotFound>
@@ -106,6 +107,7 @@
 </Router>
 
 <TniSaarthi />
+</div>
 
 @code {
     // Router renders its Navigating fragment only while OnNavigateAsync is running.

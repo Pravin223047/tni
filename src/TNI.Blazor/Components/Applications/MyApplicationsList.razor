@@ -8,7 +8,7 @@
 @inject IJSRuntime JS
 
 <section id="applications"
-         class="pb-[calc(8rem+env(safe-area-inset-bottom))] scroll-mt-24 overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+         class="scroll-mt-24 overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 px-5 py-4 sm:px-6">
         <div class="min-w-0">
             <h3 class="text-lg font-bold text-slate-900">@Title</h3>
@@ -40,7 +40,7 @@
             <label class="block min-w-0 text-xs font-semibold text-slate-700">
                 <span class="mb-1.5 block">Search applications</span>
                 <span class="relative mt-1 block min-w-0">
-                    <input @ref="_searchInput" class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" type="text" aria-label="Search employee applications"
+                    <input @ref="_searchInput" class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" type="text" role="searchbox" autocomplete="off" spellcheck="false"
                            placeholder="Application ID, application reference, certification, provider or approval reference"
                            @bind="_search" @bind:event="oninput" @bind:after="ResetPage" />
                     @if (!string.IsNullOrEmpty(_search))
@@ -48,7 +48,6 @@
                         <button type="button"
                                 class="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
                                 aria-label="Clear employee application search"
-                                title="Clear employee application search"
                                 @onclick="ClearSearchAsync">
                             <span aria-hidden="true" class="text-lg leading-none">×</span>
                         </button>
@@ -86,7 +85,7 @@
                 <table class="tni-applications-table w-full min-w-[980px] table-fixed text-left text-xs text-slate-700">
                     <thead class="bg-blue-50/80 font-semibold text-slate-800">
                         <tr>
-                            <th scope="col" class="w-[16%] px-4 py-3">Application reference</th>
+                            <th scope="col" class="w-[16%] px-4 py-3">Application ID</th>
                             <th scope="col" class="w-[20%] px-4 py-3">Certification / Training</th>
                             <th scope="col" class="w-[12%] px-4 py-3">Provider</th>
                             <th scope="col" class="w-[12%] px-4 py-3">Submitted On</th>
@@ -101,32 +100,51 @@
                             <tr @key="application.Id">
                                 <td class="px-4 py-4 font-medium text-slate-900">
                                     <div class="inline-flex min-w-0 max-w-full items-center gap-2 align-middle">
-                                        @if (OnApplicationSelected.HasDelegate)
-                                        {
-                                            <button type="button" title="@application.ApplicationNumber"
-                                                    class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap tni-application-id tni-id-short truncate text-left text-blue-700 underline decoration-blue-200 underline-offset-2"
-                                                    @onclick="() => OnApplicationSelected.InvokeAsync(application)">
-                                                @ShortId(application.ApplicationNumber)
+                                        <span class="group relative inline-flex min-w-0">
+                                            @if (OnApplicationSelected.HasDelegate)
+                                            {
+                                                <button type="button" aria-describedby="@($"application-reference-desktop-{application.Id:N}")"
+                                                        class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap tni-application-id tni-id-short truncate text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                        @onclick="() => OnApplicationSelected.InvokeAsync(application)">
+                                                    @ShortId(application.ApplicationNumber)
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <a href="@($"/applications/{application.Id:D}")"
+                                                   aria-describedby="@($"application-reference-desktop-{application.Id:N}")"
+                                                   class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap tni-application-id tni-id-short truncate text-blue-700 underline decoration-blue-200 underline-offset-2">
+                                                    @ShortId(application.ApplicationNumber)
+                                                </a>
+                                            }
+                                            <span id="@($"application-reference-desktop-{application.Id:N}")" role="tooltip"
+                                                  class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                                                @application.ApplicationNumber
+                                            </span>
+                                        </span>
+                                        <span class="group relative inline-flex shrink-0">
+                                            <button type="button" aria-label="Copy application ID"
+                                                    aria-describedby="@($"application-copy-desktop-{application.Id:N}")"
+                                                    class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55"
+                                                    @onclick="() => CopyApplicationReferenceAsync(application.Id)">
+                                                @if (CopyStatusFor(application.Id) == "Copied")
+                                                {
+                                                    <svg class="block h-4 w-4 shrink-0 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                                                }
+                                                else if (CopyStatusFor(application.Id) == "Failed")
+                                                {
+                                                    <svg class="block h-4 w-4 shrink-0 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
+                                                }
+                                                else
+                                                {
+                                                    <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                                                }
                                             </button>
-                                        }
-                                        else
-                                        {
-                                            <span class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap tni-application-id tni-id-short truncate" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
-                                        }
-                                        <button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" title="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
-                                @if (CopyStatusFor(application.Id) == "Copied")
-                                {
-                                    <svg class="block h-4 w-4 shrink-0 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
-                                }
-                                else if (CopyStatusFor(application.Id) == "Failed")
-                                {
-                                    <svg class="block h-4 w-4 shrink-0 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
-                                }
-                                else
-                                {
-                                    <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
-                                }
-                            </button>
+                                            <span id="@($"application-copy-desktop-{application.Id:N}")" role="tooltip"
+                                                  class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                                                Copy application ID
+                                            </span>
+                                        </span>
                                     </div>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
                                 </td>
@@ -151,36 +169,55 @@
                     <article @key="application.Id" class="min-w-0 rounded-2xl border border-blue-100 bg-white p-4">
                         <div class="flex min-w-0 items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="text-xs font-medium text-slate-500">Application reference</p>
-                                <div class="mt-1 inline-flex min-w-0 max-w-full items-center gap-2 align-middle">
-                                    @if (OnApplicationSelected.HasDelegate)
-                                    {
-                                        <button type="button" title="@application.ApplicationNumber"
-                                                class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
-                                                @onclick="() => OnApplicationSelected.InvokeAsync(application)">
-                                            @ShortId(application.ApplicationNumber)
-                                        </button>
-                                    }
-                                    else
-                                    {
-                                        <span class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate font-semibold text-slate-900" title="@application.ApplicationNumber">@ShortId(application.ApplicationNumber)</span>
-                                    }
-                                    <button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55" aria-label="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" title="@(CopyStatusFor(application.Id) == "Copied" ? "Application reference copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(application.Id)">
-                                @if (CopyStatusFor(application.Id) == "Copied")
-                                {
-                                    <svg class="block h-4 w-4 shrink-0 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
-                                }
-                                else if (CopyStatusFor(application.Id) == "Failed")
-                                {
-                                    <svg class="block h-4 w-4 shrink-0 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
-                                }
-                                else
-                                {
-                                    <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
-                                }
-                            </button>
-                                </div>
-                                <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
+                                <p class="text-xs font-medium text-slate-500">Application ID</p>
+                                <div class="inline-flex min-w-0 max-w-full items-center gap-2 align-middle">
+                                        <span class="group relative inline-flex min-w-0">
+                                            @if (OnApplicationSelected.HasDelegate)
+                                            {
+                                                <button type="button" aria-describedby="@($"application-reference-mobile-{application.Id:N}")"
+                                                        class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                        @onclick="() => OnApplicationSelected.InvokeAsync(application)">
+                                                    @ShortId(application.ApplicationNumber)
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <a href="@($"/applications/{application.Id:D}")"
+                                                   aria-describedby="@($"application-reference-mobile-{application.Id:N}")"
+                                                   class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2">
+                                                    @ShortId(application.ApplicationNumber)
+                                                </a>
+                                            }
+                                            <span id="@($"application-reference-mobile-{application.Id:N}")" role="tooltip"
+                                                  class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                                                @application.ApplicationNumber
+                                            </span>
+                                        </span>
+                                        <span class="group relative inline-flex shrink-0">
+                                            <button type="button" aria-label="Copy application ID"
+                                                    aria-describedby="@($"application-copy-mobile-{application.Id:N}")"
+                                                    class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55"
+                                                    @onclick="() => CopyApplicationReferenceAsync(application.Id)">
+                                                @if (CopyStatusFor(application.Id) == "Copied")
+                                                {
+                                                    <svg class="block h-4 w-4 shrink-0 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                                                }
+                                                else if (CopyStatusFor(application.Id) == "Failed")
+                                                {
+                                                    <svg class="block h-4 w-4 shrink-0 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
+                                                }
+                                                else
+                                                {
+                                                    <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                                                }
+                                            </button>
+                                            <span id="@($"application-copy-mobile-{application.Id:N}")" role="tooltip"
+                                                  class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                                                Copy application ID
+                                            </span>
+                                        </span>
+                                    </div>
+                                    <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
                             </div>
                             <ApplicationStatusBadge Status="@application.Status" />
                         </div>
@@ -206,9 +243,9 @@
                             <option value="5">5</option><option value="10">10</option><option value="20">20</option>
                         </select>
                     </label>
-                    <button type="button" class="tni-page-button cursor-pointer disabled:cursor-not-allowed" disabled="@(_page <= 1)" aria-label="Previous page" @onclick="PreviousPage">Previous</button>
+                    <button type="button" class="tni-page-button inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50" disabled="@(_page <= 1)" aria-label="Previous page" @onclick="PreviousPage">Previous</button>
                     <span class="tni-page-indicator" aria-live="polite">Page @_page of @TotalPages</span>
-                    <button type="button" class="tni-page-button cursor-pointer disabled:cursor-not-allowed" disabled="@(_page >= TotalPages)" aria-label="Next page" @onclick="NextPage">Next</button>
+                    <button type="button" class="tni-page-button inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50" disabled="@(_page >= TotalPages)" aria-label="Next page" @onclick="NextPage">Next</button>
                 </nav>
             </div>
         }

@@ -1,6 +1,6 @@
 @page "/support"
 
-@layout TNI.Blazor.Components.Layout.MainLayout
+@layout TNI.Blazor.Components.Layout.DashboardLayout
 
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.Extensions.Configuration
@@ -23,7 +23,7 @@
     var hrMailto = BuildHrMailto(hrEmail);
 }
 
-<div class="mx-auto min-h-svh max-w-5xl space-y-6 px-4 py-8 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8">
+<div class="mx-auto min-h-svh w-full space-y-6 py-8">
     <section class="rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl sm:px-8">
         <p class="text-xs font-semibold uppercase tracking-[0.2em] text-blue-200">TNI Intelligence</p>
         <h1 class="mt-2 text-2xl font-bold sm:text-3xl">Help &amp; Support</h1>

@@ -160,7 +160,10 @@
                             @initials
                         </span>
                         <div class="min-w-0">
-                            <p class="truncate font-semibold text-slate-900" title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
+                            <span class="group relative block min-w-0" tabindex="0" role="group" aria-describedby="dashboard-profile-name-tooltip">
+                                <p class="truncate font-semibold text-slate-900">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
+                                <span id="dashboard-profile-name-tooltip" role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</span>
+                            </span>
                         </div>
                     </div>
                     <dl class="mt-4 divide-y divide-blue-50 text-xs">

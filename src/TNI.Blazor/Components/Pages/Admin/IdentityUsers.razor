@@ -24,10 +24,10 @@
             <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search users</span>
             <div class="flex min-w-0 flex-col gap-2 sm:flex-row">
                 <div class="relative min-w-0 flex-1">
-                    <input @ref="_searchInput" class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" @bind="_search" @bind:event="oninput" @onkeydown="OnSearchKeyDown" aria-label="Search users" placeholder="Name, company email or employee ID" />
+                    <input @ref="_searchInput" type="text" role="searchbox" autocomplete="off" class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" @bind="_search" @bind:event="oninput" @onkeydown="OnSearchKeyDown" aria-label="Search users" placeholder="Name, company email or employee ID" />
                     @if (!string.IsNullOrEmpty(_search))
                     {
-                        <button type="button" @onclick="ClearSearchAsync" aria-label="Clear user search" title="Clear user search"
+                        <button type="button" @onclick="ClearSearchAsync" aria-label="Clear user search"
                                 class="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600">
                             <span aria-hidden="true" class="text-xl leading-none">×</span>
                         </button>
@@ -69,8 +69,14 @@
                     var canGrantHrAccess = user.HrReviewer || isCompanyEmailVerified;
                     <article @key="user.Id" class="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                         <div class="min-w-0">
-                            <h3 class="truncate text-sm font-semibold text-slate-900" title="@user.FullName">@user.FullName</h3>
-                            <p class="mt-1 truncate text-sm text-slate-600" title="@user.Email">@user.Email</p>
+                            <span class="group relative block min-w-0" tabindex="0" role="group" aria-describedby="@($"identity-user-name-{user.Id:N}")">
+                                <h3 class="truncate text-sm font-semibold text-slate-900">@user.FullName</h3>
+                                <span id="@($"identity-user-name-{user.Id:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@user.FullName</span>
+                            </span>
+                            <span class="group relative block min-w-0" tabindex="0" role="group" aria-describedby="@($"identity-user-email-{user.Id:N}")">
+                                <p class="mt-1 truncate text-sm text-slate-600">@user.Email</p>
+                                <span id="@($"identity-user-email-{user.Id:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@user.Email</span>
+                            </span>
                             <p class="mt-1 text-xs text-slate-500">Employee ID: @(string.IsNullOrWhiteSpace(user.EmployeeId) ? "—" : user.EmployeeId)</p>
                             <div class="mt-2 flex flex-wrap gap-2">
                                 <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Employee</span>

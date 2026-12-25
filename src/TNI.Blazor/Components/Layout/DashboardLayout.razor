@@ -87,9 +87,14 @@
                         }
                     </nav>
                     <div class="mt-5 border-t border-white/10 px-2 pt-4">
-                        <p class="truncate text-sm font-semibold" title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
-                        <p class="mt-1 truncate text-xs text-slate-400" title="@(string.IsNullOrWhiteSpace(employeeId) ? "Employee ID unavailable" : $"Employee ID: {employeeId}")">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
-                        <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[11px] font-semibold text-blue-100" title="@(isSystemAdmin ? "System Administrator: identity and access administration" : isHrReviewer ? "HR Reviewer: review claims and make authorized decisions" : "Employee: manage your own claims and documents")">
+                        <div class="group relative min-w-0" tabindex="0" role="group" aria-describedby="mobile-sidebar-profile-tooltip">
+                            <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
+                            <p class="mt-1 truncate text-xs text-slate-400">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
+                            <span id="mobile-sidebar-profile-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                                @(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName) · Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "unavailable" : employeeId)
+                            </span>
+                        </div>
+                        <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[11px] font-semibold text-blue-100">
                             @if (isTniAdmin || isHrReviewer)
                             {
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>
@@ -211,9 +216,14 @@
                 </nav>
 
                 <div class="mt-6 border-t border-white/10 px-2 pt-5">
-                    <p class="truncate text-sm font-semibold" title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
-                    <p class="mt-1 truncate text-xs text-slate-400" title="@(string.IsNullOrWhiteSpace(employeeId) ? "Employee ID unavailable" : $"Employee ID: {employeeId}")">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
-                        <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[11px] font-semibold text-blue-100" title="@(isSystemAdmin ? "System Administrator: identity and access administration" : isHrReviewer ? "HR Reviewer: review claims and make authorized decisions" : "Employee: manage your own claims and documents")">
+                    <div class="group relative min-w-0" tabindex="0" role="group" aria-describedby="desktop-sidebar-profile-tooltip">
+                        <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)</p>
+                        <p class="mt-1 truncate text-xs text-slate-400">Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)</p>
+                        <span id="desktop-sidebar-profile-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                            @(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName) · Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "unavailable" : employeeId)
+                        </span>
+                    </div>
+                        <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[11px] font-semibold text-blue-100">
                             @if (isTniAdmin || isHrReviewer)
                             {
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>
@@ -253,9 +263,9 @@
                                 <path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" />
                             </svg>
                             <input @ref="_headerSearchInput"
-                                   type="text"
+                                   type="text" role="searchbox"
+                                   autocomplete="off"
                                    placeholder="Search ID, certification or approval reference..."
-                                   aria-label="Search applications"
                                    @bind="_searchTerm"
                                    @bind:event="oninput"
                                    @onkeydown="HandleSearchKeyDown"
@@ -263,7 +273,7 @@
                             @if (!string.IsNullOrEmpty(_searchTerm))
                             {
                                 <button type="button" @onclick="ClearHeaderSearchAsync"
-                                        aria-label="Clear application search" title="Clear application search"
+                                        aria-label="Clear application search"
                                         class="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600">
                                     <span aria-hidden="true" class="text-xl leading-none">×</span>
                                 </button>
@@ -280,20 +290,23 @@
                             </a>
                             <a href="/dashboard#employee-profile"
                                aria-label="@(string.IsNullOrWhiteSpace(displayName) ? "Account profile" : $"Account profile for {displayName}")"
-                               class="flex min-w-0 max-w-[min(24rem,32vw)] items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                               aria-describedby="account-profile-tooltip"
+                                class="group relative flex min-w-0 max-w-[min(24rem,32vw)] items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
                                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
                                     @initials
                                 </span>
                                 <span class="hidden min-w-0 sm:block">
-                                    <span class="block max-w-64 truncate text-sm font-semibold text-slate-800"
-                                          title="@(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)">
+                                    <span class="block max-w-64 truncate text-sm font-semibold text-slate-800">
                                         @(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName)
                                     </span>
-                                    <span class="block max-w-64 truncate text-xs text-slate-500"
-                                          title="@(string.IsNullOrWhiteSpace(employeeId) ? "Employee ID unavailable" : $"Employee ID: {employeeId}")">
+                                    <span class="block max-w-64 truncate text-xs text-slate-500">
                                         ID: @(string.IsNullOrWhiteSpace(employeeId) ? "—" : employeeId)
                                     </span>
                                 </span>
+                            <span id="account-profile-tooltip" role="tooltip"
+                                       class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                                     @(string.IsNullOrWhiteSpace(displayName) ? "Name unavailable" : displayName) · Employee ID: @(string.IsNullOrWhiteSpace(employeeId) ? "unavailable" : employeeId)
+                                 </span>
                             </a>
                             <form method="post" action="/auth/session/logout">
                                 <AntiforgeryToken />
@@ -306,12 +319,17 @@
                     </div>
                 </header>
 
-                <main id="main-content" class="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-7 lg:px-8">
+                <main id="page-content" class="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-7 lg:px-8">
                     @Body
                 </main>
             </div>
         </div>
     </Authorized>
+    <NotAuthorized>
+        <main id="page-content" class="min-h-svh w-full bg-[url('/background.png')] bg-cover bg-center px-4 py-8 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8">
+            @Body
+        </main>
+    </NotAuthorized>
 </AuthorizeView>
 
 @code {

@@ -19,7 +19,7 @@
 
 <PageTitle>@(_isLoading ? "Loading HR claims… | TNI Intelligence" : "HR Claim Review | TNI Intelligence")</PageTitle>
 
-<div class="space-y-6 pb-[calc(8rem+env(safe-area-inset-bottom))]">
+<div class="space-y-6">
     <section class="relative isolate overflow-hidden rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl shadow-blue-950/10 sm:px-8 sm:py-9">
         <div class="absolute inset-0 bg-gradient-to-r from-[#031d51]/95 via-[#052b67]/85 to-blue-700/55"></div>
         <div class="relative z-10 flex flex-wrap items-end justify-between gap-5">
@@ -59,14 +59,14 @@
             <label class="block min-w-0 text-xs font-semibold text-slate-700">
                 <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Search claims</span>
                 <div class="relative min-w-0">
-                    <input @ref="_searchInput" id="hr-claims-search" type="text" @bind="_search" @bind:event="oninput" @bind:after="OnSearchChanged"
+                    <input @ref="_searchInput" id="hr-claims-search" type="text" role="searchbox" @bind="_search" @bind:event="oninput" @bind:after="OnSearchChanged"
                            autocomplete="off" spellcheck="false" aria-label="Search claims"
                            placeholder="Application ID, application reference, approval reference, exam, employee"
                            class="box-border overflow-x-auto overflow-y-hidden text-clip whitespace-pre h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                     @if (!string.IsNullOrEmpty(_search))
                     {
                         <button type="button" @onclick="ClearSearchAsync"
-                                aria-label="Clear HR claim search" title="Clear HR claim search"
+                                aria-label="Clear HR claim search"
                                 class="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600">
                             <span aria-hidden="true" class="text-xl leading-none">×</span>
                         </button>
@@ -151,7 +151,7 @@
                 <table class="w-full min-w-[1080px] table-fixed text-left text-sm">
                     <colgroup><col style="width:14%"/><col style="width:16%"/><col style="width:15%"/><col style="width:11%"/><col style="width:10%"/><col style="width:13%"/><col style="width:10%"/><col style="width:11%"/></colgroup>
                     <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        <tr><th class="px-4 py-3">Claim / submitted</th><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Certification</th><th class="px-4 py-3">Claimed</th><th class="px-4 py-3">Documents</th><th class="px-4 py-3">Assessment</th><th class="px-4 py-3" title="Employee and HR report delivery state">Email delivery</th><th class="px-4 py-3">Status</th></tr>
+                        <tr><th class="px-4 py-3">Claim / submitted</th><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Certification</th><th class="px-4 py-3">Claimed</th><th class="px-4 py-3">Documents</th><th class="px-4 py-3">Assessment</th><th class="px-4 py-3">Email delivery</th><th class="px-4 py-3">Status</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach (var item in _items)
@@ -159,8 +159,8 @@
                             <tr class="align-top transition hover:bg-slate-50/80">
                                 <td class="px-4 py-4">
                                     <div class="inline-flex min-w-0 max-w-full items-center gap-2 align-middle">
-                                        <a href="@ClaimDetailsUrl(item.ApplicationId)" title="@item.ApplicationNumber" class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a>
-                                        <button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" title="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
+                                        <span class="group relative inline-flex min-w-0"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-describedby="@($"hr-reference-desktop-{item.ApplicationId:N}")" class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@item.ApplicationNumber</a><span id="@($"hr-reference-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@item.ApplicationNumber</span></span>
+                                        <span class="group relative inline-flex shrink-0"><button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy application reference" aria-describedby="@($"hr-copy-desktop-{item.ApplicationId:N}")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
                                 @if (CopyStatusFor(item.ApplicationId) == "Copied")
                                 {
                                     <svg class="block h-4 w-4 shrink-0 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -174,6 +174,7 @@
                                     <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
                                 }
                             </button>
+                                            <span id="@($"hr-copy-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@CopyTooltipFor(item.ApplicationId)</span></span>
                                     </div>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId)</span>
                                     @if (!string.IsNullOrWhiteSpace(item.ExamCode))
@@ -184,12 +185,18 @@
                                     <a href="@ClaimDetailsUrl(item.ApplicationId)" class="mt-2 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-900">Open details →</a>
                                 </td>
                                 <td class="px-4 py-4"><p class="font-semibold text-slate-800">@item.EmployeeName</p><p class="mt-1 text-xs text-slate-500">@item.EmployeeId</p></td>
-                                <td class="px-4 py-4"><span class="line-clamp-2 text-slate-700" title="@item.CertificationName">@item.CertificationName</span></td>
+                                <td class="px-4 py-4"><span class="group relative inline-flex max-w-full">
+                                            <span tabindex="0" class="line-clamp-2 text-slate-700" aria-describedby="@($"hr-certification-{item.ApplicationId:N}")">@item.CertificationName</span>
+                                            <span id="@($"hr-certification-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@item.CertificationName</span>
+                                        </span></td>
                                 <td class="px-4 py-4 font-semibold tabular-nums text-slate-800">@Money(item.ClaimedAmount)</td>
                                 <td class="px-4 py-4"><span class="font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</span><p class="mt-1 text-xs text-slate-500">Current documents</p></td>
                                 <td class="px-4 py-4"><span class="text-xs font-medium text-slate-700">@AssessmentLabel(item)</span></td>
                                 <td class="px-4 py-4"><span class="text-xs font-medium text-slate-700">@EmailLabel(item.EmailStatus)</span></td>
-                                <td class="px-4 py-4"><span title="@item.StatusLabel" class="inline-flex min-w-0 max-w-full items-center whitespace-normal break-words rounded-full border px-2.5 py-1 text-left text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span></td>
+                                <td class="px-4 py-4"><span class="group relative inline-flex min-w-0 max-w-full">
+                                            <span tabindex="0" class="inline-flex min-w-0 max-w-full items-center whitespace-normal break-words rounded-full border px-2.5 py-1 text-left text-xs font-semibold leading-4 @StatusClass(item.Status)" aria-describedby="@($"hr-status-desktop-{item.ApplicationId:N}")">@HumanStatus(item)</span>
+                                            <span id="@($"hr-status-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@item.StatusLabel</span>
+                                        </span></td>
                             </tr>
                         }
                     </tbody>
@@ -202,8 +209,8 @@
                         <div class="flex flex-wrap items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <div class="inline-flex min-w-0 max-w-full items-center gap-2 align-middle">
-                                    <a href="@ClaimDetailsUrl(item.ApplicationId)" title="@item.ApplicationNumber" class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a>
-                                    <button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55" aria-label="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" title="@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application reference copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy application reference failed. Activate to retry." : "Copy application reference")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
+                                    <span class="group relative inline-flex min-w-0"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-describedby="@($"hr-reference-mobile-{item.ApplicationId:N}")" class="block min-w-0 max-w-[calc(100%-2.5rem)] flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap truncate text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@item.ApplicationNumber</a><span id="@($"hr-reference-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@item.ApplicationNumber</span></span>
+                                    <span class="group relative inline-flex shrink-0"><button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy application reference" aria-describedby="@($"hr-copy-mobile-{item.ApplicationId:N}")" @onclick="() => CopyApplicationReferenceAsync(item.ApplicationId)">
                                 @if (CopyStatusFor(item.ApplicationId) == "Copied")
                                 {
                                     <svg class="block h-4 w-4 shrink-0 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -217,6 +224,7 @@
                                     <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
                                 }
                             </button>
+                                            <span id="@($"hr-copy-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@CopyTooltipFor(item.ApplicationId)</span></span>
                                 </div>
                                 <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId)</span>
                                 @if (!string.IsNullOrWhiteSpace(item.ExamCode))
@@ -225,7 +233,10 @@
                                 }
                                 <p class="mt-1 text-xs text-slate-500">Submitted: @FormatIndiaDateTime(item.SubmittedAtUtc)</p>
                             </div>
-                            <span title="@item.StatusLabel" class="tni-status-badge border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
+                            <span class="group relative inline-flex min-w-0 max-w-full">
+                                <span tabindex="0" class="tni-status-badge border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)" aria-describedby="@($"hr-status-mobile-{item.ApplicationId:N}")">@HumanStatus(item)</span>
+                                <span id="@($"hr-status-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@item.StatusLabel</span>
+                            </span>
                         </div>
                         <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                             <div class="col-span-2"><p class="text-xs text-slate-500">Employee</p><p class="mt-0.5 font-semibold text-slate-800">@item.EmployeeName <span class="font-normal text-slate-500">(@item.EmployeeId)</span></p></div>
@@ -244,9 +255,9 @@
                     <select value="@_pageSize" @onchange="OnPageSizeChanged" class="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-800"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select>
                 </label>
                 <nav class="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end" aria-label="HR claim queue pagination">
-                    <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" aria-label="Previous HR claims page" class="inline-flex h-9 min-w-24 cursor-pointer items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60">Previous</button>
+                    <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" aria-label="Previous HR claims page" class="inline-flex h-9 min-w-24 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50">Previous</button>
                     <span class="min-w-20 text-center text-sm tabular-nums text-slate-600" aria-live="polite" aria-atomic="true">Page @_page of @TotalPages</span>
-                    <button type="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages || _isLoading)" aria-label="Next HR claims page" class="inline-flex h-9 min-w-20 cursor-pointer items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60">Next</button>
+                    <button type="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages || _isLoading)" aria-label="Next HR claims page" class="inline-flex h-9 min-w-20 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50">Next</button>
                 </nav>
             </div>
         </section>
@@ -265,6 +276,13 @@
         "Copied" => "Application reference copied.",
         "Failed" => "Copy application reference failed. Select the application reference beside this control and copy it manually.",
         _ => " "
+    };
+
+    private string CopyTooltipFor(Guid applicationId) => CopyStatusFor(applicationId) switch
+    {
+        "Copied" => "Application reference copied",
+        "Failed" => "Copy application reference failed. Activate to retry.",
+        _ => "Copy application reference"
     };
 
     private async Task CopyApplicationReferenceAsync(Guid applicationId)

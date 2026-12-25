@@ -43,16 +43,16 @@
                     </div>
                 </div>
                 <nav class="tni-saarthi-header-actions" aria-label="Saarthi conversation actions">
-                    <button type="button" class="tni-saarthi-header-action" @onclick="ToggleHistory" aria-expanded="@_showHistory" aria-controls="tni-saarthi-history" title="Conversation history">
+                    <button type="button" class="tni-saarthi-header-action" @onclick="ToggleHistory" aria-expanded="@_showHistory" aria-controls="tni-saarthi-history">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.3-5.8L3.5 8.5M3.5 4.5v4h4M12 7v5l3.2 2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>History</span>
                     </button>
-                    <button type="button" class="tni-saarthi-header-action" @onclick="NewChat" disabled="@_isSending" title="Start a new chat">
+                    <button type="button" class="tni-saarthi-header-action" @onclick="NewChat" disabled="@_isSending">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-width="1.8" stroke-linecap="round"/></svg><span>New</span>
                     </button>
-                    <button type="button" class="tni-saarthi-header-action" @onclick="ClearConversation" disabled="@_isSending" title="Clear current conversation">
+                    <button type="button" class="tni-saarthi-header-action" @onclick="ClearConversation" disabled="@_isSending">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 3v6m4-6v6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Clear</span>
                     </button>
-                    <button type="button" class="tni-saarthi-header-action" @onclick="ClosePanelAsync" title="Close Saarthi" aria-label="Close TNI Saarthi">
+                    <button type="button" class="tni-saarthi-header-action" @onclick="ClosePanelAsync" aria-label="Close TNI Saarthi">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke-width="1.8" stroke-linecap="round"/></svg><span>Close</span>
                     </button>
                 </nav>
@@ -75,9 +75,10 @@
                     </div>
                     @if (_messages.Count > 0)
                     {
-                        <button type="button" class="tni-saarthi-history-item" @onclick="KeepCurrentConversation">
+                        <button type="button" class="tni-saarthi-history-item group relative" aria-describedby="saarthi-current-conversation-tooltip" @onclick="KeepCurrentConversation">
                             <span class="font-semibold">Current conversation</span>
-                            <span class="block truncate text-[11px] text-slate-500" title="@CurrentConversationTitle">@CurrentConversationTitle</span>
+                            <span class="block truncate text-[11px] text-slate-500">@CurrentConversationTitle</span>
+                            <span id="saarthi-current-conversation-tooltip" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@CurrentConversationTitle</span>
                         </button>
                     }
                     @if (_chatHistory.Count > 0)
@@ -85,9 +86,11 @@
                         <div class="max-h-32 space-y-1 overflow-y-auto">
                             @foreach (var chat in _chatHistory)
                             {
-                                <button type="button" class="tni-saarthi-history-item" @onclick="() => RestoreChat(chat)">
-                                    <span class="block truncate" title="@chat.Title">@chat.Title</span>
+                                var tooltipId = $"saarthi-chat-title-{Guid.NewGuid():N}";
+                                <button type="button" class="tni-saarthi-history-item group relative" aria-describedby="@tooltipId" @onclick="() => RestoreChat(chat)">
+                                    <span class="block truncate">@chat.Title</span>
                                     <span class="block text-[10px] text-slate-400">@chat.Messages.Count messages</span>
+                                    <span id="@tooltipId" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">@chat.Title</span>
                                 </button>
                             }
                         </div>
@@ -136,7 +139,7 @@
                                 <time class="text-[10px] text-slate-400">@message.CreatedAt.ToLocalTime().ToString("h:mm tt")</time>
                                 @if (message.IsAssistant)
                                 {
-                                    <button type="button" class="tni-saarthi-inline-action" @onclick="() => CopyAnswerAsync(message)" title="Copy answer" aria-label="Copy this answer">
+                                    <button type="button" class="tni-saarthi-inline-action" @onclick="() => CopyAnswerAsync(message)" aria-label="Copy this answer">
                                         <svg class="tni-saarthi-action-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><rect x="7" y="6" width="9" height="11" rx="1.5" stroke-width="1.5"/><path d="M13 6V4.8A1.8 1.8 0 0 0 11.2 3H5.8A1.8 1.8 0 0 0 4 4.8v8.4A1.8 1.8 0 0 0 5.8 15H7" stroke-width="1.5"/></svg><span>@(message.IsCopied ? "Copied" : "Copy")</span>
                                     </button>
                                 }
@@ -162,7 +165,7 @@
                             @if (message.IsAssistant && ReferenceEquals(message, _messages.LastOrDefault()))
                             {
                                 <div class="mt-2 flex justify-end">
-                                    <button type="button" class="tni-saarthi-inline-action" @onclick="RegenerateAsync" disabled="@_isSending" title="Regenerate the latest answer">
+                                    <button type="button" class="tni-saarthi-inline-action" @onclick="RegenerateAsync" disabled="@_isSending">
                                         <svg class="tni-saarthi-action-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M16 8a6 6 0 0 0-10.8-2L3.5 8M3.5 4.5V8h3.5M4 12a6 6 0 0 0 10.8 2l1.7-2M16.5 15.5V12H13" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Regenerate</span>
                                     </button>
                                 </div>
@@ -192,7 +195,7 @@
                                                 <button type="button"
                                                         class="inline-flex min-h-8 max-w-full items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-left text-xs font-semibold leading-4 text-blue-800 transition hover:border-blue-300 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
                                                         aria-label="Open TNI reference: @citationTarget.Label"
-                                                        title="@citationTarget.Label"
+                                                       
                                                         @onclick="() => OpenCitationAsync(citationId)">
                                                     <svg class="tni-saarthi-citation-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M7 13 13 7M8 7h5v5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                                     <span class="break-words">@citationTarget.Label</span>
@@ -277,25 +280,20 @@
 
     <button @ref="_launcher"
             type="button"
-            aria-label="@(_isOpen ? "Close Saarthi" : "Ask Saarthi")"
+            aria-label="Ask Saarthi"
             aria-controls="tni-saarthi-panel"
             aria-expanded="@_isOpen"
             @onclick="TogglePanelAsync"
-            @onkeydown="HandleLauncherKeyDown"
-            @onmouseenter="ResetLauncherTooltip"
-            @onblur="ResetLauncherTooltip"
-            data-tooltip="Ask Saarthi — AI guide for TNI"
-            data-tooltip-dismissed="@_launcherTooltipDismissed"
-            class="tni-saarthi-launcher flex h-14 items-center justify-center rounded-full shadow-xl transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-blue-200">
-        <svg class="tni-saarthi-launcher-ai-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            class="tni-saarthi-launcher group flex h-14 w-14! min-w-0! items-center justify-center gap-0! rounded-full border-amber-500! bg-amber-400! bg-none! p-0! text-amber-950! shadow-xl transition-[width,gap,padding] duration-200 animate-none! hover:w-36! hover:gap-2! hover:px-4! focus-visible:w-36! focus-visible:gap-2! focus-visible:px-4! focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200 motion-reduce:transition-none">
+        <svg class="tni-saarthi-launcher-ai-icon text-amber-950!" viewBox="0 0 32 32" fill="none" aria-hidden="true">
             <path d="M16 2.75 19.15 11l8.1 3.15-8.1 3.15L16 25.5l-3.15-8.2L4.75 14.15 12.85 11 16 2.75Z" fill="currentColor"/>
             <path d="m25.5 19 1.45 3.8 3.8 1.45-3.8 1.45-1.45 3.8-1.45-3.8-3.8-1.45 3.8-1.45L25.5 19Z" fill="currentColor" opacity=".68"/>
             <circle cx="6" cy="25.5" r="2.1" fill="currentColor" opacity=".55"/>
         </svg>
-        <span class="tni-saarthi-launcher-label">Ask Saarthi</span>
+        <span class="tni-saarthi-launcher-label max-w-0 overflow-hidden text-amber-950! opacity-0 transition-[max-width,opacity] duration-200 group-hover:max-w-24 group-hover:opacity-100 group-focus-within:max-w-24 group-focus-within:opacity-100 motion-reduce:transition-none">Ask Saarthi</span>
         @if (!_isOpen && _unreadCount > 0)
         {
-            <span class="tni-saarthi-unread" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
+            <span class="tni-saarthi-unread opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
         }
     </button>
 </div>
@@ -311,7 +309,6 @@
     private CancellationTokenSource? _sendCancellation;
     private bool _focusQuestionAfterRender;
     private bool _focusLauncherAfterRender;
-    private bool _launcherTooltipDismissed;
     private bool _serviceStatusLoading;
     private bool _hasServiceStatus;
     private bool _aiServiceConfigured;
@@ -524,22 +521,8 @@
     {
         if (args.Key == "Escape")
         {
-            _launcherTooltipDismissed = true;
             await ClosePanelAsync();
         }
-    }
-
-    private void HandleLauncherKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape")
-        {
-            _launcherTooltipDismissed = true;
-        }
-    }
-
-    private void ResetLauncherTooltip()
-    {
-        _launcherTooltipDismissed = false;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
