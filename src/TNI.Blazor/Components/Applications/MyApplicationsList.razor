@@ -8,7 +8,7 @@
 @inject IJSRuntime JS
 
 <section id="applications"
-         class="scroll-mt-24 overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
+         class="tni-employee-applications-safe-bottom scroll-mt-24 overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 px-5 py-4 sm:px-6">
         <div class="min-w-0">
             <h3 class="text-lg font-bold text-slate-900">@Title</h3>
@@ -206,9 +206,9 @@
                             <option value="5">5</option><option value="10">10</option><option value="20">20</option>
                         </select>
                     </label>
-                    <button type="button" class="tni-page-button" disabled="@(_page <= 1)" aria-label="Previous page" @onclick="PreviousPage">Previous</button>
+                    <button type="button" class="tni-page-button cursor-pointer disabled:cursor-not-allowed" disabled="@(_page <= 1)" aria-label="Previous page" @onclick="PreviousPage">Previous</button>
                     <span class="tni-page-indicator" aria-live="polite">Page @_page of @TotalPages</span>
-                    <button type="button" class="tni-page-button" disabled="@(_page >= TotalPages)" aria-label="Next page" @onclick="NextPage">Next</button>
+                    <button type="button" class="tni-page-button cursor-pointer disabled:cursor-not-allowed" disabled="@(_page >= TotalPages)" aria-label="Next page" @onclick="NextPage">Next</button>
                 </nav>
             </div>
         }

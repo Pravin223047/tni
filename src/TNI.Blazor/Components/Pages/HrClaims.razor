@@ -59,7 +59,7 @@
             <label class="block min-w-0">
                 <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search claims</span>
                 <div class="relative min-w-0">
-                    <input @ref="_searchInput" id="hr-claims-search" type="text" value="@_search" @oninput="OnSearchChanged"
+                    <input @ref="_searchInput" id="hr-claims-search" type="text" @bind="_search" @bind:event="oninput" @bind:after="OnSearchChanged"
                            autocomplete="off" spellcheck="false" aria-label="Search claims"
                            placeholder="Application ID, application reference, approval reference, exam, employee"
                            class="hr-claims-search-input h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
@@ -244,9 +244,9 @@
                     <select value="@_pageSize" @onchange="OnPageSizeChanged" class="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-800"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select>
                 </label>
                 <nav class="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end" aria-label="HR claim queue pagination">
-                    <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" aria-label="Previous HR claims page" class="inline-flex h-9 min-w-24 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+                    <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" aria-label="Previous HR claims page" class="inline-flex h-9 min-w-24 cursor-pointer items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60">Previous</button>
                     <span class="min-w-20 text-center text-sm tabular-nums text-slate-600" aria-live="polite" aria-atomic="true">Page @_page of @TotalPages</span>
-                    <button type="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages || _isLoading)" aria-label="Next HR claims page" class="inline-flex h-9 min-w-20 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+                    <button type="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages || _isLoading)" aria-label="Next HR claims page" class="inline-flex h-9 min-w-20 cursor-pointer items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60">Next</button>
                 </nav>
             </div>
         </section>
@@ -316,7 +316,6 @@
         _copyFeedbackCts?.Dispose();
         _copyFeedbackCts = null;
         _searchDebounceCts?.Cancel();
-        _searchDebounceCts?.Dispose();
         _searchDebounceCts = null;
     }
 
@@ -332,7 +331,6 @@
     private void CancelPendingSearch()
     {
         _searchDebounceCts?.Cancel();
-        _searchDebounceCts?.Dispose();
         _searchDebounceCts = null;
     }
 
@@ -487,32 +485,36 @@
         }
     }
 
-    private async Task OnSearchChanged(ChangeEventArgs args)
+    private void OnSearchChanged()
     {
-        _search = args.Value?.ToString() ?? string.Empty;
         _page = 1;
         CancelPendingSearch();
         _loadCancellation?.Cancel();
 
-        if (string.IsNullOrWhiteSpace(_search))
-        {
-            await UpdateQueueUrlWithoutNavigationAsync();
-            await LoadQueueAsync();
-            return;
-        }
-
         var debounce = new CancellationTokenSource();
         _searchDebounceCts = debounce;
+        _ = DebounceSearchAsync(debounce);
+    }
+
+    private async Task DebounceSearchAsync(CancellationTokenSource debounce)
+    {
         try
         {
             await Task.Delay(TimeSpan.FromMilliseconds(250), debounce.Token);
+            if (!ReferenceEquals(_searchDebounceCts, debounce))
+                return;
+
+            await UpdateQueueUrlWithoutNavigationAsync();
             if (ReferenceEquals(_searchDebounceCts, debounce))
-            {
-                await UpdateQueueUrlWithoutNavigationAsync();
                 await LoadQueueAsync();
-            }
         }
         catch (OperationCanceledException) when (debounce.IsCancellationRequested) { }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "Unable to update the HR claim search URL.");
+            if (ReferenceEquals(_searchDebounceCts, debounce))
+                await LoadQueueAsync();
+        }
         finally
         {
             if (ReferenceEquals(_searchDebounceCts, debounce))
@@ -548,7 +550,8 @@
         _sort = "submitted";
         _direction = "desc";
         _page = 1;
-        PreserveQueueUrl();
+        _focusSearchAfterRender = true;
+        await UpdateQueueUrlWithoutNavigationAsync();
         await LoadQueueAsync();
     }
     private async Task OnStatusChanged(ChangeEventArgs args) { CancelPendingSearch(); _status = args.Value?.ToString() ?? string.Empty; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }

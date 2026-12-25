@@ -209,3 +209,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .tni-hr-queue-safe-bottom {
     padding-bottom: calc(8rem + env(safe-area-inset-bottom));
 }
+
+/* M12: keep employee application pagination above the fixed Saarthi launcher and device safe area. */
+.tni-employee-applications-safe-bottom {
+    padding-bottom: calc(8rem + env(safe-area-inset-bottom));
+}
