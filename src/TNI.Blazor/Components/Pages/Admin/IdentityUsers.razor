@@ -20,11 +20,20 @@
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <label class="block">
-            <span class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search users</span>
-            <div class="flex flex-col gap-2 sm:flex-row">
-                <input class="h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" @bind="_search" @bind:event="oninput" @onkeydown="OnSearchKeyDown" placeholder="Name, company email or employee ID" />
-                <button class="h-11 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" @onclick="LoadAsync" disabled="@_loading">Search</button>
+        <label class="block min-w-0">
+            <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search users</span>
+            <div class="flex min-w-0 flex-col gap-2 sm:flex-row">
+                <div class="relative min-w-0 flex-1">
+                    <input @ref="_searchInput" class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" @bind="_search" @bind:event="oninput" @onkeydown="OnSearchKeyDown" aria-label="Search users" placeholder="Name, company email or employee ID" />
+                    @if (!string.IsNullOrEmpty(_search))
+                    {
+                        <button type="button" @onclick="ClearSearchAsync" aria-label="Clear user search" title="Clear user search"
+                                class="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600">
+                            <span aria-hidden="true" class="text-xl leading-none">×</span>
+                        </button>
+                    }
+                </div>
+                <button type="button" class="h-11 shrink-0 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" @onclick="LoadAsync" disabled="@_loading">Search</button>
             </div>
         </label>
     </section>
@@ -60,8 +69,8 @@
                     var canGrantHrAccess = user.HrReviewer || isCompanyEmailVerified;
                     <article @key="user.Id" class="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                         <div class="min-w-0">
-                            <h3 class="truncate text-sm font-semibold text-slate-900">@user.FullName</h3>
-                            <p class="mt-1 truncate text-sm text-slate-600">@user.Email</p>
+                            <h3 class="truncate text-sm font-semibold text-slate-900" title="@user.FullName">@user.FullName</h3>
+                            <p class="mt-1 truncate text-sm text-slate-600" title="@user.Email">@user.Email</p>
                             <p class="mt-1 text-xs text-slate-500">Employee ID: @(string.IsNullOrWhiteSpace(user.EmployeeId) ? "—" : user.EmployeeId)</p>
                             <div class="mt-2 flex flex-wrap gap-2">
                                 <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Employee</span>
@@ -96,6 +105,7 @@
 
 @code {
     private string _search = string.Empty;
+    private ElementReference _searchInput;
     private List<IdentityUserRow> _users = [];
     private bool _loading;
     private Guid? _busyUserId;
@@ -135,6 +145,13 @@
         }
         catch (Exception ex) { _error = ex.Message; }
         finally { _busyUserId = null; }
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        _search = string.Empty;
+        await LoadAsync();
+        await _searchInput.FocusAsync();
     }
 
     private async Task OnSearchKeyDown(KeyboardEventArgs args)

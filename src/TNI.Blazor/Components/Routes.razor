@@ -6,7 +6,7 @@
 <Router AppAssembly="@typeof(Program).Assembly" OnNavigateAsync="HandleNavigationAsync">
     <Navigating>
         <PageTitle>Loading | TNI Intelligence</PageTitle>
-        <div class="flex min-h-screen items-center justify-center bg-slate-50 px-4" role="status" aria-live="polite">
+        <div class="flex min-h-svh items-center justify-center bg-[url('/background.png')] bg-cover bg-center px-4" role="status" aria-live="polite">
             <section class="w-full max-w-md rounded-2xl border border-blue-100 bg-white p-7 text-center shadow-xl">
                 <div class="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-blue-100 border-t-blue-700" aria-hidden="true"></div>
                 <h1 class="text-lg font-bold text-slate-900">Loading page</h1>
@@ -19,8 +19,7 @@
         <AuthorizeRouteView RouteData="@routeData"
                             DefaultLayout="@typeof(MainLayout)">
             <Authorizing>
-                <div class="flex min-h-screen items-center justify-center px-4 py-6 sm:px-6 sm:py-8"
-                     style="background-image: url('/background.png'); background-size: cover; background-position: center;">
+                <div class="flex min-h-svh items-center justify-center bg-[url('/background.png')] bg-cover bg-center px-4 py-6 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
                     <section class="w-full max-w-xl rounded-3xl border border-white/80 bg-white/90 p-6 text-center shadow-2xl shadow-slate-900/10 backdrop-blur-sm sm:p-10">
                         <div class="mb-6 grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-center sm:grid-cols-[5rem_minmax(0,1fr)_5rem]">
                             <img src="/yash-logo.jpg"
@@ -42,8 +41,7 @@
             </Authorizing>
 
             <NotAuthorized Context="routeNotAuthorizedContext">
-                <div class="flex min-h-screen items-center justify-center px-4 py-6 pb-24 sm:px-6 sm:py-8"
-                     style="background-image: url('/background.png'); background-size: cover; background-position: center;">
+                <div class="flex min-h-svh items-center justify-center bg-[url('/background.png')] bg-cover bg-center px-4 py-6 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
                     <section class="w-full max-w-xl rounded-3xl border border-white/80 bg-white/90 p-6 text-center shadow-2xl shadow-slate-900/10 backdrop-blur-sm sm:p-10">
                         <div class="mb-6 grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-center sm:grid-cols-[5rem_minmax(0,1fr)_5rem]">
                             <img src="/yash-logo.jpg" alt="Yash Technologies" class="h-9 w-14 object-contain sm:h-12 sm:w-20" />
@@ -73,8 +71,7 @@
     <NotFound>
         <LayoutView Layout="@typeof(MainLayout)">
             <PageTitle>Page Not Found | TNI Intelligence</PageTitle>
-            <div class="flex min-h-screen items-center justify-center px-4 py-6 sm:px-6 sm:py-8"
-                 style="background-image: url('/background.png'); background-size: cover; background-position: center;">
+            <div class="flex min-h-svh items-center justify-center bg-[url('/background.png')] bg-cover bg-center px-4 py-6 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
                 <section class="w-full max-w-xl rounded-3xl border border-white/80 bg-white/90 p-6 text-center shadow-2xl shadow-slate-900/10 backdrop-blur-sm sm:p-10">
                     <div class="mb-6 grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-center sm:grid-cols-[5rem_minmax(0,1fr)_5rem]">
                         <img src="/yash-logo.jpg"
