@@ -75,6 +75,8 @@ public sealed class HrClaimsController : ControllerBase
             "employee" => direction == "asc" ? query.OrderBy(x => x.u.FullName) : query.OrderByDescending(x => x.u.FullName),
             "certification" => direction == "asc" ? query.OrderBy(x => x.a.CertificationName) : query.OrderByDescending(x => x.a.CertificationName),
             "amount" => direction == "asc" ? query.OrderBy(x => x.a.ActualAmountPaid) : query.OrderByDescending(x => x.a.ActualAmountPaid),
+            "applicationid-asc" => query.OrderBy(x => x.a.ApplicationNumber).ThenBy(x => x.a.Id),
+            "applicationid-desc" => query.OrderByDescending(x => x.a.ApplicationNumber).ThenBy(x => x.a.Id),
             _ => direction == "asc" ? query.OrderBy(x => x.a.CreatedAt) : query.OrderByDescending(x => x.a.CreatedAt)
         };
         var total = await query.CountAsync(ct);
