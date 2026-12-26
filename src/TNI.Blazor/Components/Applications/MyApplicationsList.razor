@@ -84,30 +84,30 @@
         }
         else
         {
-            <div class="tni-applications-table-wrap hidden w-full min-w-0 overflow-x-auto lg:block">
-                <table class="tni-applications-table w-full min-w-[1080px] whitespace-nowrap text-left text-xs text-slate-700">
+            <div class="tni-applications-table-wrap hidden w-full min-w-0 max-h-[92vh] overflow-x-auto overflow-y-auto lg:block">
+                <table class="tni-applications-table w-full min-w-[1080px] table-fixed text-left text-xs text-slate-700">
                     <thead class="bg-blue-50 font-semibold text-slate-800">
                         <tr>
-                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="sticky top-16 z-20 bg-blue-50 w-[20%] px-4 py-3">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
-                            <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[16%] px-4 py-3">Certification / Training</th>
-                            <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[12%] px-4 py-3">Provider</th>
-                            <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[12%] px-4 py-3">Submitted On</th>
-                            <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[14%] px-4 py-3">Status / Activity</th>
-                            <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[12%] px-4 py-3">Email</th>
-                            <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[14%] px-4 py-3">Claim / approval</th>
+                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="sticky top-0 z-10 bg-blue-50 px-2 py-3">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
+                            <th scope="col" class="sticky top-0 z-10 bg-blue-50 px-2 py-3">Certification / Training</th>
+                            <th scope="col" class="sticky top-0 z-10 bg-blue-50 px-2 py-3">Provider</th>
+                            <th scope="col" class="sticky top-0 z-10 bg-blue-50 px-2 py-3">Submitted On</th>
+                            <th scope="col" class="sticky top-0 z-10 bg-blue-50 px-2 py-3">Status / Activity</th>
+                            <th scope="col" class="sticky top-0 z-10 bg-blue-50 px-2 py-3">Email</th>
+                            <th scope="col" class="sticky top-0 z-10 bg-blue-50 px-2 py-3">Claim / approval</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-blue-50">
                         @foreach (var application in PagedApplications)
                         {
                             <tr @key="application.Id">
-                                <td class="px-4 py-4 font-medium text-slate-900">
-                                    <div class="flex w-full min-w-0 max-w-full items-center gap-2 align-middle">
+                                <td class="py-4 font-medium text-slate-900">
+                                    <div class="flex w-full min-w-0 max-w-full items-center gap-1">
                                         <span class="group relative inline-flex shrink-0">
                                             @if (OnApplicationSelected.HasDelegate)
                                             {
                                                 <button type="button" aria-label="@($"Open application ID {application.ApplicationNumber}")" title="@application.ApplicationNumber" aria-describedby="@($"application-id-desktop-{application.Id:N}")"
-                                                        class="block shrink-0 whitespace-nowrap text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                        class="block shrink-0 whitespace-nowrap text-[10px] tracking-tight text-blue-700 underline decoration-blue-200 underline-offset-2"
                                                         @onclick="() => OnApplicationSelected.InvokeAsync(application)">
                                                     @CompactApplicationId(application.ApplicationNumber)
                                                 </button>
@@ -118,7 +118,7 @@
                                                    aria-label="@($"Open application ID {application.ApplicationNumber}")"
                                                    title="@application.ApplicationNumber"
                                                    aria-describedby="@($"application-id-desktop-{application.Id:N}")"
-                                                   class="block shrink-0 whitespace-nowrap text-blue-700 underline decoration-blue-200 underline-offset-2">
+                                                   class="block shrink-0 whitespace-nowrap text-[10px] tracking-tight text-blue-700 underline decoration-blue-200 underline-offset-2">
                                                     @CompactApplicationId(application.ApplicationNumber)
                                                 </a>
                                             }
@@ -130,7 +130,7 @@
                                         <span class="group relative inline-flex shrink-0">
                                             <button type="button" aria-label="Copy application ID"
                                                     aria-describedby="@($"application-copy-id-desktop-{application.Id:N}")"
-                                                    class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55"
+                                                    class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-700 whitespace-nowrap hover:border-blue-300 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
                                                     @onclick="() => CopyApplicationIdAsync(application.Id)" @onclick:stopPropagation="true">
                                                 @if (CopyStatusFor(application.Id) == "Copied")
                                                 {
@@ -161,15 +161,15 @@
                                     }
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
                                 </td>
-                                <td class="break-words px-4 py-4">@application.CertificationName</td>
-                                <td class="break-words px-4 py-4">@application.Provider</td>
-                                <td class="whitespace-nowrap px-4 py-4">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
-                                <td class="px-4 py-4">
+                                <td class="break-words px-2 py-4">@application.CertificationName</td>
+                                <td class="break-words px-2 py-4">@application.Provider</td>
+                                <td class="whitespace-nowrap px-2 py-4">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                <td class="px-2 py-4">
                                     <ApplicationStatusBadge Status="@application.Status" />
                                     <p class="mt-2 text-[10px] text-slate-500">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yy")</p>
                                 </td>
-                                <td class="px-4 py-4"><EmailStatusBadge Status="@MailIndicator(application.Id)" /></td>
-                                <td class="px-4 py-4"><p class="whitespace-nowrap font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</p><p class="mt-1 break-all text-[10px] text-slate-500">Ref: @application.ApprovalReference</p></td>
+                                <td class="px-2 py-4"><EmailStatusBadge Status="@MailIndicator(application.Id)" /></td>
+                                <td class="px-2 py-4"><p class="whitespace-nowrap font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</p><p class="mt-1 break-all text-[10px] text-slate-500">Ref: @application.ApprovalReference</p></td>
                             </tr>
                         }
                     </tbody>
