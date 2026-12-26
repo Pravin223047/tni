@@ -5,6 +5,7 @@ public sealed record MyApplicationResponse(
     string ApplicationNumber,
     string CertificationName,
     string Provider,
+    string ExamCode,
     DateTime CreatedAt,
     string Status,
     decimal ApprovedAmount,

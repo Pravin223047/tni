@@ -15,6 +15,7 @@ public sealed record HrClaimQueueItem
     public string EmployeeName { get; init; } = string.Empty;
     public string EmployeeId { get; init; } = string.Empty;
     public string CertificationName { get; init; } = string.Empty;
+    public string Provider { get; init; } = string.Empty;
     public string? ExamCode { get; init; }
     public decimal ClaimedAmount { get; init; }
     public decimal? EligibleAmount { get; init; }

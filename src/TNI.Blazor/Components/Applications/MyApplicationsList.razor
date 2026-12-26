@@ -84,30 +84,31 @@
         }
         else
         {
-            <div class="tni-applications-table-wrap hidden w-full min-w-0 max-h-[92vh] overflow-x-auto overflow-y-auto rounded-xl lg:block">
-                <table class="tni-applications-table w-full min-w-[1080px] table-fixed text-left text-sm text-slate-700">
-                    <thead class="sticky top-0 z-10 bg-gradient-to-r from-blue-800 via-blue-700 to-blue-600 text-white">
+            <div class="tni-applications-table-wrap hidden w-full min-w-0 overflow-x-auto rounded-xl lg:block">
+                <table class="tni-applications-table w-full min-w-[1080px] text-left text-sm text-slate-700">
+                    <thead class="bg-gradient-to-r from-blue-800 via-blue-700 to-blue-600 text-white">
                         <tr>
-                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
-                            <th scope="col" class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Certification / Training</th>
-                            <th scope="col" class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Provider</th>
-                            <th scope="col" class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Submitted On</th>
-                            <th scope="col" class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Status / Activity</th>
-                            <th scope="col" class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Email</th>
-                            <th scope="col" class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Claim / approval</th>
+                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
+                            <th scope="col" class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Certification / Training</th>
+                            <th scope="col" class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Provider</th>
+                            <th scope="col" class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Exam Code</th>
+                            <th scope="col" class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Submitted On</th>
+                            <th scope="col" class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Status</th>
+                            <th scope="col" class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Email</th>
+                            <th scope="col" class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Claim / approval</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var application in PagedApplications)
                         {
-                            <tr @key="application.Id" class="hover:bg-slate-50">
-                                <td class="border border-blue-200 px-2 py-4 font-medium text-slate-900">
-                                    <div class="flex w-full min-w-0 max-w-full items-center gap-1">
+                            <tr @key="application.Id" class="border-b border-slate-200 hover:bg-slate-50">
+                                <td class="border-b border-slate-200 px-4 py-4 font-medium text-slate-900">
+                                    <div class="flex w-full min-w-0 max-w-full items-center gap-2">
                                         <span class="group relative inline-flex shrink-0">
                                             @if (OnApplicationSelected.HasDelegate)
                                             {
                                                 <button type="button" aria-label="@($"Open application ID {application.ApplicationNumber}")" title="@application.ApplicationNumber" aria-describedby="@($"application-id-desktop-{application.Id:N}")"
-                                                        class="block shrink-0 whitespace-nowrap text-[10px] font-semibold tracking-tight text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                        class="block shrink-0 whitespace-nowrap text-xs font-semibold tracking-tight text-blue-700 underline decoration-blue-200 underline-offset-2"
                                                         @onclick="() => OnApplicationSelected.InvokeAsync(application)">
                                                     @CompactApplicationId(application.ApplicationNumber)
                                                 </button>
@@ -118,7 +119,7 @@
                                                    aria-label="@($"Open application ID {application.ApplicationNumber}")"
                                                    title="@application.ApplicationNumber"
                                                    aria-describedby="@($"application-id-desktop-{application.Id:N}")"
-                                                   class="block shrink-0 whitespace-nowrap text-[10px] font-semibold tracking-tight text-blue-700 underline decoration-blue-200 underline-offset-2">
+                                                   class="block shrink-0 whitespace-nowrap text-xs font-semibold tracking-tight text-blue-700 underline decoration-blue-200 underline-offset-2">
                                                     @CompactApplicationId(application.ApplicationNumber)
                                                 </a>
                                             }
@@ -154,15 +155,15 @@
                                     <span class="mt-1 block h-4 text-[10px] leading-4 font-semibold @(CopyStatusFor(application.Id) == "Failed" ? "text-rose-700" : "text-emerald-700")">@(CopyStatusFor(application.Id) == "Copied" ? "Application ID copied" : CopyStatusFor(application.Id) == "Failed" ? "Copy failed" : string.Empty)</span>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(application.Id)</span>
                                 </td>
-                                <td class="border border-blue-200 px-4 py-4"><span class="line-clamp-2 break-words text-slate-800" title="@application.CertificationName" aria-label="@($"Certification / Training: {application.CertificationName}")">@application.CertificationName</span></td>
-                                <td class="border border-rose-200 px-4 py-4"><span class="line-clamp-2 break-words text-slate-800" title="@application.Provider" aria-label="@($"Provider: {application.Provider}")">@application.Provider</span></td>
-                                <td class="border border-rose-200 px-4 py-4 whitespace-nowrap">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
-                                <td class="border border-emerald-200 px-4 py-4">
+                                <td class="border-b border-slate-200 px-4 py-4"><span class="line-clamp-2 break-words text-slate-800" title="@application.CertificationName" aria-label="@($"Certification / Training: {application.CertificationName}")">@application.CertificationName</span></td>
+                                <td class="border-b border-slate-200 px-4 py-4"><span class="line-clamp-2 break-words text-slate-800" title="@application.Provider" aria-label="@($"Provider: {application.Provider}")">@application.Provider</span></td>
+                                <td class="border-b border-slate-200 px-4 py-4"><span class="line-clamp-2 break-words text-slate-800" title="@application.ExamCode" aria-label="@($"Exam Code: {application.ExamCode}")">@application.ExamCode</span></td>
+                                <td class="border-b border-slate-200 px-4 py-4 whitespace-nowrap">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                <td class="border-b border-slate-200 px-4 py-4">
                                     <ApplicationStatusBadge Status="@application.Status" />
-                                    <p class="mt-2 text-[10px] text-slate-500">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yy")</p>
                                 </td>
-                                <td class="border border-emerald-200 px-4 py-4"><EmailStatusBadge Status="@MailIndicator(application.Id)" /></td>
-                                <td class="border border-emerald-200 px-4 py-4"><p class="whitespace-nowrap font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</p><p class="mt-1 break-all text-[10px] text-slate-500">Ref: @application.ApprovalReference</p></td>
+                                <td class="border-b border-slate-200 px-4 py-4"><EmailStatusBadge Status="@MailIndicator(application.Id)" /></td>
+                                <td class="border-b border-slate-200 px-4 py-4"><p class="whitespace-nowrap font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</p><p class="mt-1 break-all text-[10px] text-slate-500">Ref: @application.ApprovalReference</p></td>
                             </tr>
                         }
                     </tbody>
@@ -233,11 +234,12 @@
                         <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
                             <div class="min-w-0"><dt class="text-xs font-medium text-slate-500">Certification / Training</dt><dd class="mt-1 line-clamp-2 break-words text-slate-800" title="@application.CertificationName" aria-label="@($"Certification / Training: {application.CertificationName}")">@application.CertificationName</dd></div>
                             <div class="min-w-0"><dt class="text-xs font-medium text-slate-500">Provider</dt><dd class="mt-1 line-clamp-2 break-words text-slate-800" title="@application.Provider" aria-label="@($"Provider: {application.Provider}")">@application.Provider</dd></div>
+                            <div class="min-w-0"><dt class="text-xs font-medium text-slate-500">Exam Code</dt><dd class="mt-1 line-clamp-2 break-words text-slate-800" title="@application.ExamCode" aria-label="@($"Exam Code: {application.ExamCode}")">@application.ExamCode</dd></div>
                             <div><dt class="text-xs font-medium text-slate-500">Submitted On</dt><dd class="mt-1 text-slate-800">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</dd></div>
                             <div><dt class="text-xs font-medium text-slate-500">Claim amount paid</dt><dd class="mt-1 font-semibold text-slate-900">@application.ActualAmountPaid.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))</dd></div>
                             <div class="col-span-2 min-w-0"><dt class="text-xs font-medium text-slate-500">Approval reference</dt><dd class="mt-1 break-all text-slate-800">@application.ApprovalReference</dd></div>
                             <div><dt class="text-xs font-medium text-slate-500">Email notification</dt><dd class="mt-1"><EmailStatusBadge Status="@MailIndicator(application.Id)" /></dd></div>
-                            <div class="col-span-2 border-t border-slate-100 pt-2"><dt class="text-xs font-medium text-slate-500">Activity</dt><dd class="mt-1 text-xs text-slate-700">Created @application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy") · Current status: @StatusLabel(application.Status)</dd></div>
+                            <div class="col-span-2 border-t border-slate-100 pt-2"><dt class="text-xs font-medium text-slate-500">Activity</dt><dd class="mt-1 text-xs text-slate-700">Current status: @StatusLabel(application.Status)</dd></div>
                         </dl>
                     </article>
                 }
@@ -382,7 +384,8 @@
                     || x.Id.ToString("D").Contains(term, StringComparison.OrdinalIgnoreCase)
                     || x.ApplicationNumber.Contains(term, StringComparison.OrdinalIgnoreCase)
                     || x.CertificationName.Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || x.Provider.Contains(term, StringComparison.OrdinalIgnoreCase));
+                    || x.Provider.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || (x.ExamCode ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase));
             }
             if (!string.IsNullOrWhiteSpace(_statusFilter))
                 query = query.Where(x => Normalize(x.Status) == _statusFilter);

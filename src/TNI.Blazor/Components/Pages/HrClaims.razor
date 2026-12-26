@@ -151,18 +151,18 @@
                 </div>
                 <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">HR Reviewer</span>
             </div>
-            <div class="hidden max-h-[92vh] overflow-x-auto overflow-y-auto lg:block">
-                <table class="w-full min-w-[1080px] table-fixed text-left text-sm text-slate-700">
-                                        <thead class="sticky top-0 z-10 bg-gradient-to-r from-blue-800 via-blue-700 to-blue-600 text-white">
-                        <tr><th aria-sort="@ApplicationIdAriaSort" class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th><th class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Employee</th><th class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Certification</th><th class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Claimed</th><th class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Documents</th><th class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Assessment</th><th class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Email delivery</th><th class="sticky top-0 z-10 border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Status</th></tr>
+            <div class="hidden overflow-x-auto lg:block">
+                <table class="w-full min-w-[1080px] text-left text-sm text-slate-700">
+                <thead class="bg-gradient-to-r from-blue-800 via-blue-700 to-blue-600 text-white">
+                        <tr><th aria-sort="@ApplicationIdAriaSort" class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th><th class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Employee</th><th class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Certification / Training</th><th class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Provider</th><th class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Exam Code</th><th class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Submitted On</th><th class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Claimed</th><th class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Review readiness</th><th class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Email</th><th class="border border-white/20 px-4 py-4 text-sm font-bold uppercase tracking-wide text-white">Status</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var item in _items)
                         {
-                            <tr class="align-top hover:bg-slate-50">
-                                <td class="border border-blue-200 px-2 py-4">
+                            <tr class="align-top border-b border-slate-200 hover:bg-slate-50">
+                                <td class="border-b border-slate-200 px-4 py-4">
                                     <div class="flex w-full min-w-0 max-w-full items-center gap-2">
-                                        <span class="group relative inline-flex shrink-0"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" title="@item.ApplicationNumber" aria-describedby="@($"hr-application-id-desktop-{item.ApplicationId:N}")" class="block shrink-0 whitespace-nowrap text-[10px] tracking-tight font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a><span id="@($"hr-application-id-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Application ID: @item.ApplicationNumber</span></span>
+                                        <span class="group relative inline-flex shrink-0"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" title="@item.ApplicationNumber" aria-describedby="@($"hr-application-id-desktop-{item.ApplicationId:N}")" class="block shrink-0 whitespace-nowrap text-xs tracking-tight font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a><span id="@($"hr-application-id-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Application ID: @item.ApplicationNumber</span></span>
                                         <span class="group relative inline-flex shrink-0"><button type="button" class="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy application ID" aria-describedby="@($"hr-copy-desktop-{item.ApplicationId:N}")" @onclick="() => CopyApplicationIdAsync(item.ApplicationId)" @onclick:stopPropagation="true">
                                 @if (CopyStatusFor(item.ApplicationId) == "Copied")
                                 {
@@ -180,23 +180,17 @@
                                             <span id="@($"hr-copy-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-0 z-50 mt-9 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100 @(string.IsNullOrEmpty(CopyStatusFor(item.ApplicationId)) ? "" : "hidden")">Copy application ID</span></span>
                                     </div>
                                     <span class="mt-1 block h-4 text-[10px] leading-4 font-semibold @(CopyStatusFor(item.ApplicationId) == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite">@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application ID copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy failed" : string.Empty)</span>
-                                    @if (!string.IsNullOrWhiteSpace(item.ExamCode))
-                                    {
-                                        <p class="mt-1 line-clamp-2 break-words text-xs font-semibold text-slate-700" title="@item.ExamCode" aria-label="@($"Exam code: {item.ExamCode}")">Exam code: @item.ExamCode</p>
-                                    }
-                                    <p class="mt-1 text-xs text-slate-500">Submitted: @FormatIndiaDateTime(item.SubmittedAtUtc)</p>
                                     <a href="@ClaimDetailsUrl(item.ApplicationId)" class="mt-2 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-900">Open details →</a>
                                 </td>
-                                <td class="border border-blue-200 px-4 py-4"><p class="line-clamp-2 break-words font-semibold text-slate-800" title="@item.EmployeeName" aria-label="@($"Employee: {item.EmployeeName}")">@item.EmployeeName</p><p class="mt-1 text-xs text-slate-500">@item.EmployeeId</p></td>
-                                <td class="border border-rose-200 px-4 py-4"><span class="group relative inline-flex max-w-full">
-                                            <span tabindex="0" class="line-clamp-2 break-words text-slate-700" title="@item.CertificationName" aria-label="@($"Certification: {item.CertificationName}")" aria-describedby="@($"hr-certification-{item.ApplicationId:N}")">@item.CertificationName</span>
-                                            <span id="@($"hr-certification-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">@item.CertificationName</span>
-                                        </span></td>
-                                <td class="border border-rose-200 px-4 py-4 font-semibold tabular-nums text-slate-800">@Money(item.ClaimedAmount)</td>
-                                <td class="border border-emerald-200 px-4 py-4"><span class="font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</span><p class="mt-1 text-xs text-slate-500">Current documents</p></td>
-                                <td class="border border-emerald-200 px-4 py-4"><span class="text-xs font-medium text-slate-700">@AssessmentLabel(item)</span></td>
-                                <td class="border border-emerald-200 px-4 py-4"><span class="text-xs font-medium text-slate-700">@EmailLabel(item.EmailStatus)</span></td>
-                                <td class="border border-emerald-200 px-4 py-4"><span class="group relative inline-flex min-w-0 max-w-full">
+                                <td class="border-b border-slate-200 px-4 py-4"><p class="line-clamp-2 break-words font-semibold text-slate-800" title="@item.EmployeeName" aria-label="@($"Employee: {item.EmployeeName}")">@item.EmployeeName</p><p class="mt-1 text-xs text-slate-500">@item.EmployeeId</p></td>
+                                <td class="border-b border-slate-200 px-4 py-4"><span class="line-clamp-2 break-words text-slate-700" title="@item.CertificationName" aria-label="@($"Certification: {item.CertificationName}")">@item.CertificationName</span></td>
+                                <td class="border-b border-slate-200 px-4 py-4"><span class="line-clamp-2 break-words text-slate-700" title="@item.Provider" aria-label="@($"Provider: {item.Provider}")">@item.Provider</span></td>
+                                <td class="border-b border-slate-200 px-4 py-4"><span class="line-clamp-2 break-words text-slate-700" title="@item.ExamCode" aria-label="@($"Exam Code: {item.ExamCode}")">@item.ExamCode</span></td>
+                                <td class="border-b border-slate-200 px-4 py-4 whitespace-nowrap">@FormatIndiaDateTime(item.SubmittedAtUtc)</td>
+                                <td class="border-b border-slate-200 px-4 py-4 font-semibold tabular-nums text-slate-800">@Money(item.ClaimedAmount)</td>
+                                <td class="border-b border-slate-200 px-4 py-4"><p class="font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount documents</p><p class="mt-1 line-clamp-2 text-xs text-slate-600" title="@AssessmentLabel(item)" aria-label="@($"Assessment: {AssessmentLabel(item)}")">@AssessmentLabel(item)</p></td>
+                                <td class="border-b border-slate-200 px-4 py-4"><span class="text-xs font-medium text-slate-700">@EmailLabel(item.EmailStatus)</span></td>
+                                <td class="border-b border-slate-200 px-4 py-4"><span class="group relative inline-flex min-w-0 max-w-full">
                                             <span tabindex="0" class="inline-flex min-w-0 max-w-full items-center whitespace-normal break-words rounded-full border px-2.5 py-1 text-left text-xs font-semibold leading-4 @StatusClass(item.Status)" aria-describedby="@($"hr-status-desktop-{item.ApplicationId:N}")">@HumanStatus(item)</span>
                                             <span id="@($"hr-status-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">@item.StatusLabel</span>
                                         </span></td>
@@ -231,11 +225,6 @@
                                             <span id="@($"hr-copy-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-0 z-50 mt-9 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100 @(string.IsNullOrEmpty(CopyStatusFor(item.ApplicationId)) ? "" : "hidden")">Copy application ID</span></span>
                                 </div>
                                 <span class="mt-1 block h-4 text-[10px] leading-4 font-semibold @(CopyStatusFor(item.ApplicationId) == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite">@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application ID copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy failed" : string.Empty)</span>
-                                @if (!string.IsNullOrWhiteSpace(item.ExamCode))
-                                {
-                                    <p class="mt-1 line-clamp-2 break-words text-xs font-semibold text-slate-700" title="@item.ExamCode" aria-label="@($"Exam code: {item.ExamCode}")">Exam code: @item.ExamCode</p>
-                                }
-                                <p class="mt-1 text-xs text-slate-500">Submitted: @FormatIndiaDateTime(item.SubmittedAtUtc)</p>
                             </div>
                             <span class="group relative inline-flex min-w-0 max-w-full">
                                 <span tabindex="0" class="tni-status-badge border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)" aria-describedby="@($"hr-status-mobile-{item.ApplicationId:N}")">@HumanStatus(item)</span>
@@ -244,7 +233,10 @@
                         </div>
                         <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                             <div class="col-span-2"><p class="text-xs text-slate-500">Employee</p><p class="mt-0.5 line-clamp-2 break-words font-semibold text-slate-800" title="@item.EmployeeName" aria-label="@($"Employee: {item.EmployeeName}")">@item.EmployeeName <span class="font-normal text-slate-500">(@item.EmployeeId)</span></p></div>
-                            <div class="col-span-2"><p class="text-xs text-slate-500">Certification</p><p class="mt-0.5 line-clamp-2 break-words text-slate-800" title="@item.CertificationName" aria-label="@($"Certification: {item.CertificationName}")">@item.CertificationName</p></div>
+                            <div class="col-span-2"><p class="text-xs text-slate-500">Certification / Training</p><p class="mt-0.5 line-clamp-2 break-words text-slate-800" title="@item.CertificationName" aria-label="@($"Certification: {item.CertificationName}")">@item.CertificationName</p></div>
+                            <div><p class="text-xs text-slate-500">Provider</p><p class="mt-0.5 line-clamp-2 break-words text-slate-800" title="@item.Provider" aria-label="@($"Provider: {item.Provider}")">@item.Provider</p></div>
+                            <div><p class="text-xs text-slate-500">Exam Code</p><p class="mt-0.5 line-clamp-2 break-words text-slate-800" title="@item.ExamCode" aria-label="@($"Exam Code: {item.ExamCode}")">@item.ExamCode</p></div>
+                            <div><p class="text-xs text-slate-500">Submitted On</p><p class="mt-0.5 text-slate-800">@FormatIndiaDateTime(item.SubmittedAtUtc)</p></div>
                             <div><p class="text-xs text-slate-500">Claimed amount</p><p class="mt-0.5 font-semibold tabular-nums text-slate-800">@Money(item.ClaimedAmount)</p></div>
                             <div><p class="text-xs text-slate-500">Documents</p><p class="mt-0.5 font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</p></div>
                             <div><p class="text-xs text-slate-500">Assessment</p><p class="mt-0.5 text-slate-700">@AssessmentLabel(item)</p></div>
@@ -256,7 +248,7 @@
             </div>
             <div class="flex flex-col gap-3 border-t border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <label class="flex items-center gap-2 text-sm text-slate-600">Rows per page
-                    <select value="@_pageSize" @onchange="OnPageSizeChanged" class="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-800"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select>
+                    <select value="@_pageSize" @onchange="OnPageSizeChanged" class="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-800"><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option></select>
                 </label>
                 <nav class="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end" aria-label="HR claim queue pagination">
                     <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" aria-disabled="@(_page <= 1 || _isLoading)" aria-label="Previous HR claims page" class="inline-flex h-9 min-w-24 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50"><svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="m12.5 4.5-7 5.5 7 5.5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Previous</span></button>
@@ -389,7 +381,7 @@
     private string _sort = "submitted";
     private string _direction = "desc";
     private int _page = 1;
-    private int _pageSize = 20;
+    private int _pageSize = 5;
     private int _totalCount;
     private int _submittedCount;
     private int _underReviewCount;
@@ -429,7 +421,7 @@
         _sort = string.IsNullOrWhiteSpace(SortQuery) ? "submitted" : SortQuery;
         _direction = string.Equals(DirectionQuery, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
         _page = Math.Max(1, PageQuery ?? 1);
-        _pageSize = Math.Clamp(PageSizeQuery ?? 20, 10, 50);
+        _pageSize = Math.Clamp(PageSizeQuery ?? 5, 5, 50);
         return LoadQueueAsync();
     }
 
@@ -616,7 +608,7 @@
     }
     private async Task OnStatusChanged(ChangeEventArgs args) { CancelPendingSearch(); _status = args.Value?.ToString() ?? string.Empty; _queueCountsLoaded = false; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
     private async Task OnSortChanged(ChangeEventArgs args) { CancelPendingSearch(); _sort = args.Value?.ToString() ?? "submitted"; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
-    private async Task OnPageSizeChanged(ChangeEventArgs args) { CancelPendingSearch(); if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 10, 50); _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
+    private async Task OnPageSizeChanged(ChangeEventArgs args) { CancelPendingSearch(); if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 5, 50); _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
     private async Task PreviousPageAsync() { CancelPendingSearch(); if (_page > 1) { _page--; PreserveQueueUrl(); await LoadQueueAsync(); } }
     private async Task NextPageAsync() { CancelPendingSearch(); if (_page < TotalPages) { _page++; PreserveQueueUrl(); await LoadQueueAsync(); } }
 

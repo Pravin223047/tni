@@ -38,7 +38,7 @@ public sealed class HrClaimsController : ControllerBase
     public sealed record DecisionRequest(decimal? HrApprovedAmount, string? Remarks, string? Reason,
         string? Disposition, string? ExpectedRowVersion);
     public sealed record QueueItem(Guid ApplicationId, string ApplicationNumber, string EmployeeName,
-        string EmployeeId, string CertificationName, string? ExamCode, decimal ClaimedAmount, decimal? EligibleAmount,
+        string EmployeeId, string CertificationName, string Provider, string? ExamCode, decimal ClaimedAmount, decimal? EligibleAmount,
         string Status, string StatusLabel, DateTime SubmittedAtUtc, int DocumentCount, int RequiredDocumentCount,
         string AssessmentSummary, string EmailStatus, string RowVersion);
     public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
@@ -47,9 +47,9 @@ public sealed class HrClaimsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Queue([FromQuery] string? search, [FromQuery] string? status,
         [FromQuery] string? sort = "submitted", [FromQuery] string? direction = "desc",
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 5, CancellationToken ct = default)
     {
-        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 5, 100);
         var query = from a in _db.TniApplications.AsNoTracking()
                     join u in _db.Users.AsNoTracking() on a.EmployeeUserId equals u.Id
                     where a.Status == TniApplicationStatus.Submitted || a.Status == TniApplicationStatus.UnderReview
@@ -65,7 +65,7 @@ public sealed class HrClaimsController : ControllerBase
                 x.a.ApplicationNumber.ToLower() == normalizedTerm ||
                 (x.a.ApprovalReference != null && x.a.ApprovalReference.ToLower() == normalizedTerm) ||
                 x.a.CertificationName.Contains(term) || x.a.EmployeeId.Contains(term) ||
-                (x.a.ExamCode ?? "").Contains(term) ||
+                (x.a.ExamCode ?? "").Contains(term) || x.a.Provider.Contains(term) ||
                 x.u.FullName.Contains(term) || (x.u.Email ?? "").Contains(term));
         }
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<TniApplicationStatus>(status, true, out var parsed))
@@ -103,7 +103,7 @@ public sealed class HrClaimsController : ControllerBase
             .ToDictionary(group => group.Key, group => group.SelectMany(x => x.Statuses).ToArray());
 
         var items = rows.Select(x => new QueueItem(x.a.Id, x.a.ApplicationNumber, x.u.FullName, x.a.EmployeeId,
-            x.a.CertificationName, x.a.ExamCode, x.a.ActualAmountPaid, null, x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
+            x.a.CertificationName, x.a.Provider, x.a.ExamCode, x.a.ActualAmountPaid, null, x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
             docs.GetValueOrDefault(x.a.Id), 4,
             assessmentDates.ContainsKey(x.a.Id) ? $"Assessed {assessmentDates[x.a.Id]:O}" : "Assessment pending",
             EmailDeliverySummary(deliveryByApplication.GetValueOrDefault(x.a.Id)), Convert.ToBase64String(x.a.RowVersion))).ToArray();

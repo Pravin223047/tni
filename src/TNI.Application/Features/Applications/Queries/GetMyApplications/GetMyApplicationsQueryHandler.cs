@@ -52,6 +52,8 @@ public sealed class GetMyApplicationsQueryHandler
 
                 application.Provider,
 
+                application.ExamCode,
+
                 application.CreatedAt,
 
                 application.Status.ToString(),
