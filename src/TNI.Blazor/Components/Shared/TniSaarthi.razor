@@ -26,7 +26,7 @@
                  aria-modal="true"
                  aria-labelledby="tni-saarthi-title"
                  @onkeydown="HandlePanelKeyDown"
-                 class="pointer-events-auto absolute bottom-[calc(4.125rem+max(1rem,env(safe-area-inset-bottom)))] right-[max(1rem,env(safe-area-inset-right))] box-border h-[min(40rem,calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)))] max-h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] w-[min(30rem,calc(100vw-2rem))] min-h-0 isolate rounded-2xl p-[2px] shadow-xl before:pointer-events-none before:absolute before:inset-0 before:z-0 before:rounded-2xl before:content-[''] before:bg-[conic-gradient(from_0deg,#2563eb_0deg,#4f46e5_90deg,#8b5cf6_180deg,#6d28d9_270deg,#2563eb_360deg)] before:animate-[spin_7s_linear_infinite] motion-reduce:before:animate-none overflow-hidden">
+                 class="pointer-events-auto absolute bottom-[calc(4.125rem+max(1rem,env(safe-area-inset-bottom)))] right-[max(1rem,env(safe-area-inset-right))] box-border h-[min(46rem,calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)))] max-h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] w-[min(30rem,calc(100vw-2rem))] min-h-0 isolate rounded-2xl p-[2px] shadow-xl before:pointer-events-none before:absolute before:inset-0 before:z-0 before:rounded-2xl before:content-[''] before:bg-[conic-gradient(from_0deg,#2563eb_0deg,#4f46e5_90deg,#8b5cf6_180deg,#6d28d9_270deg,#2563eb_360deg)] before:animate-[spin_7s_linear_infinite] motion-reduce:before:animate-none overflow-hidden">
             <div class="relative z-10 flex h-full min-h-0 flex-col overflow-hidden rounded-[calc(1rem-2px)] bg-white text-blue-900">
             <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-blue-100 bg-white px-3 py-3.5 text-blue-800 sm:flex-nowrap sm:gap-3 sm:px-4">
                 <div class="flex min-w-0 items-center gap-3">
@@ -45,17 +45,17 @@
                     </div>
                 </div>
                 <nav class="flex w-full max-w-full flex-wrap items-center justify-end gap-1 sm:w-auto sm:flex-nowrap sm:gap-2" aria-label="Saarthi conversation actions">
-                    <button type="button" class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-100 bg-white px-2 py-1.5 text-[.7rem] font-semibold leading-none text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-45" @onclick="ToggleHistory" aria-expanded="@_showHistory" aria-controls="tni-saarthi-history">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.3-5.8L3.5 8.5M3.5 4.5v4h4M12 7v5l3.2 2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>History</span>
+                    <button type="button" title="Conversation history" aria-label="Conversation history" class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-white text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-45" @onclick="ToggleHistory" aria-expanded="@_showHistory" aria-controls="tni-saarthi-history">
+                        <svg class="block size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.3-5.8L3.5 8.5M3.5 4.5v4h4M12 7v5l3.2 2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </button>
-                    <button type="button" class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-100 bg-white px-2 py-1.5 text-[.7rem] font-semibold leading-none text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-45" @onclick="NewChat" disabled="@_isSending">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-width="1.8" stroke-linecap="round"/></svg><span>New</span>
+                    <button type="button" title="New conversation" aria-label="New conversation" class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-white text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-45" @onclick="NewChat" disabled="@_isSending">
+                        <svg class="block size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-width="1.8" stroke-linecap="round"/></svg>
                     </button>
-                    <button type="button" class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-100 bg-white px-2 py-1.5 text-[.7rem] font-semibold leading-none text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-45" @onclick="ClearConversation" disabled="@_isSending">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 3v6m4-6v6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Clear</span>
+                    <button type="button" title="Clear conversation" aria-label="Clear conversation" class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-white text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-45" @onclick="ClearConversation" disabled="@_isSending">
+                        <svg class="block size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 3v6m4-6v6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </button>
-                    <button type="button" class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-100 bg-white px-2 py-1.5 text-[.7rem] font-semibold leading-none text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-45" @onclick="ClosePanelAsync" aria-label="Close TNI Saarthi">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke-width="1.8" stroke-linecap="round"/></svg><span>Close</span>
+                    <button type="button" title="Close TNI Saarthi" aria-label="Close TNI Saarthi" class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-white text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-45" @onclick="ClosePanelAsync">
+                        <svg class="block size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke-width="1.8" stroke-linecap="round"/></svg>
                     </button>
                 </nav>
             </header>
@@ -121,7 +121,7 @@
                         @foreach (var suggestion in SuggestedQuestions)
                         {
                             <button type="button"
-                                    class="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs leading-4 text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                                    class="block w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-left text-xs leading-4 text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100"
                                     @onclick="() => UseSuggestionAsync(suggestion)">
                                 @suggestion
                             </button>
