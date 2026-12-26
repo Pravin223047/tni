@@ -152,10 +152,9 @@
                 <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">HR Reviewer</span>
             </div>
             <div class="hidden overflow-x-auto lg:block">
-                <table class="w-full min-w-[1080px] table-fixed text-left text-sm">
-                    <colgroup><col style="width:14%"/><col style="width:16%"/><col style="width:15%"/><col style="width:11%"/><col style="width:10%"/><col style="width:13%"/><col style="width:10%"/><col style="width:11%"/></colgroup>
-                    <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        <tr><th aria-sort="@ApplicationIdAriaSort" class="px-4 py-3">Application ID / submitted <span aria-hidden="true">@ApplicationIdSortIndicator</span></th><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Certification</th><th class="px-4 py-3">Claimed</th><th class="px-4 py-3">Documents</th><th class="px-4 py-3">Assessment</th><th class="px-4 py-3">Email delivery</th><th class="px-4 py-3">Status</th></tr>
+                <table class="w-full min-w-[1080px] text-left text-sm">
+                                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <tr><th aria-sort="@ApplicationIdAriaSort" class="w-[20%] px-4 py-3">Application ID / submitted <span aria-hidden="true">@ApplicationIdSortIndicator</span></th><th class="px-4 py-3">Employee</th><th class="px-4 py-3">Certification</th><th class="px-4 py-3">Claimed</th><th class="px-4 py-3">Documents</th><th class="px-4 py-3">Assessment</th><th class="px-4 py-3">Email delivery</th><th class="px-4 py-3">Status</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach (var item in _items)
@@ -163,11 +162,11 @@
                             <tr class="align-top transition hover:bg-slate-50/80">
                                 <td class="px-4 py-4">
                                     <div class="flex w-full min-w-0 max-w-full items-center gap-2 align-middle">
-                                        <span class="group relative inline-flex min-w-0 flex-1"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" title="@item.ApplicationNumber" aria-describedby="@($"hr-application-id-desktop-{item.ApplicationId:N}")" class="block min-w-0 max-w-full truncate font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a><span id="@($"hr-application-id-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Application ID: @item.ApplicationNumber</span></span>
+                                        <span class="group relative inline-flex min-w-0 flex-1"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" title="@item.ApplicationNumber" aria-describedby="@($"hr-application-id-desktop-{item.ApplicationId:N}")" class="block shrink-0 whitespace-nowrap font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a><span id="@($"hr-application-id-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Application ID: @item.ApplicationNumber</span></span>
                                         <span class="group relative inline-flex shrink-0"><button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy application ID" aria-describedby="@($"hr-copy-desktop-{item.ApplicationId:N}")" @onclick="() => CopyApplicationIdAsync(item.ApplicationId)" @onclick:stopPropagation="true">
                                 @if (CopyStatusFor(item.ApplicationId) == "Copied")
                                 {
-                                    <svg class="block h-4 w-4 shrink-0 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                                    <svg class="block h-4 w-4 shrink-0 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                                 }
                                 else if (CopyStatusFor(item.ApplicationId) == "Failed")
                                 {
@@ -213,15 +212,15 @@
                 @foreach (var item in _items)
                 {
                     <article class="rounded-xl border border-slate-200 p-4">
-                        <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div class="min-w-0 flex-1">
+                        <div class="flex flex-col items-start gap-2">
+                            <div class="w-full min-w-0 flex-1">
                                 <div class="flex w-full min-w-0 max-w-full items-center gap-2 align-middle">
                                     <span class="sr-only">Application ID: </span>
-                                    <span class="group relative inline-flex min-w-0 flex-1"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" title="@item.ApplicationNumber" aria-describedby="@($"hr-application-id-mobile-{item.ApplicationId:N}")" class="block min-w-0 max-w-full truncate text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@CompactApplicationId(item.ApplicationNumber)</a><span id="@($"hr-application-id-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Application ID: @item.ApplicationNumber</span></span>
+                                    <span class="group relative inline-flex min-w-0 flex-1"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" title="@item.ApplicationNumber" aria-describedby="@($"hr-application-id-mobile-{item.ApplicationId:N}")" class="block shrink-0 whitespace-nowrap text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@CompactApplicationId(item.ApplicationNumber)</a><span id="@($"hr-application-id-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Application ID: @item.ApplicationNumber</span></span>
                                     <span class="group relative inline-flex shrink-0"><button type="button" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 align-middle text-blue-700 leading-none whitespace-nowrap transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy application ID" aria-describedby="@($"hr-copy-mobile-{item.ApplicationId:N}")" @onclick="() => CopyApplicationIdAsync(item.ApplicationId)" @onclick:stopPropagation="true">
                                 @if (CopyStatusFor(item.ApplicationId) == "Copied")
                                 {
-                                    <svg class="block h-4 w-4 shrink-0 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                                    <svg class="block h-4 w-4 shrink-0 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                                 }
                                 else if (CopyStatusFor(item.ApplicationId) == "Failed")
                                 {
@@ -235,9 +234,9 @@
                                             <span id="@($"hr-copy-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 top-0 z-50 mt-9 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100 @(string.IsNullOrEmpty(CopyStatusFor(item.ApplicationId)) ? "" : "hidden")">Copy application ID</span></span>
                                 </div>
                                 @if (!string.IsNullOrEmpty(CopyStatusFor(item.ApplicationId)))
-                                    {
-                                        <span class="mt-1 block text-xs font-semibold @(CopyStatusFor(item.ApplicationId) == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId)</span>
-                                    }
+                                {
+                                    <span class="mt-1 block text-xs font-semibold @(CopyStatusFor(item.ApplicationId) == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId)</span>
+                                }
                                 @if (!string.IsNullOrWhiteSpace(item.ExamCode))
                                 {
                                     <p class="mt-1 text-xs font-semibold text-slate-700">Exam code: @item.ExamCode</p>
@@ -279,10 +278,10 @@
 @code {
     private static string CompactApplicationId(string? applicationNumber)
     {
-        if (string.IsNullOrEmpty(applicationNumber) || applicationNumber.Length <= 22)
+        if (string.IsNullOrEmpty(applicationNumber) || applicationNumber.Length <= 15)
             return applicationNumber ?? string.Empty;
 
-        return $"{applicationNumber[..17]}…{applicationNumber[^5..]}";
+        return $"{applicationNumber[..10]}…{applicationNumber[^5..]}";
     }
 
     private CancellationTokenSource? _copyFeedbackCts;
