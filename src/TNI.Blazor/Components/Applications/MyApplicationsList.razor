@@ -84,12 +84,12 @@
         }
         else
         {
-            <div class="tni-applications-table-wrap hidden w-full min-w-0 lg:block">
-                <table class="tni-applications-table w-full min-w-full table-fixed text-left text-xs text-slate-700">
+            <div class="tni-applications-table-wrap hidden w-full min-w-0 overflow-x-auto lg:block">
+                <table class="tni-applications-table w-full min-w-[1080px] whitespace-nowrap text-left text-xs text-slate-700">
                     <thead class="bg-blue-50 font-semibold text-slate-800">
                         <tr>
-                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="sticky top-16 z-20 bg-blue-50 w-[16%] px-4 py-3">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
-                            <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[20%] px-4 py-3">Certification / Training</th>
+                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="sticky top-16 z-20 bg-blue-50 w-[20%] px-4 py-3">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
+                            <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[16%] px-4 py-3">Certification / Training</th>
                             <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[12%] px-4 py-3">Provider</th>
                             <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[12%] px-4 py-3">Submitted On</th>
                             <th scope="col" class="sticky top-16 z-20 bg-blue-50 w-[14%] px-4 py-3">Status / Activity</th>
@@ -103,11 +103,11 @@
                             <tr @key="application.Id">
                                 <td class="px-4 py-4 font-medium text-slate-900">
                                     <div class="flex w-full min-w-0 max-w-full items-center gap-2 align-middle">
-                                        <span class="group relative inline-flex min-w-0 flex-1">
+                                        <span class="group relative inline-flex shrink-0">
                                             @if (OnApplicationSelected.HasDelegate)
                                             {
                                                 <button type="button" aria-label="@($"Open application ID {application.ApplicationNumber}")" title="@application.ApplicationNumber" aria-describedby="@($"application-id-desktop-{application.Id:N}")"
-                                                        class="block min-w-0 flex-1 truncate text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                        class="block shrink-0 whitespace-nowrap text-blue-700 underline decoration-blue-200 underline-offset-2"
                                                         @onclick="() => OnApplicationSelected.InvokeAsync(application)">
                                                     @CompactApplicationId(application.ApplicationNumber)
                                                 </button>
@@ -118,7 +118,7 @@
                                                    aria-label="@($"Open application ID {application.ApplicationNumber}")"
                                                    title="@application.ApplicationNumber"
                                                    aria-describedby="@($"application-id-desktop-{application.Id:N}")"
-                                                   class="block min-w-0 flex-1 truncate text-blue-700 underline decoration-blue-200 underline-offset-2">
+                                                   class="block shrink-0 whitespace-nowrap text-blue-700 underline decoration-blue-200 underline-offset-2">
                                                     @CompactApplicationId(application.ApplicationNumber)
                                                 </a>
                                             }
@@ -184,11 +184,11 @@
                             <div class="min-w-0 flex-1">
                                 <p class="text-xs font-medium text-slate-500">Application ID</p>
                                 <div class="flex w-full min-w-0 max-w-full items-center gap-2 align-middle">
-                                        <span class="group relative inline-flex min-w-0 flex-1">
+                                        <span class="group relative inline-flex shrink-0">
                                             @if (OnApplicationSelected.HasDelegate)
                                             {
                                                 <button type="button" aria-label="@($"Open application ID {application.ApplicationNumber}")" title="@application.ApplicationNumber" aria-describedby="@($"application-id-mobile-{application.Id:N}")"
-                                                        class="block min-w-0 flex-1 truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
+                                                        class="block shrink-0 whitespace-nowrap text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2"
                                                         @onclick="() => OnApplicationSelected.InvokeAsync(application)">
                                                     @CompactApplicationId(application.ApplicationNumber)
                                                 </button>
@@ -199,7 +199,7 @@
                                                    aria-label="@($"Open application ID {application.ApplicationNumber}")"
                                                    title="@application.ApplicationNumber"
                                                    aria-describedby="@($"application-id-mobile-{application.Id:N}")"
-                                                   class="block min-w-0 flex-1 truncate text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2">
+                                                   class="block shrink-0 whitespace-nowrap text-left font-semibold text-blue-700 underline decoration-blue-200 underline-offset-2">
                                                     @CompactApplicationId(application.ApplicationNumber)
                                                 </a>
                                             }
