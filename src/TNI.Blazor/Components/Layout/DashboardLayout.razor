@@ -266,11 +266,10 @@
                                 <circle cx="11" cy="11" r="7" stroke-width="1.8" />
                                 <path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" />
                             </svg>
-                            <input @ref="_headerSearchInput"
+                            <input @key="_searchInputKey" @ref="_headerSearchInput"
                                    type="text" role="searchbox"
                                    autocomplete="off"
                                    placeholder="Search application ID, reference or certification..."
-                                   value="@_searchTerm"
                                    @oninput="HandleGlobalSearchInputAsync"
                                    @onkeydown="HandleSearchKeyDown"
                                    @onfocus="ReopenGlobalResults" @onclick="ReopenGlobalResults"
@@ -362,6 +361,7 @@
     protected override async Task OnInitializedAsync() { try { _globalApplications = await GlobalSearchService.GetMyApplicationsAsync(); } catch { } }
     private ElementReference _headerSearchInput;
     private bool _focusHeaderSearchAfterRender;
+    private int _searchInputKey;
     private bool _isMobileNavigationOpen;
     private ElementReference _mobileDrawer;
     private ElementReference _mobileMenuButton;
@@ -416,6 +416,9 @@
     private Task ClearHeaderSearchAsync()
     {
         _searchTerm = string.Empty;
+        _globalResults = [];
+        _globalSelectedIndex = 0;
+        _searchInputKey++;
         _focusHeaderSearchAfterRender = true;
         return Task.CompletedTask;
     }
