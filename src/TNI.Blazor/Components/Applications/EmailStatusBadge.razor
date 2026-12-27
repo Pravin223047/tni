@@ -1,39 +1,68 @@
-<span class="group relative inline-flex max-w-full" tabindex="0" role="group" aria-describedby="@_tooltipId">
-    <span class="tni-email-badge @CssClass" aria-label="Email delivery: @Label">
-        @Label
-    </span>
-    <span id="@_tooltipId" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100">
-        @Detail
-    </span>
+<span class="tni-email-badge @CssClass"
+      tabindex="0"
+      role="status"
+      title="@Detail"
+      aria-label="Email delivery: @Label. @Detail">
+
+    @Label
+
 </span>
 
 @code {
-    private readonly string _tooltipId = $"email-status-tooltip-{Guid.NewGuid():N}";
+    [Parameter, EditorRequired]
+    public string Status { get; set; } = string.Empty;
 
-    [Parameter, EditorRequired] public string Status { get; set; } = string.Empty;
-    private string Normalized => (Status ?? string.Empty).Trim().ToLowerInvariant();
+    private string Normalized =>
+        (Status ?? string.Empty)
+            .Trim()
+            .ToLowerInvariant();
+
     private string Label => Normalized switch
     {
         "sent" => "Sent",
+
         "queued" or "pending" or "processing" => "Queued",
+
         "failed" or "delivery issue" => "Delivery issue",
+
         "notqueued" => "Not queued",
-        _ => string.IsNullOrWhiteSpace(Status) || Normalized is "notavailable" or "unknown" ? "Not available" : Status.Trim()
+
+        _ => string.IsNullOrWhiteSpace(Status)
+             || Normalized is "notavailable" or "unknown"
+                ? "Not available"
+                : Status.Trim()
     };
+
     private string Detail => Normalized switch
     {
-        "queued" or "pending" or "processing" => "Email dispatch is processing. Delivery has not yet been confirmed.",
-        "sent" => "Email successfully sent.",
-        "failed" or "delivery issue" => "Email delivery failed. Check delivery details.",
-        "notqueued" => "No email dispatch job has been queued.",
-        "notavailable" or "unknown" or "" => "Delivery status has not been provided by the API.",
+        "queued" or "pending" or "processing"
+            => "Email dispatch is processing. Delivery has not yet been confirmed.",
+
+        "sent"
+            => "Email successfully sent.",
+
+        "failed" or "delivery issue"
+            => "Email delivery failed. Check delivery details.",
+
+        "notqueued"
+            => "No email dispatch job has been queued.",
+
+        "notavailable" or "unknown" or ""
+            => "Delivery status has not been provided by the API.",
+
         _ => Label
     };
+
     private string CssClass => Normalized switch
     {
         "sent" => "tni-email-sent",
-        "queued" or "pending" or "processing" => "tni-email-queued",
-        "failed" or "delivery issue" => "tni-email-failed",
+
+        "queued" or "pending" or "processing"
+            => "tni-email-queued",
+
+        "failed" or "delivery issue"
+            => "tni-email-failed",
+
         _ => "tni-email-neutral"
     };
 }

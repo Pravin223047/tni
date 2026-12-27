@@ -1,49 +1,73 @@
-<span class="group relative inline-flex max-w-full" tabindex="0" role="group" aria-describedby="@_tooltipId">
-    <span class="tni-status-badge @CssClass" aria-label="Application status: @AccessibleStatus">
-        @DisplayStatus
-    </span>
-    <span id="@_tooltipId" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100">
-        @Tooltip
-    </span>
+<span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-semibold leading-4 @CssClass"
+      tabindex="0"
+      role="status"
+      title="@Tooltip"
+      aria-label="Application status: @AccessibleStatus. @Tooltip">
+
+    @DisplayStatus
+
 </span>
 
 @code {
-    private readonly string _tooltipId = $"application-status-tooltip-{Guid.NewGuid():N}";
-
     [Parameter, EditorRequired]
     public string Status { get; set; } = string.Empty;
 
-    private string NormalizedStatus => (Status ?? string.Empty).Replace("_", string.Empty).Replace(" ", string.Empty).Trim().ToLowerInvariant();
+    private string NormalizedStatus =>
+        (Status ?? string.Empty)
+            .Replace("_", string.Empty)
+            .Replace(" ", string.Empty)
+            .Trim()
+            .ToLowerInvariant();
 
     private string DisplayStatus => NormalizedStatus switch
     {
         "draft" => "Draft",
+
         "submitted" => "Submitted",
+
         "underreview" or "processing" => "Under Review",
+
         "documentreviewrequired" => "Review Required",
-        "informationrequested" or "requireschanges" or "needsinformation" => "Information Requested",
+
+        "informationrequested" or "requireschanges" or "needsinformation"
+            => "Information Requested",
+
         "approved" => "Approved",
+
         "rejected" => "Rejected",
-        _ => string.IsNullOrWhiteSpace(Status) ? "Status unavailable" : Status.Trim()
+
+        _ => string.IsNullOrWhiteSpace(Status)
+            ? "Status unavailable"
+            : Status.Trim()
     };
 
-    private string AccessibleStatus => NormalizedStatus == "documentreviewrequired"
-        ? "Document Review Required"
-        : DisplayStatus;
+    private string AccessibleStatus =>
+        NormalizedStatus == "documentreviewrequired"
+            ? "Document Review Required"
+            : DisplayStatus;
 
-    private string Tooltip => NormalizedStatus == "documentreviewrequired"
-        ? "Document Review Required — manual document verification is required. No action is needed from the employee."
-        : DisplayStatus;
+    private string Tooltip =>
+        NormalizedStatus == "documentreviewrequired"
+            ? "Document Review Required — manual document verification is required. No action is needed from the employee."
+            : DisplayStatus;
 
     private string CssClass => NormalizedStatus switch
     {
         "submitted" => "tni-status-submitted",
+
         "underreview" or "processing" => "tni-status-review",
+
         "documentreviewrequired" => "tni-status-document-review",
-        "informationrequested" or "requireschanges" or "needsinformation" => "tni-status-information",
+
+        "informationrequested" or "requireschanges" or "needsinformation"
+            => "tni-status-information",
+
         "approved" => "tni-status-approved",
+
         "rejected" => "tni-status-rejected",
+
         "draft" => "tni-status-draft",
+
         _ => "tni-status-neutral"
     };
 }
