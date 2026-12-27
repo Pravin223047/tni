@@ -270,8 +270,7 @@
                                    type="text" role="searchbox"
                                    autocomplete="off"
                                    placeholder="Search application ID, reference or certification..."
-                                   @bind="_searchTerm"
-                                   @bind:event="oninput"
+                                   value="@_searchTerm"
                                    @oninput="HandleGlobalSearchInputAsync"
                                    @onkeydown="HandleSearchKeyDown"
                                    class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
@@ -419,7 +418,8 @@
 
     private async Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
     {
-        var term = args.Value?.ToString()?.Trim() ?? string.Empty;
+        _searchTerm = args.Value?.ToString() ?? string.Empty;
+        var term = _searchTerm.Trim();
         if (term.Length == 0) { _globalResults = []; return; }
         if (_globalApplications.Count == 0)
         {
