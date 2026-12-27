@@ -763,7 +763,8 @@
                     || x.ApplicationNumber.Contains(term, StringComparison.OrdinalIgnoreCase)
                     || x.CertificationName.Contains(term, StringComparison.OrdinalIgnoreCase)
                     || x.Provider.Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || (x.ExamCode ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase));
+                    || (x.ExamCode ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || (x.ApprovalReference ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase));
             }
 
             if (!string.IsNullOrWhiteSpace(_statusFilter))
