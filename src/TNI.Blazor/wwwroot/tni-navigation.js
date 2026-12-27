@@ -21,6 +21,47 @@ window.tniNavigation = (() => {
         if (!launcher) return;
 
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+        let copyrightNode = null;
+        const copyrightOriginalStyles = new Map();
+        const restoreCopyrightNode = node => {
+            if (!node) return;
+            const original = copyrightOriginalStyles.get(node);
+            if (!original) return;
+            node.style.transform = original.transform;
+            node.style.transition = original.transition;
+            node.removeAttribute('data-saarthi-expanded');
+        };
+        const getCurrentCopyrightNode = () => {
+            const nextNode = document.getElementById('tni-footer-copyright');
+            if (nextNode !== copyrightNode) {
+                restoreCopyrightNode(copyrightNode);
+                copyrightNode = nextNode;
+                if (copyrightNode && !copyrightOriginalStyles.has(copyrightNode)) {
+                    copyrightOriginalStyles.set(copyrightNode, {
+                        transform: copyrightNode.style.transform,
+                        transition: copyrightNode.style.transition
+                    });
+                }
+            }
+            return copyrightNode;
+        };
+        const setCopyrightExpanded = expanded => {
+            const copyright = getCurrentCopyrightNode();
+            if (!copyright) return;
+            const original = copyrightOriginalStyles.get(copyright);
+            const offset = window.innerWidth <= 480 ? 44 : window.innerWidth <= 900 ? 84 : 128;
+            copyright.style.transition = reducedMotion ? 'none' : 'transform 240ms cubic-bezier(.2,.8,.2,1)';
+            copyright.style.transform = expanded ? `translate3d(-${offset}px,0,0)` : (original?.transform ?? '');
+            copyright.toggleAttribute('data-saarthi-expanded', expanded);
+        };
+        const handleLauncherEnter = () => setCopyrightExpanded(true);
+        const handleLauncherLeave = () => setCopyrightExpanded(false);
+        const handleLauncherFocus = () => setCopyrightExpanded(true);
+        const handleLauncherBlur = () => setCopyrightExpanded(false);
+        launcher.addEventListener('mouseenter', handleLauncherEnter);
+        launcher.addEventListener('mouseleave', handleLauncherLeave);
+        launcher.addEventListener('focus', handleLauncherFocus);
+        launcher.addEventListener('blur', handleLauncherBlur);
         let dock = null;
         let dockVisible = false;
         let frame = 0;
@@ -130,13 +171,30 @@ window.tniNavigation = (() => {
             }
         };
 
-        launcherObserver = new MutationObserver(scheduleUpdate);
-        launcherObserver.observe(launcher, { attributes: true, attributeFilter: ['aria-expanded'] });
-        documentObserver = new MutationObserver(attachDock);
+        const syncLauncherExpandedState = () => {
+            setCopyrightExpanded(
+                launcher.classList.contains('w-44') ||
+                launcher.getAttribute('aria-expanded') === 'true'
+            );
+        };
+        launcherObserver = new MutationObserver(() => {
+            scheduleUpdate();
+            syncLauncherExpandedState();
+        });
+        launcherObserver.observe(launcher, { attributes: true, attributeFilter: ['aria-expanded', 'class'] });
+        documentObserver = new MutationObserver(() => {
+            attachDock();
+            syncLauncherExpandedState();
+        });
         documentObserver.observe(document.body, { childList: true, subtree: true });
+        const handleResize = () => {
+            refreshDockVisibility();
+            syncLauncherExpandedState();
+        };
         window.addEventListener('scroll', refreshDockVisibility, { passive: true });
-        window.addEventListener('resize', refreshDockVisibility, { passive: true });
+        window.addEventListener('resize', handleResize, { passive: true });
         attachDock();
+        syncLauncherExpandedState();
 
         footerDockController = {
             cleanup: () => {
@@ -146,7 +204,16 @@ window.tniNavigation = (() => {
                 launcherObserver?.disconnect();
                 documentObserver?.disconnect();
                 window.removeEventListener('scroll', refreshDockVisibility);
-                window.removeEventListener('resize', refreshDockVisibility);
+                window.removeEventListener('resize', handleResize);
+                launcher.removeEventListener('mouseenter', handleLauncherEnter);
+                launcher.removeEventListener('mouseleave', handleLauncherLeave);
+                launcher.removeEventListener('focus', handleLauncherFocus);
+                launcher.removeEventListener('blur', handleLauncherBlur);
+                for (const node of copyrightOriginalStyles.keys()) {
+                    restoreCopyrightNode(node);
+                }
+                copyrightNode = null;
+                copyrightOriginalStyles.clear();
                 clearTransform();
                 launcher.style.transitionProperty = originalTransitionProperty;
                 launcher.style.transitionDuration = originalTransitionDuration;
