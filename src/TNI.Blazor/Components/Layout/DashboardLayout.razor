@@ -289,7 +289,7 @@
                                 <div role="listbox" aria-label="Global search results" class="absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl">
                                     @foreach (var result in _globalResults)
                                     {
-                                        <button type="button" role="option" aria-selected="@(result == SelectedGlobalResult)" @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 @(result == SelectedGlobalResult ? "bg-blue-50 ring-2 ring-inset ring-blue-500" : "")">
+                                        <button type="button" role="option" aria-selected="@((result == SelectedGlobalResult).ToString().ToLowerInvariant())" @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 @(result == SelectedGlobalResult ? "bg-blue-100" : "")">
                                             <span class="block truncate text-sm font-semibold text-slate-800">@result.CertificationName</span>
                                             <span class="block truncate text-xs text-slate-500">@result.ApplicationNumber · Ref: @result.ApprovalReference</span>
                                         </button>
