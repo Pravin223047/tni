@@ -4,6 +4,157 @@ window.tniNavigation = (() => {
     const scrollRuns = new WeakMap();
     const focusTrapBindings = new WeakMap();
 
+
+    let footerDockController = null;
+
+    function unbindFooterDock() {
+        if (!footerDockController) return;
+        footerDockController.cleanup();
+        footerDockController = null;
+    }
+
+    function bindFooterDock() {
+        unbindFooterDock();
+
+        const launcher = document.getElementById('tni-saarthi-launcher');
+        const tooltip = document.getElementById('tni-saarthi-launcher-tooltip');
+        if (!launcher) return;
+
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+        let dock = null;
+        let dockVisible = false;
+        let frame = 0;
+        let intersectionObserver = null;
+        let launcherObserver = null;
+        let documentObserver = null;
+        let disposed = false;
+        const inner = launcher.querySelector('span[aria-hidden="true"]');
+        const originalTransitionProperty = launcher.style.transitionProperty;
+        const originalTransitionDuration = launcher.style.transitionDuration;
+        const originalTransitionTimingFunction = launcher.style.transitionTimingFunction;
+
+        const clearTransform = () => {
+            launcher.style.transform = '';
+            launcher.style.transitionProperty = 'width,border-radius,transform';
+            launcher.style.transitionDuration = reducedMotion ? '0ms' : '200ms';
+            launcher.style.transitionTimingFunction = 'cubic-bezier(.4,0,.2,1)';
+            if (tooltip) tooltip.style.transform = '';
+            launcher.removeAttribute('data-footer-docked');
+            if (inner) {
+                inner.classList.remove('bg-blue-50');
+                inner.classList.add('bg-white');
+            }
+        };
+
+        const measureBaseRect = element => {
+            if (!element) return null;
+            const previousTransform = element.style.transform;
+            const previousTransition = element.style.transition;
+            element.style.transition = 'none';
+            element.style.transform = 'none';
+            const rect = element.getBoundingClientRect();
+            element.style.transform = previousTransform;
+            element.style.transition = previousTransition;
+            return rect;
+        };
+
+        const updatePosition = () => {
+            if (disposed || !dock || !dock.isConnected || !dockVisible || launcher.getAttribute('aria-expanded') === 'true') {
+                clearTransform();
+                return;
+            }
+
+            const launcherRect = measureBaseRect(launcher);
+            const dockRect = dock.getBoundingClientRect();
+            if (!launcherRect || !dockRect || dockRect.width === 0 || dockRect.height === 0) {
+                clearTransform();
+                return;
+            }
+
+            const deltaX = dockRect.left + dockRect.width / 2 - (launcherRect.left + launcherRect.width / 2);
+            const deltaY = dockRect.top + dockRect.height / 2 - (launcherRect.top + launcherRect.height / 2);
+            launcher.style.transitionProperty = 'width,border-radius,transform';
+            launcher.style.transitionDuration = reducedMotion || launcher.hasAttribute('data-footer-docked') ? '0ms' : '320ms';
+            launcher.style.transitionTimingFunction = 'cubic-bezier(.2,.8,.2,1)';
+            launcher.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0)`;
+            launcher.setAttribute('data-footer-docked', 'true');
+            if (inner) {
+                inner.classList.remove('bg-white');
+                inner.classList.add('bg-blue-50');
+            }
+
+            if (tooltip) {
+                const tooltipRect = measureBaseRect(tooltip);
+                if (tooltipRect) {
+                    const tooltipX = dockRect.left + dockRect.width / 2 - (tooltipRect.left + tooltipRect.width / 2);
+                    const tooltipY = dockRect.top - 10 - (tooltipRect.top + tooltipRect.height);
+                    tooltip.style.transform = `translate3d(${tooltipX}px, ${tooltipY}px, 0)`;
+                }
+            }
+        };
+
+        const scheduleUpdate = () => {
+            if (frame) cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                updatePosition();
+            });
+        };
+
+        const refreshDockVisibility = () => {
+            if (!intersectionObserver && dock?.isConnected) {
+                const rect = dock.getBoundingClientRect();
+                dockVisible = rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
+            }
+            scheduleUpdate();
+        };
+
+        const attachDock = () => {
+            const nextDock = document.getElementById('tni-saarthi-footer-dock');
+            if (nextDock === dock) return;
+            intersectionObserver?.disconnect();
+            intersectionObserver = null;
+            dock = nextDock;
+            dockVisible = false;
+            clearTransform();
+            if (!dock) return;
+            if (typeof IntersectionObserver !== 'undefined') {
+                intersectionObserver = new IntersectionObserver(entries => {
+                    const entry = entries[0];
+                    dockVisible = Boolean(entry?.isIntersecting && entry.intersectionRatio > 0);
+                    scheduleUpdate();
+                }, { root: null, threshold: [0, 0.01, 0.1] });
+                intersectionObserver.observe(dock);
+            } else {
+                refreshDockVisibility();
+            }
+        };
+
+        launcherObserver = new MutationObserver(scheduleUpdate);
+        launcherObserver.observe(launcher, { attributes: true, attributeFilter: ['aria-expanded'] });
+        documentObserver = new MutationObserver(attachDock);
+        documentObserver.observe(document.body, { childList: true, subtree: true });
+        window.addEventListener('scroll', refreshDockVisibility, { passive: true });
+        window.addEventListener('resize', refreshDockVisibility, { passive: true });
+        attachDock();
+
+        footerDockController = {
+            cleanup: () => {
+                disposed = true;
+                if (frame) cancelAnimationFrame(frame);
+                intersectionObserver?.disconnect();
+                launcherObserver?.disconnect();
+                documentObserver?.disconnect();
+                window.removeEventListener('scroll', refreshDockVisibility);
+                window.removeEventListener('resize', refreshDockVisibility);
+                clearTransform();
+                launcher.style.transitionProperty = originalTransitionProperty;
+                launcher.style.transitionDuration = originalTransitionDuration;
+                launcher.style.transitionTimingFunction = originalTransitionTimingFunction;
+            }
+        };
+    }
+
     function focusDrawer(drawer) {
         if (!drawer) return;
         previousFocus = document.activeElement;
@@ -207,6 +358,8 @@ window.tniNavigation = (() => {
         bindChatComposer,
         scrollToBottom,
         bindPanelFocusTrap,
-        unbindPanelFocusTrap
+        unbindPanelFocusTrap,
+        bindFooterDock,
+        unbindFooterDock
     };
 })();

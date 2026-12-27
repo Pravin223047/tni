@@ -7,7 +7,7 @@
 @using Microsoft.AspNetCore.Hosting
 @using Microsoft.Extensions.Configuration
 @using TNI.Blazor.Services.Authentication
-@implements IDisposable
+@implements IAsyncDisposable
 @inject IHttpClientFactory HttpClientFactory
 @inject SessionTokenAccessor SessionTokenAccessor
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -337,6 +337,7 @@
     private ElementReference _messageList;
     private ElementReference _panel;
     private bool _panelFocusTrapBound;
+    private bool _footerDockBound;
     private bool _scrollMessagesAfterRender;
     private bool _composerKeyboardBound;
     private bool _showHistory;
@@ -594,6 +595,12 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("tniNavigation.bindFooterDock");
+            _footerDockBound = true;
+        }
+
         if (_focusQuestionAfterRender && _isOpen)
         {
             _focusQuestionAfterRender = false;
@@ -986,8 +993,20 @@
         _scrollMessagesAfterRender = true;
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        if (_footerDockBound)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("tniNavigation.unbindFooterDock");
+            }
+            catch (JSDisconnectedException)
+            {
+                // The browser circuit may already be disconnected during disposal.
+            }
+        }
+
         Navigation.LocationChanged -= HandleLocationChanged;
         _sendCancellation?.Cancel();
         _sendCancellation?.Dispose();
