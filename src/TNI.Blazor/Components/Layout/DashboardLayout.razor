@@ -273,6 +273,7 @@
                                    value="@_searchTerm"
                                    @oninput="HandleGlobalSearchInputAsync"
                                    @onkeydown="HandleSearchKeyDown"
+                                   @onfocus="ReopenGlobalResults"
                                    class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                             @if (!string.IsNullOrEmpty(_searchTerm))
                             {
@@ -289,7 +290,7 @@
                                 <div role="listbox" aria-label="Global search results" class="absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl">
                                     @foreach (var result in _globalResults)
                                     {
-                                        <button type="button" role="option" @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none">
+                                        <button type="button" role="option" aria-selected="@(result == SelectedGlobalResult)" @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 @(result == SelectedGlobalResult ? "bg-blue-50 ring-2 ring-inset ring-blue-500" : "")">
                                             <span class="block truncate text-sm font-semibold text-slate-800">@result.CertificationName</span>
                                             <span class="block truncate text-xs text-slate-500">@result.ApplicationNumber · Ref: @result.ApprovalReference</span>
                                         </button>
@@ -356,6 +357,9 @@
     private string? _searchTerm;
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalApplications = [];
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalResults = [];
+    private int _globalSelectedIndex;
+    private TNI.Blazor.Models.Applications.MyApplicationSummary? SelectedGlobalResult => _globalResults.Count == 0 ? null : _globalResults[Math.Clamp(_globalSelectedIndex, 0, _globalResults.Count - 1)];
+    protected override async Task OnInitializedAsync() { try { _globalApplications = await GlobalSearchService.GetMyApplicationsAsync(); } catch { } }
     private ElementReference _headerSearchInput;
     private bool _focusHeaderSearchAfterRender;
     private bool _isMobileNavigationOpen;
@@ -416,22 +420,21 @@
         return Task.CompletedTask;
     }
 
-    private async Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
+    private Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
     {
         _searchTerm = args.Value?.ToString() ?? string.Empty;
         var term = _searchTerm.Trim();
-        if (term.Length == 0) { _globalResults = []; return; }
-        if (_globalApplications.Count == 0)
-        {
-            try { _globalApplications = await GlobalSearchService.GetMyApplicationsAsync(); } catch { _globalResults = []; return; }
-        }
+        if (term.Length == 0) { _globalResults = []; return Task.CompletedTask; }
         _globalResults = _globalApplications.Where(x =>
             x.ApplicationNumber.Contains(term, StringComparison.OrdinalIgnoreCase) ||
             x.Id.ToString("D").Contains(term, StringComparison.OrdinalIgnoreCase) ||
             (x.ApprovalReference ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase) ||
             x.CertificationName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-            (x.ExamCode ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase)).Take(5).ToList();
+            (x.ExamCode ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase )).Take(5).ToList();
+        _globalSelectedIndex = 0;
+        return Task.CompletedTask;
     }
+    private void ReopenGlobalResults() { if (!string.IsNullOrWhiteSpace(_searchTerm)) _ = HandleGlobalSearchInputAsync(new ChangeEventArgs { Value = _searchTerm }); }
     private void OpenGlobalResult(TNI.Blazor.Models.Applications.MyApplicationSummary result)
     {
         _globalResults = [];
@@ -439,7 +442,9 @@
     }
     private Task HandleSearchKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "Enter" && _globalResults.Count > 0) OpenGlobalResult(_globalResults[0]);
+        if (args.Key == "ArrowDown") { if (_globalResults.Count == 0) ReopenGlobalResults(); else _globalSelectedIndex = Math.Min(_globalSelectedIndex + 1, _globalResults.Count - 1); }
+        else if (args.Key == "ArrowUp") _globalSelectedIndex = Math.Max(_globalSelectedIndex - 1, 0);
+        else if (args.Key == "Enter" && SelectedGlobalResult is not null) OpenGlobalResult(SelectedGlobalResult);
         else if (args.Key == "Escape") _globalResults = [];
         return Task.CompletedTask;
     }
