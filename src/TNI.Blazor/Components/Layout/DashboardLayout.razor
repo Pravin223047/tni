@@ -6,6 +6,7 @@
 
 @inject NavigationManager Navigation
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject TNI.Blazor.Services.Applications.MyApplicationsService GlobalSearchService
 
 <AuthorizeView>
     <Authorized Context="auth">
@@ -271,6 +272,7 @@
                                    placeholder="Search application ID, reference or certification..."
                                    @bind="_searchTerm"
                                    @bind:event="oninput"
+                                   @oninput="HandleGlobalSearchInputAsync"
                                    @onkeydown="HandleSearchKeyDown"
                                    class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                             @if (!string.IsNullOrEmpty(_searchTerm))
@@ -282,6 +284,18 @@
                                     <span aria-hidden="true" class="text-xl leading-none">×</span>
                                     <span id="dashboard-clear-search-tooltip" role="tooltip" class="pointer-events-none invisible absolute right-0 bottom-full z-50 mb-2 w-max max-w-[min(16rem,calc(100vw-2rem))] rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Clear application search</span>
                                 </button>
+                            }
+                        @if (_globalResults.Count > 0)
+                            {
+                                <div role="listbox" aria-label="Global search results" class="absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl">
+                                    @foreach (var result in _globalResults)
+                                    {
+                                        <button type="button" role="option" @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none">
+                                            <span class="block truncate text-sm font-semibold text-slate-800">@result.CertificationName</span>
+                                            <span class="block truncate text-xs text-slate-500">@result.ApplicationNumber · Ref: @result.ApprovalReference</span>
+                                        </button>
+                                    }
+                                </div>
                             }
                         </label>
 
@@ -341,6 +355,8 @@
 
 @code {
     private string? _searchTerm;
+    private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalApplications = [];
+    private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalResults = [];
     private ElementReference _headerSearchInput;
     private bool _focusHeaderSearchAfterRender;
     private bool _isMobileNavigationOpen;
@@ -401,15 +417,30 @@
         return Task.CompletedTask;
     }
 
+    private async Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
+    {
+        var term = args.Value?.ToString()?.Trim() ?? string.Empty;
+        if (term.Length == 0) { _globalResults = []; return; }
+        if (_globalApplications.Count == 0)
+        {
+            try { _globalApplications = await GlobalSearchService.GetMyApplicationsAsync(); } catch { _globalResults = []; return; }
+        }
+        _globalResults = _globalApplications.Where(x =>
+            x.ApplicationNumber.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.Id.ToString("D").Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            (x.ApprovalReference ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.CertificationName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            (x.ExamCode ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase)).Take(5).ToList();
+    }
+    private void OpenGlobalResult(TNI.Blazor.Models.Applications.MyApplicationSummary result)
+    {
+        _globalResults = [];
+        Navigation.NavigateTo($"/applications?search={Uri.EscapeDataString(result.ApprovalReference)}");
+    }
     private Task HandleSearchKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "Enter")
-        {
-            // The cascading live search has already filtered the visible list.
-            // Keep focus in the header search box; do not navigate or reload the page.
-            _focusHeaderSearchAfterRender = true;
-        }
-
+        if (args.Key == "Enter" && _globalResults.Count > 0) OpenGlobalResult(_globalResults[0]);
+        else if (args.Key == "Escape") _globalResults = [];
         return Task.CompletedTask;
     }
 }
