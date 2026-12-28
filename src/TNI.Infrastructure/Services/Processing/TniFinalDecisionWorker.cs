@@ -147,6 +147,9 @@ public sealed class TniFinalDecisionWorker(
                 : string.Join("", safeTimeline.Select(x =>
                     $"<li><strong>{e(x.Label)}</strong> ({ToIndiaTime(x.OccurredAtUtc):dd MMM yyyy HH:mm} IST)</li>"));
             var amount = templates.Money(details.HrApprovedAmount);
+            var decisionDate = details.ReviewedAt is { } reviewedAt ? ToIndiaTime(reviewedAt).ToString("dd MMM yyyy HH:mm 'IST'") : "Pending";
+            var claimUrl = templates.PublicUrl($"/applications/{job.ApplicationId}");
+            var claimCta = claimUrl is null ? string.Empty : "<p><a href='" + e(claimUrl) + "' style='display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px'>View claim in TNI</a></p>";
             var html = $"""
                 <div style="color:#1e293b;line-height:1.6;overflow-wrap:anywhere;word-break:break-word">
                     <p>Dear {e(details.EmployeeName)},</p>
@@ -165,12 +168,12 @@ public sealed class TniFinalDecisionWorker(
                       <tr><td>Actual amount paid</td><td>{templates.Money(details.ActualAmountPaid)}</td></tr>
                       <tr><td>Sponsorship reference number</td><td>{e(details.ApprovalReference)}</td></tr>
                       <tr><td>Sponsorship approved amount</td><td>{templates.Money(details.ApprovedAmount)}</td></tr>
-                      <tr><td>Decision date</td><td>{details.ReviewedAt is { } reviewedAt ? ToIndiaTime(reviewedAt).ToString("dd MMM yyyy HH:mm 'IST'") : null ?? "Pending"}</td></tr>
+                      <tr><td>Decision date</td><td>{decisionDate}</td></tr>
                     </table>
                     <h3>HR remarks / next action</h3>
                     <p>{(string.IsNullOrWhiteSpace(details.ReviewerComments) ? "No additional remarks were recorded." : e(details.ReviewerComments))}</p>
                     <h3>Application timeline</h3><ol>{timelineHtml}</ol>
-                    {(templates.PublicUrl($"/applications/{job.ApplicationId}") is { } claimUrl ? $"<p><a href=\"{e(claimUrl)}\" style=\"display:inline-block;background:#2563eb;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px;box-shadow:0 10px 24px rgba(37,99,235,.28)\">View claim in TNI</a></p>" : "")}
+                    {claimCta}
                     <p>The final decision PDF is attached to this email.</p>
                     <p>Regards,<br/><strong>Learning &amp; Development Team</strong><br/>YASH Technologies</p>
                 </div>
