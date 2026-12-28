@@ -152,9 +152,22 @@
                 </div>
                 <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">HR Reviewer</span>
             </div>
-            <div class="tni-applications-table-wrap hidden w-full min-w-0 max-w-full overflow-x-auto lg:block">
-                <table class="w-full min-w-max table-auto border-collapse text-left text-sm text-slate-700">
-                <thead class="text-white">
+            <div class="tni-applications-table-wrap hidden w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain lg:block">
+                <table class="w-max min-w-full table-fixed border-collapse text-left text-sm text-slate-700">
+                    <colgroup>
+                        <col class="w-44" />
+                        <col class="w-48" />
+                        <col class="w-40" />
+                        <col class="w-56" />
+                        <col class="w-40" />
+                        <col class="w-32" />
+                        <col class="w-36" />
+                        <col class="w-32" />
+                        <col class="w-64" />
+                        <col class="w-36" />
+                        <col class="w-40" />
+                    </colgroup>
+                    <thead class="text-white">
                         <tr class="bg-gradient-to-r from-blue-950 via-purple-950 to-teal-950">
                             <th scope="col" aria-sort="@ApplicationIdAriaSort" class="w-44 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
                             <th scope="col" class="w-48 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Employee</th>
