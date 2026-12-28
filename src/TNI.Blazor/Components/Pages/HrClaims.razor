@@ -171,8 +171,8 @@
                                 <td class="w-44 whitespace-nowrap px-3 py-1.5 align-middle font-medium text-slate-900">
                                     <div class="flex items-center gap-2">
                                         <span class="group relative inline-flex shrink-0">
-                                            <a href="@ClaimDetailsUrl(item.ApplicationId)" title="@item.ApplicationNumber" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" class="text-xs font-semibold tracking-tight text-blue-700 underline-offset-4 hover:underline focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a>
-                                            <span role="tooltip" class="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg bg-slate-900 px-3 py-2 text-xs text-white opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">Application ID: @item.ApplicationNumber</span>
+                                            <a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" class="text-xs font-semibold tracking-tight text-blue-700 underline-offset-4 hover:underline focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a>
+                                            <span role="tooltip" class="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-2 w-max whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-xs text-white opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">Application ID: @item.ApplicationNumber</span>
                                         </span>
                                         <button type="button" @onclick="() => CopyApplicationIdAsync(item.ApplicationId)" title="Copy application ID" aria-label="Copy application ID" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
                                             @if (CopyStatusFor(item.ApplicationId) == "Copied")
@@ -237,7 +237,7 @@
                     <article class="rounded-2xl border border-blue-100 bg-white p-4">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex min-w-0 items-center gap-2">
-                                <a href="@ClaimDetailsUrl(item.ApplicationId)" title="@item.ApplicationNumber" class="text-sm font-bold text-blue-700 hover:underline">@CompactApplicationId(item.ApplicationNumber)</a>
+                                <a href="@ClaimDetailsUrl(item.ApplicationId)" class="text-sm font-bold text-blue-700 hover:underline">@CompactApplicationId(item.ApplicationNumber)</a>
                                 <button type="button" @onclick="() => CopyApplicationIdAsync(item.ApplicationId)" aria-label="Copy application ID" class="rounded-lg border border-blue-200 p-1.5 text-blue-700">@(CopyStatusFor(item.ApplicationId) == "Copied" ? "✓" : "Copy")</button>
                             </div>
                             <span title="@item.StatusLabel" class="rounded-full border px-2.5 py-1 text-xs font-semibold @StatusClass(item.Status)">@HumanStatus(item)</span>

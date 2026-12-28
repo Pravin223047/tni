@@ -72,6 +72,11 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            if (document.VerificationStatus == DocumentVerificationStatus.RequiresReview)
+            {
+                manualReviewDocuments.Add(document);
+                continue;
+            }
             if (document.VerificationStatus != DocumentVerificationStatus.Verified)
             {
                 var verificationResult = await _verification.VerifyAsSystemAsync(
