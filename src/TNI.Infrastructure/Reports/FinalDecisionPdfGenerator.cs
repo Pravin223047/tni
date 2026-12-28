@@ -16,7 +16,7 @@ public sealed class FinalDecisionPdfGenerator(IOptions<TniReportBrandingOptions>
         if (string.IsNullOrWhiteSpace(data.ApplicationNumber) || string.IsNullOrWhiteSpace(data.DecisionType))
             throw new ArgumentException("Final decision PDF data requires an application number and decision type.", nameof(data));
 
-        const string resourceName = "TNI.Infrastructure.Assets.pdf-background.png";
+        const string resourceName = "TNI.Infrastructure.Assets.pdf-background.webp";
         using var stream = typeof(FinalDecisionPdfGenerator).Assembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException($"Required PDF background resource '{resourceName}' was not found.");
         using var memory = new MemoryStream();

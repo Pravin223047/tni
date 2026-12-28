@@ -21,7 +21,7 @@
 <FrameworkReference Include="Microsoft.AspNetCore.App" />
 <EmbeddedResource Include="..\TNI.Blazor\wwwroot\tni-intelligence-logo.webp" Link="Assets\tni-logo.webp" LogicalName="TNI.Infrastructure.Assets.tni-logo.webp" />
 <EmbeddedResource Include="..\TNI.Blazor\wwwroot\yash-logo.webp" Link="Assets\yash-logo.webp" LogicalName="TNI.Infrastructure.Assets.yash-logo.webp" />
-<EmbeddedResource Include="..\TNI.Blazor\wwwroot\pdf-background.png" Link="Assets\pdf-background.png" LogicalName="TNI.Infrastructure.Assets.pdf-background.png" />
+<EmbeddedResource Include="..\TNI.Blazor\wwwroot\pdf-background.webp" Link="Assets\pdf-background.webp" LogicalName="TNI.Infrastructure.Assets.pdf-background.webp" />
 </ItemGroup>
 <PropertyGroup>
 <TargetFramework>net9.0</TargetFramework>

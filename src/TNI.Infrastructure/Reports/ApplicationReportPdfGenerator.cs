@@ -33,7 +33,7 @@ public sealed class ApplicationReportPdfGenerator : IApplicationReportGenerator
 
     private static byte[] LoadBackground()
     {
-        const string resourceName = "TNI.Infrastructure.Assets.pdf-background.png";
+        const string resourceName = "TNI.Infrastructure.Assets.pdf-background.webp";
         var assembly = typeof(ApplicationReportPdfGenerator).Assembly;
         using var stream = assembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException($"Required PDF background resource '{resourceName}' was not found.");
