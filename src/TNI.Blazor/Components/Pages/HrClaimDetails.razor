@@ -711,7 +711,7 @@
         finally { _isSubmittingManualReview = false; }
     }
 
-    private static bool CanDecide(string status) => status.Equals("Submitted", StringComparison.OrdinalIgnoreCase) || status.Equals("UnderReview", StringComparison.OrdinalIgnoreCase);
+    private static bool CanDecide(string status) => status.Equals("UnderReview", StringComparison.OrdinalIgnoreCase);
     private static bool IsVerificationRetryable(string status) => status is "Pending" or "Failed" or "pending" or "failed";
     private static bool IsManualReview(string status) => status is "RequiresReview" or "requiresReview";
     private static string? Optional(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

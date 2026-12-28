@@ -196,6 +196,7 @@ public sealed class HrClaimsController : ControllerBase
 
         var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (application is null) return NotFound();
+        if (application.EmployeeUserId == actorId) return Forbid();
         if (application.Status is not (TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired))
             return Conflict(new ProblemDetails { Title = "Assessment recovery is only available for submitted or document-review-required claims.", Status = 409 });
 
@@ -237,6 +238,7 @@ public sealed class HrClaimsController : ControllerBase
         if (!await IsReviewableDocumentAsync(applicationId, documentId, ct)) return NotFound();
         var actorId = GetReviewerId();
         if (actorId is null) return Unauthorized();
+        if (await _db.TniApplications.AnyAsync(x => x.Id == applicationId && x.EmployeeUserId == actorId.Value, ct)) return Forbid();
         try
         {
             var result = await _verification.VerifyAsSystemAsync(applicationId, documentId,
@@ -255,6 +257,7 @@ public sealed class HrClaimsController : ControllerBase
         if (!await IsReviewableDocumentAsync(applicationId, documentId, ct)) return NotFound();
         var actorId = GetReviewerId();
         if (actorId is null) return Unauthorized();
+        if (await _db.TniApplications.AnyAsync(x => x.Id == applicationId && x.EmployeeUserId == actorId.Value, ct)) return Forbid();
         try
         {
             var result = await _analysis.AnalyzeAsSystemAsync(applicationId, documentId,
@@ -275,6 +278,7 @@ public sealed class HrClaimsController : ControllerBase
             return BadRequest(new ProblemDetails { Title = "Manual review notes are required and must not exceed 2000 characters", Status = 400 });
         var actorId = GetReviewerId();
         if (actorId is null) return Unauthorized();
+        if (await _db.TniApplications.AnyAsync(x => x.Id == applicationId && x.EmployeeUserId == actorId.Value, ct)) return Forbid();
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var document = await _db.TniApplicationDocuments.SingleOrDefaultAsync(x =>
             x.ApplicationId == applicationId && x.Id == documentId && (x.IsCurrent || x.IsPendingReplacement), ct);
@@ -381,7 +385,16 @@ public sealed class HrClaimsController : ControllerBase
         var from = app.Status.ToString();
         try
         {
-            if (app.Status == TniApplicationStatus.Submitted) app.StartReview();
+            if (app.Status != TniApplicationStatus.UnderReview)
+                return Conflict(new ProblemDetails { Title = "Claim is not ready for HR decision. Complete document verification and assessment first.", Status = 409 });
+            if (action == "Approve")
+            {
+                var currentDocuments = await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.ApplicationId == applicationId && x.IsCurrent).ToListAsync(ct);
+                if (currentDocuments.Count < 4 || currentDocuments.Any(x => x.VerificationStatus != DocumentVerificationStatus.Verified))
+                    return Conflict(new ProblemDetails { Title = "All required documents must be verified before approval.", Status = 409 });
+                if (!await _db.TniApplicationAssessments.AnyAsync(x => x.ApplicationId == applicationId, ct))
+                    return Conflict(new ProblemDetails { Title = "Assessment must be completed before approval.", Status = 409 });
+            }
             switch (action)
             {
                 case "Approve":
