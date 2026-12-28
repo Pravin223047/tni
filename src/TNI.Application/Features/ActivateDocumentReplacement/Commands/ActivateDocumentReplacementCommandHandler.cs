@@ -3,6 +3,7 @@ using MediatR;
 using TNI.Application.Abstractions.Identity;
 
 using TNI.Application.Abstractions.Persistence;
+using TNI.Application.Abstractions.Processing;
 
 using TNI.Domain.Enums;
 
@@ -21,6 +22,7 @@ public sealed class ActivateDocumentReplacementCommandHandler
     private readonly ICurrentEmployeeService _currentEmployeeService;
 
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IApplicationProcessingEnqueuer _processingEnqueuer;
 
     public ActivateDocumentReplacementCommandHandler(
 
@@ -30,7 +32,8 @@ public sealed class ActivateDocumentReplacementCommandHandler
 
         ICurrentEmployeeService currentEmployeeService,
 
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IApplicationProcessingEnqueuer processingEnqueuer)
 
     {
 
@@ -41,6 +44,7 @@ public sealed class ActivateDocumentReplacementCommandHandler
         _currentEmployeeService = currentEmployeeService;
 
         _unitOfWork = unitOfWork;
+        _processingEnqueuer = processingEnqueuer;
 
     }
 
@@ -211,6 +215,7 @@ public sealed class ActivateDocumentReplacementCommandHandler
                 // Then activate the verified replacement.
 
                 replacement.ActivateReplacement();
+                application.ReopenForDocumentProcessing();
 
                 await _unitOfWork.SaveChangesAsync(token);
 

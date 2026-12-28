@@ -221,6 +221,17 @@ public class TniApplication
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public void ReopenForDocumentProcessing()
+    {
+        if (Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+            throw new InvalidOperationException("Completed applications cannot be reopened for document processing.");
+        Status = TniApplicationStatus.Submitted;
+        ReviewerComments = null;
+        ReviewedBy = null;
+        ReviewedAt = null;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     // Request additional information from employee
 
     public void RequestInformation(
