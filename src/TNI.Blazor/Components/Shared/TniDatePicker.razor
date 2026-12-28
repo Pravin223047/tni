@@ -6,17 +6,17 @@
 <div class="relative min-w-0" @onkeydown="OnKeyDown">
     <button type="button"
             id="@Id"
-            class="form-input flex h-11 min-h-[2.75rem] w-full min-w-0 items-center justify-between gap-3 rounded-[.65rem] border border-[#98a2b3] bg-white px-[.9rem] text-left text-[#101828] focus:outline-none focus:ring-4 focus:ring-blue-100"
+            class="form-input relative flex h-11 min-h-[2.75rem] w-full min-w-0 items-center rounded-[.65rem] border border-[#98a2b3] bg-white py-0 pl-[.9rem] pr-12 text-left text-[#101828] focus:outline-none focus:ring-4 focus:ring-blue-100"
             aria-haspopup="dialog"
             aria-expanded="@_open.ToString().ToLowerInvariant()"
             aria-describedby="@HintId"
             aria-label="@AriaLabel"
             @onclick="Toggle">
-        <span class="@(Value is null ? "text-slate-500" : "text-slate-900")">
+        <span class="min-w-0 flex-1 truncate @(Value is null ? "text-slate-500" : "text-slate-900")">
             @(Value?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? Placeholder)
         </span>
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 text-white shadow-sm" aria-hidden="true">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <span class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 text-white shadow-sm" aria-hidden="true">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <rect x="3.5" y="5" width="17" height="16" rx="2" />
                 <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
             </svg>
@@ -25,31 +25,31 @@
 
     @if (_open)
     {
-        <div class="mt-2 w-full max-w-sm overflow-hidden rounded-3xl border border-blue-100 bg-white shadow-xl shadow-slate-900/10"
+        <div class="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[17rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-xl shadow-slate-900/15"
              role="dialog"
              aria-modal="false"
              aria-label="@($"{AriaLabel} calendar")">
-            <div class="flex items-center justify-between gap-3 bg-gradient-to-r from-[#071b45] via-blue-700 to-violet-700 px-4 py-3 text-white">
+            <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-[#071b45] via-blue-700 to-violet-700 px-3 py-2 text-white">
                 <button type="button"
-                        class="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-lg font-bold transition hover:bg-white/25 focus:outline-none focus:ring-4 focus:ring-white/40"
+                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg font-bold transition hover:bg-white/25 focus:outline-none focus:ring-4 focus:ring-white/40"
                         aria-label="Previous month"
                         @onclick="PreviousMonth">‹</button>
                 <div class="min-w-0 text-center">
-                    <div class="truncate font-bold">@_viewMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</div>
-                    <div class="text-xs text-blue-100">Future dates are disabled</div>
+                    <div class="truncate text-sm font-bold">@_viewMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</div>
+                    <div class="text-[10px] leading-tight text-blue-100">Future dates are disabled</div>
                 </div>
                 <button type="button"
-                        class="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-lg font-bold transition hover:bg-white/25 focus:outline-none focus:ring-4 focus:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
+                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg font-bold transition hover:bg-white/25 focus:outline-none focus:ring-4 focus:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
                         aria-label="Next month"
                         disabled="@(!CanGoNextMonth)"
                         @onclick="NextMonth">›</button>
             </div>
 
-            <div class="p-3">
-                <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-500" aria-hidden="true">
+            <div class="p-2.5">
+                <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-500" aria-hidden="true">
                     @foreach (var day in WeekDays)
                     {
-                        <span class="py-1">@day</span>
+                        <span class="py-0.5">@day</span>
                     }
                 </div>
                 <div class="mt-1 grid grid-cols-7 gap-1" role="grid" aria-label="@_viewMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture)">
@@ -74,12 +74,12 @@
                     }
                 </div>
 
-                <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <div class="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
                     <button type="button"
-                            class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                            class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-blue-100"
                             @onclick="ClearAsync">Clear</button>
                     <button type="button"
-                            class="rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-200"
+                            class="rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-200"
                             @onclick="() => SelectAsync(Today)">Today</button>
                 </div>
             </div>
@@ -180,7 +180,7 @@
 
     private static string DayClass(bool isSelected, bool isToday, bool isFuture)
     {
-        const string baseClass = "flex aspect-square w-full items-center justify-center rounded-xl text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-blue-200";
+        const string baseClass = "flex h-8 w-full items-center justify-center rounded-lg text-xs font-semibold transition focus:outline-none focus:ring-4 focus:ring-blue-200";
         if (isFuture)
         {
             return $"{baseClass} cursor-not-allowed text-slate-300 line-through opacity-50";
