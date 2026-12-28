@@ -74,7 +74,7 @@ window.tniNavigation = (() => {
             if (dockVisible && dock?.isConnected && launcher.getAttribute('aria-expanded') !== 'true') {
                 const dockRect = dock.getBoundingClientRect();
                 if (dockRect.width > 0) {
-                    targetLauncherLeft = launcher.classList.contains('w-44')
+                    targetLauncherLeft = launcher.classList.contains('w-[172px]')
                         ? dockRect.right - (launcherRect?.width ?? dockRect.width)
                         : dockRect.left + (dockRect.width - (launcherRect?.width ?? dockRect.width)) / 2;
                 }
@@ -170,7 +170,7 @@ window.tniNavigation = (() => {
                 return;
             }
 
-            const expanded = launcher.classList.contains('w-44');
+            const expanded = launcher.classList.contains('w-[172px]');
             const targetLeft = expanded
                 ? dockRect.right - launcherRect.width
                 : dockRect.left + (dockRect.width - launcherRect.width) / 2;
@@ -238,7 +238,7 @@ window.tniNavigation = (() => {
 
         const syncLauncherExpandedState = () => {
             setCopyrightExpanded(
-                launcher.classList.contains('w-44') ||
+                launcher.classList.contains('w-[172px]') ||
                 launcher.getAttribute('aria-expanded') === 'true' ||
                 launcher.matches(':hover') ||
                 launcher.matches(':focus')
