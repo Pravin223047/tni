@@ -275,7 +275,7 @@ window.tniNavigation = (() => {
             refreshDockVisibility();
             syncLauncherExpandedState();
         };
-        const updateScrollPercent=()=>{const el=document.getElementById('tni-scroll-percent');if(!el)return;const max=document.documentElement.scrollHeight-innerHeight;const pct=max>0?Math.round(scrollY/max*100):0;el.textContent=pct+'%';el.style.color=`hsl(${220-pct*1.4} 85% 45%)`;el.style.background=`conic-gradient(hsl(${220-pct*1.4} 85% 50%) ${pct*3.6}deg,#e2e8f0 0deg)`;};
+        const updateScrollPercent=()=>{const el=document.getElementById('tni-scroll-percent');if(!el)return;const max=document.documentElement.scrollHeight-innerHeight;const pct=max>0?Math.round(scrollY/max*100):0;const v=document.getElementById('tni-scroll-percent-value');if(v)v.textContent=pct+'%';const b=document.getElementById('tni-header-gradient-border');if(b)b.style.backgroundPosition=(pct*2)+'% 0';el.style.color=`hsl(${220-pct*1.4} 85% 45%)`;el.style.background=`conic-gradient(hsl(${220-pct*1.4} 85% 50%) ${pct*3.6}deg,#e2e8f0 0deg)`;};
         window.addEventListener('scroll', () => { refreshDockVisibility(); updateScrollPercent(); }, { passive: true }); updateScrollPercent();
         window.addEventListener('resize', handleResize, { passive: true });
         attachDock();

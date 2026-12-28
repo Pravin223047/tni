@@ -239,7 +239,7 @@
             </aside>
 
             <div class="flex min-h-svh min-w-0 flex-1 flex-col overflow-x-clip lg:pl-60">
-                <header class="tni-global-header sticky top-0 z-30 border-b border-white/70 bg-white/80 backdrop-blur-md">
+                <header class="relative sticky top-0 z-30 border-b border-white/70 bg-white/80 backdrop-blur-md">
                     <div class="mx-auto flex min-h-16 w-full max-w-[1600px] min-w-0 items-center gap-3 px-3 sm:px-6 lg:px-8">
                         <button type="button"
                                 @ref="_mobileMenuButton"
@@ -332,9 +332,10 @@
                                     Sign out
                                 </button>
                             </form>
-                            <div id="tni-scroll-percent" aria-label="Page scroll percentage" class="grid size-11 shrink-0 place-items-center rounded-full text-[11px] font-bold">0%</div>
+                            <div id="tni-scroll-percent" aria-label="Page scroll percentage" class="relative grid size-11 shrink-0 place-items-center rounded-full text-[11px] font-bold text-blue-600 transition-colors duration-200"><span class="absolute inset-[3px] rounded-full bg-white"></span><span id="tni-scroll-percent-value" class="relative">0%</span></div>
                         </div>
                     </div>
+                <div id="tni-header-gradient-border" aria-hidden="true" class="pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500 bg-[length:200%_100%]"></div>
                 </header>
 
                 <main id="page-content" class="mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">

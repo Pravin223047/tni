@@ -336,10 +336,4 @@ select.form-input, select.tni-input, select.tni-select {
   .tni-status-badge { padding-inline: .55rem; font-size: .68rem; }
 }
 
-.tni-global-header{position:sticky}
-.tni-global-header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:linear-gradient(90deg,#2563eb,#7c3aed,#06b6d4,#2563eb);background-size:200% 100%;background-position:0 0;animation:tni-header-border-move linear;animation-timeline:scroll(root)}
-@keyframes tni-header-border-move{to{background-position:200% 0}}
 
-#tni-scroll-percent{background:conic-gradient(#2563eb 0deg,#e2e8f0 0deg);color:#2563eb;transition:color .2s}
-#tni-scroll-percent::before{content:"";grid-area:1/1;width:34px;height:34px;border-radius:9999px;background:white}
-#tni-scroll-percent{position:relative}
