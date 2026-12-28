@@ -16,7 +16,7 @@ public sealed class AuthenticationEmailDeliveryWorker(
         {
             logger.LogInformation("Authentication email dequeued. Kind={Kind} CorrelationId={CorrelationId}",
                 message.Kind, message.CorrelationId);
-            for (var attempt = 1; attempt <= 3; attempt++)
+            for (var attempt = 1; attempt <= 5; attempt++)
             {
                 var stage = "ResolveSender";
                 try
@@ -46,7 +46,7 @@ public sealed class AuthenticationEmailDeliveryWorker(
                         configuration["EmailSettings:Password"], configuration["EmailSettings:SenderEmail"]);
                     logger.LogError("Authentication email delivery failed. Kind={Kind} Attempt={Attempt} Stage={Stage} ExceptionType={ExceptionType} Details={SanitizedExceptionDetails} CorrelationId={CorrelationId}",
                         message.Kind, attempt, stage, ex.GetType().Name, safeDetails, message.CorrelationId);
-                    if (attempt == 3)
+                    if (attempt == 5)
                         logger.LogCritical("Authentication email retries exhausted. Kind={Kind} Stage={Stage} CorrelationId={CorrelationId}",
                             message.Kind, stage, message.CorrelationId);
                     else await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt)), stoppingToken);

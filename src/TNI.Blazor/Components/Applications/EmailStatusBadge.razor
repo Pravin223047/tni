@@ -36,13 +36,13 @@
     private string Detail => Normalized switch
     {
         "queued" or "pending" or "processing"
-            => "Email dispatch is processing. Delivery has not yet been confirmed.",
+            => "Email is queued/sending and retries automatically with backoff until sent.",
 
         "sent"
             => "Email successfully sent.",
 
         "failed" or "delivery issue"
-            => "Email delivery failed. Check delivery details.",
+            => "Email delivery issue; it is automatically re-queued and retried.",
 
         "notqueued"
             => "No email dispatch job has been queued.",

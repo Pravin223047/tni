@@ -267,7 +267,7 @@ public sealed class ReportEmailDeliveryService(
 <p><strong>Subject: {System.Net.WebUtility.HtmlEncode(subject)}</strong></p>
 <p>Dear {System.Net.WebUtility.HtmlEncode(a.EmployeeName)},</p>
 <p>We are writing to provide an update on the review of your application for {System.Net.WebUtility.HtmlEncode(a.CertificationName)}. The Learning &amp; Development team has reviewed the information and supporting documents submitted with your application. The assessment outcome and observations are provided below for your reference.</p>
-<p class=""tni-status-card"" style=""color:#172554;background:#eff6ff;background:linear-gradient(135deg,#eff6ff,#eef2ff);padding:16px;border:1px solid #dbeafe;border-left:5px solid #2563eb;border-radius:16px""><strong>Assessment status: {data.Outcome}</strong><br/>Documents reviewed: {data.DocumentsAnalyzed} | Documents requiring submission: {data.DocumentsMissing}</p>
+<p class=""tni-status-card"" bgcolor=""#172554"" style=""color:#ffffff !important;-webkit-text-fill-color:#ffffff;background-color:#172554 !important;padding:16px;border:1px solid #172554;border-left:5px solid #22d3ee;border-radius:16px""><strong>Assessment status: {data.Outcome}</strong><br/>Documents reviewed: {data.DocumentsAnalyzed} | Documents requiring submission: {data.DocumentsMissing}</p>
 <p>{paragraph}</p><p><strong>Assessment findings</strong></p><ul>{findings}</ul>
 <p>{(data.DocumentsMissing > 0 ? "Please update the application and provide missing information within 2 days." : "Please retain this communication for your records.")}</p>
 <p style='overflow-wrap:anywhere'><strong>Application ID:</strong> {System.Net.WebUtility.HtmlEncode(a.ApplicationNumber)}<br/><strong>Certification:</strong> {System.Net.WebUtility.HtmlEncode(a.CertificationName)} ({System.Net.WebUtility.HtmlEncode(a.ExamCode)})<br/><strong>Provider:</strong> {System.Net.WebUtility.HtmlEncode(a.Provider)}<br/><strong>Sponsorship reference number:</strong> {System.Net.WebUtility.HtmlEncode(sponsorshipReference)}<br/><strong>Sponsorship approved amount:</strong> {_templates.Money(a.ApprovedAmount)}<br/><strong>Actual amount paid:</strong> {_templates.Money(a.ActualAmountPaid)}</p>{cta}<p>The assessment PDF is attached to this email.</p><p>Thanking you,<br/><strong>Learning &amp; Development Team</strong><br/><strong>YASH Technologies</strong></p>
@@ -310,7 +310,7 @@ public sealed class ReportEmailDeliveryService(
     {
         var url = _templates.PublicUrl(path);
         return url is null ? string.Empty :
-            $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(url)}\" style=\"display:inline-block;background:#2563eb;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px;box-shadow:0 10px 24px rgba(37,99,235,.28)\">{System.Net.WebUtility.HtmlEncode(text)}</a></p>";
+            $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(url)}\" style=\"display:inline-block;background-color:#2563eb !important;color:#ffffff !important;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px;box-shadow:0 10px 24px rgba(37,99,235,.28)\">{System.Net.WebUtility.HtmlEncode(text)}</a></p>";
     }
 
     private async Task SafeMarkFailedAsync(Guid id, string code)

@@ -58,7 +58,8 @@ public sealed class TniFinalDecisionWorker(
         var leaseBefore = now.AddMinutes(-Math.Max(1, _options.ProcessingLeaseMinutes));
         var candidate = await db.TniFinalDecisionJobs.AsNoTracking()
             .Where(x => (x.Status == "Pending" && (x.NextAttemptAtUtc == null || x.NextAttemptAtUtc <= now)) ||
-                        (x.Status == "Processing" && x.StartedAtUtc < leaseBefore))
+                        (x.Status == "Processing" && x.StartedAtUtc < leaseBefore) ||
+                        (x.Status == "Failed" && x.CreatedAtUtc < now.AddMinutes(-30)))
             .OrderBy(x => x.CreatedAtUtc)
             .Select(x => x.Id)
             .FirstOrDefaultAsync(ct);
@@ -67,7 +68,8 @@ public sealed class TniFinalDecisionWorker(
         var claimed = await db.TniFinalDecisionJobs
             .Where(x => x.Id == candidate &&
                 ((x.Status == "Pending" && (x.NextAttemptAtUtc == null || x.NextAttemptAtUtc <= now)) ||
-                 (x.Status == "Processing" && x.StartedAtUtc < leaseBefore)))
+                 (x.Status == "Processing" && x.StartedAtUtc < leaseBefore) ||
+                 (x.Status == "Failed" && x.CreatedAtUtc < now.AddMinutes(-30))))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(x => x.Status, "Processing")
                 .SetProperty(x => x.AttemptCount, x => x.AttemptCount + 1)
@@ -149,9 +151,9 @@ public sealed class TniFinalDecisionWorker(
             var amount = templates.Money(details.HrApprovedAmount);
             var decisionDate = details.ReviewedAt is { } reviewedAt ? ToIndiaTime(reviewedAt).ToString("dd MMM yyyy HH:mm 'IST'") : "Pending";
             var claimUrl = templates.PublicUrl($"/applications/{job.ApplicationId}");
-            var claimCta = claimUrl is null ? string.Empty : "<p><a href='" + e(claimUrl) + "' style='display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px'>View claim in TNI</a></p>";
+            var claimCta = claimUrl is null ? string.Empty : "<p><a href='" + e(claimUrl) + "' style='display:inline-block;background-color:#2563eb !important;color:#ffffff !important;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px'>View claim in TNI</a></p>";
             var html = $"""
-                <div style="color:#1e293b;line-height:1.6;overflow-wrap:anywhere;word-break:break-word">
+                <div bgcolor="#ffffff" style="background-color:#ffffff !important;color:#1e293b !important;line-height:1.6;overflow-wrap:anywhere;word-break:break-word">
                     <p>Dear {e(details.EmployeeName)},</p>
                     <h2>{e(heading)}</h2>
                     <p>{e(summary)}</p>
