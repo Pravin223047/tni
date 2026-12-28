@@ -32,9 +32,22 @@
             link.click();
             link.remove();
         };
-        window.openTniDocument = (fileName, base64, contentType) => {
+        window.tniDocumentContentType = (fileName, contentType) => {
+            if (contentType && contentType !== "application/octet-stream") return contentType;
+            const extension = (fileName || "").split(".").pop().toLowerCase();
+            return { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" }[extension]
+                || contentType || "application/octet-stream";
+        };
+        // Returns a blob URL for the in-page document viewer. A viewer modal is
+        // used instead of window.open because the bytes arrive after an async
+        // round-trip, so browsers treat a new tab as a blocked pop-up.
+        window.createTniDocumentUrl = (fileName, base64, contentType) => {
             const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-            const url = URL.createObjectURL(new Blob([bytes], { type: contentType || "application/octet-stream" }));
+            return URL.createObjectURL(new Blob([bytes], { type: window.tniDocumentContentType(fileName, contentType) }));
+        };
+        window.revokeTniDocumentUrl = url => { if (url) URL.revokeObjectURL(url); };
+        window.openTniDocument = (fileName, base64, contentType) => {
+            const url = window.createTniDocumentUrl(fileName, base64, contentType);
             const opened = window.open(url, "_blank", "noopener");
             if (!opened) window.downloadTniDocument(fileName, base64);
             setTimeout(() => URL.revokeObjectURL(url), 60000);

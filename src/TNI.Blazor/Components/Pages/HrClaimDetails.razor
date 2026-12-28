@@ -410,6 +410,38 @@
     </div>
 }
 
+@if (_viewerDocument is not null && _viewerUrl is not null)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 sm:p-6" role="presentation" @onclick="CloseDocumentViewerAsync" @onkeydown="HandleViewerKeyDownAsync">
+        <section role="dialog" aria-modal="true" aria-labelledby="document-viewer-title" class="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" @onclick:stopPropagation="true">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+                <div class="min-w-0">
+                    <h2 id="document-viewer-title" class="break-all text-base font-bold text-slate-900">@_viewerDocument.OriginalFileName</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">@DocumentTypeDisplay(_viewerDocument.DocumentType) · Version @_viewerDocument.VersionNumber · @FormatBytes(_viewerDocument.FileSizeBytes)</p>
+                </div>
+                <div class="flex shrink-0 gap-2">
+                    <button type="button" @onclick="() => DownloadDocumentAsync(_viewerDocument)" class="min-h-10 rounded-lg border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50">Download</button>
+                    <button type="button" autofocus @onclick="CloseDocumentViewerAsync" class="min-h-10 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Close</button>
+                </div>
+            </div>
+            <div class="min-h-0 flex-1 overflow-auto bg-slate-100">
+                @if (IsViewerPdf)
+                {
+                    <iframe src="@_viewerUrl" title="@_viewerDocument.OriginalFileName" class="h-[75dvh] w-full border-0 bg-white"></iframe>
+                }
+                else if (IsViewerImage)
+                {
+                    <img src="@_viewerUrl" alt="@_viewerDocument.OriginalFileName" class="mx-auto max-h-[75dvh] w-auto max-w-full object-contain" />
+                }
+                else
+                {
+                    <p class="p-8 text-center text-sm text-slate-600">This file type cannot be previewed in the browser. Use Download to open it.</p>
+                }
+            </div>
+        </section>
+    </div>
+}
+
 @code {
     [Parameter] public Guid ApplicationId { get; set; }
 
@@ -466,6 +498,24 @@
     private bool _isRecoveringAssessment;
     private Guid? _downloadingReportId;
     private Guid? _downloadingDocumentId;
+    private HrClaimDocument? _viewerDocument;
+    private string? _viewerUrl;
+
+    private string ViewerContentType => _viewerDocument is null
+        ? string.Empty
+        : !string.IsNullOrWhiteSpace(_viewerDocument.ContentType) &&
+          !_viewerDocument.ContentType.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase)
+            ? _viewerDocument.ContentType
+            : Path.GetExtension(_viewerDocument.OriginalFileName).ToLowerInvariant() switch
+            {
+                ".pdf" => "application/pdf",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                _ => _viewerDocument.ContentType ?? string.Empty
+            };
+
+    private bool IsViewerPdf => ViewerContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
+    private bool IsViewerImage => ViewerContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
     private string? _copyApplicationReferenceStatus;
     private CancellationTokenSource? _copyApplicationReferenceFeedbackCts;
     private string? _copyApplicationIdStatus;
@@ -1086,7 +1136,14 @@
             var bytes = await HrClaimsService.DownloadDocumentAsync(ApplicationId, document.Id);
             if (bytes is null || bytes.Length == 0) { _actionError = "The document is not currently available."; return; }
             if (view)
-                await JS.InvokeVoidAsync("openTniDocument", document.OriginalFileName, Convert.ToBase64String(bytes), document.ContentType);
+            {
+                // In-page viewer: window.open after this async download is
+                // pop-up-blocked by browsers, so View appeared to do nothing.
+                await CloseDocumentViewerAsync();
+                _viewerUrl = await JS.InvokeAsync<string>(
+                    "createTniDocumentUrl", document.OriginalFileName, Convert.ToBase64String(bytes), document.ContentType);
+                _viewerDocument = document;
+            }
             else
                 await JS.InvokeVoidAsync("downloadTniDocument", document.OriginalFileName, Convert.ToBase64String(bytes));
         }
@@ -1097,6 +1154,23 @@
             _actionError = "The document could not be opened. Refresh and try again.";
         }
         finally { _downloadingDocumentId = null; }
+    }
+
+    private async Task CloseDocumentViewerAsync()
+    {
+        var url = _viewerUrl;
+        _viewerUrl = null;
+        _viewerDocument = null;
+        if (url is not null)
+        {
+            try { await JS.InvokeVoidAsync("revokeTniDocumentUrl", url); }
+            catch (Exception exception) when (exception is JSDisconnectedException or JSException) { }
+        }
+    }
+
+    private async Task HandleViewerKeyDownAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") await CloseDocumentViewerAsync();
     }
 
     private async Task DownloadReportAsync(HrClaimReport report)
