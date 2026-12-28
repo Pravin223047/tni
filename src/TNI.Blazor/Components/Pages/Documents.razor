@@ -14,6 +14,7 @@
 @inject MyApplicationsService ApplicationsService
 @inject ILogger<Documents> Logger
 @inject IJSRuntime JS
+@inject TNI.Blazor.Services.Notifications.ToastService Toasts
 
 <PageTitle>@(_isLoading ? "Loading documents… | TNI Intelligence" : "Documents | TNI Intelligence")</PageTitle>
 
@@ -333,7 +334,7 @@
     private async Task ActivateAsync(ApplicationDocumentItem document)
     {
         _busyDocumentId = document.DocumentId; _message = "Activating latest version and queueing assessment…";
-        try { await ApplicationsService.ActivateReplacementAsync(_selectedApplicationId, document.DocumentId); await LoadDocumentsAsync(); _message = "Latest version is now current. Assessment will run automatically."; }
+        try { await ApplicationsService.ActivateReplacementAsync(_selectedApplicationId, document.DocumentId); await LoadDocumentsAsync(); _message = "Latest version is now current. Assessment will run automatically."; Toasts.Success(_message); }
         catch (Exception exception) { Logger.LogError(exception, "Activate replacement failed"); _message = DocumentActionError(exception); }
         finally { _busyDocumentId = null; }
     }
@@ -341,7 +342,7 @@
     private async Task CancelAsync(ApplicationDocumentItem document)
     {
         _busyDocumentId = document.DocumentId;
-        try { await ApplicationsService.CancelReplacementAsync(_selectedApplicationId, document.DocumentId); await LoadDocumentsAsync(); _message = "Pending replacement cancelled. The current version remains active."; }
+        try { await ApplicationsService.CancelReplacementAsync(_selectedApplicationId, document.DocumentId); await LoadDocumentsAsync(); _message = "Pending replacement cancelled. The current version remains active."; Toasts.Info(_message); }
         catch (Exception exception) { Logger.LogError(exception, "Cancel replacement failed"); _message = DocumentActionError(exception); }
         finally { _busyDocumentId = null; }
     }

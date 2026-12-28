@@ -15,6 +15,7 @@
 @inject MyApplicationsService ApplicationsService
 @inject ILogger<ApplicationWorkspace> Logger
 @inject IJSRuntime JS
+@inject TNI.Blazor.Services.Notifications.ToastService Toasts
 @using Microsoft.AspNetCore.Components
 
 
@@ -361,7 +362,7 @@
     {
         if (_isResubmitting) return;
         _isResubmitting = true; _resubmitMessage = null;
-        try { await ApplicationsService.ResubmitAsync(ApplicationId); _resubmitMessage = "Claim resubmitted successfully."; await LoadAndProcessAsync(CancellationToken.None); }
+        try { await ApplicationsService.ResubmitAsync(ApplicationId); _resubmitMessage = "Claim resubmitted successfully."; Toasts.Success(_resubmitMessage); await LoadAndProcessAsync(CancellationToken.None); }
         catch (Exception ex) { _resubmitMessage = ex is ApiRequestException api ? api.Message : "Resubmission failed. Please try again."; }
         finally { _isResubmitting = false; }
     }
@@ -370,7 +371,7 @@
     {
         if (_isAddingComment || string.IsNullOrWhiteSpace(_employeeComment)) return;
         _isAddingComment = true; _commentMessage = null;
-        try { await ApplicationsService.AddCommentAsync(ApplicationId, _employeeComment.Trim()); _employeeComment = string.Empty; _commentMessage = "Comment added for HR."; }
+        try { await ApplicationsService.AddCommentAsync(ApplicationId, _employeeComment.Trim()); _employeeComment = string.Empty; _commentMessage = "Comment added for HR."; Toasts.Success(_commentMessage); }
         catch (Exception ex) { _commentMessage = ex is ApiRequestException api ? api.Message : "Comment could not be added. Please try again."; }
         finally { _isAddingComment = false; }
     }
