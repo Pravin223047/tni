@@ -355,21 +355,21 @@
                         <label class="mt-4 block text-xs font-semibold text-slate-700" for="hr-approved-amount">HR-approved amount (₹)</label>
                         <input id="hr-approved-amount" type="number" min="0.01" max="@app.ActualAmountPaid" step="0.01" @bind="_approvedAmount" class="mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" />
                         <label class="mt-3 block text-xs font-semibold text-slate-700" for="hr-approval-remarks">Remarks (optional)</label>
-                        <textarea id="hr-approval-remarks" rows="3" maxlength="2000" @bind="_approvalRemarks" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+                        <textarea id="hr-approval-remarks" rows="3" maxlength="2000" @bind="_approvalRemarks" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"></textarea>
                         <button type="button" disabled="@_isSubmittingDecision" @onclick='() => OpenDecisionConfirmation("Approve")' class="mt-3 min-h-10 w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Approve</button>
                     </article>
                     <article class="rounded-xl border border-rose-200 p-4">
                         <h3 class="font-semibold text-slate-900">Reject claim</h3>
                         <p class="mt-1 text-xs text-slate-500">This action closes the claim. Employee resubmission is not enabled by this disposition.</p>
                         <label class="mt-4 block text-xs font-semibold text-slate-700" for="hr-rejection-reason">Rejection reason</label>
-                        <textarea id="hr-rejection-reason" rows="5" maxlength="2000" @bind="_rejectionReason" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" placeholder="Explain why the claim is being rejected."></textarea>
+                        <textarea id="hr-rejection-reason" rows="5" maxlength="2000" @bind="_rejectionReason" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" placeholder="Explain why the claim is being rejected."></textarea>
                         <button type="button" disabled="@_isSubmittingDecision" @onclick='() => OpenDecisionConfirmation("Reject")' class="mt-3 min-h-10 w-full rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50">Reject and close</button>
                     </article>
                     <article class="rounded-xl border border-amber-200 p-4">
                         <h3 class="font-semibold text-slate-900">Request information</h3>
                         <p class="mt-1 text-xs text-slate-500">Send a clear message describing the missing or corrected information.</p>
                         <label class="mt-4 block text-xs font-semibold text-slate-700" for="hr-information-message">Message to employee</label>
-                        <textarea id="hr-information-message" rows="5" maxlength="2000" @bind="_informationMessage" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" placeholder="Describe what the employee needs to provide."></textarea>
+                        <textarea id="hr-information-message" rows="5" maxlength="2000" @bind="_informationMessage" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" placeholder="Describe what the employee needs to provide."></textarea>
                         <button type="button" disabled="@_isSubmittingDecision" @onclick='() => OpenDecisionConfirmation("RequestInformation")' class="mt-3 min-h-10 w-full rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-50">Request information</button>
                     </article>
                 </div>
@@ -384,47 +384,49 @@
 
 @if (_confirmAction is not null)
 {
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
-        <section role="dialog" aria-modal="true" aria-labelledby="decision-confirm-title" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 id="decision-confirm-title" class="text-lg font-bold text-slate-900">Confirm @_confirmAction</h2>
+    <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#071b45]/60 p-3 backdrop-blur-sm sm:items-center sm:p-4" role="presentation">
+        <section role="dialog" aria-modal="true" aria-labelledby="decision-confirm-title" class="w-full max-w-lg overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-2xl shadow-slate-900/20 backdrop-blur-sm">
+            <div class="bg-gradient-to-r from-[#071b45] via-blue-700 to-violet-700 px-5 py-4 text-white sm:px-6"><p class="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-cyan-100">TNI Intelligence · HR Decision</p><h2 id="decision-confirm-title" class="mt-0.5 text-lg font-extrabold text-white">Confirm @_confirmAction</h2></div>
+            <div class="bg-gradient-to-br from-white via-blue-50/60 to-violet-50/70 p-5 sm:p-6">
             <p class="mt-2 text-sm leading-6 text-slate-600">@DecisionSummary()</p>
-            <p class="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Your decision will be recorded in the claim timeline after the latest claim details are checked.</p>
+            <p class="mt-3 rounded-2xl border border-blue-100 bg-white/80 p-3 text-xs leading-5 text-slate-600">Your decision will be recorded in the claim timeline after the latest claim details are checked.</p>
             <div class="mt-5 flex flex-col-reverse justify-end gap-2 sm:flex-row">
-                <button type="button" disabled="@_isSubmittingDecision" @onclick="CloseDecisionConfirmation" class="min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
-                <button type="button" disabled="@_isSubmittingDecision" @onclick="SubmitDecisionAsync" class="min-h-10 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">@(_isSubmittingDecision ? "Submitting…" : "Confirm decision")</button>
-            </div>
+                <button type="button" disabled="@_isSubmittingDecision" @onclick="CloseDecisionConfirmation" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-white/90 px-5 py-2.5 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50">Cancel</button>
+                <button type="button" disabled="@_isSubmittingDecision" @onclick="SubmitDecisionAsync" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">@(_isSubmittingDecision ? "Submitting…" : "Confirm decision")</button>
+            </div></div>
         </section>
     </div>
 }
 
 @if (_manualReviewDocumentId.HasValue)
 {
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
-        <section role="dialog" aria-modal="true" aria-labelledby="manual-review-title" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 id="manual-review-title" class="text-lg font-bold text-slate-900">Confirm manual document review</h2>
+    <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#071b45]/60 p-3 backdrop-blur-sm sm:items-center sm:p-4" role="presentation">
+        <section role="dialog" aria-modal="true" aria-labelledby="manual-review-title" class="w-full max-w-lg overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-2xl shadow-slate-900/20 backdrop-blur-sm">
+            <div class="bg-gradient-to-r from-[#071b45] via-blue-700 to-violet-700 px-5 py-4 text-white sm:px-6"><p class="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-cyan-100">TNI Intelligence · Document Review</p><h2 id="manual-review-title" class="mt-0.5 text-lg font-extrabold text-white">Confirm manual document review</h2></div>
+            <div class="bg-gradient-to-br from-white via-blue-50/60 to-violet-50/70 p-5 sm:p-6">
             <p class="mt-2 text-sm text-slate-600">You are marking this document as <strong>@(_manualReviewVerified ? "Verified" : "Rejected")</strong>. Provide an auditable reason.</p>
             <label for="manual-review-notes" class="mt-4 block text-sm font-semibold text-slate-700">Review notes</label>
-            <textarea id="manual-review-notes" rows="4" maxlength="2000" @bind="_manualReviewNotes" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+            <textarea id="manual-review-notes" rows="4" maxlength="2000" @bind="_manualReviewNotes" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"></textarea>
             <div class="mt-5 flex flex-col-reverse justify-end gap-2 sm:flex-row">
-                <button type="button" disabled="@_isSubmittingManualReview" @onclick="CloseManualReview" class="min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
-                <button type="button" disabled="@_isSubmittingManualReview" @onclick="SubmitManualReviewAsync" class="min-h-10 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">@(_isSubmittingManualReview ? "Saving…" : "Confirm review")</button>
-            </div>
+                <button type="button" disabled="@_isSubmittingManualReview" @onclick="CloseManualReview" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-white/90 px-5 py-2.5 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50">Cancel</button>
+                <button type="button" disabled="@_isSubmittingManualReview" @onclick="SubmitManualReviewAsync" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">@(_isSubmittingManualReview ? "Saving…" : "Confirm review")</button>
+            </div></div>
         </section>
     </div>
 }
 
 @if (_viewerDocument is not null && _viewerUrl is not null)
 {
-    <div class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/70 p-3 sm:p-6" role="presentation" @onclick="CloseDocumentViewerAsync" @onkeydown="HandleViewerKeyDownAsync">
-        <section role="dialog" aria-modal="true" aria-labelledby="document-viewer-title" class="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" @onclick:stopPropagation="true">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+    <div class="fixed inset-0 z-[120] flex items-center justify-center bg-[#071b45]/70 p-3 backdrop-blur-sm sm:p-6" role="presentation" @onclick="CloseDocumentViewerAsync" @onkeydown="HandleViewerKeyDownAsync">
+        <section role="dialog" aria-modal="true" aria-labelledby="document-viewer-title" class="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-white/80 bg-white/95 shadow-2xl shadow-slate-900/20 backdrop-blur-sm" @onclick:stopPropagation="true">
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#071b45] via-blue-700 to-violet-700 px-5 py-4 text-white sm:px-6">
                 <div class="min-w-0">
-                    <h2 id="document-viewer-title" class="break-all text-base font-bold text-slate-900">@_viewerDocument.OriginalFileName</h2>
-                    <p class="mt-0.5 text-xs text-slate-500">@DocumentTypeDisplay(_viewerDocument.DocumentType) · Version @_viewerDocument.VersionNumber · @FormatBytes(_viewerDocument.FileSizeBytes)</p>
+                    <p class="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-cyan-100">TNI Intelligence · Document</p><h2 id="document-viewer-title" class="mt-0.5 break-all text-base font-extrabold text-white">@_viewerDocument.OriginalFileName</h2>
+                    <p class="mt-0.5 text-xs text-cyan-100">@DocumentTypeDisplay(_viewerDocument.DocumentType) · Version @_viewerDocument.VersionNumber · @FormatBytes(_viewerDocument.FileSizeBytes)</p>
                 </div>
                 <div class="flex shrink-0 gap-2">
-                    <button type="button" @onclick="() => DownloadDocumentAsync(_viewerDocument)" class="min-h-10 rounded-lg border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50">Download</button>
-                    <button type="button" autofocus @onclick="CloseDocumentViewerAsync" class="min-h-10 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Close</button>
+                    <button type="button" @onclick="() => DownloadDocumentAsync(_viewerDocument)" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/30 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20 focus:outline-none focus:ring-4 focus:ring-cyan-200/50">Download</button>
+                    <button type="button" autofocus @onclick="CloseDocumentViewerAsync" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-950/30 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-cyan-200/50">Close</button>
                 </div>
             </div>
             <div class="min-h-0 flex-1 overflow-auto bg-slate-100">

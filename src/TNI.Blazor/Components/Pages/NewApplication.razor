@@ -92,16 +92,24 @@
 
     @if (_leaveDialogOpen)
     {
-        <div class="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="leave-title">
-            <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-2xl">
-                <div class="absolute inset-x-0 top-0 h-1 origin-left bg-[linear-gradient(90deg,#f59e0b,#7c3aed,#06b6d4,#f59e0b)] bg-[length:200%_100%] [animation:tni-toast-timer_8s_linear_forwards] motion-reduce:[animation:none]" aria-hidden="true"></div>
-                <div class="p-6 pt-7">
-                    <p class="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">Unsaved claim details</p>
-                    <h2 id="leave-title" class="mt-2 text-xl font-bold text-slate-900">Leave this page?</h2>
-                    <p class="mt-2 text-sm leading-6 text-slate-600">Your claim details are not saved yet. Leave for <span class="font-semibold text-slate-800">@_pendingLeaveTarget</span> and discard them, or stay and keep editing. Staying is chosen automatically after 8 seconds.</p>
-                    <div class="mt-6 flex justify-end gap-3">
-                        <button type="button" @onclick="() => CompleteLeaveDialog(false)" class="min-h-11 rounded-xl border border-blue-200 bg-white px-5 py-2.5 font-semibold text-blue-700 transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">Stay</button>
-                        <button type="button" @onclick="() => CompleteLeaveDialog(true)" class="min-h-11 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 px-5 py-2.5 font-semibold text-white shadow-lg shadow-amber-200 transition hover:from-amber-600 hover:to-rose-600 focus:outline-none focus:ring-4 focus:ring-amber-200">Leave</button>
+        <div class="fixed inset-0 z-[110] flex items-end justify-center bg-[#071b45]/60 p-3 backdrop-blur-sm sm:items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-description">
+            <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-2xl shadow-slate-900/20 backdrop-blur-sm">
+                <div class="absolute inset-x-0 top-0 z-10 h-1 origin-left bg-[linear-gradient(90deg,#06b6d4,#2563eb,#7c3aed,#f59e0b,#06b6d4)] bg-[length:200%_100%] [animation:tni-toast-timer_8s_linear_forwards] motion-reduce:[animation:none]" aria-hidden="true"></div>
+                <div class="bg-gradient-to-r from-[#071b45] via-blue-700 to-violet-700 px-5 pb-4 pt-5 text-white sm:px-6">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-sm font-black text-white shadow-lg shadow-amber-950/30" aria-hidden="true">!</span>
+                        <div class="min-w-0 pt-0.5">
+                            <p class="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-cyan-100">TNI Intelligence · Warning</p>
+                            <h2 id="leave-title" class="mt-0.5 text-lg font-extrabold leading-6 text-white sm:text-xl">Leave this page?</h2>
+                            <p class="mt-0.5 text-xs font-semibold uppercase tracking-[0.14em] text-amber-200">Unsaved claim details</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-gradient-to-br from-white via-blue-50/60 to-violet-50/70 p-5 sm:p-6">
+                    <p id="leave-description" class="text-sm leading-6 text-slate-600">Your claim details are not saved yet. Leave for <span class="font-semibold text-slate-800">@_pendingLeaveTarget</span> and discard them, or stay and keep editing. Staying is chosen automatically after 8 seconds.</p>
+                    <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        <button type="button" @onclick="() => CompleteLeaveDialog(false)" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200">Stay</button>
+                        <button type="button" @onclick="() => CompleteLeaveDialog(true)" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-amber-200 bg-white/90 px-5 py-2.5 text-sm font-semibold text-amber-700 shadow-sm transition hover:bg-amber-50 focus:outline-none focus:ring-4 focus:ring-amber-100">Leave</button>
                     </div>
                 </div>
             </div>
