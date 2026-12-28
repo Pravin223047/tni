@@ -806,10 +806,10 @@
             .Where(item => !item.EventType.Contains("ProcessingStarted", StringComparison.OrdinalIgnoreCase) ||
                            ReferenceEquals(item, latestProcessingStart))
             .GroupBy(item => string.Join("|", item.EventType, item.FromStatus, item.ToStatus,
-                item.ActorRole, item.Remarks, item.OccurredAtUtc.Ticks,
+                item.ActorRole, item.Remarks,
                 IsDocumentManualReview(item) ? TimelineDocumentId(item.Remarks) : string.Empty),
                 StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.First())
+            .Select(group => group.OrderByDescending(item => item.OccurredAtUtc).First())
             .OrderByDescending(item => item.OccurredAtUtc)
             .ToArray();
     }

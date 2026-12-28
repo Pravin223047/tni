@@ -149,10 +149,13 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
             {
                 throw new InvalidOperationException($"Cannot route document review from application status {application.Status}.");
             }
-            await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
-                applicationId, "DocumentReviewRequired", previousStatus.ToString(),
-                TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
-                $"DocumentsAwaitingManualReview={manualReviewDocuments.Count};DocumentTypes={string.Join(",", manualReviewDocuments.Select(x => x.DocumentType))}"), cancellationToken);
+            if (previousStatus != TniApplicationStatus.DocumentReviewRequired)
+            {
+                await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                    applicationId, "DocumentReviewRequired", previousStatus.ToString(),
+                    TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
+                    $"DocumentsAwaitingManualReview={manualReviewDocuments.Count};DocumentTypes={string.Join(",", manualReviewDocuments.Select(x => x.DocumentType))}"), cancellationToken);
+            }
             return ProcessingJobOutcome.Handled;
         }
 
