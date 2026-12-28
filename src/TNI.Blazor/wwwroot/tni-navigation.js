@@ -275,7 +275,8 @@ window.tniNavigation = (() => {
             refreshDockVisibility();
             syncLauncherExpandedState();
         };
-        window.addEventListener('scroll', refreshDockVisibility, { passive: true });
+        const updateScrollPercent=()=>{const el=document.getElementById('tni-scroll-percent');if(!el)return;const max=document.documentElement.scrollHeight-innerHeight;const pct=max>0?Math.round(scrollY/max*100):0;el.textContent=pct+'%';el.style.color=`hsl(${220-pct*1.4} 85% 45%)`;el.style.background=`conic-gradient(hsl(${220-pct*1.4} 85% 50%) ${pct*3.6}deg,#e2e8f0 0deg)`;};
+        window.addEventListener('scroll', () => { refreshDockVisibility(); updateScrollPercent(); }, { passive: true }); updateScrollPercent();
         window.addEventListener('resize', handleResize, { passive: true });
         attachDock();
         syncLauncherExpandedState();
