@@ -91,6 +91,8 @@
         </ol>
     </section>
 
+    <NavigationLock ConfirmExternalNavigation="@(ApplicationEditContext.IsModified() && !IsSubmitting && string.IsNullOrWhiteSpace(SubmitSuccess))"
+                    OnBeforeInternalNavigation="ConfirmLeaveAsync" />
     <EditForm EditContext="@ApplicationEditContext"
               OnSubmit="@HandleStepSubmit"
               class="w-full"
@@ -692,6 +694,13 @@
              (Application.ApprovedAmount is null || Application.ActualAmountPaid is null || Application.ActualAmountPaid.Value <= Application.ApprovedAmount.Value),
         _ => true
     };
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (!ApplicationEditContext.IsModified() || IsSubmitting || !string.IsNullOrWhiteSpace(SubmitSuccess)) return;
+        var leave = await JS.InvokeAsync<bool>("confirm", "You have unsaved claim details. Leave this page and discard them?");
+        if (!leave) context.PreventNavigation();
+    }
 
     protected override void OnInitialized()
     {

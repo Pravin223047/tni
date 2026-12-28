@@ -60,8 +60,8 @@
                 <label class="block min-w-0 text-xs font-semibold text-slate-700">
                     <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Search claims</span>
                     <div class="relative min-w-0">
-                        <input @ref="_searchInput" id="hr-claims-search" type="text" role="searchbox"
-                               value="@_search" @oninput="OnSearchInput"
+                        <input @key="_searchInputKey" @ref="_searchInput" id="hr-claims-search" type="text" role="searchbox"
+                               value="@_searchInitial" @oninput="OnSearchInput"
                                autocomplete="off" spellcheck="false" aria-label="Search claims"
                                placeholder="Application ID, employee ID or name, approval reference, exam"
                                class="box-border h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
@@ -390,6 +390,8 @@
 
     private IReadOnlyList<HrClaimQueueItem> _items = Array.Empty<HrClaimQueueItem>();
     private string _search = string.Empty;
+    private string _searchInitial = string.Empty;
+    private int _searchInputKey;
     private ElementReference _searchInput;
     private CancellationTokenSource? _searchDebounceCts;
     private bool _focusSearchAfterRender;
@@ -422,6 +424,7 @@
     protected override Task OnInitializedAsync()
     {
         _search = SearchQuery ?? string.Empty;
+        _searchInitial = _search;
         _status = StatusQuery ?? string.Empty;
         _sort = string.IsNullOrWhiteSpace(SortQuery) ? "submitted" : SortQuery;
         _direction = string.Equals(DirectionQuery, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
@@ -436,6 +439,8 @@
         if (string.Equals(_search, querySearch, StringComparison.Ordinal)) return;
         CancelPendingSearch();
         _search = querySearch;
+        _searchInitial = querySearch;
+        _searchInputKey++;
         _page = Math.Max(1, PageQuery ?? 1);
         await LoadQueueAsync();
     }
@@ -567,6 +572,8 @@
         CancelPendingSearch();
         _loadCancellation?.Cancel();
         _search = string.Empty;
+        _searchInitial = string.Empty;
+        _searchInputKey++;
         _page = 1;
         _focusSearchAfterRender = true;
         await JS.InvokeVoidAsync("tniNavigation.clearGlobalSearch");

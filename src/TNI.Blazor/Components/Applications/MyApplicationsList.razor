@@ -51,14 +51,14 @@
                 <span class="mb-1.5 block">Search applications</span>
 
                 <span class="relative mt-1 block min-w-0">
-                    <input @ref="_searchInput"
+                    <input @key="_searchInputKey" @ref="_searchInput"
                            class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
                            type="text"
                            role="searchbox"
                            autocomplete="off"
                            spellcheck="false"
                            placeholder="Application ID, application reference, certification or provider"
-                           value="@_search" @oninput="OnSearchInput" />
+                           value="@_searchInitial" @oninput="OnSearchInput" />
 
                     @if (!string.IsNullOrEmpty(_search))
                     {
@@ -712,6 +712,8 @@
     public EventCallback<MyApplicationSummary> OnApplicationSelected { get; set; }
 
     private string _search = string.Empty;
+    private string _searchInitial = string.Empty;
+    private int _searchInputKey;
     private string? _lastSearchTextParameter;
     private string? _lastHeaderSearchText;
 
@@ -829,6 +831,8 @@
                     StringComparison.Ordinal))
             {
                 _search = incomingSearch;
+                _searchInitial = incomingSearch;
+                _searchInputKey++;
                 _page = 1;
             }
         }
@@ -841,6 +845,8 @@
             _lastHeaderSearchText = HeaderSearchText;
 
             _search = HeaderSearchText ?? string.Empty;
+            _searchInitial = _search;
+            _searchInputKey++;
             _page = 1;
         }
 
@@ -901,6 +907,8 @@
     private async Task ClearSearchAsync()
     {
         _search = string.Empty;
+        _searchInitial = string.Empty;
+        _searchInputKey++;
         ResetPage();
 
         _focusSearchAfterRender = true;

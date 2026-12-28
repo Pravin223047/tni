@@ -269,7 +269,7 @@
                             <input @key="_searchInputKey" @ref="_headerSearchInput"
                                    type="text" role="searchbox"
                                    autocomplete="off"
-                                   value="@_headerTerm"
+                                   value="@_headerInitial"
                                    placeholder="Search application ID, reference or certification..."
                                    @oninput="HandleGlobalSearchInputAsync"
                                    @onkeydown="HandleSearchKeyDown"
@@ -360,6 +360,7 @@
 @code {
     private string? _searchTerm;
     private string? _headerTerm;
+    private string? _headerInitial;
     private CancellationTokenSource? _searchDebounceCts;
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalApplications = [];
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalResults = [];
@@ -424,6 +425,7 @@
     {
         _searchDebounceCts?.Cancel();
         _headerTerm = string.Empty;
+        _headerInitial = string.Empty;
         _searchTerm = string.Empty;
         _globalResults = [];
         _globalSelectedIndex = 0;
@@ -462,6 +464,8 @@
     {
         _globalResults = [];
         _headerTerm = result.ApprovalReference;
+        _headerInitial = result.ApprovalReference;
+        _searchInputKey++;
         _searchTerm = result.ApprovalReference;
         var target = $"/applications?search={Uri.EscapeDataString(result.ApprovalReference)}";
         if (Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/').Equals("applications", StringComparison.OrdinalIgnoreCase))
