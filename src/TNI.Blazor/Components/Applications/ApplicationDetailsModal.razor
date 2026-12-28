@@ -245,6 +245,8 @@
         "DocumentReviewRequired" => "Document Review Required",
         "UnderReview" => "Under Review",
         "InformationRequested" => "Information Requested",
+        _ when string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase) => "Approved — Closed",
+        _ when string.Equals(status, "Rejected", StringComparison.OrdinalIgnoreCase) => "Rejected — Closed",
         _ => status
     };
 
