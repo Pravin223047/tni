@@ -84,12 +84,16 @@ window.tniNavigation = (() => {
                 ? measureBaseRect(copyright.parentElement)
                 : null;
             const copyrightRect = measureBaseRect(copyright);
+            const dockRect = dockVisible && dock?.isConnected
+                ? measureBaseRect(dock)
+                : null;
             const launcherBaseRect = measureBaseRect(launcher);
+            const movementRect = dockRect ?? launcherBaseRect;
             const overlapsVertically = Boolean(
                 copyrightRect &&
-                launcherBaseRect &&
-                launcherBaseRect.bottom > copyrightRect.top &&
-                launcherBaseRect.top < copyrightRect.bottom
+                movementRect &&
+                movementRect.bottom > copyrightRect.top &&
+                movementRect.top < copyrightRect.bottom
             );
 
             if (parentRect && overlapsVertically) {
