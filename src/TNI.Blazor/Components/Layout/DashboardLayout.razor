@@ -52,7 +52,7 @@
                        aria-label="Employee navigation"
                        tabindex="-1"
                        @onkeydown="HandleDrawerKeyDown"
-                       class="tni-mobile-drawer fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:hidden">
+                       class="tni-mobile-drawer fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:hidden"><div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-white/10"><div class="tni-sidebar-scroll-fill w-full bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600" style="height:0%"></div></div>
                     <div class="mb-7 flex items-center justify-between gap-3 px-2">
                         <a href="/dashboard" class="flex min-w-0 items-center gap-3" @onclick="CloseMobileNavigationAsync">
                             <img width="192" height="192" loading="lazy" decoding="async" src="/tni-intelligence-logo.webp"
@@ -118,7 +118,7 @@
                 </aside>
             }
 
-            <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:flex">
+            <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:flex"><div id="tni-sidebar-scroll-border" aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-white/10"><div id="tni-sidebar-scroll-fill" class="w-full bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600" style="height:0%"></div></div>
                 <a href="/dashboard" class="mb-9 flex items-center gap-3 px-2">
                     <img width="192" height="192" loading="lazy" decoding="async" src="/tni-intelligence-logo.webp"
                          alt=""
