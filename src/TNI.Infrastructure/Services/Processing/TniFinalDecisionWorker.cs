@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Mail;
+using Microsoft.Extensions.Configuration;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,7 +91,7 @@ public sealed class TniFinalDecisionWorker(
                     app.ApplicationNumber, app.EmployeeId, app.CertificationName, app.Provider,
                     app.ExamCode, app.Category, app.ExamDate, app.Result, app.Status, app.HrApprovedAmount,
                     app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee,
-                    app.DiscountAmount, app.TaxAmount, app.ActualAmountPaid, app.ReviewerComments,
+                    app.DiscountAmount, app.TaxAmount, app.ActualAmountPaid, app.PaymentNotes, app.ReviewerComments,
                     app.RejectionDisposition, app.ReviewedAt, app.CreatedAt,
                     EmployeeName = employee.FullName, EmployeeEmail = employee.Email
                 }).SingleOrDefaultAsync(ct);
@@ -188,6 +190,60 @@ public sealed class TniFinalDecisionWorker(
                 char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-'));
             await sender.SendAsync(new FinalDecisionEmailMessage(
                 details.EmployeeEmail, subject, html, plain, job.MessageId,
+                $"TNI-Claim-Decision-{safeApplicationNumber}.pdf", "application/pdf", pdfBytes, pdfHash), ct);
+
+            // HR copy designed to forward directly to Finance for actual reimbursement.
+            var configuration = scope.ServiceProvider.GetService<IConfiguration>();
+            var configuredHr = configuration?["ReportEmail:HrEmail"]?.Trim();
+            string? hrEmail = MailAddress.TryCreate(configuredHr, out var parsedHr) &&
+                !string.Equals(parsedHr.Address, details.EmployeeEmail, StringComparison.OrdinalIgnoreCase)
+                ? parsedHr.Address : null;
+            if (hrEmail is null)
+            {
+                var provider = scope.ServiceProvider.GetService<IReportEmailRecipientProvider>();
+                if (provider is not null)
+                {
+                    var authorized = await provider.GetAuthorizedHrRecipientsAsync(ct);
+                    hrEmail = authorized.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Email) &&
+                        !string.Equals(x.Email.Trim(), details.EmployeeEmail, StringComparison.OrdinalIgnoreCase))?.Email?.Trim();
+                }
+            }
+            if (string.IsNullOrWhiteSpace(hrEmail))
+                throw new InvalidOperationException("FinalDecisionHrRecipientUnavailable");
+            var financeSubject = $"For Finance — Reimbursement {details.Status} — {details.CertificationName} ({details.ExamCode}) — {amount}";
+            var paymentSummary = string.IsNullOrWhiteSpace(details.PaymentNotes)
+                ? "Bank statement and payment receipt verified in TNI; use employee payroll bank details on record. No full bank account number is included in this email."
+                : details.PaymentNotes;
+            var hrHtml = $"""
+                <div bgcolor="#ffffff" style="background-color:#ffffff !important;color:#1e293b !important;line-height:1.6;overflow-wrap:anywhere;word-break:break-word">
+                    <p>Dear HR Reviewer,</p>
+                    <h2>Final claim decision — forward to Finance for reimbursement</h2>
+                    <p><strong>Action for HR:</strong> Please forward this email with the attached final decision PDF to the Finance team for actual reimbursement processing.</p>
+                    <p><strong>Suggested Finance subject:</strong> {e(financeSubject)}</p>
+                    <table cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;table-layout:fixed;overflow-wrap:anywhere;word-break:break-word">
+                      <tr><td style="width:38%">Employee</td><td><strong>{e(details.EmployeeName)}</strong></td></tr>
+                      <tr><td>Employee ID</td><td>{e(details.EmployeeId)}</td></tr>
+                      <tr><td>Employee email</td><td>{e(details.EmployeeEmail)}</td></tr>
+                      <tr><td>Application ID</td><td>{e(details.ApplicationNumber)}</td></tr>
+                      <tr><td>Certification</td><td>{e(details.CertificationName)} ({e(details.ExamCode)})</td></tr>
+                      <tr><td>Provider</td><td>{e(details.Provider)}</td></tr>
+                      <tr><td>Sponsorship reference number</td><td>{e(details.ApprovalReference)}</td></tr>
+                      <tr><td>Sponsorship approved amount</td><td>{templates.Money(details.ApprovedAmount)}</td></tr>
+                      <tr><td>Actual amount paid</td><td>{templates.Money(details.ActualAmountPaid)}</td></tr>
+                      <tr><td>HR-approved payable amount</td><td><strong>{e(amount)}</strong></td></tr>
+                      <tr><td>Decision</td><td><strong>{e(details.Status.ToString())}</strong> on {decisionDate}</td></tr>
+                      <tr><td>Payment / bank summary</td><td>{e(paymentSummary)}</td></tr>
+                      <tr><td>HR remarks</td><td>{e(details.ReviewerComments ?? "None")}</td></tr>
+                    </table>
+                    {claimCta}
+                    <p>The final decision PDF is attached. Finance should pay only the HR-approved payable amount above after verifying employee payroll bank details in the finance system.</p>
+                    <p>Regards,<br/><strong>Learning &amp; Development Team</strong><br/>YASH Technologies</p>
+                </div>
+                """;
+            hrHtml = templates.Wrap(financeSubject, hrHtml, "Confidential HR / Finance communication");
+            var hrPlain = $"For Finance - Reimbursement {details.Status} - {details.CertificationName} ({details.ExamCode}) - {amount}\n\nHR action: Forward this email with attached PDF to Finance for actual reimbursement.\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nEmployee email: {details.EmployeeEmail}\nApplication ID: {details.ApplicationNumber}\nCertification: {details.CertificationName} ({details.ExamCode})\nProvider: {details.Provider}\nSponsorship reference: {details.ApprovalReference}\nSponsorship approved: {templates.Money(details.ApprovedAmount)}\nActual paid: {templates.Money(details.ActualAmountPaid)}\nHR-approved payable: {amount}\nDecision: {details.Status} on {decisionDate}\nPayment/bank summary: {paymentSummary}\nHR remarks: {details.ReviewerComments ?? "None"}\nFinal decision PDF attached.";
+            await sender.SendAsync(new FinalDecisionEmailMessage(
+                hrEmail, financeSubject, hrHtml, hrPlain, job.MessageId + "-hr-finance",
                 $"TNI-Claim-Decision-{safeApplicationNumber}.pdf", "application/pdf", pdfBytes, pdfHash), ct);
 
             job.MarkSent(DateTime.UtcNow);
