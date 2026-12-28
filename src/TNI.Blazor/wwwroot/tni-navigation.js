@@ -58,6 +58,9 @@ window.tniNavigation = (() => {
         };
         const setCopyrightExpanded = expanded => {
             setLauncherExpandedInset();
+            if (dock?.isConnected) {
+                dock.style.width = expanded ? '188px' : '';
+            }
             const copyright = getCurrentCopyrightNode();
             if (!copyright) return;
             const original = copyrightOriginalStyles.get(copyright);
@@ -75,7 +78,7 @@ window.tniNavigation = (() => {
                 const dockRect = dock.getBoundingClientRect();
                 if (dockRect.width > 0) {
                     targetLauncherLeft = launcher.classList.contains('w-[172px]')
-                        ? dockRect.right - (launcherRect?.width ?? dockRect.width)
+                        ? dockRect.right - 188
                         : dockRect.left + (dockRect.width - (launcherRect?.width ?? dockRect.width)) / 2;
                 }
             }
