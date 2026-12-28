@@ -243,7 +243,7 @@ public sealed class TniFinalDecisionWorker(
             hrHtml = templates.Wrap(financeSubject, hrHtml, "Confidential HR / Finance communication");
             var hrPlain = $"For Finance - Reimbursement {details.Status} - {details.CertificationName} ({details.ExamCode}) - {amount}\n\nHR action: Forward this email with attached PDF to Finance for actual reimbursement.\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nEmployee email: {details.EmployeeEmail}\nApplication ID: {details.ApplicationNumber}\nCertification: {details.CertificationName} ({details.ExamCode})\nProvider: {details.Provider}\nSponsorship reference: {details.ApprovalReference}\nSponsorship approved: {templates.Money(details.ApprovedAmount)}\nActual paid: {templates.Money(details.ActualAmountPaid)}\nHR-approved payable: {amount}\nDecision: {details.Status} on {decisionDate}\nPayment/bank summary: {paymentSummary}\nHR remarks: {details.ReviewerComments ?? "None"}\nFinal decision PDF attached.";
             await sender.SendAsync(new FinalDecisionEmailMessage(
-                hrEmail, financeSubject, hrHtml, hrPlain, job.MessageId + "-hr-finance",
+                hrEmail, financeSubject, hrHtml, hrPlain, job.MessageId.Replace("@", "-hr-finance@"),
                 $"TNI-Claim-Decision-{safeApplicationNumber}.pdf", "application/pdf", pdfBytes, pdfHash), ct);
 
             job.MarkSent(DateTime.UtcNow);
