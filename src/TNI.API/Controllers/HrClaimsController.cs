@@ -119,7 +119,7 @@ public sealed class HrClaimsController : ControllerBase
             .Select(x => new { x.FullName, x.EmployeeId, x.Email }).SingleAsync(ct);
         var docs = await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.ApplicationId == applicationId && (x.IsCurrent || x.IsPendingReplacement))
             .OrderBy(x => x.DocumentType).ThenByDescending(x => x.VersionNumber)
-            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.VersionNumber, IsAnalyzed = _db.TniDocumentExtractions.Any(e => e.DocumentId == x.Id) })
+            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.IsPendingReplacement, x.VersionNumber, IsAnalyzed = _db.TniDocumentExtractions.Any(e => e.DocumentId == x.Id) })
             .ToListAsync(ct);
         var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderByDescending(x => x.AssessedAt).Select(x => new { x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
@@ -305,10 +305,9 @@ public sealed class HrClaimsController : ControllerBase
             var processingQueued = false;
             if (application is not null && application.Status is TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired)
             {
-                var currentDocuments = await _db.TniApplicationDocuments.AsNoTracking()
-                    .Where(x => x.ApplicationId == applicationId && x.IsCurrent).ToListAsync(ct);
-                if (currentDocuments.Count >= 4 && currentDocuments.All(x => x.VerificationStatus == DocumentVerificationStatus.Verified))
-                    processingQueued = await _processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
+                // Enqueuer checks all required types; a verified pending replacement
+                // is analysed, auto-activated and assessed by the processor.
+                processingQueued = await _processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
             }
             return Ok(new { documentId, status = document.VerificationStatus.ToString(), processingQueued });
         }

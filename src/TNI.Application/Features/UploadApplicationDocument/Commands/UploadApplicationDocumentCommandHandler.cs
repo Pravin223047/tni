@@ -198,8 +198,14 @@ public sealed class UploadApplicationDocumentCommandHandler
                cancellationToken);
            metadataPersisted = true;
 
-           // The Blazor submission flow creates the claim before uploading its four files.
-           // Queue only after all required current document types are persisted.
+           if (isReplacement)
+           {
+               // Latest version is visible immediately; reopen so verification,
+               // analysis and assessment rerun automatically on it.
+               application.ReopenForDocumentProcessing();
+               await _unitOfWork.SaveChangesAsync(cancellationToken);
+           }
+           // Queue only after all required document types are persisted.
            await _processingEnqueuer.EnqueueWhenReadyAsync(application, cancellationToken);
 
            return document.Id;

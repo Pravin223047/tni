@@ -223,6 +223,7 @@ public sealed class ActivateDocumentReplacementCommandHandler
 
             cancellationToken);
 
+        await _processingEnqueuer.EnqueueWhenReadyAsync(application, cancellationToken);
         return true;
 
     }

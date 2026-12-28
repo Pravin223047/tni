@@ -5,7 +5,7 @@ using TNI.Domain.Enums;
 
 namespace TNI.Infrastructure.Services.Submissions;
 
-/// <summary>Queues a claim only after all four required current documents have been persisted.</summary>
+/// <summary>Queues a claim only after all four required document types (current or latest pending replacement) have been persisted.</summary>
 public sealed class ApplicationProcessingEnqueuer : IApplicationProcessingEnqueuer
 {
     private static readonly TniDocumentType[] RequiredTypes =
@@ -27,7 +27,7 @@ public sealed class ApplicationProcessingEnqueuer : IApplicationProcessingEnqueu
         ArgumentNullException.ThrowIfNull(application);
         if (application.Status is not (TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired)) return false;
         var documents = await _documents.GetByApplicationIdAsync(application.Id, cancellationToken);
-        var currentTypes = documents.Where(document => document.IsCurrent).Select(document => document.DocumentType).ToHashSet();
+        var currentTypes = documents.Where(document => document.IsCurrent || document.IsPendingReplacement).Select(document => document.DocumentType).ToHashSet();
         if (!RequiredTypes.All(currentTypes.Contains)) return false;
         await _jobs.EnqueueAsync(application.Id, ApplicationProcessingJobKeys.ForApplicationState(application), ct: cancellationToken);
         return true;

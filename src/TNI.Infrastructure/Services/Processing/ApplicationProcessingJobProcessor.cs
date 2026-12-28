@@ -50,14 +50,25 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         var application = await _applications.GetByIdAsync(applicationId, cancellationToken)
             ?? throw new KeyNotFoundException("Processing application was not found.");
 
+        var allDocuments = await _documents.GetByApplicationIdAsync(applicationId, cancellationToken);
+        var hasPendingReplacement = allDocuments.Any(document => document.IsPendingReplacement);
         // A prior attempt may have completed assessment and status persistence but lost the job-completion acknowledgement.
-        if (application.Status == TniApplicationStatus.UnderReview)
+        if (application.Status == TniApplicationStatus.UnderReview && !hasPendingReplacement)
             return ProcessingJobOutcome.Handled;
+        if (hasPendingReplacement && application.Status is TniApplicationStatus.UnderReview or TniApplicationStatus.InformationRequested)
+        {
+            application.ReopenForDocumentProcessing();
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
 
-        var currentDocuments = (await _documents.GetByApplicationIdAsync(applicationId, cancellationToken))
-            .Where(document => document.IsCurrent)
+        // Latest version per type: a pending replacement is processed first and
+        // becomes current automatically once verified and analysed.
+        var currentDocuments = allDocuments
+            .Where(document => document.IsCurrent || document.IsPendingReplacement)
+            .GroupBy(document => document.DocumentType)
+            .Select(group => group.OrderByDescending(document => document.IsPendingReplacement)
+                .ThenByDescending(document => document.VersionNumber).First())
             .OrderBy(document => document.DocumentType)
-            .ThenBy(document => document.Id)
             .ToList();
 
         _logger.LogInformation(
@@ -108,6 +119,22 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
             var extraction = await _analysis.AnalyzeAsSystemAsync(applicationId, document.Id, correlationId, cancellationToken);
             if (extraction is null)
                 throw new InvalidOperationException($"Extraction did not complete for current document {document.Id}.");
+
+            if (document.IsPendingReplacement && document.VerificationStatus == DocumentVerificationStatus.Verified)
+            {
+                var previous = allDocuments.SingleOrDefault(x =>
+                    x.DocumentType == document.DocumentType && x.IsCurrent && x.Id != document.Id);
+                if (previous is not null)
+                {
+                    previous.MarkAsSuperseded(document.Id);
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                }
+                document.ActivateReplacement();
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                _logger.LogInformation(
+                    "Replacement document auto-activated. ApplicationId={ApplicationId} DocumentId={DocumentId} DocumentType={DocumentType} Version={VersionNumber}",
+                    applicationId, document.Id, document.DocumentType, document.VersionNumber);
+            }
         }
 
         if (manualReviewDocuments.Count > 0)

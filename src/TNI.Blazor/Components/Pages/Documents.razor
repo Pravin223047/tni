@@ -70,8 +70,8 @@
             <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <h2 id="document-statuses" class="text-lg font-bold text-slate-900">Current documents</h2>
-                        <p class="mt-1 text-sm text-slate-500">Replace a document only when correction or resubmission is required.</p>
+                        <h2 id="document-statuses" class="text-lg font-bold text-slate-900">Latest documents</h2>
+                        <p class="mt-1 text-sm text-slate-500">The latest uploaded version is shown first. Verified documents are locked unless HR requests a correction.</p>
                         @if (AllRequiredDocumentsVerified)
                         {
                             <p class="mt-2 text-sm font-semibold text-emerald-700" role="status">Analysis completed successfully. All 4 of 4 required documents are verified. Upload is complete; use Replace only when HR requests a correction.</p>
@@ -86,22 +86,37 @@
                 }
                 else
                 {
-                    <div class="mt-4 divide-y divide-slate-100">
+                    <div class="mt-4 grid gap-3 sm:grid-cols-2">
                         @foreach (var document in _documents)
                         {
-                            <article class="grid grid-cols-1 gap-3 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-                                <div>
+                            <article @key="document.DocumentId" class="rounded-2xl border @(document.IsPendingReplacement ? "border-amber-300 bg-amber-50/60" : "border-slate-200 bg-white") p-4 shadow-sm">
+                                <div class="flex flex-wrap items-start justify-between gap-2">
                                     <p class="font-semibold text-slate-900">@DocumentName(document.DocumentType)</p>
-                                    <p class="mt-1 break-words text-sm text-slate-600">@document.OriginalFileName</p>
-                                    <p class="mt-1 text-xs text-slate-500">Version @document.VersionNumber · @VerificationName(document.VerificationStatus) · Uploaded @document.UploadedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p>
-                                    <p class="mt-1 text-xs @(document.IsAnalyzed ? "text-emerald-700" : "text-amber-700")">Analysis: @(document.IsAnalyzed ? "Completed" : "Pending")</p>
+                                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold @(document.IsPendingReplacement ? "bg-amber-100 text-amber-800" : "bg-blue-50 text-blue-700")">@(document.IsPendingReplacement ? $"Latest · Version {document.VersionNumber} pending" : $"Current · Version {document.VersionNumber}")</span>
                                 </div>
-                                <div class="flex flex-wrap gap-2">
-                                    <button type="button" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700" @onclick="() => DownloadAsync(document)">Download</button>
+                                <p class="mt-2 break-all text-sm text-slate-600">@document.OriginalFileName</p>
+                                <p class="mt-1 text-xs text-slate-500">@VerificationName(document.VerificationStatus) · Uploaded @document.UploadedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</p>
+                                @if (!document.IsAnalyzed || document.VerificationStatus is 1 or 2)
+                                {
+                                    <p class="mt-2 flex items-center gap-2 text-xs font-semibold text-amber-700" role="status"><span class="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-200 border-t-amber-700" aria-hidden="true"></span>@(document.IsPendingReplacement ? "Latest version verifying / analysing automatically…" : "Verifying / analysing automatically…")</p>
+                                }
+                                else
+                                {
+                                    <p class="mt-2 text-xs font-semibold text-emerald-700">Analysis completed</p>
+                                }
+                                @if (document.VerificationStatus == 3 && document.IsCurrent)
+                                {
+                                    <p class="mt-1 text-xs font-semibold text-slate-600">🔒 Verified — locked. Replacement only when HR requests correction.</p>
+                                }
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <button type="button" disabled="@(_busyDocumentId == document.DocumentId)" class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 disabled:opacity-50" @onclick="() => DownloadAsync(document)">@(_busyDocumentId == document.DocumentId ? "Working…" : "Download latest")</button>
+                                    @if (document.IsPendingReplacement && document.VerificationStatus == 3)
+                                    {
+                                        <button type="button" disabled="@(_busyDocumentId == document.DocumentId)" class="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 disabled:opacity-50" @onclick="() => ActivateAsync(document)">Activate now</button>
+                                    }
                                     @if (document.IsPendingReplacement)
                                     {
-                                        <button type="button" class="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700" @onclick="() => ActivateAsync(document)">Activate</button>
-                                        <button type="button" class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700" @onclick="() => CancelAsync(document)">Cancel</button>
+                                        <button type="button" disabled="@(_busyDocumentId == document.DocumentId)" class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50" @onclick="() => CancelAsync(document)">Cancel replacement</button>
                                     }
                                 </div>
                             </article>
@@ -128,22 +143,19 @@
                         <label for="replacement-file" class="mb-1.5 block text-sm font-semibold text-slate-700">Document file</label>
                         <InputFile id="replacement-file" OnChange="FileSelected" accept=".pdf,.jpg,.jpeg,.png" class="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                     </div>
-                    <button type="button" disabled="@(_selectedFile is null || _isUploading || (AllRequiredDocumentsVerified && !_replaceAfterCompletion))" title="@(AllRequiredDocumentsVerified && !_replaceAfterCompletion ? "All four documents are verified. Confirm replacement to continue." : _selectedFile is null ? "Choose a PDF, JPG or PNG file first" : "Upload selected document")"
+                    <button type="button" disabled="@(_selectedFile is null || _isUploading || SelectedTypeLocked)" title="@(SelectedTypeLocked ? "This document is verified and locked. Replacement is allowed only when HR requests correction." : _selectedFile is null ? "Choose a PDF, JPG or PNG file first" : "Upload selected document")"
                             class="min-h-11 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
                             @onclick="UploadReplacementAsync">
-                        @(_isUploading ? "Uploading…" : AllRequiredDocumentsVerified ? "Replace document" : "Upload document")
+                        @(_isUploading ? "⟳ Uploading…" : SelectedTypeLocked ? "🔒 Locked — verified" : "Upload / replace document")
                     </button>
                 </div>
-                @if (AllRequiredDocumentsVerified)
+                @if (SelectedTypeLocked)
                 {
-                    <label class="mt-3 flex items-start gap-2 text-sm text-slate-600">
-                        <input type="checkbox" @bind="_replaceAfterCompletion" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-500" />
-                        <span>All 4 of 4 required documents are verified. I am intentionally replacing a document after correction was requested.</span>
-                    </label>
+                    <p class="mt-3 rounded-xl bg-slate-100 p-3 text-sm font-semibold text-slate-700" role="status">🔒 @DocumentName(_documentType) is verified and locked. You can replace it only after HR requests information/correction for this document.</p>
                 }
                 @if (!string.IsNullOrWhiteSpace(_message))
                 {
-                    <p class="mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-800">@_message</p>
+                    <p class="mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-800" role="status">@_message</p>
                 }
             </details>
         }
@@ -167,7 +179,8 @@
     private IBrowserFile? _selectedFile;
     private bool _isLoading = true;
     private bool _isUploading;
-    private bool _replaceAfterCompletion;
+    private Guid? _busyDocumentId;
+    private bool SelectedTypeLocked => _documents.Any(d => d.DocumentType == _documentType && d.IsCurrent && d.VerificationStatus == 3);
     private bool AllRequiredDocumentsVerified => _documents.Count == 4 && _documents.All(document => document.IsCurrent && document.VerificationStatus == 3);
     private string? _message;
     private string? _loadError;
@@ -298,6 +311,7 @@
 
     private async Task DownloadAsync(ApplicationDocumentItem document)
     {
+        _busyDocumentId = document.DocumentId;
         _message = null;
         try
         {
@@ -313,18 +327,23 @@
             Logger.LogError(exception, "Failed to download document {DocumentId}", document.DocumentId);
             _message = DocumentActionError(exception);
         }
+        finally { _busyDocumentId = null; }
     }
 
     private async Task ActivateAsync(ApplicationDocumentItem document)
     {
-        await ApplicationsService.ActivateReplacementAsync(_selectedApplicationId, document.DocumentId);
-        await LoadDocumentsAsync();
+        _busyDocumentId = document.DocumentId; _message = "Activating latest version and queueing assessment…";
+        try { await ApplicationsService.ActivateReplacementAsync(_selectedApplicationId, document.DocumentId); await LoadDocumentsAsync(); _message = "Latest version is now current. Assessment will run automatically."; }
+        catch (Exception exception) { Logger.LogError(exception, "Activate replacement failed"); _message = DocumentActionError(exception); }
+        finally { _busyDocumentId = null; }
     }
 
     private async Task CancelAsync(ApplicationDocumentItem document)
     {
-        await ApplicationsService.CancelReplacementAsync(_selectedApplicationId, document.DocumentId);
-        await LoadDocumentsAsync();
+        _busyDocumentId = document.DocumentId;
+        try { await ApplicationsService.CancelReplacementAsync(_selectedApplicationId, document.DocumentId); await LoadDocumentsAsync(); _message = "Pending replacement cancelled. The current version remains active."; }
+        catch (Exception exception) { Logger.LogError(exception, "Cancel replacement failed"); _message = DocumentActionError(exception); }
+        finally { _busyDocumentId = null; }
     }
 
     private static string DocumentName(int type) => type switch
