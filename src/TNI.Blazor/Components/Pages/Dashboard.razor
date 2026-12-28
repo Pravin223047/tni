@@ -35,8 +35,8 @@
         <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_18rem] 2xl:grid-cols-[minmax(0,1fr)_19rem]">
             <div class="min-w-0 space-y-5">
                 <section id="dashboard"
-                         class="relative isolate aspect-[3/1] min-h-36 w-full scroll-mt-24 overflow-hidden rounded-3xl bg-gradient-to-r from-[#031d51] via-[#0b3970] to-[#164f86] shadow-xl shadow-blue-950/10">
-                    <div class="tni-dashboard-hero-fallback absolute inset-0 z-0" aria-hidden="true"></div>
+                         class="relative isolate aspect-[3/1] min-h-36 w-full scroll-mt-24 overflow-hidden rounded-3xl bg-gradient-to-r from-[#0b4a8f] via-[#1673c4] to-[#2f97dd] shadow-xl shadow-blue-950/10">
+                    <div class="absolute inset-0 z-0 bg-[#155e9c] bg-[radial-gradient(ellipse_at_78%_45%,rgb(49_116_190/.62),transparent_38%),linear-gradient(115deg,#0b4a8f_0%,#1673c4_55%,#2f97dd_100%)]" aria-hidden="true"></div>
                     @if (!_heroImageFailed)
                     {
                         <img src="/title-background.webp"
@@ -46,7 +46,7 @@
                              fetchpriority="high" decoding="async"
                              @onerror="HandleHeroImageError" />
                     }
-                    <div aria-hidden="true" class="tni-dashboard-hero-overlay absolute inset-0 z-[1]"></div>
+                    <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,rgb(3_29_81/.42)_0%,rgb(5_43_103/.24)_30%,rgb(5_43_103/.05)_48%,transparent_58%)]"></div>
                     <div class="tni-dashboard-hero-content absolute inset-y-0 left-0 z-[2] flex w-[54%] flex-col justify-center px-4 py-2 text-white sm:px-7 sm:py-4 lg:px-9">
                         <p class="text-xs font-medium text-blue-100 sm:text-sm">
                             Welcome back,
