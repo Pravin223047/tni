@@ -258,9 +258,7 @@ window.tniNavigation = (() => {
         const syncLauncherExpandedState = () => {
             setCopyrightExpanded(
                 launcher.classList.contains('w-[172px]') ||
-                launcher.getAttribute('aria-expanded') === 'true' ||
-                launcher.matches(':hover') ||
-                launcher.matches(':focus')
+                launcher.getAttribute('aria-expanded') === 'true'
             );
         };
         launcherObserver = new MutationObserver(() => {
