@@ -338,3 +338,9 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 
 
 
+
+/* Moving gradient bottom border for every data table row. */
+.tni-animated-row{background-image:linear-gradient(90deg,#2563eb,#7c3aed,#06b6d4,#2563eb);background-repeat:no-repeat;background-position:0 100%;background-size:200% 2px;animation:tni-row-border 3s linear infinite}
+.tni-animated-row>td{border-bottom-color:transparent!important}
+@keyframes tni-row-border{to{background-position:200% 100%}}
+@media(prefers-reduced-motion:reduce){.tni-animated-row{animation:none}}
