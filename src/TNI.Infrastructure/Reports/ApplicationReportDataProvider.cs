@@ -176,6 +176,8 @@ public sealed class ApplicationReportDataProvider
             ExamDate = application.ExamDate,
             ApprovedAmount = application.ApprovedAmount,
             ActualAmountPaid = application.ActualAmountPaid,
+            SponsorshipReferenceNumber = application.ApprovalReference,
+            SponsorshipApprovalDate = application.ApprovalDate,
             AssessedAt = snapshot.AssessedAt
         };
 

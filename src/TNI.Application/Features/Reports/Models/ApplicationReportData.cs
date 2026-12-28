@@ -16,5 +16,7 @@ public sealed class ApplicationReportData
     public DateTime? ExamDate { get; init; }
     public decimal? ApprovedAmount { get; init; }
     public decimal? ActualAmountPaid { get; init; }
+    public string? SponsorshipReferenceNumber { get; init; }
+    public DateTime? SponsorshipApprovalDate { get; init; }
     public DateTime AssessedAt { get; init; }
 }

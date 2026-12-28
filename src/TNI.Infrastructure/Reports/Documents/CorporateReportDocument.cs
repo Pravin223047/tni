@@ -97,7 +97,9 @@ internal sealed class CorporateReportDocument : IDocument
             AddLetterDetailRow(col, "Employee ID", a.EmployeeId);
             AddLetterDetailRow(col, "Location", a.Location);
             AddLetterDetailRow(col, "Date of issue", IssueDate(a.AssessedAt));
-            AddLetterDetailRow(col, "Application reference", a.ApplicationNumber);
+            AddLetterDetailRow(col, "Application ID", a.ApplicationNumber);
+            AddLetterDetailRow(col, "Sponsorship reference number", a.SponsorshipReferenceNumber);
+            AddLetterDetailRow(col, "Sponsorship approval date", a.SponsorshipApprovalDate?.ToString("dd MMM yyyy"));
             col.Item().PaddingTop(1).Text(_branding.CompanyName).Bold();
         });
     }

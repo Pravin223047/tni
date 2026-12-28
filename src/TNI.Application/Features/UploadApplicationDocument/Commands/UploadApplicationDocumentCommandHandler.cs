@@ -98,6 +98,9 @@ public sealed class UploadApplicationDocumentCommandHandler
        }
        // 9. Determine whether this is a first upload or replacement.
        var isReplacement = currentDocument is not null;
+       if (isReplacement && currentDocument!.VerificationStatus == DocumentVerificationStatus.Verified
+           && application.Status != TniApplicationStatus.InformationRequested)
+           throw new InvalidOperationException("This document is verified and locked. Replacement is allowed only when HR requests information for this document type.");
        if (isReplacement && !request.ConfirmReplacement)
        {
            throw new InvalidOperationException(
@@ -152,6 +155,12 @@ public sealed class UploadApplicationDocumentCommandHandler
        var metadataPersisted = false;
        try
        {
+           var extension = Path.GetExtension(request.OriginalFileName).ToLowerInvariant();
+           var exam = string.IsNullOrWhiteSpace(application.ExamCode) ? application.CertificationName : application.ExamCode;
+           var safeExam = string.Join("_", exam.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Replace(" ", "_").ToUpperInvariant();
+           var canonicalFileName = request.DocumentType == TniDocumentType.SponsorshipApprovalLetter
+               ? $"TNI_SPONSORSHIP_DOCUMENT_{application.EmployeeId}_{safeExam}{extension}"
+               : $"TNI_{request.DocumentType}_{application.EmployeeId}_{safeExam}_V{nextVersionNumber}{extension}".ToUpperInvariant();
            TniApplicationDocument document;
            if (isReplacement)
            {
@@ -161,7 +170,7 @@ public sealed class UploadApplicationDocumentCommandHandler
                    request.ApplicationId,
                    employee.UserId,
                    request.DocumentType,
-                   request.OriginalFileName,
+                   canonicalFileName,
                    storedDocument.StorageKey,
                    storedDocument.Sha256Hash,
                    request.ContentType,
@@ -175,7 +184,7 @@ public sealed class UploadApplicationDocumentCommandHandler
                    request.ApplicationId,
                    employee.UserId,
                    request.DocumentType,
-                   request.OriginalFileName,
+                   canonicalFileName,
                    storedDocument.StorageKey,
                    storedDocument.Sha256Hash,
                    request.ContentType,
