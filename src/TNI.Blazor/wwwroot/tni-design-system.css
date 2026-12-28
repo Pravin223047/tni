@@ -24,7 +24,6 @@ h1:focus, h2:focus, h3:focus, h4:focus, h5:focus, h6:focus,
   min-height: 100vh; min-height: 100svh; width: 100%;
   display: flex; align-items: center; justify-content: center;
   padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
-  background: linear-gradient(135deg, rgb(3 29 81 / .88), rgb(36 123 255 / .35)), url('/background.webp') center/cover fixed;
 }
 .tni-auth-card { margin: 0 auto; }
 .tni-auth-brand { display:grid; grid-template-columns: 4rem minmax(0,1fr) 4rem; align-items:center; gap:.5rem; text-align:center; }
@@ -126,7 +125,6 @@ select.form-input:focus-visible, select.tni-input:focus-visible {
 .tni-date-hint{display:block;margin-top:.35rem;color:#64748b;font-size:.75rem;line-height:1.35}
 .tni-select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding-left:.9rem!important;color:#0f172a;background-color:#fff}
 .tni-select:invalid{color:#64748b}
-.tni-not-found-page{background-image:url('/background.webp');background-size:cover;background-position:center}
 .tni-step-item{justify-content:flex-start}
 @media(max-width:639px){
   .tni-date-field .tni-date-input{font-size:16px!important}
