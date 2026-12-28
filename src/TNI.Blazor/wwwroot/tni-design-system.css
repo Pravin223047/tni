@@ -335,3 +335,7 @@ select.form-input, select.tni-input, select.tni-select {
 @media (max-width: 639px) {
   .tni-status-badge { padding-inline: .55rem; font-size: .68rem; }
 }
+
+.tni-global-header{position:sticky}
+.tni-global-header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:linear-gradient(90deg,#2563eb,#7c3aed,#06b6d4,#2563eb);background-size:200% 100%;background-position:0 0;animation:tni-header-border-move linear;animation-timeline:scroll(root)}
+@keyframes tni-header-border-move{to{background-position:200% 0}}
