@@ -12,5 +12,5 @@ public sealed class TniReportBrandingOptions
     public string AuthorizedSignatoryTitle { get; set; } = "[Authorized Designation]";
     public string EmployeeClosingText { get; set; } =
         "If you require clarification, please contact the Learning & Development team.";
-    public string LogoResourceName { get; set; } = "TNI.Infrastructure.Assets.yash-logo.jpg";
+    public string LogoResourceName { get; set; } = "TNI.Infrastructure.Assets.yash-logo.webp";
 }

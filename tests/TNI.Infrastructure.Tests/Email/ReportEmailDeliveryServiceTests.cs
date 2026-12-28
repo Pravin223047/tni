@@ -178,7 +178,7 @@ public sealed class ReportEmailDeliveryServiceTests
     public void YashLogo_IsEmbeddedAsInfrastructureResource()
     {
         using var stream = typeof(ReportEmailDeliveryService).Assembly
-            .GetManifestResourceStream("TNI.Infrastructure.Assets.yash-logo.jpg");
+            .GetManifestResourceStream("TNI.Infrastructure.Assets.yash-logo.webp");
         Assert.NotNull(stream);
         Assert.True(stream!.Length > 1000);
     }
