@@ -60,6 +60,8 @@ window.tniNavigation = (() => {
             setLauncherExpandedInset();
             if (dock?.isConnected) {
                 dock.style.width = expanded ? '188px' : '';
+                requestAnimationFrame(() => scheduleUpdate());
+                window.setTimeout(() => scheduleUpdate(), 230);
             }
             const copyright = getCurrentCopyrightNode();
             if (!copyright) return;
