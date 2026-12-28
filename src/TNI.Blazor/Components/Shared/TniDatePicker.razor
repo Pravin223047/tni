@@ -2,30 +2,46 @@
 @using System.Linq.Expressions
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components.Web
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 <div class="relative min-w-0 @(_open ? "z-50" : null)" @onkeydown="OnKeyDown">
-    <button type="button"
-            id="@Id"
-            class="form-input relative flex h-11 min-h-[2.75rem] w-full min-w-0 items-center rounded-[.65rem] border border-[#98a2b3] bg-white py-0 pl-[.9rem] pr-11 text-left text-[#101828] focus:outline-none focus:ring-4 focus:ring-blue-100"
-            aria-haspopup="dialog"
-            aria-expanded="@_open.ToString().ToLowerInvariant()"
-            aria-describedby="@HintId"
-            aria-label="@AriaLabel"
-            @onclick="Toggle">
-        <span class="min-w-0 flex-1 truncate @(Value is null ? "text-slate-500" : "text-slate-900")">
-            @(Value?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? Placeholder)
-        </span>
-        <span class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 text-white shadow-sm" aria-hidden="true">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+    <div class="form-input relative flex h-11 min-h-[2.75rem] w-full min-w-0 items-center rounded-[.65rem] border border-[#98a2b3] bg-white py-0 pl-[.9rem] pr-11 text-[#101828] focus-within:outline-none focus-within:ring-4 focus-within:ring-blue-100">
+        <input type="text"
+               id="@Id"
+               inputmode="numeric"
+               autocomplete="off"
+               placeholder="@Placeholder"
+               value="@_text"
+               aria-describedby="@HintId"
+               aria-label="@AriaLabel"
+               aria-invalid="@(!string.IsNullOrEmpty(_manualError)).ToString().ToLowerInvariant()"
+               class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500"
+               @onfocus="() => _editing = true"
+               @oninput="OnManualInput"
+               @onchange="CommitManualAsync"
+               @onkeydown="OnManualKeyDownAsync" />
+        <button type="button"
+                id="@($"{Id}-calendar")"
+                aria-haspopup="dialog"
+                aria-expanded="@_open.ToString().ToLowerInvariant()"
+                aria-label="@($"Open {AriaLabel} calendar")"
+                title="Open calendar"
+                class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 text-white shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-200"
+                @onclick="Toggle">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <rect x="3.5" y="5" width="17" height="16" rx="2" />
                 <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
             </svg>
-        </span>
-    </button>
+        </button>
+    </div>
+    @if (!string.IsNullOrEmpty(_manualError))
+    {
+        <p class="mt-1 text-xs font-semibold text-rose-700" role="alert">@_manualError</p>
+    }
 
     @if (_open)
     {
-        <div class="absolute right-0 top-[calc(100%+0.375rem)] z-[70] max-h-[min(24rem,calc(100dvh-2rem))] w-[16rem] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto rounded-2xl border border-blue-100 bg-white shadow-2xl shadow-slate-900/25"
+        <div class="fixed inset-x-4 bottom-4 z-[70] mx-auto max-h-[min(24rem,calc(100dvh-2rem))] w-[16rem] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-[calc(100%+0.375rem)] rounded-2xl border border-blue-100 bg-white shadow-2xl shadow-slate-900/25"
              role="dialog"
              aria-modal="false"
              aria-label="@($"{AriaLabel} calendar")">
@@ -101,6 +117,9 @@
     [CascadingParameter] private EditContext? EditContext { get; set; }
 
     private bool _open;
+    private bool _editing;
+    private string _text = string.Empty;
+    private string? _manualError;
     private DateTime _viewMonth = FirstOfMonth(DateTime.Today);
     private DateTime? _lastValue;
 
@@ -117,6 +136,7 @@
         {
             _lastValue = Value;
             _viewMonth = FirstOfMonth(Value?.Date ?? Today);
+            if (!_editing) _text = FormatValue(Value);
         }
     }
 
@@ -148,19 +168,79 @@
 
         Value = date.Date;
         _lastValue = Value;
+        _text = FormatValue(Value);
+        _manualError = null;
+        _editing = false;
         _open = false;
         await ValueChanged.InvokeAsync(Value);
         NotifyFieldChanged();
+        await FocusInputAsync();
     }
 
     private async Task ClearAsync()
     {
         Value = null;
         _lastValue = null;
+        _text = string.Empty;
+        _manualError = null;
+        _editing = false;
         _open = false;
         await ValueChanged.InvokeAsync(null);
         NotifyFieldChanged();
+        await FocusInputAsync();
     }
+
+    private void OnManualInput(ChangeEventArgs args)
+    {
+        _text = args.Value?.ToString() ?? string.Empty;
+        _manualError = null;
+    }
+
+    private async Task OnManualKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") await CommitManualAsync(new ChangeEventArgs { Value = _text });
+    }
+
+    private async Task CommitManualAsync(ChangeEventArgs args)
+    {
+        _editing = false;
+        var text = (args.Value?.ToString() ?? _text).Trim();
+        _text = text;
+        if (text.Length == 0)
+        {
+            if (Value is not null) await ClearAsync();
+            return;
+        }
+        if (!DateTime.TryParseExact(text, ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "yyyy-MM-dd"],
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+        {
+            _manualError = "Enter the date as DD/MM/YYYY, or choose it from the calendar.";
+            _text = FormatValue(Value);
+            return;
+        }
+        if (parsed.Date > Today)
+        {
+            _manualError = "Future dates cannot be selected.";
+            _text = FormatValue(Value);
+            return;
+        }
+        _manualError = null;
+        Value = parsed.Date;
+        _lastValue = Value;
+        _text = FormatValue(Value);
+        _viewMonth = FirstOfMonth(parsed.Date);
+        await ValueChanged.InvokeAsync(Value);
+        NotifyFieldChanged();
+    }
+
+    private async Task FocusInputAsync()
+    {
+        try { await JS.InvokeVoidAsync("tniNavigation.focusElement", Id); }
+        catch { /* Focus is best-effort; reopening by click/tap still works. */ }
+    }
+
+    private static string FormatValue(DateTime? value) =>
+        value?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? string.Empty;
 
     private void NotifyFieldChanged()
     {
