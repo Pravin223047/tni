@@ -340,6 +340,7 @@
                 </header>
 
                 <main id="page-content" class="mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+                    <TniBackButton />
                     <CascadingValue Name="HeaderApplicationSearch" Value="_searchTerm">
                         @Body
                     </CascadingValue>
@@ -350,6 +351,7 @@
     </Authorized>
     <NotAuthorized>
         <main id="page-content" style="padding-bottom:calc(5rem + env(safe-area-inset-bottom))!important;" class="min-h-svh w-full bg-[url('/background.png')] bg-cover bg-center px-4 py-8 sm:px-6 lg:px-8">
+            <TniBackButton FallbackUrl="/login" />
             @Body
         </main>
     </NotAuthorized>

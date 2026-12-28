@@ -508,11 +508,16 @@ window.tniNavigation = (() => {
         if (input) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
         history.replaceState(null, '', location.pathname);
     }
+    function goBack() {
+        if (window.history.length > 1) { window.history.back(); return true; }
+        return false;
+    }
     function keepCaretAtEnd(element) {
         requestAnimationFrame(() => { const end = element.value.length; element.setSelectionRange(end, end); });
     }
 
     return {
+        goBack,
         keepCaretAtEnd,
         clearGlobalSearch,
         focusDrawer,
