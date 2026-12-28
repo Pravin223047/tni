@@ -117,7 +117,6 @@
                             <InputText id="CertificationName"
                                        @bind-Value="Application.CertificationName"
                                        @bind-Value:event="oninput"
-                                       @oninput="OnCertificationInput"
                                        autocomplete="off"
                                        class="form-input"
                                        placeholder="Type certification name or code" />
@@ -672,9 +671,8 @@
     private readonly SelectedFileModel?[] SelectedFiles = new SelectedFileModel?[4];
 
     private TniApplicationModel Application { get; set; } = new();
-    private IReadOnlyList<CertificationSuggestion> CertificationSuggestions { get; set; } = [];
-    private void OnCertificationInput(ChangeEventArgs e) => CertificationSuggestions = CertificationCatalog.Search(e.Value?.ToString());
-    private void SelectCertification(CertificationSuggestion item) { Application.CertificationName = item.Name; Application.ExamCode = item.ExamCode; Application.Provider = item.Provider; Application.Category = item.Category; CertificationSuggestions = []; }
+    private IReadOnlyList<CertificationSuggestion> CertificationSuggestions => CertificationCatalog.Search(Application.CertificationName);
+    private void SelectCertification(CertificationSuggestion item) { Application.CertificationName = item.Name; Application.ExamCode = item.ExamCode; Application.Provider = item.Provider; Application.Category = item.Category; }
 
     private EditContext ApplicationEditContext { get; set; } = default!;
 
