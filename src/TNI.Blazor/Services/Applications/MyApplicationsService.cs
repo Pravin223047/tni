@@ -179,6 +179,12 @@ public sealed class MyApplicationsService
             cancellationToken);
     }
 
+    public async Task ResubmitAsync(Guid applicationId, CancellationToken cancellationToken = default)
+    {
+        await _apiClient.PostAsync<object, object>($"api/applications/{applicationId}/resubmit", new { }, cancellationToken);
+        _cachedApplications = null;
+    }
+
     public async Task<byte[]> DownloadDocumentAsync(
         Guid applicationId,
         Guid documentId,

@@ -128,6 +128,18 @@
                 @_documentActionMessage
             </p>
         }
+        @if (_application.Status.Equals("InformationRequested", StringComparison.OrdinalIgnoreCase))
+        {
+            <section class="rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm sm:p-6">
+                <h2 class="text-lg font-bold text-amber-950">HR requested information</h2>
+                <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-amber-900">@(string.IsNullOrWhiteSpace(_application.ReviewerComments) ? "Please review your claim, replace any requested document, then resubmit." : _application.ReviewerComments)</p>
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <a href="/documents" class="inline-flex min-h-10 items-center rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-900">Review documents</a>
+                    <button type="button" disabled="@_isResubmitting" @onclick="ResubmitAsync" class="min-h-10 rounded-xl bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-50">@(_isResubmitting ? "Resubmitting…" : "Resubmit claim")</button>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_resubmitMessage)) { <p class="mt-3 text-sm font-semibold text-amber-950" role="status">@_resubmitMessage</p> }
+            </section>
+        }
         <section class="rounded-3xl border border-blue-100 bg-white p-5 shadow-sm sm:p-6" aria-live="polite">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -295,6 +307,8 @@
     private string? _error;
     private string? _documentActionMessage;
     private string? _workflowMessage;
+    private bool _isResubmitting;
+    private string? _resubmitMessage;
     private CancellationTokenSource? _pollingCts;
     private CancellationTokenSource? _copyApplicationReferenceFeedbackCts;
     private string? _copyApplicationReferenceStatus;
@@ -331,6 +345,15 @@
     }
 
     private Task RetryLoadAsync() => LoadAndProcessAsync(CancellationToken.None);
+
+    private async Task ResubmitAsync()
+    {
+        if (_isResubmitting) return;
+        _isResubmitting = true; _resubmitMessage = null;
+        try { await ApplicationsService.ResubmitAsync(ApplicationId); _resubmitMessage = "Claim resubmitted successfully."; await LoadAndProcessAsync(CancellationToken.None); }
+        catch (Exception ex) { _resubmitMessage = ex is ApiRequestException api ? api.Message : "Resubmission failed. Please try again."; }
+        finally { _isResubmitting = false; }
+    }
 
     private async Task CopyApplicationReferenceAsync()
     {
