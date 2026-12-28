@@ -29,6 +29,7 @@ window.tniNavigation = (() => {
             if (!original) return;
             node.style.transform = original.transform;
             node.style.transition = original.transition;
+            node.style.maxWidth = original.maxWidth;
             node.removeAttribute('data-saarthi-expanded');
         };
         const getCurrentCopyrightNode = () => {
@@ -39,7 +40,8 @@ window.tniNavigation = (() => {
                 if (copyrightNode && !copyrightOriginalStyles.has(copyrightNode)) {
                     copyrightOriginalStyles.set(copyrightNode, {
                         transform: copyrightNode.style.transform,
-                        transition: copyrightNode.style.transition
+                        transition: copyrightNode.style.transition,
+                        maxWidth: copyrightNode.style.maxWidth
                     });
                 }
             }
@@ -49,15 +51,50 @@ window.tniNavigation = (() => {
             const copyright = getCurrentCopyrightNode();
             if (!copyright) return;
             const original = copyrightOriginalStyles.get(copyright);
-            const offset = window.innerWidth <= 480 ? 44 : window.innerWidth <= 900 ? 84 : 128;
+            if (!expanded) {
+                copyright.style.maxWidth = original?.maxWidth ?? '';
+                copyright.style.transition = reducedMotion ? 'none' : 'transform 240ms cubic-bezier(.2,.8,.2,1)';
+                copyright.style.transform = original?.transform ?? '';
+                copyright.toggleAttribute('data-saarthi-expanded', false);
+                return;
+            }
+
+            const launcherRect = measureBaseRect(launcher);
+            let targetLauncherLeft = launcherRect?.left ?? window.innerWidth;
+            if (dockVisible && dock?.isConnected && launcher.getAttribute('aria-expanded') !== 'true') {
+                const dockRect = dock.getBoundingClientRect();
+                if (dockRect.width > 0) {
+                    targetLauncherLeft = launcher.classList.contains('w-44')
+                        ? dockRect.right - (launcherRect?.width ?? dockRect.width)
+                        : dockRect.left + (dockRect.width - (launcherRect?.width ?? dockRect.width)) / 2;
+                }
+            }
+
+            const parentRect = copyright.parentElement
+                ? measureBaseRect(copyright.parentElement)
+                : null;
+            if (parentRect) {
+                copyright.style.maxWidth = `${Math.max(0, targetLauncherLeft - 12 - parentRect.left)}px`;
+            }
+
+            const copyrightRect = measureBaseRect(copyright);
+            const availableRight = targetLauncherLeft - 12;
+            const requiredShift = copyrightRect
+                ? Math.max(0, copyrightRect.right - availableRight)
+                : 0;
+            const offset = Math.max(24, requiredShift);
             copyright.style.transition = reducedMotion ? 'none' : 'transform 240ms cubic-bezier(.2,.8,.2,1)';
-            copyright.style.transform = expanded ? `translate3d(-${offset}px,0,0)` : (original?.transform ?? '');
-            copyright.toggleAttribute('data-saarthi-expanded', expanded);
+            copyright.style.transform = `translate3d(-${offset}px,0,0)`;
+            copyright.toggleAttribute('data-saarthi-expanded', true);
         };
         const handleLauncherEnter = () => setCopyrightExpanded(true);
-        const handleLauncherLeave = () => setCopyrightExpanded(false);
+        const handleLauncherLeave = () => setCopyrightExpanded(
+            launcher.matches(':focus') || launcher.getAttribute('aria-expanded') === 'true'
+        );
         const handleLauncherFocus = () => setCopyrightExpanded(true);
-        const handleLauncherBlur = () => setCopyrightExpanded(false);
+        const handleLauncherBlur = () => setCopyrightExpanded(
+            launcher.matches(':hover') || launcher.getAttribute('aria-expanded') === 'true'
+        );
         launcher.addEventListener('mouseenter', handleLauncherEnter);
         launcher.addEventListener('mouseleave', handleLauncherLeave);
         launcher.addEventListener('focus', handleLauncherFocus);
@@ -70,12 +107,24 @@ window.tniNavigation = (() => {
         let documentObserver = null;
         let disposed = false;
         const inner = launcher.querySelector('span[aria-hidden="true"]');
+        const launcherIcon = launcher.querySelector('svg');
+        const launcherLabel = launcher.querySelector('span.text-sm.font-bold');
+        const originalIconLeft = launcherIcon?.style.left ?? '';
+        const originalLabelLeft = launcherLabel?.style.left ?? '';
         const originalTransitionProperty = launcher.style.transitionProperty;
         const originalTransitionDuration = launcher.style.transitionDuration;
         const originalTransitionTimingFunction = launcher.style.transitionTimingFunction;
+        const originalBeforeContent = launcher.style.getPropertyValue('--tw-content');
 
         const clearTransform = () => {
             launcher.style.transform = '';
+            if (launcherIcon) launcherIcon.style.left = originalIconLeft;
+            if (launcherLabel) launcherLabel.style.left = originalLabelLeft;
+            if (originalBeforeContent) {
+                launcher.style.setProperty('--tw-content', originalBeforeContent);
+            } else {
+                launcher.style.removeProperty('--tw-content');
+            }
             launcher.style.transitionProperty = 'width,border-radius,transform';
             launcher.style.transitionDuration = reducedMotion ? '0ms' : '200ms';
             launcher.style.transitionTimingFunction = 'cubic-bezier(.4,0,.2,1)';
@@ -112,12 +161,25 @@ window.tniNavigation = (() => {
                 return;
             }
 
-            const deltaX = dockRect.left + dockRect.width / 2 - (launcherRect.left + launcherRect.width / 2);
-            const deltaY = dockRect.top + dockRect.height / 2 - (launcherRect.top + launcherRect.height / 2);
+            const expanded = launcher.classList.contains('w-44');
+            const targetLeft = expanded
+                ? dockRect.right - launcherRect.width
+                : dockRect.left + (dockRect.width - launcherRect.width) / 2;
+            const deltaX = targetLeft - launcherRect.left;
+            const deltaY = dockRect.top + (dockRect.height - launcherRect.height) / 2 - launcherRect.top;
             launcher.style.transitionProperty = 'width,border-radius,transform';
             launcher.style.transitionDuration = reducedMotion || launcher.hasAttribute('data-footer-docked') ? '0ms' : '320ms';
             launcher.style.transitionTimingFunction = 'cubic-bezier(.2,.8,.2,1)';
             launcher.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0)`;
+            if (expanded) {
+                launcher.style.removeProperty('--tw-content');
+                if (launcherIcon) launcherIcon.style.left = 'calc(100% - 2.25rem)';
+                if (launcherLabel) launcherLabel.style.left = '.75rem';
+            } else {
+                launcher.style.setProperty('--tw-content', 'none');
+                if (launcherIcon) launcherIcon.style.left = '50%';
+                if (launcherLabel) launcherLabel.style.left = '3.875rem';
+            }
             launcher.setAttribute('data-footer-docked', 'true');
             if (inner) {
                 inner.classList.remove('bg-white');
@@ -148,6 +210,7 @@ window.tniNavigation = (() => {
                 dockVisible = rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
             }
             scheduleUpdate();
+            syncLauncherExpandedState();
         };
 
         const attachDock = () => {
@@ -164,6 +227,7 @@ window.tniNavigation = (() => {
                     const entry = entries[0];
                     dockVisible = Boolean(entry?.isIntersecting && entry.intersectionRatio > 0);
                     scheduleUpdate();
+                    syncLauncherExpandedState();
                 }, { root: null, threshold: [0, 0.01, 0.1] });
                 intersectionObserver.observe(dock);
             } else {
@@ -174,7 +238,9 @@ window.tniNavigation = (() => {
         const syncLauncherExpandedState = () => {
             setCopyrightExpanded(
                 launcher.classList.contains('w-44') ||
-                launcher.getAttribute('aria-expanded') === 'true'
+                launcher.getAttribute('aria-expanded') === 'true' ||
+                launcher.matches(':hover') ||
+                launcher.matches(':focus')
             );
         };
         launcherObserver = new MutationObserver(() => {
