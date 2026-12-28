@@ -516,7 +516,7 @@
                 @if (CurrentStep < ReviewStep)
                 {
                     <button type="submit" formnovalidate
-                            class="@(CurrentStep == 0 ? w-36 sm:w-40 " : "w-full ")inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
+                            class="@(CurrentStep == 0 ? "w-36 sm:w-40 " : "w-full ")inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
                         @(CurrentStep == DocumentStep ? "Review Application" : "Next")
                         <span aria-hidden="true">→</span>
                     </button>
