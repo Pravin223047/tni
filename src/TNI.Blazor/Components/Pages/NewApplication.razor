@@ -495,9 +495,8 @@
             {
                 <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800" role="alert">@StepError</div>
             }
-            <ValidationSummary class="validation-summary" />
 
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="@(CurrentStep == 0 ? "flex justify-end" : "grid grid-cols-1 gap-3 sm:grid-cols-2")">
                 @if (CurrentStep > 0)
                 {
                     <button type="button"
@@ -511,7 +510,7 @@
                 @if (CurrentStep < ReviewStep)
                 {
                     <button type="submit" formnovalidate
-                            class="@(CurrentStep == 0 ? "sm:col-span-2 " : "")inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
+                            class="@(CurrentStep == 0 ? "w-44 sm:w-52 " : "w-full ")inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
                         @(CurrentStep == DocumentStep ? "Review Application" : "Next")
                         <span aria-hidden="true">→</span>
                     </button>
@@ -910,10 +909,8 @@
     {
         if (!ValidateCurrentStep())
         {
-            var messages = ApplicationEditContext.GetValidationMessages().Distinct().ToArray();
-            StepError = messages.Length > 0
-                ? string.Join(" ", messages)
-                : FileError ?? "Please complete the required fields on this step.";
+            // Field-level messages only: no summary/StepError duplicate of the same text.
+            StepError = FileError;
             _pendingFocusElementId = CurrentStepFieldNames.FirstOrDefault(name =>
                 ApplicationEditContext.GetValidationMessages(new FieldIdentifier(Application, name)).Any());
             return;
