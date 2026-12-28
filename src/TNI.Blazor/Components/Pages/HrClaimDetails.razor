@@ -353,23 +353,23 @@
                         <h3 class="font-semibold text-slate-900">Approve claim</h3>
                         <p class="mt-1 text-xs text-slate-500">Approved amount cannot exceed the amount paid.</p>
                         <label class="mt-4 block text-xs font-semibold text-slate-700" for="hr-approved-amount">HR-approved amount (₹)</label>
-                        <input id="hr-approved-amount" type="number" min="0.01" max="@app.ActualAmountPaid" step="0.01" @bind="_approvedAmount" class="mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" />
+                        <input id="hr-approved-amount" type="number" min="0.01" max="@app.ActualAmountPaid" step="0.01" value="@_approvedAmount" @oninput="OnApprovedAmountInput" class="mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" />
                         <label class="mt-3 block text-xs font-semibold text-slate-700" for="hr-approval-remarks">Remarks (optional)</label>
-                        <textarea id="hr-approval-remarks" rows="3" maxlength="2000" @bind="_approvalRemarks" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"></textarea>
+                        <textarea id="hr-approval-remarks" rows="3" maxlength="2000" value="@_approvalRemarks" @oninput="OnApprovalRemarksInput" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"></textarea>
                         <button type="button" disabled="@_isSubmittingDecision" @onclick='() => OpenDecisionConfirmation("Approve")' class="mt-3 min-h-10 w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Approve</button>
                     </article>
                     <article class="rounded-xl border border-rose-200 p-4">
                         <h3 class="font-semibold text-slate-900">Reject claim</h3>
                         <p class="mt-1 text-xs text-slate-500">This action closes the claim. Employee resubmission is not enabled by this disposition.</p>
                         <label class="mt-4 block text-xs font-semibold text-slate-700" for="hr-rejection-reason">Rejection reason</label>
-                        <textarea id="hr-rejection-reason" rows="5" maxlength="2000" @bind="_rejectionReason" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" placeholder="Explain why the claim is being rejected."></textarea>
+                        <textarea id="hr-rejection-reason" rows="5" maxlength="2000" value="@_rejectionReason" @oninput="OnRejectionReasonInput" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" placeholder="Explain why the claim is being rejected."></textarea>
                         <button type="button" disabled="@_isSubmittingDecision" @onclick='() => OpenDecisionConfirmation("Reject")' class="mt-3 min-h-10 w-full rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50">Reject and close</button>
                     </article>
                     <article class="rounded-xl border border-amber-200 p-4">
                         <h3 class="font-semibold text-slate-900">Request information</h3>
                         <p class="mt-1 text-xs text-slate-500">Send a clear message describing the missing or corrected information.</p>
                         <label class="mt-4 block text-xs font-semibold text-slate-700" for="hr-information-message">Message to employee</label>
-                        <textarea id="hr-information-message" rows="5" maxlength="2000" @bind="_informationMessage" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" placeholder="Describe what the employee needs to provide."></textarea>
+                        <textarea id="hr-information-message" rows="5" maxlength="2000" value="@_informationMessage" @oninput="OnInformationMessageInput" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" placeholder="Describe what the employee needs to provide."></textarea>
                         <button type="button" disabled="@_isSubmittingDecision" @onclick='() => OpenDecisionConfirmation("RequestInformation")' class="mt-3 min-h-10 w-full rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-50">Request information</button>
                     </article>
                 </div>
@@ -406,7 +406,7 @@
             <div class="bg-gradient-to-br from-white via-blue-50/60 to-violet-50/70 p-5 sm:p-6">
             <p class="mt-2 text-sm text-slate-600">You are marking this document as <strong>@(_manualReviewVerified ? "Verified" : "Rejected")</strong>. Provide an auditable reason.</p>
             <label for="manual-review-notes" class="mt-4 block text-sm font-semibold text-slate-700">Review notes</label>
-            <textarea id="manual-review-notes" rows="4" maxlength="2000" @bind="_manualReviewNotes" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"></textarea>
+            <textarea id="manual-review-notes" rows="4" maxlength="2000" value="@_manualReviewNotes" @oninput="OnManualReviewNotesInput" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"></textarea>
             <div class="mt-5 flex flex-col-reverse justify-end gap-2 sm:flex-row">
                 <button type="button" disabled="@_isSubmittingManualReview" @onclick="CloseManualReview" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-blue-200 bg-white/90 px-5 py-2.5 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50">Cancel</button>
                 <button type="button" disabled="@_isSubmittingManualReview" @onclick="SubmitManualReviewAsync" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">@(_isSubmittingManualReview ? "Saving…" : "Confirm review")</button>
@@ -489,6 +489,12 @@
     private string? _feedback;
     private string? _actionError;
     private decimal? _approvedAmount;
+    private void OnApprovedAmountInput(ChangeEventArgs args) =>
+        _approvedAmount = decimal.TryParse(args.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amount) ? amount : null;
+    private void OnApprovalRemarksInput(ChangeEventArgs args) => _approvalRemarks = args.Value?.ToString() ?? string.Empty;
+    private void OnRejectionReasonInput(ChangeEventArgs args) => _rejectionReason = args.Value?.ToString() ?? string.Empty;
+    private void OnInformationMessageInput(ChangeEventArgs args) => _informationMessage = args.Value?.ToString() ?? string.Empty;
+    private void OnManualReviewNotesInput(ChangeEventArgs args) => _manualReviewNotes = args.Value?.ToString() ?? string.Empty;
     private string _approvalRemarks = string.Empty;
     private string _rejectionReason = string.Empty;
     private string _informationMessage = string.Empty;
