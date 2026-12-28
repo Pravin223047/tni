@@ -9,9 +9,11 @@
   --tni-navy: #071b45;
   --tni-blue: #247bff;
   --tni-focus: #247bff;
-  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  --tni-font: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-family: var(--tni-font);
 }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; font-family: var(--tni-font); }
+body, button, input, select, textarea, optgroup { font-family: var(--tni-font); }
 body { color: var(--tni-ink); background: var(--tni-canvas); }
 /* Focus indicators belong to interactive elements, not headings focused by route navigation. */
 :where(a, button, input, select, textarea, summary, [role="button"], [tabindex="0"]):focus-visible {
