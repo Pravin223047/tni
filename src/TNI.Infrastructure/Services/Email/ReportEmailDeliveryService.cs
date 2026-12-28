@@ -80,6 +80,17 @@ public sealed class ReportEmailDeliveryService(
 
                 if (string.IsNullOrWhiteSpace(hrEmail))
                 {
+                    // Fallback: first authorized HRReviewer (never the employee) when
+                    // ReportEmail:HrEmail is not configured in Azure App Configuration.
+                    var authorized = await recipients.GetAuthorizedHrRecipientsAsync(ct);
+                    var fallback = authorized.FirstOrDefault(x =>
+                        !string.IsNullOrWhiteSpace(x.Email) &&
+                        !string.Equals(x.Email.Trim(), employeeRecipient?.Email?.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (fallback is not null) { hrEmail = fallback.Email!.Trim(); hrUserId = fallback.UserId; }
+                }
+
+                if (string.IsNullOrWhiteSpace(hrEmail))
+                {
                     failures.Add("HrRecipientUnavailable");
                     logger.LogWarning(
                         "Configured HR report recipient is missing, invalid or matches the employee recipient. AssessmentId={AssessmentId} ErrorCode=HrRecipientUnavailable",
@@ -89,7 +100,7 @@ public sealed class ReportEmailDeliveryService(
                 {
                     // Link the independently configured HR mailbox to Identity only when a matching user exists.
                     var normalizedHrEmail = hrEmail.ToUpperInvariant();
-                    hrUserId = await db.Users.AsNoTracking()
+                    hrUserId ??= await db.Users.AsNoTracking()
                         .Where(x => x.NormalizedEmail == normalizedHrEmail)
                         .Select(x => (Guid?)x.Id)
                         .SingleOrDefaultAsync(ct);
@@ -239,7 +250,7 @@ public sealed class ReportEmailDeliveryService(
         var provider = _reportDataProvider;
         var data = await provider.GetEmployeeReportDataAsync(assessmentId, ct);
         var a = data.Application;
-        var subject = $"{data.Outcome} - Application Review | {a.ApplicationNumber}";
+        var subject = $"{data.Outcome} - {a.CertificationName} ({a.ExamCode})";
         var findings = data.Findings.Count == 0
             ? "<li>No employee-facing findings were recorded.</li>"
             : string.Join("", data.Findings.Select(f =>
@@ -252,11 +263,11 @@ public sealed class ReportEmailDeliveryService(
         };
         var sponsorshipReference = a.SponsorshipReferenceNumber ?? "Not available";
         var cta = CtaHtml($"/applications/{a.ApplicationId}", "View claim in TNI");
-        var body = $@"<p><strong>{System.Net.WebUtility.HtmlEncode(a.EmployeeName)}</strong><br/>Employee ID: {System.Net.WebUtility.HtmlEncode(a.EmployeeId)}<br/>{System.Net.WebUtility.HtmlEncode(a.ApplicationNumber)}<br/>Date of Issue: {a.AssessedAt.ToLocalTime():dd/MM/yyyy}<br/>YASH Technologies Private Limited</p>
+        var body = $@"<p><strong>{System.Net.WebUtility.HtmlEncode(a.EmployeeName)}</strong><br/>Employee ID: {System.Net.WebUtility.HtmlEncode(a.EmployeeId)}<br/>{System.Net.WebUtility.HtmlEncode(a.CertificationName)} ({System.Net.WebUtility.HtmlEncode(a.ExamCode)})<br/>Date of Issue: {a.AssessedAt.ToLocalTime():dd/MM/yyyy}<br/>YASH Technologies Private Limited</p>
 <p><strong>Subject: {System.Net.WebUtility.HtmlEncode(subject)}</strong></p>
 <p>Dear {System.Net.WebUtility.HtmlEncode(a.EmployeeName)},</p>
 <p>We are writing to provide an update on the review of your application for {System.Net.WebUtility.HtmlEncode(a.CertificationName)}. The Learning &amp; Development team has reviewed the information and supporting documents submitted with your application. The assessment outcome and observations are provided below for your reference.</p>
-<p style=""background:#eff6ff;background:linear-gradient(135deg,#eff6ff,#eef2ff);padding:16px;border:1px solid #dbeafe;border-left:5px solid #2563eb;border-radius:16px""><strong>Assessment status: {data.Outcome}</strong><br/>Documents reviewed: {data.DocumentsAnalyzed} | Documents requiring submission: {data.DocumentsMissing}</p>
+<p class=""tni-status-card"" style=""color:#172554;background:#eff6ff;background:linear-gradient(135deg,#eff6ff,#eef2ff);padding:16px;border:1px solid #dbeafe;border-left:5px solid #2563eb;border-radius:16px""><strong>Assessment status: {data.Outcome}</strong><br/>Documents reviewed: {data.DocumentsAnalyzed} | Documents requiring submission: {data.DocumentsMissing}</p>
 <p>{paragraph}</p><p><strong>Assessment findings</strong></p><ul>{findings}</ul>
 <p>{(data.DocumentsMissing > 0 ? "Please update the application and provide missing information within 2 days." : "Please retain this communication for your records.")}</p>
 <p style='overflow-wrap:anywhere'><strong>Application ID:</strong> {System.Net.WebUtility.HtmlEncode(a.ApplicationNumber)}<br/><strong>Certification:</strong> {System.Net.WebUtility.HtmlEncode(a.CertificationName)} ({System.Net.WebUtility.HtmlEncode(a.ExamCode)})<br/><strong>Provider:</strong> {System.Net.WebUtility.HtmlEncode(a.Provider)}<br/><strong>Sponsorship reference number:</strong> {System.Net.WebUtility.HtmlEncode(sponsorshipReference)}<br/><strong>Sponsorship approved amount:</strong> {_templates.Money(a.ApprovedAmount)}<br/><strong>Actual amount paid:</strong> {_templates.Money(a.ActualAmountPaid)}</p>{cta}<p>The assessment PDF is attached to this email.</p><p>Thanking you,<br/><strong>Learning &amp; Development Team</strong><br/><strong>YASH Technologies</strong></p>
@@ -272,7 +283,7 @@ public sealed class ReportEmailDeliveryService(
         var data = await _reportDataProvider.GetHrReportDataAsync(assessmentId, ct);
         var a = data.Application;
         var outcome = data.RequiresManualReview ? "Manual review required" : data.IsWithinPolicy && data.DocumentsMissing == 0 ? "Assessment passed" : "Assessment findings require review";
-        var subject = $"HR action required — {a.ApplicationNumber} | {outcome}";
+        var subject = $"HR action required — {a.CertificationName} ({a.ExamCode}) | {outcome}";
         string E(string? value) => System.Net.WebUtility.HtmlEncode(value ?? "Not available");
         var body = $@"
 <p>Dear Authorized HR Reviewer,</p>

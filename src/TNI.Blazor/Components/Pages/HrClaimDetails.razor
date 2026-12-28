@@ -19,7 +19,7 @@
 
 <PageTitle>@(_isLoading ? "Loading claim details… | TNI Intelligence" : "HR Claim Details | TNI Intelligence")</PageTitle>
 
-<div class="space-y-5">
+<div class="min-w-0 max-w-full space-y-5 overflow-x-hidden">
     <a href="@QueueReturnUrl" class="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
         <span aria-hidden="true">←</span> Back to HR queue
     </a>
@@ -44,9 +44,9 @@
             <div class="relative z-10 flex flex-wrap items-start justify-between gap-5">
                 <div class="min-w-0">
                     <p class="text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">HR claim review</p>
-                    <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-blue-200">Application ID</p>
+                    <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-blue-200">Certification</p>
                     <div class="mt-1 flex min-w-0 items-center gap-2">
-                        <h1 class="min-w-0 break-all text-2xl font-bold tracking-tight sm:text-3xl">@app.ApplicationNumber</h1>
+                        <h1 class="min-w-0 break-words text-2xl font-bold tracking-tight sm:text-3xl">@app.CertificationName</h1>
                         <span class="group relative inline-flex shrink-0">
                             <button type="button" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/5 text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
                                     aria-label="Copy application ID"
@@ -69,7 +69,7 @@
                         </span>
                     </div>
                     <p class="mt-1 min-h-8 text-xs font-semibold @(_copyApplicationIdStatus == "Failed" ? "text-rose-200" : "text-emerald-200")" role="status" aria-live="polite" aria-atomic="true">@(_copyApplicationIdStatus == "Copied" ? "Application ID copied" : _copyApplicationIdStatus == "Failed" ? "Copy application ID failed. Select the Application ID above and copy it manually." : string.Empty)</p>
-                    <p class="mt-2 text-sm text-blue-100">@app.CertificationName</p>
+                    <p class="mt-2 break-all text-sm text-blue-100">Application ID: @app.ApplicationNumber</p>
                     <div class="relative mt-3 inline-flex min-w-0 max-w-full items-center gap-2 align-middle text-xs text-blue-100">
                         <span class="group relative inline-flex min-w-0 flex-1">
                             <span tabindex="0" aria-describedby="hr-detail-application-reference-value-tooltip" @onmouseenter='() => SetIdentifierTooltipHover("application-reference-value")' @onmouseleave="ClearIdentifierTooltipHover" @onfocus='() => SetIdentifierTooltipFocus("application-reference-value")' @onblur="ClearIdentifierTooltipFocus" class="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">Application Reference: <code class="select-all">@ApplicationId.ToString("D")</code></span>
@@ -133,9 +133,9 @@
             </article>
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div><h2 class="text-base font-semibold text-slate-900">Submitted documents</h2><p class="mt-1 text-xs text-slate-500">Review uploaded documents, verification status and replacement versions for this claim.</p></div>
+                <div class="min-w-0"><h2 class="text-base font-semibold text-slate-900">Submitted documents</h2><p class="mt-1 text-xs text-slate-500">Review uploaded documents, verification status and replacement versions for this claim.</p></div>
                 <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">@DocumentCountLabel(_details.Documents.Count)</span>
             </div>
             @if (_details.Documents.Count == 0)
@@ -144,19 +144,19 @@
             }
             else
             {
-                <div class="mt-4 grid gap-3">
+                <div class="mt-4 grid min-w-0 gap-3">
                     @foreach (var document in _details.Documents)
                     {
-                        <article @key="document.Id" class="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <article @key="document.Id" class="flex min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-xl border border-slate-200 p-4">
                             <div class="min-w-0">
-                                <p class="break-words text-sm font-semibold text-slate-800">@document.OriginalFileName</p>
-                                <p class="mt-1 text-xs text-slate-500">@DocumentTypeDisplay(document.DocumentType) · Version @document.VersionNumber · @FormatBytes(document.FileSizeBytes) · @(document.IsAnalyzed ? "Analysis completed" : "Analysis pending")</p>
+                                <p class="break-all text-sm font-semibold text-slate-800">@document.OriginalFileName</p>
+                                <p class="mt-1 break-words text-xs text-slate-500">@DocumentTypeDisplay(document.DocumentType) · Version @document.VersionNumber · @FormatBytes(document.FileSizeBytes) · @(document.IsAnalyzed ? "Analysis completed" : "Analysis pending")</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="inline-flex shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold @VerificationClass(document.VerificationStatus)">@HumanVerification(document.VerificationStatus)</span>
                                 @if (document.IsPendingReplacement)
                                 {
-                                    <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Latest version @document.VersionNumber · verifying/analysing automatically</span>
+                                    <span class="max-w-full break-words rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Latest version @document.VersionNumber · verifying/analysing automatically</span>
                                 }
                                 else if (document.IsCurrent)
                                 {

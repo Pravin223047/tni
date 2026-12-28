@@ -104,7 +104,7 @@ public sealed class TniFinalDecisionWorker(
             var templates = scope.ServiceProvider.GetService<IEmailTemplateRenderer>()
                 ?? throw new InvalidOperationException("Email template renderer is not registered.");
             var (subject, heading, summary) = BuildDecision(job.DecisionType, details.Status.ToString(),
-                details.HrApprovedAmount, details.ReviewerComments, templates);
+                details.HrApprovedAmount, details.ReviewerComments, templates, details.CertificationName);
             var pdfGenerator = scope.ServiceProvider.GetRequiredService<IFinalDecisionPdfGenerator>();
             var pdfData = new FinalDecisionPdfData
             {
@@ -132,9 +132,8 @@ public sealed class TniFinalDecisionWorker(
                 ReviewerComments = details.ReviewerComments,
                 ReviewedAt = details.ReviewedAt,
                 ApplicationCreatedAt = details.CreatedAt,
-                Timeline = timeline.Select(x => (Label: SafeTimelineLabel(x.EventType, x.ToStatus), x.OccurredAtUtc))
-                    .Where(x => x.Label is not null)
-                    .Select(x => new FinalDecisionTimelineItem(x.Label!, null, null, null, x.OccurredAtUtc)).ToArray()
+                Timeline = DedupeTimeline(timeline.Select(x => (Label: SafeTimelineLabel(x.EventType, x.ToStatus), x.OccurredAtUtc)))
+                    .Select(x => new FinalDecisionTimelineItem(x.Label, null, null, null, x.OccurredAtUtc)).ToArray()
             };
             var pdfBytes = await pdfGenerator.GenerateAsync(pdfData, ct);
             if (pdfBytes.Length == 0 || pdfBytes.Length < 5 ||
@@ -142,12 +141,11 @@ public sealed class TniFinalDecisionWorker(
                 throw new InvalidOperationException("FinalDecisionPdfGenerationFailed");
             var pdfHash = Convert.ToHexString(SHA256.HashData(pdfBytes));
             Func<string?, string?> e = WebUtility.HtmlEncode;
-            var safeTimeline = timeline.Select(x => (Label: SafeTimelineLabel(x.EventType, x.ToStatus), x.OccurredAtUtc))
-                .Where(x => x.Label is not null).ToList();
+            var safeTimeline = DedupeTimeline(timeline.Select(x => (Label: SafeTimelineLabel(x.EventType, x.ToStatus), x.OccurredAtUtc)));
             var timelineHtml = safeTimeline.Count == 0
                 ? "<li>Claim submitted and reviewed.</li>"
                 : string.Join("", safeTimeline.Select(x =>
-                    $"<li><strong>{e(x.Label)}</strong> ({x.OccurredAtUtc:dd MMM yyyy HH:mm} UTC)</li>"));
+                    $"<li><strong>{e(x.Label)}</strong> ({ToIndiaTime(x.OccurredAtUtc):dd MMM yyyy HH:mm} IST)</li>"));
             var amount = templates.Money(details.HrApprovedAmount);
             var html = $"""
                 <div style="color:#1e293b;line-height:1.6;overflow-wrap:anywhere;word-break:break-word">
@@ -167,7 +165,7 @@ public sealed class TniFinalDecisionWorker(
                       <tr><td>Actual amount paid</td><td>{templates.Money(details.ActualAmountPaid)}</td></tr>
                       <tr><td>Sponsorship reference number</td><td>{e(details.ApprovalReference)}</td></tr>
                       <tr><td>Sponsorship approved amount</td><td>{templates.Money(details.ApprovedAmount)}</td></tr>
-                      <tr><td>Decision date</td><td>{details.ReviewedAt?.ToString("dd MMM yyyy HH:mm 'UTC'") ?? "Pending"}</td></tr>
+                      <tr><td>Decision date</td><td>{details.ReviewedAt is { } reviewedAt ? ToIndiaTime(reviewedAt).ToString("dd MMM yyyy HH:mm 'IST'") : null ?? "Pending"}</td></tr>
                     </table>
                     <h3>HR remarks / next action</h3>
                     <p>{(string.IsNullOrWhiteSpace(details.ReviewerComments) ? "No additional remarks were recorded." : e(details.ReviewerComments))}</p>
@@ -179,7 +177,7 @@ public sealed class TniFinalDecisionWorker(
                 """;
             html = templates.Wrap(subject, html);
             var plain = $"TNI Intelligence - {heading}\nApplication: {details.ApplicationNumber}\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nCertification: {details.CertificationName}\nStatus: {details.Status}\nHR-approved amount: {amount}\nActual amount paid: {templates.Money(details.ActualAmountPaid)}\nSponsorship reference number: {details.ApprovalReference}\nHR remarks: {details.ReviewerComments ?? "None"}\nFinal decision PDF attached.\n\n{summary}\n\nTimeline:\n" +
-                string.Join("\n", safeTimeline.Select(x => $"{x.OccurredAtUtc:dd MMM yyyy HH:mm} UTC - {x.Label}"));
+                string.Join("\n", safeTimeline.Select(x => $"{ToIndiaTime(x.OccurredAtUtc):dd MMM yyyy HH:mm} IST - {x.Label}"));
             var sender = scope.ServiceProvider.GetRequiredService<IFinalDecisionEmailSender>();
             var safeApplicationNumber = string.Concat(details.ApplicationNumber.Select(character =>
                 char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-'));
@@ -219,6 +217,25 @@ public sealed class TniFinalDecisionWorker(
         return true;
     }
 
+    private static List<(string Label, DateTime OccurredAtUtc)> DedupeTimeline(
+        IEnumerable<(string? Label, DateTime OccurredAtUtc)> items)
+    {
+        var result = new List<(string, DateTime)>();
+        foreach (var item in items.Where(x => x.Label is not null).OrderBy(x => x.OccurredAtUtc))
+        {
+            // Collapse repeated system events (e.g. DocumentReviewRequired every retry).
+            if (result.Count > 0 && result[^1].Item1 == item.Label) continue;
+            if (result.Any(x => x.Item1 == item.Label &&
+                item.Label is "Claim submitted" or "Claim approved by HR" or "Claim rejected by HR")) continue;
+            result.Add((item.Label!, item.OccurredAtUtc));
+        }
+        return result;
+    }
+
+    private static DateTime ToIndiaTime(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc),
+            TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"));
+
     private static string? SafeTimelineLabel(string eventType, string? toStatus) => eventType switch
     {
         "ApplicationSubmitted" or "Submitted" => "Claim submitted",
@@ -236,14 +253,14 @@ public sealed class TniFinalDecisionWorker(
     };
 
     private static (string Subject, string Heading, string Summary) BuildDecision(
-        string decisionType, string status, decimal? amount, string? remarks, IEmailTemplateRenderer templates) =>
+        string decisionType, string status, decimal? amount, string? remarks, IEmailTemplateRenderer templates, string? certificationName = null) =>
         decisionType switch
         {
-            "Approve" => ("Your certification reimbursement claim has been approved", "Your reimbursement claim has been approved.",
+            "Approve" => ($"Claim approved — {certificationName}", "Your reimbursement claim has been approved.",
                 $"HR has approved your reimbursement claim. The approved reimbursement amount is {templates.Money(amount)}."),
-            "Reject" => ("Claim reimbursement decision — Rejected", "Your reimbursement claim was rejected.",
+            "Reject" => ($"Claim rejected — {certificationName}", "Your reimbursement claim was rejected.",
                 "HR has completed its review and recorded a rejection decision. Review the remarks and contact the Learning & Development team if clarification is required."),
-            "RequestInformation" => ("Additional information required — Claim reimbursement", "Additional information is required.",
+            "RequestInformation" => ($"Additional information required — {certificationName}", "Additional information is required.",
                 "HR requires additional information before the claim can proceed. Please review the message below and resubmit the requested information through TNI Intelligence."),
             _ => throw new InvalidOperationException("Unsupported final decision job type.")
         };
