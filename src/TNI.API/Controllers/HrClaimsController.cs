@@ -197,8 +197,8 @@ public sealed class HrClaimsController : ControllerBase
         var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (application is null) return NotFound();
         if (application.EmployeeUserId == actorId) return Forbid();
-        if (application.Status is not (TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired))
-            return Conflict(new ProblemDetails { Title = "Assessment recovery is only available for submitted or document-review-required claims.", Status = 409 });
+        if (application.Status is not (TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired or TniApplicationStatus.UnderReview))
+            return Conflict(new ProblemDetails { Title = "Assessment recovery is only available for active claims.", Status = 409 });
 
         var currentDocuments = await _db.TniApplicationDocuments.AsNoTracking()
             .Where(x => x.ApplicationId == applicationId && x.IsCurrent)
@@ -213,6 +213,11 @@ public sealed class HrClaimsController : ControllerBase
         if (unverified.Length > 0)
             return Conflict(new ProblemDetails { Title = "All current documents must be verified before assessment recovery.", Detail = $"{unverified.Length} document(s) are not verified.", Status = 409 });
 
+        if (application.Status == TniApplicationStatus.UnderReview)
+        {
+            application.ReopenForDocumentProcessing();
+            await _db.SaveChangesAsync(ct);
+        }
         var correlationId = $"hr-reprocess:{actorId.Value:N}:{HttpContext.TraceIdentifier}";
         _logger.LogInformation("HR requested assessment recovery. ApplicationId={ApplicationId} CurrentDocumentCount={DocumentCount} CorrelationId={CorrelationId}",
             applicationId, currentDocuments.Count, correlationId);
