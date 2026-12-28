@@ -517,6 +517,10 @@ window.tniNavigation = (() => {
         window.history.forward();
         return true;
     }
+    function userTimeZone() {
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; }
+        catch { return null; }
+    }
     function keepCaretAtEnd(element) {
         requestAnimationFrame(() => { const end = element.value.length; element.setSelectionRange(end, end); });
     }
@@ -525,6 +529,7 @@ window.tniNavigation = (() => {
         goBack,
         goForward,
         keepCaretAtEnd,
+        userTimeZone,
         clearGlobalSearch,
         focusDrawer,
         focusTrigger,

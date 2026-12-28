@@ -230,7 +230,7 @@
             else
             {
                 <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-500">
-                    <span>Assessment date and time (IST): @Date(_details.Assessment.AssessedAt)</span>
+                    <span>Assessment date and time (your local time): @Date(_details.Assessment.AssessedAt)</span>
                     <span>Policy version: @Display(_details.Assessment.PolicyVersion)</span>
                 </div>
                 <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -296,6 +296,7 @@
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-base font-semibold text-slate-900">Workflow timeline</h2>
+            <p class="mt-1 text-xs text-slate-500">Times are shown in your local timezone@(_userTimeZoneId is null ? string.Empty : $" ({_userTimeZoneId})").</p>
             @if (_details.Timeline.Count == 0)
             {
                 <p class="mt-3 text-sm text-slate-500">No workflow events are recorded.</p>
@@ -498,6 +499,7 @@
     private bool _isRecoveringAssessment;
     private Guid? _downloadingReportId;
     private Guid? _downloadingDocumentId;
+    private string? _userTimeZoneId;
     private HrClaimDocument? _viewerDocument;
     private string? _viewerUrl;
 
@@ -523,6 +525,17 @@
     private int _detailsLoadVersion;
 
     protected override Task OnParametersSetAsync() => LoadDetailsAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _userTimeZoneId = await JS.InvokeAsync<string?>("tniNavigation.userTimeZone");
+            if (!string.IsNullOrWhiteSpace(_userTimeZoneId)) StateHasChanged();
+        }
+        catch { /* Fall back to the server local timezone label below. */ }
+    }
 
     private async Task LoadDetailsAsync()
     {
@@ -1017,6 +1030,8 @@
     private static string HumanEnum(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return "Not available";
+        if (value.Equals("Approved", StringComparison.OrdinalIgnoreCase)) return "Approved — Closed";
+        if (value.Equals("Rejected", StringComparison.OrdinalIgnoreCase)) return "Rejected — Closed";
         var text = System.Text.RegularExpressions.Regex.Replace(value.Trim(), @"(?<=[a-z0-9])(?=[A-Z])", " ");
         text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)\bH\s+R\b", "HR");
         text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)HRReviewer", "HR Reviewer");
@@ -1431,13 +1446,21 @@
 
 
     private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
-    private static string Date(DateTime? value)
+    private string Date(DateTime? value)
     {
         if (!value.HasValue) return "Not available";
         var utc = value.Value.Kind == DateTimeKind.Utc ? value.Value : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
-        var india = TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.FindSystemTimeZoneById(
-            OperatingSystem.IsWindows() ? "India Standard Time" : "Asia/Kolkata"));
-        return india.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.GetCultureInfo("en-IN")) + " IST";
+        TimeZoneInfo zone;
+        try
+        {
+            zone = string.IsNullOrWhiteSpace(_userTimeZoneId)
+                ? TimeZoneInfo.Local
+                : TimeZoneInfo.FindSystemTimeZoneById(_userTimeZoneId);
+        }
+        catch { zone = TimeZoneInfo.Local; }
+        var local = TimeZoneInfo.ConvertTimeFromUtc(utc, zone);
+        var label = string.IsNullOrWhiteSpace(_userTimeZoneId) ? "local time" : _userTimeZoneId;
+        return local.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.InvariantCulture) + $" ({label})";
     }
     private static string DateOnlyDisplay(DateTime? value) => value.HasValue ? DateOnly.FromDateTime(value.Value).ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-IN")) : "—";
     private static string Money(decimal? value) => value.HasValue ? value.Value.ToString("C2", CultureInfo.GetCultureInfo("en-IN")) : "—";
