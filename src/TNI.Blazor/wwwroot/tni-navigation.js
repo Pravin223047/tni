@@ -190,9 +190,7 @@ window.tniNavigation = (() => {
             }
 
             const expanded = launcher.classList.contains('w-[172px]');
-            const targetLeft = expanded
-                ? dockRect.right - launcherRect.width
-                : dockRect.left + (dockRect.width - launcherRect.width) / 2;
+            const targetLeft = dockRect.left + (dockRect.width - launcherRect.width) / 2;
             const deltaX = targetLeft - launcherRect.left;
             const deltaY = dockRect.top + (dockRect.height - launcherRect.height) / 2 - launcherRect.top;
             launcher.style.transitionProperty = 'width,transform';
