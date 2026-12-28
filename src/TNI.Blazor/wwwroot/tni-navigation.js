@@ -199,8 +199,8 @@ window.tniNavigation = (() => {
             launcher.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0)`;
             if (expanded) {
                 launcher.style.removeProperty('--tw-content');
-                if (launcherIcon) launcherIcon.style.left = 'calc(100% - 2.25rem)';
-                if (launcherLabel) launcherLabel.style.left = '.75rem';
+                if (launcherIcon) launcherIcon.style.left = '1.25rem';
+                if (launcherLabel) launcherLabel.style.left = '3.75rem';
             } else {
                 launcher.style.setProperty('--tw-content', 'none');
                 if (launcherIcon) launcherIcon.style.left = '50%';
