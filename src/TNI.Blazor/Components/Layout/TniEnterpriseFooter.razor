@@ -22,9 +22,9 @@
             <h3 class="flex h-6 items-start text-sm font-extrabold uppercase leading-6 tracking-[0.18em] text-blue-950">Platform</h3>
             <div class="mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" aria-hidden="true"></div>
             <ul class="mt-4 space-y-1">
-                <li><a href="/dashboard" class="inline-flex min-h-9 items-center rounded-md text-sm font-semibold rounded-full px-2 text-slate-700 transition hover:translate-x-1 hover:bg-blue-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">Dashboard</a></li>
-                <li><a href="/applications" class="inline-flex min-h-9 items-center rounded-md text-sm font-semibold rounded-full px-2 text-slate-700 transition hover:translate-x-1 hover:bg-blue-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">My Applications</a></li>
-                <li><a href="/documents" class="inline-flex min-h-9 items-center rounded-md text-sm font-semibold rounded-full px-2 text-slate-700 transition hover:translate-x-1 hover:bg-blue-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">Documents</a></li>
+                <li><a href="/dashboard" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-blue-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Dashboard</span></a></li>
+                <li><a href="/applications" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-violet-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">My Applications</span></a></li>
+                <li><a href="/documents" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-cyan-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Documents</span></a></li>
             </ul>
         </nav>
 
@@ -32,11 +32,11 @@
             <h3 class="flex h-6 items-start text-sm font-extrabold uppercase leading-6 tracking-[0.18em] text-blue-950">Support</h3>
             <div class="mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" aria-hidden="true"></div>
             <ul class="mt-4 space-y-1">
-                <li><a href="/support" class="inline-flex min-h-9 items-center rounded-md text-sm font-semibold rounded-full px-2 text-slate-700 transition hover:translate-x-1 hover:bg-blue-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">Help</a></li>
-                <li><a href="/policy" class="inline-flex min-h-9 items-center rounded-md text-sm font-semibold rounded-full px-2 text-slate-700 transition hover:translate-x-1 hover:bg-blue-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">Policy</a></li>
+                <li><a href="/support" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-emerald-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Help</span></a></li>
+                <li><a href="/policy" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-amber-500 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Policy</span></a></li>
                 @if (IsHrReviewer)
                 {
-                    <li><a href="/hr/claims" class="inline-flex min-h-9 items-center rounded-md text-sm font-semibold rounded-full px-2 text-slate-700 transition hover:translate-x-1 hover:bg-blue-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">HR Review</a></li>
+                    <li><a href="/hr/claims" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-rose-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">HR Review</span></a></li>
                 }
             </ul>
         </nav>
@@ -45,9 +45,9 @@
             <h3 class="flex h-6 items-start text-sm font-extrabold uppercase leading-6 tracking-[0.18em] text-blue-950">Quick Links</h3>
             <div class="mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" aria-hidden="true"></div>
             <ul class="mt-4 space-y-1">
-                <li><a href="/resources" class="inline-flex min-h-9 items-center rounded-md text-sm font-semibold rounded-full px-2 text-slate-700 transition hover:translate-x-1 hover:bg-blue-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">Training</a></li>
-                <li><a href="/resources" class="inline-flex min-h-9 items-center rounded-md text-sm font-semibold rounded-full px-2 text-slate-700 transition hover:translate-x-1 hover:bg-blue-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">User Guide</a></li>
-                <li><a href="/documents" class="inline-flex min-h-9 items-center rounded-md text-sm font-semibold rounded-full px-2 text-slate-700 transition hover:translate-x-1 hover:bg-blue-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">Downloads</a></li>
+                <li><a href="/resources" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-indigo-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Training</span></a></li>
+                <li><a href="/resources" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-teal-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">User Guide</span></a></li>
+                <li><a href="/documents" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-orange-500 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Downloads</span></a></li>
             </ul>
         </nav>
     </div>
@@ -60,7 +60,7 @@
     </div>
 
     <div id="tni-saarthi-footer-dock"
-         class="pointer-events-none absolute bottom-3 right-6 hidden size-[4.5rem] rounded-full border-2 border-blue-500 bg-white/70 p-2 shadow-[0_0_0_6px_rgba(34,211,238,0.12),0_18px_40px_-18px_rgba(34,211,238,0.8)] backdrop-blur transition-[width] duration-200 lg:block"
+         class="pointer-events-none absolute bottom-3 right-6 hidden size-[4.5rem] rounded-full border-2 border-blue-300/80 bg-white/40 p-2 shadow-[0_18px_40px_-22px_rgba(37,99,235,0.65)] backdrop-blur transition-[width] duration-200 lg:block"
          aria-hidden="true"></div>
 </footer>
 
