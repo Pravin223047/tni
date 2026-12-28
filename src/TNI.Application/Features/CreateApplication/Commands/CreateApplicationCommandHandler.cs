@@ -4,6 +4,7 @@ using System.Text.Json;
 using MediatR;
 using TNI.Application.Abstractions.Persistence;
 using TNI.Domain.Entities;
+using TNI.Domain.Enums;
 using TNI.Application.Abstractions.Identity;
 
 namespace TNI.Application.Features.CreateApplication.Commands;
@@ -44,6 +45,14 @@ public sealed class CreateApplicationCommandHandler
             }
         }
 
+        var priorClaims = await _repository.GetByEmployeeUserIdAsync(employee.UserId, cancellationToken);
+        var closedDuplicate = priorClaims.FirstOrDefault(x =>
+            x.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected &&
+            (string.Equals(x.ApprovalReference?.Trim(), request.ApprovalReference?.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             (string.Equals(x.ExamCode?.Trim(), request.ExamCode?.Trim(), StringComparison.OrdinalIgnoreCase) &&
+              string.Equals(x.CertificationName?.Trim(), request.CertificationName?.Trim(), StringComparison.OrdinalIgnoreCase))));
+        if (closedDuplicate is not null)
+            throw new InvalidOperationException($"This claim is already closed ({closedDuplicate.Status} — Closed) as {closedDuplicate.ApplicationNumber}. A duplicate claim for the same sponsorship reference/exam cannot be created.");
         var applicationNumber = $"TNI-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"
             .ToUpperInvariant();
         var application = TniApplication.Create(
