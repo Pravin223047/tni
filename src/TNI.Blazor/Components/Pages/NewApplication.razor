@@ -772,9 +772,30 @@
         _ => true
     };
 
+    // EditContext.IsModified() also turns true on validation/date field
+    // notifications with no actual input, which made sidebar/footer links
+    // appear to only take focus instead of navigating. Guard only when the
+    // employee has really entered something.
+    private bool HasUnsavedClaimDetails =>
+        SelectedFiles.Any(file => file is not null)
+        || Application.ConfirmDeclaration
+        || Application.ExamDate is not null
+        || Application.ApprovalDate is not null
+        || Application.ApprovedAmount is not null
+        || Application.OriginalExamFee is not null
+        || Application.DiscountAmount is not null
+        || Application.TaxAmount is not null
+        || Application.ActualAmountPaid is not null
+        || new[]
+        {
+            Application.CertificationName, Application.Provider, Application.ExamCode,
+            Application.Category, Application.Result, Application.ApprovalReference,
+            Application.SponsorshipNotes, Application.PaymentNotes
+        }.Any(value => !string.IsNullOrWhiteSpace(value));
+
     private async Task ConfirmLeaveAsync(LocationChangingContext context)
     {
-        if (!ApplicationEditContext.IsModified() || IsSubmitting || !string.IsNullOrWhiteSpace(SubmitSuccess)) return;
+        if (!HasUnsavedClaimDetails || IsSubmitting || !string.IsNullOrWhiteSpace(SubmitSuccess)) return;
         _pendingLeaveTarget = new Uri(context.TargetLocation).AbsolutePath;
         _leaveDecision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _leaveDialogOpen = true;

@@ -58,7 +58,7 @@
                        @onkeydown="HandleDrawerKeyDown"
                        class="tni-mobile-drawer fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:hidden"><div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-white/10"><div class="tni-sidebar-scroll-fill w-full bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600" style="height:0%"></div></div>
                     <div class="mb-7 flex items-center justify-between gap-3 px-2">
-                        <a href="/dashboard" class="flex min-w-0 items-center gap-3" @onclick="CloseMobileNavigationAsync">
+                        <a href="/dashboard" class="flex min-w-0 items-center gap-3" @onclick="CloseMobileNavigation">
                             <img width="192" height="192" loading="lazy" decoding="async" src="/tni-intelligence-logo.webp"
                                  alt=""
                                  class="h-10 w-10 shrink-0 rounded-xl object-contain shadow-lg shadow-blue-950/30" />
@@ -73,16 +73,16 @@
                         </button>
                     </div>
                     <nav aria-label="Dashboard navigation" class="flex-1 space-y-1 overflow-y-auto">
-                        <a href="/dashboard" aria-current="@(isDashboardPage ? "page" : null)" @onclick="CloseMobileNavigationAsync" class="tni-sidebar-link @(isDashboardPage ? "tni-sidebar-link-active" : "")">Dashboard</a>
-                        <a href="/applications" aria-current="@(isApplicationsPage ? "page" : null)" @onclick="CloseMobileNavigationAsync" class="tni-sidebar-link @(isApplicationsPage ? "tni-sidebar-link-active" : "")">My Applications</a>
-                        <a href="/new-application" aria-current="@(isNewApplicationPage ? "page" : null)" @onclick="CloseMobileNavigationAsync" class="tni-sidebar-link @(isNewApplicationPage ? "tni-sidebar-link-active" : "")">Claim Reimbursement</a>
-                        <a href="/documents" aria-current="@(isDocumentsPage ? "page" : null)" @onclick="CloseMobileNavigationAsync" class="tni-sidebar-link @(isDocumentsPage ? "tni-sidebar-link-active" : "")">Documents</a>
-                        <a href="/policy" aria-current="@(isPolicyPage ? "page" : null)" @onclick="CloseMobileNavigationAsync" class="tni-sidebar-link @(isPolicyPage ? "tni-sidebar-link-active" : "")">Policy</a>
-                        <a href="/resources" aria-current="@(isResourcesPage ? "page" : null)" @onclick="CloseMobileNavigationAsync" class="tni-sidebar-link @(isResourcesPage ? "tni-sidebar-link-active" : "")">Resources</a>
-                        <a href="/support" aria-current="@(isSupportPage ? "page" : null)" @onclick="CloseMobileNavigationAsync" class="tni-sidebar-link @(isSupportPage ? "tni-sidebar-link-active" : "")">Help &amp; Support</a>
+                        <a href="/dashboard" aria-current="@(isDashboardPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isDashboardPage ? "tni-sidebar-link-active" : "")">Dashboard</a>
+                        <a href="/applications" aria-current="@(isApplicationsPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isApplicationsPage ? "tni-sidebar-link-active" : "")">My Applications</a>
+                        <a href="/new-application" aria-current="@(isNewApplicationPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isNewApplicationPage ? "tni-sidebar-link-active" : "")">Claim Reimbursement</a>
+                        <a href="/documents" aria-current="@(isDocumentsPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isDocumentsPage ? "tni-sidebar-link-active" : "")">Documents</a>
+                        <a href="/policy" aria-current="@(isPolicyPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isPolicyPage ? "tni-sidebar-link-active" : "")">Policy</a>
+                        <a href="/resources" aria-current="@(isResourcesPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isResourcesPage ? "tni-sidebar-link-active" : "")">Resources</a>
+                        <a href="/support" aria-current="@(isSupportPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isSupportPage ? "tni-sidebar-link-active" : "")">Help &amp; Support</a>
                         @if (isHrReviewer)
                         {
-                            <a href="/hr/claims" aria-current="@(isHrClaimsPage ? "page" : null)" @onclick="CloseMobileNavigationAsync" class="tni-sidebar-link @(isHrClaimsPage ? "tni-sidebar-link-active" : "")">HR Claim Review</a>
+                            <a href="/hr/claims" aria-current="@(isHrClaimsPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isHrClaimsPage ? "tni-sidebar-link-active" : "")">HR Claim Review</a>
                         }
                         @if (isTniAdmin)
                         {
@@ -417,6 +417,8 @@
             await _headerSearchInput.FocusAsync();
         }
     }
+
+    private void CloseMobileNavigation() => _isMobileNavigationOpen = false;
 
     private async Task CloseMobileNavigationAsync()
     {
