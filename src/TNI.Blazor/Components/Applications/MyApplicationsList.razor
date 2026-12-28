@@ -60,7 +60,7 @@
                            placeholder="Application ID, application reference, certification or provider"
                            @bind="_search"
                            @bind:event="oninput"
-                           @bind:after="ResetPage" />
+                           @bind:after="() => ResetPage()" />
 
                     @if (!string.IsNullOrEmpty(_search))
                     {
@@ -81,7 +81,7 @@
 
                 <select class="mt-1 block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
                         @bind="_statusFilter"
-                        @bind:after="ResetPage">
+                        @bind:after="() => ResetPage()">
                     <option value="">All statuses</option>
 
                     @foreach (var status in StatusOptions)
@@ -98,7 +98,7 @@
                 <select aria-label="@ApplicationSortAriaLabel"
                         class="mt-1 block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
                         @bind="_sort"
-                        @bind:after="ResetPage">
+                        @bind:after="() => ResetPage()">
                     <option value="newest">Newest first</option>
                     <option value="oldest">Oldest first</option>
                     <option value="id">Application ID (A–Z)</option>
@@ -529,7 +529,7 @@
                         <select class="form-input tni-rows-select"
                                 aria-label="Rows per page"
                                 @bind="_pageSize"
-                                @bind:after="ResetPage">
+                                @bind:after="() => ResetPage()">
                             <option value="5">5</option>
                             <option value="10">10</option>
                             <option value="20">20</option>
