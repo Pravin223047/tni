@@ -164,7 +164,7 @@
                                 class="bg-[linear-gradient(90deg,#2563eb,#7c3aed,#06b6d4,#2563eb)] bg-no-repeat bg-[position:0_100%] bg-[length:100%_2px] [animation:tni-row-hue_3s_linear_infinite] motion-reduce:[animation:none] [&>td]:border-b-transparent transition-colors hover:bg-slate-50">
 
                                 <!-- APPLICATION ID -->
-                                <td class="whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle font-medium text-slate-900">
+                                <td class="border-r border-blue-100 last:border-r-0 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle font-medium text-slate-900">
 
                                     <div class="flex items-center gap-1">
 
@@ -256,7 +256,7 @@
                                 </td>
 
                                 <!-- CERTIFICATION / TRAINING -->
-                                <td class="border-b border-slate-200 px-3 py-3 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 border-b border-slate-200 px-3 py-3 align-middle">
                                     <div class="w-56 max-w-56">
                                         <span class="block w-full truncate text-slate-800"
                                               tabindex="0"
@@ -268,7 +268,7 @@
                                 </td>
 
                                 <!-- PROVIDER -->
-                                <td class="whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle">
                                     <span class="block whitespace-nowrap text-slate-800"
                                           tabindex="0"
                                           title="@application.Provider"
@@ -278,7 +278,7 @@
                                 </td>
 
                                 <!-- EXAM CODE -->
-                                <td class="whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle">
                                     <span class="block whitespace-nowrap text-slate-800"
                                           title="@application.ExamCode"
                                           aria-label="@($"Exam Code: {application.ExamCode}")">
@@ -287,22 +287,22 @@
                                 </td>
 
                                 <!-- SUBMITTED ON -->
-                                <td class="whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle text-slate-800">
+                                <td class="border-r border-blue-100 last:border-r-0 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle text-slate-800">
                                     @application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
                                 </td>
 
                                 <!-- STATUS -->
-                                <td class="whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle">
                                     <ApplicationStatusBadge Status="@application.Status" />
                                 </td>
 
                                 <!-- EMAIL -->
-                                <td class="whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle">
                                     <EmailStatusBadge Status="@MailIndicator(application.Id)" />
                                 </td>
 
                                 <!-- CLAIM / APPROVAL -->
-                                <td class="border-b border-slate-200 px-3 py-3 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 border-b border-slate-200 px-3 py-3 align-middle">
                                     <p class="whitespace-nowrap font-semibold text-slate-900">
                                         @application.ActualAmountPaid.ToString(
                                             "C",

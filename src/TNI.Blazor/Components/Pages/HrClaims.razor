@@ -171,7 +171,7 @@
                         @foreach (var item in _items)
                         {
                             <tr class="bg-[linear-gradient(90deg,#2563eb,#7c3aed,#06b6d4,#2563eb)] bg-no-repeat bg-[position:0_100%] bg-[length:100%_2px] [animation:tni-row-hue_3s_linear_infinite] motion-reduce:[animation:none] [&>td]:border-b-transparent transition-colors hover:bg-slate-50">
-                                <td class="w-44 whitespace-nowrap px-3 py-1.5 align-middle font-medium text-slate-900">
+                                <td class="border-r border-blue-100 last:border-r-0 w-44 whitespace-nowrap px-3 py-1.5 align-middle font-medium text-slate-900">
                                     <div class="flex items-center gap-2">
                                         <span class="group relative inline-flex shrink-0">
                                             <a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" class="text-xs font-semibold tracking-tight text-blue-700 underline-offset-4 hover:underline focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a>
@@ -194,8 +194,8 @@
                                     </div>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.ApplicationId)</span>
                                 </td>
-                                <td class="w-48 px-3 py-1.5 align-middle"><div class="w-48 max-w-48 truncate font-semibold text-slate-800" tabindex="0" title="@item.EmployeeName">@item.EmployeeName</div></td>
-                                <td class="w-40 px-3 py-1.5 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 w-48 px-3 py-1.5 align-middle"><div class="w-48 max-w-48 truncate font-semibold text-slate-800" tabindex="0" title="@item.EmployeeName">@item.EmployeeName</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle">
                                     <div class="flex w-40 max-w-40 min-w-0 items-center gap-1.5">
                                         <span tabindex="0" class="min-w-0 flex-1 truncate" title="@item.EmployeeId">@item.EmployeeId</span>
                                         <button type="button" @onclick="() => CopyEmployeeIdAsync(item.ApplicationId)" title="Copy employee ID" aria-label="Copy employee ID" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
@@ -215,17 +215,17 @@
                                     </div>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.EmployeeId)</span>
                                 </td>
-                                <td class="w-56 px-3 py-1.5 align-middle"><div tabindex="0" class="w-56 max-w-56 truncate" title="@item.CertificationName">@item.CertificationName</div></td>
-                                <td class="w-40 px-3 py-1.5 align-middle"><div tabindex="0" class="w-40 max-w-40 truncate" title="@item.Provider">@item.Provider</div></td>
-                                <td class="w-32 px-3 py-1.5 align-middle"><div tabindex="0" class="w-32 max-w-32 truncate" title="@item.ExamCode">@item.ExamCode</div></td>
-                                <td class="w-36 whitespace-nowrap px-3 py-1.5 align-middle">@FormatIndiaDateTime(item.SubmittedAtUtc)</td>
-                                <td class="w-32 whitespace-nowrap px-3 py-1.5 align-middle font-semibold tabular-nums">@Money(item.ClaimedAmount)</td>
-                                <td class="w-64 px-3 py-1.5 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 w-56 px-3 py-1.5 align-middle"><div tabindex="0" class="w-56 max-w-56 truncate" title="@item.CertificationName">@item.CertificationName</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle"><div tabindex="0" class="w-40 max-w-40 truncate" title="@item.Provider">@item.Provider</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-32 px-3 py-1.5 align-middle"><div tabindex="0" class="w-32 max-w-32 truncate" title="@item.ExamCode">@item.ExamCode</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-36 whitespace-nowrap px-3 py-1.5 align-middle">@FormatIndiaDateTime(item.SubmittedAtUtc)</td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-32 whitespace-nowrap px-3 py-1.5 align-middle font-semibold tabular-nums">@Money(item.ClaimedAmount)</td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-64 px-3 py-1.5 align-middle">
                                     <p class="whitespace-nowrap font-semibold">@item.DocumentCount / @item.RequiredDocumentCount documents</p>
                                     <p tabindex="0" class="mt-1 w-56 max-w-56 truncate text-xs text-slate-600" title="@AssessmentLabel(item)">@AssessmentLabel(item)</p>
                                 </td>
-                                <td class="w-36 whitespace-nowrap px-3 py-1.5 align-middle"><EmailStatusBadge Status="@item.EmailStatus" /></td>
-                                <td class="w-40 px-3 py-1.5 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 w-36 whitespace-nowrap px-3 py-1.5 align-middle"><EmailStatusBadge Status="@item.EmailStatus" /></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle">
                                     <span tabindex="0" title="@item.StatusLabel" class="inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
                                 </td>
                             </tr>
