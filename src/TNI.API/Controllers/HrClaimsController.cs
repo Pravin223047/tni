@@ -52,8 +52,6 @@ public sealed class HrClaimsController : ControllerBase
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 5, 100);
         var query = from a in _db.TniApplications.AsNoTracking()
                     join u in _db.Users.AsNoTracking() on a.EmployeeUserId equals u.Id
-                    where a.Status == TniApplicationStatus.Submitted || a.Status == TniApplicationStatus.UnderReview
-                       || a.Status == TniApplicationStatus.DocumentReviewRequired
                     select new { a, u };
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -70,6 +68,10 @@ public sealed class HrClaimsController : ControllerBase
         }
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<TniApplicationStatus>(status, true, out var parsed))
             query = query.Where(x => x.a.Status == parsed);
+        else
+            query = query.Where(x => x.a.Status == TniApplicationStatus.Submitted
+                || x.a.Status == TniApplicationStatus.UnderReview
+                || x.a.Status == TniApplicationStatus.DocumentReviewRequired);
         query = sort?.ToLowerInvariant() switch
         {
             "employee" => direction == "asc" ? query.OrderBy(x => x.u.FullName) : query.OrderByDescending(x => x.u.FullName),
