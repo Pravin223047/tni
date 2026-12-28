@@ -56,59 +56,49 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Claim queue filters">
         <form @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault="true">
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_13rem_12rem_auto] md:items-end">
-            <label class="block min-w-0 text-xs font-semibold text-slate-700">
-                <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Search claims</span>
-                <div class="relative min-w-0">
-                    <input @ref="_searchInput" id="hr-claims-search" type="text" role="searchbox" @bind="_search" @bind:event="oninput" @bind:after="OnSearchChanged"
-                           autocomplete="off" spellcheck="false" aria-label="Search claims"
-                           placeholder="Application ID, employee ID or name, approval reference, exam"
-                           class="box-border overflow-x-auto overflow-y-hidden text-clip whitespace-pre h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
-                    @if (!string.IsNullOrEmpty(_search))
-                    {
-                        <button type="button" @onclick="ClearSearchAsync"
-                                aria-label="Clear HR claim search"
-                                aria-describedby="hr-claims-clear-search-tooltip"
-                                class="group absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600">
-                            <span aria-hidden="true" class="text-xl leading-none">×</span>
-                            <span id="hr-claims-clear-search-tooltip" role="tooltip" class="pointer-events-none invisible absolute right-0 bottom-full z-50 mb-2 w-max max-w-[min(16rem,calc(100vw-2rem))] rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Clear HR claim search</span>
-                        </button>
-                    }
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_13rem_12rem_auto] md:items-end">
+                <label class="block min-w-0 text-xs font-semibold text-slate-700">
+                    <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Search claims</span>
+                    <div class="relative min-w-0">
+                        <input @ref="_searchInput" id="hr-claims-search" type="text" role="searchbox"
+                               @bind="_search" @bind:event="oninput" @bind:after="OnSearchChanged"
+                               autocomplete="off" spellcheck="false" aria-label="Search claims"
+                               placeholder="Application ID, employee ID or name, approval reference, exam"
+                               class="box-border h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                        @if (!string.IsNullOrEmpty(_search))
+                        {
+                            <button type="button" @onclick="ClearSearchAsync" aria-label="Clear HR claim search"
+                                    class="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                                <span aria-hidden="true" class="text-xl leading-none">×</span>
+                            </button>
+                        }
+                    </div>
+                </label>
+                <label class="block min-w-0 text-xs font-semibold text-slate-700">
+                    <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Status</span>
+                    <select value="@_status" @onchange="OnStatusChanged" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        <option value="">All review statuses</option>
+                        <option value="Submitted">Submitted</option>
+                        <option value="UnderReview">Under Review</option>
+                        <option value="DocumentReviewRequired">Document Review Required</option>
+                    </select>
+                </label>
+                <label class="block min-w-0 text-xs font-semibold text-slate-700">
+                    <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Sort by</span>
+                    <select aria-label="@HrSortAriaLabel" value="@_sort" @onchange="OnSortChanged" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        <option value="submitted">Submission date</option>
+                        <option value="employee">Employee</option>
+                        <option value="certification">Certification</option>
+                        <option value="amount">Claimed amount</option>
+                        <option value="applicationId-asc">Application ID (A–Z)</option>
+                        <option value="applicationId-desc">Application ID (Z–A)</option>
+                    </select>
+                </label>
+                <div class="flex items-center gap-2">
+                    <button type="submit" class="inline-flex h-11 items-center justify-center rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800">Search</button>
+                    <button type="button" @onclick="ClearFiltersAsync" class="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Clear</button>
                 </div>
-            </label>
-            <label class="block min-w-0 text-xs font-semibold text-slate-700">
-                <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Status</span>
-                <select value="@_status" @onchange="OnStatusChanged"
-                        class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100">
-                    <option value="">All review statuses</option>
-                    <option value="Submitted">Submitted</option>
-                    <option value="UnderReview">Under Review</option>
-                    <option value="DocumentReviewRequired">Document Review Required</option>
-                </select>
-            </label>
-            <label class="block min-w-0 text-xs font-semibold text-slate-700">
-                <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Sort by</span>
-                <select aria-label="@HrSortAriaLabel" value="@_sort" @onchange="OnSortChanged"
-                        class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100">
-                    <option value="submitted">Submission date</option>
-                    <option value="employee">Employee</option>
-                    <option value="certification">Certification</option>
-                    <option value="amount">Claimed amount</option>
-                    <option value="applicationId-asc">Application ID (A–Z)</option>
-                    <option value="applicationId-desc">Application ID (Z–A)</option>
-                </select>
-            </label>
-            <div class="flex items-center gap-2">
-                <button type="submit"
-                        class="inline-flex h-11 items-center justify-center rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
-                    Search
-                </button>
-                <button type="button" @onclick="ClearFiltersAsync"
-                        class="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-                    Clear
-                </button>
             </div>
-        </div>
         </form>
     </section>
 
@@ -135,16 +125,13 @@
     else if (_items.Count == 0)
     {
         <section class="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center">
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700" aria-hidden="true">
-                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5v-12Z" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20" stroke-width="1.7"/></svg>
-            </div>
-            <h2 class="mt-3 text-base font-semibold text-slate-900">No claims found</h2>
+            <h2 class="text-base font-semibold text-slate-900">No claims found</h2>
             <p class="mt-1 text-sm text-slate-500">Try changing the search term or status filter.</p>
         </section>
     }
     else
     {
-        <section class="w-full min-w-0 max-w-full scroll-mt-24 rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm" aria-label="HR claim queue">
+        <section class="w-full min-w-0 max-w-full scroll-mt-24 overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm" aria-label="HR claim queue">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 px-5 py-4 sm:px-6">
                 <div class="min-w-0">
                     <h2 class="text-lg font-bold text-slate-900">Claims awaiting review</h2>
@@ -152,171 +139,138 @@
                 </div>
                 <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">HR Reviewer</span>
             </div>
-            <div class="tni-applications-table-wrap hidden w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain lg:block">
-                <table class="w-max min-w-full table-fixed border-collapse text-left text-sm text-slate-700">
+
+            @* Intentionally no tni-applications-table-wrap class: it may inherit a fixed/minimum height.
+               This wrapper sizes to the actual rows; pagination follows immediately after the table. *@
+            <div class="hidden !h-auto !min-h-0 !max-h-none w-full min-w-0 max-w-full !m-0 !p-0 overflow-x-auto overscroll-x-contain lg:block">
+                <table class="!h-auto !min-h-0 !mb-0 w-max min-w-full table-fixed border-collapse text-left text-sm text-slate-700">
                     <colgroup>
-                        <col class="w-44" />
-                        <col class="w-48" />
-                        <col class="w-40" />
-                        <col class="w-56" />
-                        <col class="w-40" />
-                        <col class="w-32" />
-                        <col class="w-36" />
-                        <col class="w-32" />
-                        <col class="w-64" />
-                        <col class="w-36" />
-                        <col class="w-40" />
+                        <col class="w-44" /><col class="w-48" /><col class="w-40" /><col class="w-56" />
+                        <col class="w-40" /><col class="w-32" /><col class="w-36" /><col class="w-32" />
+                        <col class="w-64" /><col class="w-36" /><col class="w-40" />
                     </colgroup>
                     <thead class="text-white">
                         <tr class="bg-gradient-to-r from-blue-950 via-purple-950 to-teal-950">
-                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="w-44 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
-                            <th scope="col" class="w-48 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Employee</th>
-                            <th scope="col" class="w-40 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Employee ID</th>
-                            <th scope="col" class="w-56 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Certification / Training</th>
-                            <th scope="col" class="w-40 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Provider</th>
-                            <th scope="col" class="w-32 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Exam Code</th>
-                            <th scope="col" class="w-36 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Submitted On</th>
-                            <th scope="col" class="w-32 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Claimed</th>
-                            <th scope="col" class="w-64 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Review readiness</th>
-                            <th scope="col" class="w-36 whitespace-nowrap border-r border-white/20 bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Email</th>
-                            <th scope="col" class="w-40 whitespace-nowrap bg-transparent px-3 py-3 text-sm font-bold uppercase tracking-wide text-white">Status</th>
+                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="w-44 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
+                            <th scope="col" class="w-48 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Employee</th>
+                            <th scope="col" class="w-40 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Employee ID</th>
+                            <th scope="col" class="w-56 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Certification / Training</th>
+                            <th scope="col" class="w-40 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Provider</th>
+                            <th scope="col" class="w-32 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Exam Code</th>
+                            <th scope="col" class="w-36 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Submitted On</th>
+                            <th scope="col" class="w-32 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Claimed</th>
+                            <th scope="col" class="w-64 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Review readiness</th>
+                            <th scope="col" class="w-36 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Email</th>
+                            <th scope="col" class="w-40 whitespace-nowrap px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var item in _items)
                         {
                             <tr class="border-b border-slate-200 transition-colors hover:bg-slate-50">
-                                <td class="w-44 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle font-medium text-slate-900">
-                                    <div class="flex w-full min-w-0 max-w-full items-center gap-2">
-                                        <span class="group relative inline-flex shrink-0"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" title="@item.ApplicationNumber" aria-describedby="@($"hr-application-id-desktop-{item.ApplicationId:N}")" class="block shrink-0 whitespace-nowrap text-xs tracking-tight font-semibold text-blue-700 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a><span id="@($"hr-application-id-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Application ID: @item.ApplicationNumber</span></span>
-                                        <span class="group relative inline-flex shrink-0"><button type="button" title="Copy application ID" class="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy application ID" aria-describedby="@($"hr-copy-desktop-{item.ApplicationId:N}")" @onclick="() => CopyApplicationIdAsync(item.ApplicationId)" @onclick:stopPropagation="true">
-                                @if (CopyStatusFor(item.ApplicationId) == "Copied")
-                                {
-                                    <svg class="block h-4 w-4 shrink-0 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
-                                }
-                                else if (CopyStatusFor(item.ApplicationId) == "Failed")
-                                {
-                                    <svg class="block h-4 w-4 shrink-0 text-rose-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
-                                }
-                                else
-                                {
-                                    <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
-                                }
-                            </button>
-                                            <span id="@($"hr-copy-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100 @(string.IsNullOrEmpty(CopyStatusFor(item.ApplicationId)) ? "" : "hidden")">Copy application ID</span></span>
-                                    </div>
-                                    <span class="mt-1 block h-4 text-[10px] leading-4 font-semibold @(CopyStatusFor(item.ApplicationId) == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite">@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application ID copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy failed" : string.Empty)</span>
-                                </td>
-                                <td class="w-48 border-b border-slate-200 px-3 py-3 align-middle"><div class="w-48 max-w-48"><p tabindex="0" class="block w-full truncate font-semibold text-slate-800" title="@item.EmployeeName" aria-label="@($"Employee: {item.EmployeeName}")">@item.EmployeeName</p></div></td>
-                                <td class="w-40 border-b border-slate-200 px-3 py-3 align-middle">
-                                    <div class="flex w-40 max-w-40 min-w-0 items-center gap-1.5">
-                                        <span tabindex="0" class="block min-w-0 flex-1 truncate text-slate-800" title="@item.EmployeeId" aria-label="@($"Employee ID: {item.EmployeeId}")">@item.EmployeeId</span>
+                                <td class="w-44 whitespace-nowrap px-3 py-1.5 align-middle font-medium text-slate-900">
+                                    <div class="flex items-center gap-2">
                                         <span class="group relative inline-flex shrink-0">
-                                            <button type="button" title="Copy employee ID" class="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy employee ID" aria-describedby="@($"hr-employee-copy-desktop-{item.ApplicationId:N}")" @onclick="() => CopyEmployeeIdAsync(item.ApplicationId)" @onclick:stopPropagation="true">
-                                                @if (CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Copied")
-                                                {
-                                                    <svg class="block h-4 w-4 shrink-0 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
-                                                }
-                                                else if (CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Failed")
-                                                {
-                                                    <svg class="block h-4 w-4 shrink-0 text-rose-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
-                                                }
-                                                else
-                                                {
-                                                    <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
-                                                }
-                                            </button>
-                                            <span id="@($"hr-employee-copy-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100 @(string.IsNullOrEmpty(CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId)) ? "" : "hidden")">Copy employee ID</span>
+                                            <a href="@ClaimDetailsUrl(item.ApplicationId)" title="@item.ApplicationNumber" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" class="text-xs font-semibold tracking-tight text-blue-700 underline-offset-4 hover:underline focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a>
+                                            <span role="tooltip" class="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg bg-slate-900 px-3 py-2 text-xs text-white opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">Application ID: @item.ApplicationNumber</span>
                                         </span>
+                                        <button type="button" @onclick="() => CopyApplicationIdAsync(item.ApplicationId)" title="Copy application ID" aria-label="Copy application ID" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                                            @if (CopyStatusFor(item.ApplicationId) == "Copied")
+                                            {
+                                                <span class="text-emerald-700" aria-hidden="true">✓</span>
+                                            }
+                                            else if (CopyStatusFor(item.ApplicationId) == "Failed")
+                                            {
+                                                <span class="text-rose-700" aria-hidden="true">×</span>
+                                            }
+                                            else
+                                            {
+                                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                                            }
+                                        </button>
                                     </div>
-                                    <span class="mt-1 block h-4 text-[10px] leading-4 font-semibold @(CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Failed" ? "text-rose-700" : "text-emerald-700")">@(CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Copied" ? "Employee ID copied" : CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Failed" ? "Copy failed" : string.Empty)</span>
+                                    <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.ApplicationId)</span>
+                                </td>
+                                <td class="w-48 px-3 py-1.5 align-middle"><div class="w-48 max-w-48 truncate font-semibold text-slate-800" tabindex="0" title="@item.EmployeeName">@item.EmployeeName</div></td>
+                                <td class="w-40 px-3 py-1.5 align-middle">
+                                    <div class="flex w-40 max-w-40 min-w-0 items-center gap-1.5">
+                                        <span tabindex="0" class="min-w-0 flex-1 truncate" title="@item.EmployeeId">@item.EmployeeId</span>
+                                        <button type="button" @onclick="() => CopyEmployeeIdAsync(item.ApplicationId)" title="Copy employee ID" aria-label="Copy employee ID" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                                            @if (CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Copied")
+                                            {
+                                                <span class="text-emerald-700" aria-hidden="true">✓</span>
+                                            }
+                                            else if (CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Failed")
+                                            {
+                                                <span class="text-rose-700" aria-hidden="true">×</span>
+                                            }
+                                            else
+                                            {
+                                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
+                                            }
+                                        </button>
+                                    </div>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.EmployeeId)</span>
                                 </td>
-                                <td class="w-56 border-b border-slate-200 px-3 py-3 align-middle"><div class="w-56 max-w-56"><span tabindex="0" class="block w-full truncate text-slate-700" title="@item.CertificationName" aria-label="@($"Certification: {item.CertificationName}")">@item.CertificationName</span></div></td>
-                                <td class="w-40 border-b border-slate-200 px-3 py-3 align-middle"><div class="w-40 max-w-40"><span tabindex="0" class="block w-full truncate text-slate-700" title="@item.Provider" aria-label="@($"Provider: {item.Provider}")">@item.Provider</span></div></td>
-                                <td class="w-32 border-b border-slate-200 px-3 py-3 align-middle"><div class="w-32 max-w-32"><span tabindex="0" class="block w-full truncate text-slate-700" title="@item.ExamCode" aria-label="@($"Exam Code: {item.ExamCode}")">@item.ExamCode</span></div></td>
-                                <td class="w-36 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle text-slate-800">@FormatIndiaDateTime(item.SubmittedAtUtc)</td>
-                                <td class="w-32 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle font-semibold tabular-nums text-slate-800">@Money(item.ClaimedAmount)</td>
-                                <td class="w-64 border-b border-slate-200 px-3 py-3 align-middle"><p class="whitespace-nowrap font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount documents</p><div class="mt-1 w-56 max-w-56"><p tabindex="0" class="block w-full truncate text-xs text-slate-600" title="@AssessmentLabel(item)" aria-label="@($"Assessment: {AssessmentLabel(item)}")">@AssessmentLabel(item)</p></div></td>
-                                <td class="w-36 whitespace-nowrap border-b border-slate-200 px-3 py-3 align-middle"><span class="inline-flex w-fit max-w-full"><EmailStatusBadge Status="@item.EmailStatus" /></span></td>
-                                <td class="w-40 border-b border-slate-200 px-3 py-3 align-middle"><span class="group relative inline-flex w-fit min-w-0 max-w-full">
-                                            <span tabindex="0" class="inline-flex w-fit min-w-0 max-w-full items-center whitespace-normal break-words rounded-full border px-2.5 py-1 text-left text-xs font-semibold leading-4 @StatusClass(item.Status)" aria-describedby="@($"hr-status-desktop-{item.ApplicationId:N}")">@HumanStatus(item)</span>
-                                            <span id="@($"hr-status-desktop-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">@item.StatusLabel</span>
-                                        </span></td>
+                                <td class="w-56 px-3 py-1.5 align-middle"><div tabindex="0" class="w-56 max-w-56 truncate" title="@item.CertificationName">@item.CertificationName</div></td>
+                                <td class="w-40 px-3 py-1.5 align-middle"><div tabindex="0" class="w-40 max-w-40 truncate" title="@item.Provider">@item.Provider</div></td>
+                                <td class="w-32 px-3 py-1.5 align-middle"><div tabindex="0" class="w-32 max-w-32 truncate" title="@item.ExamCode">@item.ExamCode</div></td>
+                                <td class="w-36 whitespace-nowrap px-3 py-1.5 align-middle">@FormatIndiaDateTime(item.SubmittedAtUtc)</td>
+                                <td class="w-32 whitespace-nowrap px-3 py-1.5 align-middle font-semibold tabular-nums">@Money(item.ClaimedAmount)</td>
+                                <td class="w-64 px-3 py-1.5 align-middle">
+                                    <p class="whitespace-nowrap font-semibold">@item.DocumentCount / @item.RequiredDocumentCount documents</p>
+                                    <p tabindex="0" class="mt-1 w-56 max-w-56 truncate text-xs text-slate-600" title="@AssessmentLabel(item)">@AssessmentLabel(item)</p>
+                                </td>
+                                <td class="w-36 whitespace-nowrap px-3 py-1.5 align-middle"><EmailStatusBadge Status="@item.EmailStatus" /></td>
+                                <td class="w-40 px-3 py-1.5 align-middle">
+                                    <span tabindex="0" title="@item.StatusLabel" class="inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
+                                </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
+
             <div class="grid gap-3 p-3 sm:p-4 lg:hidden">
                 @foreach (var item in _items)
                 {
                     <article class="rounded-2xl border border-blue-100 bg-white p-4">
-                        <div class="flex flex-col items-start gap-2">
-                            <div class="w-full min-w-0 flex-1">
-                                <div class="flex w-full min-w-0 max-w-full items-center gap-2 align-middle">
-                                    <span class="sr-only">Application ID: </span>
-                                    <span class="group relative inline-flex shrink-0"><a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" title="@item.ApplicationNumber" aria-describedby="@($"hr-application-id-mobile-{item.ApplicationId:N}")" class="block shrink-0 whitespace-nowrap text-sm font-bold text-blue-700 underline-offset-4 hover:underline">@CompactApplicationId(item.ApplicationNumber)</a><span id="@($"hr-application-id-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full top-auto z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Application ID: @item.ApplicationNumber</span></span>
-                                    <span class="group relative inline-flex shrink-0"><button type="button" title="Copy application ID" class="inline-flex h-8 w-8 min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Copy application ID" aria-describedby="@($"hr-copy-mobile-{item.ApplicationId:N}")" @onclick="() => CopyApplicationIdAsync(item.ApplicationId)" @onclick:stopPropagation="true">
-                                @if (CopyStatusFor(item.ApplicationId) == "Copied")
-                                {
-                                    <svg class="block h-4 w-4 shrink-0 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
-                                }
-                                else if (CopyStatusFor(item.ApplicationId) == "Failed")
-                                {
-                                    <svg class="block h-4 w-4 shrink-0 text-rose-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>
-                                }
-                                else
-                                {
-                                    <svg class="block h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
-                                }
-                            </button>
-                                            <span id="@($"hr-copy-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute left-0 bottom-full z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100 @(string.IsNullOrEmpty(CopyStatusFor(item.ApplicationId)) ? "" : "hidden")">Copy application ID</span></span>
-                                </div>
-                                <span class="mt-1 block h-4 text-[10px] leading-4 font-semibold @(CopyStatusFor(item.ApplicationId) == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite">@(CopyStatusFor(item.ApplicationId) == "Copied" ? "Application ID copied" : CopyStatusFor(item.ApplicationId) == "Failed" ? "Copy failed" : string.Empty)</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex min-w-0 items-center gap-2">
+                                <a href="@ClaimDetailsUrl(item.ApplicationId)" title="@item.ApplicationNumber" class="text-sm font-bold text-blue-700 hover:underline">@CompactApplicationId(item.ApplicationNumber)</a>
+                                <button type="button" @onclick="() => CopyApplicationIdAsync(item.ApplicationId)" aria-label="Copy application ID" class="rounded-lg border border-blue-200 p-1.5 text-blue-700">@(CopyStatusFor(item.ApplicationId) == "Copied" ? "✓" : "Copy")</button>
                             </div>
-                            <span class="group relative inline-flex w-fit min-w-0 max-w-full">
-                                <span tabindex="0" class="tni-status-badge w-fit border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)" aria-describedby="@($"hr-status-mobile-{item.ApplicationId:N}")">@HumanStatus(item)</span>
-                                <span id="@($"hr-status-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 translate-y-1 shadow-xl transition duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-active:visible group-active:opacity-100">@item.StatusLabel</span>
-                            </span>
+                            <span title="@item.StatusLabel" class="rounded-full border px-2.5 py-1 text-xs font-semibold @StatusClass(item.Status)">@HumanStatus(item)</span>
                         </div>
+                        <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.ApplicationId)</span>
                         <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                            <div class="col-span-2"><p class="text-xs text-slate-500">Employee</p><p class="mt-0.5 line-clamp-2 break-words font-semibold text-slate-800" title="@item.EmployeeName" aria-label="@($"Employee: {item.EmployeeName}")">@item.EmployeeName</p></div>
-                            <div class="col-span-2 min-w-0">
-                                <p class="text-xs text-slate-500">Employee ID</p>
-                                <div class="mt-1 flex min-w-0 items-center gap-2">
-                                    <span tabindex="0" class="min-w-0 flex-1 truncate text-slate-800" title="@item.EmployeeId" aria-label="@($"Employee ID: {item.EmployeeId}")">@item.EmployeeId</span>
-                                    <span class="group relative inline-flex shrink-0">
-                                        <button type="button" title="Copy employee ID" aria-label="Copy employee ID" aria-describedby="@($"hr-employee-copy-mobile-{item.ApplicationId:N}")" class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-blue-200 bg-white p-0 text-blue-700 transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600" @onclick="() => CopyEmployeeIdAsync(item.ApplicationId)" @onclick:stopPropagation="true">
-                                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="12" height="16" rx="2" /><path d="M16 4V3a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3" /></svg>
-                                        </button>
-                                        <span id="@($"hr-employee-copy-mobile-{item.ApplicationId:N}")" role="tooltip" class="pointer-events-none invisible absolute right-0 bottom-full z-50 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100 @(string.IsNullOrEmpty(CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId)) ? "" : "hidden")">Copy employee ID</span>
-                                    </span>
-                                </div>
-                                <span class="mt-1 block h-4 text-[10px] leading-4 font-semibold @(CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Failed" ? "text-rose-700" : "text-emerald-700")">@(CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Copied" ? "Employee ID copied" : CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Failed" ? "Copy failed" : string.Empty)</span>
-                                <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.EmployeeId)</span>
-                            </div>
-                            <div class="col-span-2"><p class="text-xs text-slate-500">Certification / Training</p><p class="mt-0.5 line-clamp-2 break-words text-slate-800" title="@item.CertificationName" aria-label="@($"Certification: {item.CertificationName}")">@item.CertificationName</p></div>
-                            <div><p class="text-xs text-slate-500">Provider</p><p class="mt-0.5 line-clamp-2 break-words text-slate-800" title="@item.Provider" aria-label="@($"Provider: {item.Provider}")">@item.Provider</p></div>
-                            <div><p class="text-xs text-slate-500">Exam Code</p><p class="mt-0.5 line-clamp-2 break-words text-slate-800" title="@item.ExamCode" aria-label="@($"Exam Code: {item.ExamCode}")">@item.ExamCode</p></div>
-                            <div><p class="text-xs text-slate-500">Submitted On</p><p class="mt-0.5 text-slate-800">@FormatIndiaDateTime(item.SubmittedAtUtc)</p></div>
-                            <div><p class="text-xs text-slate-500">Claimed amount</p><p class="mt-0.5 font-semibold tabular-nums text-slate-800">@Money(item.ClaimedAmount)</p></div>
-                            <div><p class="text-xs text-slate-500">Documents</p><p class="mt-0.5 font-semibold text-slate-800">@item.DocumentCount / @item.RequiredDocumentCount</p></div>
-                            <div><p class="text-xs text-slate-500">Assessment</p><p class="mt-0.5 text-slate-700">@AssessmentLabel(item)</p></div>
-                            <div class="min-w-0"><p class="text-xs text-slate-500">Email</p><div class="mt-1 inline-flex w-fit max-w-full"><EmailStatusBadge Status="@item.EmailStatus" /></div></div>
+                            <div class="col-span-2"><p class="text-xs text-slate-500">Employee</p><p class="mt-0.5 break-words font-semibold text-slate-800">@item.EmployeeName</p></div>
+                            <div class="col-span-2 min-w-0"><p class="text-xs text-slate-500">Employee ID</p><div class="mt-1 flex items-center gap-2"><span class="min-w-0 flex-1 truncate" title="@item.EmployeeId">@item.EmployeeId</span><button type="button" @onclick="() => CopyEmployeeIdAsync(item.ApplicationId)" aria-label="Copy employee ID" class="rounded-lg border border-blue-200 p-1.5 text-blue-700">@(CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Copied" ? "✓" : "Copy")</button></div><span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.EmployeeId)</span></div>
+                            <div class="col-span-2"><p class="text-xs text-slate-500">Certification / Training</p><p class="mt-0.5 break-words">@item.CertificationName</p></div>
+                            <div><p class="text-xs text-slate-500">Provider</p><p class="mt-0.5 break-words">@item.Provider</p></div>
+                            <div><p class="text-xs text-slate-500">Exam Code</p><p class="mt-0.5 break-words">@item.ExamCode</p></div>
+                            <div><p class="text-xs text-slate-500">Submitted On</p><p class="mt-0.5">@FormatIndiaDateTime(item.SubmittedAtUtc)</p></div>
+                            <div><p class="text-xs text-slate-500">Claimed amount</p><p class="mt-0.5 font-semibold tabular-nums">@Money(item.ClaimedAmount)</p></div>
+                            <div><p class="text-xs text-slate-500">Documents</p><p class="mt-0.5 font-semibold">@item.DocumentCount / @item.RequiredDocumentCount</p></div>
+                            <div><p class="text-xs text-slate-500">Assessment</p><p class="mt-0.5">@AssessmentLabel(item)</p></div>
+                            <div><p class="text-xs text-slate-500">Email</p><div class="mt-1"><EmailStatusBadge Status="@item.EmailStatus" /></div></div>
                         </div>
-                        <a href="@ClaimDetailsUrl(item.ApplicationId)" class="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-100">Review claim details <span class="ml-2" aria-hidden="true">→</span></a>
+                        <a href="@ClaimDetailsUrl(item.ApplicationId)" class="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-100">Review claim details <span class="ml-2" aria-hidden="true">→</span></a>
                     </article>
                 }
             </div>
-            <div class="flex flex-col gap-3 border-t border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+
+            @* Pagination directly follows the table/cards, without a fixed-height spacer. *@
+            <div class="!mt-0 flex flex-col gap-3 border-t border-slate-200 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <label class="flex items-center gap-2 text-sm text-slate-600">Rows per page
-                    <select value="@_pageSize" @onchange="OnPageSizeChanged" class="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-800"><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option></select>
+                    <select value="@_pageSize" @onchange="OnPageSizeChanged" class="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-800">
+                        <option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
+                    </select>
                 </label>
                 <nav class="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end" aria-label="HR claim queue pagination">
-                    <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" aria-disabled="@(_page <= 1 || _isLoading)" aria-label="Previous HR claims page" class="inline-flex h-9 min-w-24 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50"><svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="m12.5 4.5-7 5.5 7 5.5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Previous</span></button>
-                    <span class="min-w-20 text-center text-sm tabular-nums text-slate-600" aria-live="polite" aria-atomic="true">Page @_page of @TotalPages</span>
-                    <button type="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages || _isLoading)" aria-disabled="@(_page >= TotalPages || _isLoading)" aria-label="Next HR claims page" class="inline-flex h-9 min-w-20 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition enabled:hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-slate-50"><span>Next</span><svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="m7.5 4.5 7 5.5-7 5.5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                    <button type="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1 || _isLoading)" aria-label="Previous HR claims page" class="inline-flex h-9 min-w-24 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400">‹ <span>Previous</span></button>
+                    <span class="min-w-20 text-center text-sm tabular-nums text-slate-600" aria-live="polite">Page @_page of @TotalPages</span>
+                    <button type="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages || _isLoading)" aria-label="Next HR claims page" class="inline-flex h-9 min-w-20 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"><span>Next</span> ›</button>
                 </nav>
             </div>
         </section>
@@ -325,24 +279,16 @@
 </div>
 
 @code {
-    private static string CompactApplicationId(string? applicationNumber)
-    {
-        if (string.IsNullOrEmpty(applicationNumber) || applicationNumber.Length <= 15)
-            return applicationNumber ?? string.Empty;
-
-        return $"{applicationNumber[..10]}…{applicationNumber[^5..]}";
-    }
+    private static string CompactApplicationId(string? applicationNumber) =>
+        string.IsNullOrEmpty(applicationNumber) || applicationNumber.Length <= 15
+            ? applicationNumber ?? string.Empty
+            : $"{applicationNumber[..10]}…{applicationNumber[^5..]}";
 
     private CancellationTokenSource? _copyFeedbackCts;
     private Guid? _copyFeedbackApplicationId;
     private string? _copyReferenceStatus;
     private CopyTarget? _copyFeedbackTarget;
-
-    private enum CopyTarget
-    {
-        ApplicationId,
-        EmployeeId
-    }
+    private enum CopyTarget { ApplicationId, EmployeeId }
 
     private string HrSortAriaLabel => _sort switch
     {
@@ -350,14 +296,12 @@
         "applicationId-desc" => "Sort by Application ID, descending",
         _ => "Sort HR claims"
     };
-
     private string ApplicationIdAriaSort => _sort switch
     {
         "applicationId-asc" => "ascending",
         "applicationId-desc" => "descending",
         _ => "none"
     };
-
     private string ApplicationIdSortIndicator => _sort switch
     {
         "applicationId-asc" => "↑",
@@ -367,28 +311,21 @@
 
     private string CopyStatusFor(Guid applicationId, CopyTarget target = CopyTarget.ApplicationId) =>
         _copyFeedbackApplicationId == applicationId && _copyFeedbackTarget == target
-            ? _copyReferenceStatus ?? string.Empty
-            : string.Empty;
+            ? _copyReferenceStatus ?? string.Empty : string.Empty;
 
     private string CopyFeedbackFor(Guid applicationId, CopyTarget target) => CopyStatusFor(applicationId, target) switch
     {
         "Copied" => target == CopyTarget.EmployeeId ? "Employee ID copied." : "Application ID copied.",
-        "Failed" => target == CopyTarget.EmployeeId
-            ? "Copy employee ID failed. Select the employee ID beside this control and copy it manually."
-            : "Copy application ID failed. Select the application ID beside this control and copy it manually.",
-        _ => " "
+        "Failed" => target == CopyTarget.EmployeeId ? "Copy employee ID failed." : "Copy application ID failed.",
+        _ => string.Empty
     };
 
-    private Task CopyApplicationIdAsync(Guid applicationId) =>
-        CopyIdentifierAsync(applicationId, CopyTarget.ApplicationId);
-
-    private Task CopyEmployeeIdAsync(Guid applicationId) =>
-        CopyIdentifierAsync(applicationId, CopyTarget.EmployeeId);
+    private Task CopyApplicationIdAsync(Guid applicationId) => CopyIdentifierAsync(applicationId, CopyTarget.ApplicationId);
+    private Task CopyEmployeeIdAsync(Guid applicationId) => CopyIdentifierAsync(applicationId, CopyTarget.EmployeeId);
 
     private async Task CopyIdentifierAsync(Guid applicationId, CopyTarget target)
     {
         _copyFeedbackCts?.Cancel();
-        _copyFeedbackCts?.Dispose();
         var cts = new CancellationTokenSource();
         _copyFeedbackCts = cts;
         _copyFeedbackApplicationId = applicationId;
@@ -404,12 +341,7 @@
             if (!ReferenceEquals(_copyFeedbackCts, cts)) return;
             _copyReferenceStatus = "Copied";
         }
-        catch (JSException)
-        {
-            if (!ReferenceEquals(_copyFeedbackCts, cts)) return;
-            _copyReferenceStatus = "Failed";
-        }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is JSException or InvalidOperationException)
         {
             if (!ReferenceEquals(_copyFeedbackCts, cts)) return;
             _copyReferenceStatus = "Failed";
@@ -434,13 +366,8 @@
     public void Dispose()
     {
         _copyFeedbackCts?.Cancel();
-        _copyFeedbackCts?.Dispose();
-        _copyFeedbackCts = null;
-        _copyFeedbackTarget = null;
         _searchDebounceCts?.Cancel();
-        _searchDebounceCts = null;
         _loadCancellation?.Cancel();
-        _loadCancellation = null;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -482,23 +409,12 @@
     private int FirstItem => _totalCount == 0 ? 0 : ((_page - 1) * _pageSize) + 1;
     private int LastItem => Math.Min(_page * _pageSize, _totalCount);
 
-    [SupplyParameterFromQuery(Name = "search")]
-    public string? SearchQuery { get; set; }
-
-    [SupplyParameterFromQuery(Name = "status")]
-    public string? StatusQuery { get; set; }
-
-    [SupplyParameterFromQuery(Name = "sort")]
-    public string? SortQuery { get; set; }
-
-    [SupplyParameterFromQuery(Name = "direction")]
-    public string? DirectionQuery { get; set; }
-
-    [SupplyParameterFromQuery(Name = "page")]
-    public int? PageQuery { get; set; }
-
-    [SupplyParameterFromQuery(Name = "pageSize")]
-    public int? PageSizeQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "search")] public string? SearchQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "status")] public string? StatusQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? SortQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "direction")] public string? DirectionQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public int? PageQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "pageSize")] public int? PageSizeQuery { get; set; }
 
     protected override Task OnInitializedAsync()
     {
@@ -514,9 +430,7 @@
     protected override async Task OnParametersSetAsync()
     {
         var querySearch = SearchQuery ?? string.Empty;
-        if (string.Equals(_search, querySearch, StringComparison.Ordinal))
-            return;
-
+        if (string.Equals(_search, querySearch, StringComparison.Ordinal)) return;
         CancelPendingSearch();
         _search = querySearch;
         _page = Math.Max(1, PageQuery ?? 1);
@@ -539,7 +453,6 @@
         $"/hr/claims/{applicationId:D}" + BuildQueueUrl()["/hr/claims".Length..];
 
     private void PreserveQueueUrl() => _ = JS.InvokeVoidAsync("history.replaceState", null, string.Empty, BuildQueueUrl());
-
     private ValueTask UpdateQueueUrlWithoutNavigationAsync() =>
         JS.InvokeVoidAsync("history.replaceState", null, string.Empty, BuildQueueUrl());
 
@@ -550,7 +463,6 @@
         var previousCancellation = _loadCancellation;
         _loadCancellation = cancellation;
         previousCancellation?.Cancel();
-
         var searchSnapshot = _search.Trim();
         var statusSnapshot = _status;
         var sortSnapshot = _sort;
@@ -561,11 +473,9 @@
         _error = null;
         _accessDenied = null;
         await InvokeAsync(StateHasChanged);
-
         try
         {
-            var resultTask = HrClaimsService.GetQueueAsync(searchSnapshot, statusSnapshot,
-                sortSnapshot, directionSnapshot, pageSnapshot, pageSizeSnapshot, cancellation.Token);
+            var resultTask = HrClaimsService.GetQueueAsync(searchSnapshot, statusSnapshot, sortSnapshot, directionSnapshot, pageSnapshot, pageSizeSnapshot, cancellation.Token);
             var refreshCounts = !_queueCountsLoaded;
             var submittedTask = refreshCounts
                 ? HrClaimsService.GetQueueAsync(null, "Submitted", "submitted", "desc", 1, 1, cancellation.Token)
@@ -576,10 +486,8 @@
             var documentReviewTask = refreshCounts
                 ? HrClaimsService.GetQueueAsync(null, "DocumentReviewRequired", "submitted", "desc", 1, 1, cancellation.Token)
                 : Task.FromResult<HrClaimQueueResponse?>(null);
-
             await Task.WhenAll(resultTask, submittedTask, underReviewTask, documentReviewTask);
             if (requestVersion != Volatile.Read(ref _loadVersion) || cancellation.IsCancellationRequested) return;
-
             var result = await resultTask;
             _items = result?.Items ?? Array.Empty<HrClaimQueueItem>();
             _totalCount = result?.TotalCount ?? 0;
@@ -592,10 +500,7 @@
                 _queueCountsLoaded = true;
             }
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        {
-            // A newer search/filter action or input edit superseded this request.
-        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (SessionExpiredException) { }
         catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
         {
@@ -627,7 +532,6 @@
         _page = 1;
         CancelPendingSearch();
         _loadCancellation?.Cancel();
-
         var debounce = new CancellationTokenSource();
         _searchDebounceCts = debounce;
         _ = DebounceSearchAsync(debounce);
@@ -638,24 +542,19 @@
         try
         {
             await Task.Delay(TimeSpan.FromMilliseconds(250), debounce.Token);
-            if (!ReferenceEquals(_searchDebounceCts, debounce))
-                return;
-
+            if (!ReferenceEquals(_searchDebounceCts, debounce)) return;
             await UpdateQueueUrlWithoutNavigationAsync();
-            if (ReferenceEquals(_searchDebounceCts, debounce))
-                await LoadQueueAsync();
+            if (ReferenceEquals(_searchDebounceCts, debounce)) await LoadQueueAsync();
         }
         catch (OperationCanceledException) when (debounce.IsCancellationRequested) { }
         catch (JSException ex)
         {
             Logger.LogWarning(ex, "Unable to update the HR claim search URL.");
-            if (ReferenceEquals(_searchDebounceCts, debounce))
-                await LoadQueueAsync();
+            if (ReferenceEquals(_searchDebounceCts, debounce)) await LoadQueueAsync();
         }
         finally
         {
-            if (ReferenceEquals(_searchDebounceCts, debounce))
-                _searchDebounceCts = null;
+            if (ReferenceEquals(_searchDebounceCts, debounce)) _searchDebounceCts = null;
             debounce.Dispose();
         }
     }
@@ -679,6 +578,7 @@
         PreserveQueueUrl();
         await LoadQueueAsync();
     }
+
     private async Task ClearFiltersAsync()
     {
         CancelPendingSearch();
@@ -692,6 +592,7 @@
         await UpdateQueueUrlWithoutNavigationAsync();
         await LoadQueueAsync();
     }
+
     private async Task OnStatusChanged(ChangeEventArgs args) { CancelPendingSearch(); _status = args.Value?.ToString() ?? string.Empty; _queueCountsLoaded = false; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
     private async Task OnSortChanged(ChangeEventArgs args) { CancelPendingSearch(); _sort = args.Value?.ToString() ?? "submitted"; _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
     private async Task OnPageSizeChanged(ChangeEventArgs args) { CancelPendingSearch(); if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 5, 50); _page = 1; PreserveQueueUrl(); await LoadQueueAsync(); }
@@ -706,23 +607,11 @@
         _ => string.IsNullOrWhiteSpace(item.StatusLabel) ? item.Status : item.StatusLabel
     };
 
-    private static string EmailLabel(string? status) => status switch
-    {
-        "Sent" => "Sent",
-        "Queued" => "Queued",
-        "Delivery issue" => "Delivery issue",
-        "Not queued" => "Not queued",
-        "Pending" => "Pending",
-        "Not available" => "Not available",
-        _ => string.IsNullOrWhiteSpace(status) ? "Not available" : status
-    };
-
     private static string AssessmentLabel(HrClaimQueueItem item)
     {
         const string assessedPrefix = "Assessed ";
-        if (!item.AssessmentSummary.StartsWith(assessedPrefix, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrEmpty(item.AssessmentSummary) || !item.AssessmentSummary.StartsWith(assessedPrefix, StringComparison.OrdinalIgnoreCase))
             return "Awaiting assessment";
-
         var timestamp = item.AssessmentSummary[assessedPrefix.Length..];
         return DateTime.TryParse(timestamp, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var assessedAtUtc)
@@ -743,8 +632,7 @@
         return indiaTime.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-IN"));
     }
 
-    private static string Money(decimal value) =>
-        value.ToString("C2", CultureInfo.GetCultureInfo("en-IN"));
+    private static string Money(decimal value) => value.ToString("C2", CultureInfo.GetCultureInfo("en-IN"));
 
     private static string StatusClass(string status) => status switch
     {
