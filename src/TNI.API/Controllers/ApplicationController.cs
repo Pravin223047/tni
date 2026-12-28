@@ -106,6 +106,24 @@ public sealed class ApplicationsController : ControllerBase
         }
     }
 
+    public sealed record ClaimCommentRequest(string Comment);
+
+    [HttpPost("{applicationId:guid}/comments")]
+    public async Task<IActionResult> AddComment(Guid applicationId, [FromBody] ClaimCommentRequest request, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+        var comment = request.Comment?.Trim();
+        if (string.IsNullOrWhiteSpace(comment) || comment.Length > 2000)
+            return BadRequest(new ProblemDetails { Title = "Comment is required and must not exceed 2000 characters.", Status = 400 });
+        var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, cancellationToken);
+        if (application is null) return NotFound();
+        if (application.EmployeeUserId != userId) return Forbid();
+        _db.TniApplicationWorkflowEvents.Add(TNI.Domain.Entities.TniApplicationWorkflowEvent.Create(applicationId,
+            "EmployeeComment", application.Status.ToString(), application.Status.ToString(), userId, "Employee", comment, HttpContext.TraceIdentifier));
+        await _db.SaveChangesAsync(cancellationToken);
+        return Ok(new { Message = "Comment added." });
+    }
+
     [HttpGet("by-submission-key/{idempotencyKey:guid}")]
     public async Task<IActionResult> GetBySubmissionKey(Guid idempotencyKey, CancellationToken cancellationToken)
     {

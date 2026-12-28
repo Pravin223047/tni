@@ -185,6 +185,9 @@ public sealed class MyApplicationsService
         _cachedApplications = null;
     }
 
+    public async Task AddCommentAsync(Guid applicationId, string comment, CancellationToken cancellationToken = default)
+        => await _apiClient.PostAsync<object, object>($"api/applications/{applicationId}/comments", new { comment }, cancellationToken);
+
     public async Task<byte[]> DownloadDocumentAsync(
         Guid applicationId,
         Guid documentId,
