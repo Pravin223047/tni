@@ -517,6 +517,12 @@ window.tniNavigation = (() => {
         window.history.forward();
         return true;
     }
+    function datePickerOpensUp(elementId) {
+        const element = document.getElementById(elementId);
+        if (!element) return false;
+        const rect = element.getBoundingClientRect();
+        return rect.bottom + 380 > window.innerHeight && rect.top > 380;
+    }
     function userTimeZone() {
         try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; }
         catch { return null; }
@@ -530,6 +536,7 @@ window.tniNavigation = (() => {
         goForward,
         keepCaretAtEnd,
         userTimeZone,
+        datePickerOpensUp,
         clearGlobalSearch,
         focusDrawer,
         focusTrigger,

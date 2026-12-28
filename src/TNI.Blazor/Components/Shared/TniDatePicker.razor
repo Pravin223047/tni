@@ -27,7 +27,7 @@
                 aria-label="@($"Open {AriaLabel} calendar")"
                 title="Open calendar"
                 class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 text-white shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-200"
-                @onclick="Toggle">
+                @onclick="ToggleAsync">
             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <rect x="3.5" y="5" width="17" height="16" rx="2" />
                 <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
@@ -41,7 +41,8 @@
 
     @if (_open)
     {
-        <div class="fixed inset-x-4 bottom-4 z-[70] mx-auto max-h-[min(24rem,calc(100dvh-2rem))] w-[16rem] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-[calc(100%+0.375rem)] rounded-2xl border border-blue-100 bg-white shadow-2xl shadow-slate-900/25"
+        <button type="button" tabindex="-1" aria-hidden="true" class="fixed inset-0 z-[60] cursor-default bg-transparent" @onclick="CloseAsync"></button>
+        <div class="fixed inset-x-4 bottom-4 z-[70] mx-auto max-h-[min(24rem,calc(100dvh-2rem))] w-[16rem] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 @(_opensUp ? "sm:bottom-[calc(100%+0.375rem)] sm:top-auto" : "sm:bottom-auto sm:top-[calc(100%+0.375rem)]") rounded-2xl border border-blue-100 bg-white shadow-2xl shadow-slate-900/25"
              role="dialog"
              aria-modal="false"
              aria-label="@($"{AriaLabel} calendar")">
@@ -117,6 +118,7 @@
     [CascadingParameter] private EditContext? EditContext { get; set; }
 
     private bool _open;
+    private bool _opensUp;
     private bool _editing;
     private string _text = string.Empty;
     private string? _manualError;
@@ -140,13 +142,21 @@
         }
     }
 
-    private void Toggle()
+    private async Task ToggleAsync()
     {
         _open = !_open;
         if (_open)
         {
             _viewMonth = FirstOfMonth(Value?.Date ?? Today);
+            try { _opensUp = await JS.InvokeAsync<bool>("tniNavigation.datePickerOpensUp", Id); }
+            catch { _opensUp = false; }
         }
+    }
+
+    private async Task CloseAsync()
+    {
+        _open = false;
+        await FocusInputAsync();
     }
 
     private void PreviousMonth() => _viewMonth = _viewMonth.AddMonths(-1);
@@ -250,11 +260,11 @@
         }
     }
 
-    private void OnKeyDown(KeyboardEventArgs args)
+    private async Task OnKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "Escape")
+        if (args.Key == "Escape" && _open)
         {
-            _open = false;
+            await CloseAsync();
         }
     }
 
