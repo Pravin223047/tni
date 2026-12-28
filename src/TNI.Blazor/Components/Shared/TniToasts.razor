@@ -59,8 +59,8 @@
     private static string Icon(ToastType type) => type switch
     {
         ToastType.Success => "✓",
-        ToastType.Error => "!",
-        ToastType.Warning => "!",
+        ToastType.Error => "✕",
+        ToastType.Warning => "⚠",
         ToastType.Validation => "!",
         _ => "i"
     };
@@ -76,18 +76,18 @@
 
     private static string IconClass(ToastType type) => type switch
     {
-        ToastType.Success => "bg-gradient-to-br from-emerald-400 to-teal-600 shadow-emerald-950/30",
-        ToastType.Error => "bg-gradient-to-br from-rose-500 to-red-600 shadow-rose-950/30",
-        ToastType.Warning => "bg-gradient-to-br from-amber-400 to-orange-600 shadow-amber-950/30",
-        ToastType.Validation => "bg-gradient-to-br from-violet-500 to-purple-700 shadow-violet-950/30",
+        ToastType.Success => "bg-gradient-to-br from-cyan-400 to-blue-600 shadow-cyan-950/30",
+        ToastType.Error => "bg-gradient-to-br from-[#071b45] to-violet-700 shadow-blue-950/30",
+        ToastType.Warning => "bg-gradient-to-br from-violet-500 to-blue-700 shadow-violet-950/30",
+        ToastType.Validation => "bg-gradient-to-br from-blue-500 to-violet-700 shadow-blue-950/30",
         _ => "bg-gradient-to-br from-cyan-500 to-blue-700 shadow-blue-950/30"
     };
 
     private static string BorderClass(ToastType type) => type switch
     {
-        ToastType.Success => "border-emerald-200/90",
-        ToastType.Error => "border-rose-200/90",
-        ToastType.Warning => "border-amber-200/90",
+        ToastType.Success => "border-cyan-200/90",
+        ToastType.Error => "border-violet-300/90",
+        ToastType.Warning => "border-blue-300/90",
         ToastType.Validation => "border-violet-200/90",
         _ => "border-white/80"
     };

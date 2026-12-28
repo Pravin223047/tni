@@ -27,7 +27,7 @@
                  aria-modal="true"
                  aria-labelledby="tni-saarthi-title"
                  @onkeydown="HandlePanelKeyDown"
-                 class="pointer-events-auto absolute bottom-[calc(4.125rem+max(1rem,env(safe-area-inset-bottom)))] right-[max(1rem,env(safe-area-inset-right))] box-border h-[min(46rem,calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)))] max-h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] w-[min(30rem,calc(100vw-2rem))] min-h-0 isolate rounded-2xl p-[2px] shadow-xl before:pointer-events-none before:absolute before:inset-[1px] before:z-0 before:rounded-2xl before:content-[''] before:bg-[conic-gradient(from_0deg,#2563eb_0deg,#4f46e5_90deg,#8b5cf6_180deg,#6d28d9_270deg,#2563eb_360deg)] before:animate-[spin_7s_linear_infinite] motion-reduce:before:animate-none overflow-hidden">
+                 class="pointer-events-auto absolute bottom-[calc(4.125rem+max(1rem,env(safe-area-inset-bottom)))] right-[max(1rem,env(safe-area-inset-right))] box-border h-[min(46rem,calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)))] max-h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] w-[min(30rem,calc(100vw-2rem))] min-h-0 isolate rounded-2xl p-[2px] shadow-xl before:pointer-events-none before:absolute before:inset-[1px] before:z-0 before:rounded-2xl before:content-[''] before:bg-[conic-gradient(from_0deg,#2563eb_0deg,#2563eb_90deg,#7c3aed_180deg,#071b45_270deg,#2563eb_360deg)] before:animate-[spin_7s_linear_infinite] motion-reduce:before:animate-none overflow-hidden">
             <div class="relative z-10 flex h-full min-h-0 flex-col overflow-hidden rounded-[calc(1rem-2px)] bg-white text-blue-900">
             <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-blue-100 bg-white px-3 py-3.5 text-blue-800 sm:flex-nowrap sm:gap-3 sm:px-4">
                 <div class="flex min-w-0 items-center gap-3">
@@ -153,13 +153,13 @@
                             </div>
                             @if (message.IsAssistant && message.EscalateToHr)
                             {
-                                <div class="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-900">
+                                <div class="mt-3 rounded-lg border border-violet-200 bg-violet-50 p-3 text-slate-800">
                                     <p class="text-xs font-bold">Very critical — contact HR immediately</p>
                                     <p class="mt-1 text-xs leading-5">Expected HR response: within one business day. Do not wait for another AI response.</p>
                                     @if (!string.IsNullOrWhiteSpace(HrMailto))
                                     {
                                         <a href="@HrMailto"
-                                           class="mt-2 inline-flex min-h-9 items-center rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 focus:outline-none focus:ring-4 focus:ring-rose-200">
+                                           class="mt-2 inline-flex min-h-9 items-center rounded-lg bg-gradient-to-r from-blue-600 to-violet-700 px-3 py-1.5 text-xs font-semibold text-white hover:from-blue-700 hover:to-violet-800 focus:outline-none focus:ring-4 focus:ring-blue-200">
                                             Email HR support
                                         </a>
                                     }
@@ -179,7 +179,7 @@
                             }
                             @if (message.IsAssistant && !string.IsNullOrWhiteSpace(message.Feedback))
                             {
-                                <p class="mt-2 text-[11px] font-medium text-emerald-700" role="status" aria-live="polite">Thanks for your feedback. Recorded as @message.Feedback.</p>
+                                <p class="mt-2 text-[11px] font-medium text-blue-700" role="status" aria-live="polite">Thanks for your feedback. Recorded as @message.Feedback.</p>
                             }
                             else if (message.IsAssistant)
                             {
@@ -233,7 +233,7 @@
 
                 @if (!string.IsNullOrWhiteSpace(_error))
                 {
-                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-900" role="alert">
+                    <div class="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm leading-5 text-slate-800" role="alert">
                         @_error
                         @if (!string.IsNullOrWhiteSpace(_lastQuestion))
                         {
@@ -298,7 +298,7 @@
             @onblur="HandleLauncherBlur"
             class="pointer-events-auto absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] group isolate flex h-11 min-h-11 min-w-0 shrink-0 items-center justify-center overflow-hidden rounded-full bg-transparent p-0 text-blue-700 shadow-none transition-[width] duration-200 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-inset motion-reduce:transition-none @SaarthiLauncherWidthClass">
         <span class="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-full" aria-hidden="true">
-            <span class="absolute -inset-[100%] rounded-full bg-[conic-gradient(from_0deg,#2563eb_0deg,#4f46e5_90deg,#8b5cf6_180deg,#6d28d9_270deg,#2563eb_360deg)] animate-[spin_5.5s_linear_infinite] motion-reduce:animate-none"></span>
+            <span class="absolute -inset-[100%] rounded-full bg-[conic-gradient(from_0deg,#2563eb_0deg,#2563eb_90deg,#7c3aed_180deg,#071b45_270deg,#2563eb_360deg)] animate-[spin_5.5s_linear_infinite] motion-reduce:animate-none"></span>
         </span>
         <span class="pointer-events-none absolute inset-[4px] z-10 rounded-full border border-white/90 bg-white" aria-hidden="true"></span>
         <svg class="pointer-events-none absolute top-1/2 z-30 block h-7 w-7 shrink-0 -translate-x-1/2 -translate-y-1/2 text-blue-600 transition-[left] duration-200 ease-out @SaarthiLauncherIconPositionClass" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -309,7 +309,7 @@
         <span class="pointer-events-none absolute left-[4rem] top-1/2 z-30 -translate-y-1/2 whitespace-nowrap text-sm font-bold leading-none text-blue-700 transition-opacity duration-150 @SaarthiLauncherLabelVisibilityClass">Ask Saarthi</span>
         @if (!_isOpen && _unreadCount > 0)
         {
-            <span class="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-red-600 px-1 text-[.62rem] font-extrabold leading-none text-white" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
+            <span class="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-violet-600 px-1 text-[.62rem] font-extrabold leading-none text-white" aria-label="@($"{_unreadCount} unread Saarthi responses")">@(_unreadCount > 9 ? "9+" : _unreadCount.ToString())</span>
         }
     </button>
 </div>
