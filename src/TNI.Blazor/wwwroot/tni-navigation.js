@@ -17,12 +17,10 @@ window.tniNavigation = (() => {
         unbindFooterDock();
 
         const launcher = document.getElementById('tni-saarthi-launcher');
-        const tooltip = document.getElementById('tni-saarthi-launcher-tooltip');
         if (!launcher) return;
 
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
         const originalLauncherBottom = launcher.style.bottom;
-        const originalTooltipBottom = tooltip?.style.bottom ?? '';
         let copyrightNode = null;
         const copyrightOriginalStyles = new Map();
         const restoreCopyrightNode = node => {
@@ -56,9 +54,6 @@ window.tniNavigation = (() => {
             // The Razor base position and expanded position are identical. Hover/focus
             // therefore changes width only and cannot jump the launcher vertically.
             launcher.style.bottom = 'max(1rem, env(safe-area-inset-bottom))';
-            if (tooltip) {
-                tooltip.style.bottom = 'calc(1rem + env(safe-area-inset-bottom) + 3.375rem + 0.5rem)';
-            }
             launcher.style.transitionProperty = 'width,border-radius,transform';
         };
         const setCopyrightExpanded = expanded => {
@@ -143,7 +138,6 @@ window.tniNavigation = (() => {
             launcher.style.transitionProperty = 'width,border-radius,transform';
             launcher.style.transitionDuration = reducedMotion ? '0ms' : '200ms';
             launcher.style.transitionTimingFunction = 'cubic-bezier(.4,0,.2,1)';
-            if (tooltip) tooltip.style.transform = '';
             launcher.removeAttribute('data-footer-docked');
             if (inner) {
                 inner.classList.remove('bg-blue-50');
@@ -201,14 +195,6 @@ window.tniNavigation = (() => {
                 inner.classList.add('bg-blue-50');
             }
 
-            if (tooltip) {
-                const tooltipRect = measureBaseRect(tooltip);
-                if (tooltipRect) {
-                    const tooltipX = dockRect.left + dockRect.width / 2 - (tooltipRect.left + tooltipRect.width / 2);
-                    const tooltipY = dockRect.top - 10 - (tooltipRect.top + tooltipRect.height);
-                    tooltip.style.transform = `translate3d(${tooltipX}px, ${tooltipY}px, 0)`;
-                }
-            }
         };
 
         const scheduleUpdate = () => {
@@ -300,7 +286,6 @@ window.tniNavigation = (() => {
                 launcher.style.transitionDuration = originalTransitionDuration;
                 launcher.style.transitionTimingFunction = originalTransitionTimingFunction;
                 launcher.style.bottom = originalLauncherBottom;
-                if (tooltip) tooltip.style.bottom = originalTooltipBottom;
             }
         };
     }
