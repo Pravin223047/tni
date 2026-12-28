@@ -29,7 +29,8 @@ public static class HrAssessmentRecoveryEligibility
             details.Documents.Any(document =>
                 document.IsCurrent
                 && EqualsValue(document.DocumentType, requiredType)
-                && EqualsValue(document.VerificationStatus, "Verified")));
+                && EqualsValue(document.VerificationStatus, "Verified")
+                && document.IsAnalyzed));
     }
 
     private static bool EqualsAny(string? actual, params string[] expected) =>

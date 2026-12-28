@@ -209,6 +209,9 @@ public sealed class HrClaimsController : ControllerBase
         if (missingTypes.Length > 0)
             return Conflict(new ProblemDetails { Title = "Required current documents are missing.", Detail = string.Join(", ", missingTypes), Status = 409 });
 
+        var notAnalyzed = currentDocuments.Where(x => x.AnalyzedAt is null).ToArray();
+        if (notAnalyzed.Length > 0)
+            return Conflict(new ProblemDetails { Title = "All current documents must be analysed successfully before assessment.", Detail = $"{notAnalyzed.Length} document(s) are not analysed.", Status = 409 });
         var unverified = currentDocuments.Where(x => x.VerificationStatus != DocumentVerificationStatus.Verified).ToArray();
         if (unverified.Length > 0)
             return Conflict(new ProblemDetails { Title = "All current documents must be verified before assessment recovery.", Detail = $"{unverified.Length} document(s) are not verified.", Status = 409 });
