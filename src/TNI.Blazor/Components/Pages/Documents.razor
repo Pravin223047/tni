@@ -47,22 +47,22 @@
         else
         {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
-            <label for="application-select" class="mb-1.5 block text-sm font-semibold text-slate-700">Application Reference</label>
-            <select id="application-select" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" value="@(_selectedApplicationId == Guid.Empty ? string.Empty : _selectedApplicationId.ToString())" @onchange="SelectedApplicationChanged">
-                <option value="">Select an application</option>
-                @foreach (var application in _applications)
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="text-sm font-semibold text-slate-700">Select application</h2>
+                <div class="flex gap-2">
+                    <button type="button" aria-label="Previous 5 applications" disabled="@(_documentPage == 0)" class="grid size-8 place-items-center rounded-full border border-blue-200 text-blue-700 disabled:opacity-40" @onclick="PreviousApplications">‹</button>
+                    <button type="button" aria-label="Next 5 applications" disabled="@((_documentPage + 1) * 5 >= _applications.Count)" class="grid size-8 place-items-center rounded-full border border-blue-200 text-blue-700 disabled:opacity-40" @onclick="NextApplications">›</button>
+                </div>
+            </div>
+            <div @key="_documentPage" class="mt-3 grid gap-2 transition-all duration-500 ease-out">
+                @foreach (var application in VisibleApplications)
                 {
-                    <option value="@application.Id">Application Reference: @application.ApplicationNumber — @application.CertificationName</option>
+                    <button type="button" aria-pressed="@(application.Id == _selectedApplicationId)" class="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-all duration-500 @(application.Id == _selectedApplicationId ? "border-blue-500 bg-blue-50 font-semibold text-blue-900" : "border-slate-200 bg-white text-slate-700 hover:border-blue-300")" @onclick="() => SelectApplicationAsync(application.Id)">
+                        <span class="min-w-0 truncate">@application.CertificationName</span>
+                        <span class="shrink-0 text-xs text-slate-500">@application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</span>
+                    </button>
                 }
-            </select>
-            @if (_selectedApplicationId != Guid.Empty)
-            {
-                var selectedApplication = _applications.FirstOrDefault(application => application.Id == _selectedApplicationId);
-                if (selectedApplication is not null)
-                {
-                    <p class="mt-2 break-words text-xs text-slate-600" aria-live="polite">Selected Application Reference: @selectedApplication.ApplicationNumber — @selectedApplication.CertificationName</p>
-                }
-            }
+            </div>
         </section>
 
         @if (_selectedApplicationId != Guid.Empty)
@@ -158,6 +158,11 @@
     private IReadOnlyList<MyApplicationSummary> _applications = [];
     private IReadOnlyList<ApplicationDocumentItem> _documents = [];
     private Guid _selectedApplicationId;
+    private int _documentPage;
+    private IReadOnlyList<MyApplicationSummary> VisibleApplications => _applications.OrderByDescending(x => x.CreatedAt).Skip(_documentPage * 5).Take(5).ToList();
+    private void NextApplications() { if ((_documentPage + 1) * 5 < _applications.Count) _documentPage++; }
+    private void PreviousApplications() { if (_documentPage > 0) _documentPage--; }
+    private async Task SelectApplicationAsync(Guid id) { _selectedApplicationId = id; _documents = []; await LoadDocumentsAsync(); }
     private int _documentType = 1;
     private IBrowserFile? _selectedFile;
     private bool _isLoading = true;
