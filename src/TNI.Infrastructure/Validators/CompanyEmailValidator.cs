@@ -6,7 +6,8 @@ public sealed class CompanyEmailValidator : ICompanyEmailValidator
 
 {
 
-    private const string AllowedDomain = "yash.com";
+    // Temporary test allowance: remove mailinator.com before production launch.
+    private static readonly string[] AllowedDomains = ["yash.com", "mailinator.com"];
 
     public bool IsValidCompanyEmail(string? email)
 
@@ -26,13 +27,7 @@ public sealed class CompanyEmailValidator : ICompanyEmailValidator
 
             return false;
 
-        return string.Equals(
-
-            parts[1],
-
-            AllowedDomain,
-
-            StringComparison.OrdinalIgnoreCase);
+        return AllowedDomains.Contains(parts[1], StringComparer.OrdinalIgnoreCase);
 
     }
 
