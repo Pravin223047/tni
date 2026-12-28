@@ -11,7 +11,21 @@ public sealed class TniApplicationProcessingJobRepository(TNIIntelligenceDbConte
     public async Task<TniApplicationProcessingJob> EnqueueAsync(Guid applicationId, string idempotencyKey, int maxAttempts = 5, CancellationToken ct = default)
     {
         var existing = await db.TniApplicationProcessingJobs.AsNoTracking().SingleOrDefaultAsync(x => x.IdempotencyKey == idempotencyKey, ct);
-        if (existing is not null) return existing;
+        if (existing is not null)
+        {
+            if (existing.Status is TniProcessingJobStatus.Failed or TniProcessingJobStatus.Completed)
+            {
+                var now = DateTime.UtcNow;
+                await db.TniApplicationProcessingJobs.Where(x => x.Id == existing.Id && x.IdempotencyKey == idempotencyKey)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, TniProcessingJobStatus.Pending)
+                        .SetProperty(x => x.AttemptCount, 0).SetProperty(x => x.NextAttemptAtUtc, now)
+                        .SetProperty(x => x.LeaseToken, (Guid?)null).SetProperty(x => x.LeaseExpiresAtUtc, (DateTime?)null)
+                        .SetProperty(x => x.CompletedAtUtc, (DateTime?)null).SetProperty(x => x.LastErrorCode, (string?)null)
+                        .SetProperty(x => x.UpdatedAtUtc, now), ct);
+                return await db.TniApplicationProcessingJobs.AsNoTracking().SingleAsync(x => x.Id == existing.Id, ct);
+            }
+            return existing;
+        }
         var job = TniApplicationProcessingJob.Create(applicationId, idempotencyKey, maxAttempts);
         db.TniApplicationProcessingJobs.Add(job);
         try { await db.SaveChangesAsync(ct); return job; }
