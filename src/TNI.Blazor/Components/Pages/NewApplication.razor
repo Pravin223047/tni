@@ -99,6 +99,20 @@
               FormName="NewTniApplication">
 
         <div class="w-full space-y-5">
+            @if (CurrentStep <= 1 && DuplicateClaim is not null)
+            {
+                <div class="rounded-2xl border @(DuplicateClaimIsClosed ? "border-rose-300 bg-rose-50 text-rose-900" : "border-amber-300 bg-amber-50 text-amber-900") p-4 sm:p-5"
+                     role="alert" aria-live="polite">
+                    <p class="text-sm font-bold">
+                        @(DuplicateClaimIsClosed ? "Duplicate claim — this claim is already closed" : "Possible duplicate claim")
+                    </p>
+                    <p class="mt-1 text-sm leading-6">@DuplicateClaimMessage</p>
+                    <a href="/applications/@DuplicateClaim.Id"
+                       class="mt-2 inline-flex text-sm font-semibold underline underline-offset-2">
+                        Open existing claim @DuplicateClaim.ApplicationNumber
+                    </a>
+                </div>
+            }
             @if (CurrentStep == 0)
             {
                 <section class="relative z-20 overflow-visible rounded-3xl border border-white/80 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-sm">
@@ -116,6 +130,7 @@
                             <label for="CertificationName" class="form-label">Certification Name *</label>
                             <InputText id="CertificationName"
                                        @bind-Value="Application.CertificationName"
+                                       @bind-Value:event="oninput"
                                        autocomplete="off"
                                        class="form-input"
                                        placeholder="Enter certification name" />
@@ -133,6 +148,7 @@
                             <label for="ExamCode" class="form-label">Exam Name / Code *</label>
                             <InputText id="ExamCode"
                                        @bind-Value="Application.ExamCode"
+                                       @bind-Value:event="oninput"
                                        class="form-input"
                                        placeholder="e.g. AZ-204" />
                             <ValidationMessage For="@(() => Application.ExamCode)" class="validation-message" />
@@ -200,6 +216,7 @@
                             <label for="ApprovalReference" class="form-label">Approval Reference Number *</label>
                             <InputText id="ApprovalReference"
                                        @bind-Value="Application.ApprovalReference"
+                                       @bind-Value:event="oninput"
                                        class="form-input"
                                        placeholder="Enter approval reference" />
                             <ValidationMessage For="@(() => Application.ApprovalReference)" class="validation-message" />
@@ -663,6 +680,35 @@
     private string? SubmitSuccess { get; set; }
 
     private bool IsSubmitting { get; set; }
+    private IReadOnlyList<MyApplicationSummary> _existingClaims = [];
+
+    private MyApplicationSummary? DuplicateClaim =>
+        _existingClaims.FirstOrDefault(IsClosedDuplicateMatch)
+        ?? _existingClaims.FirstOrDefault(IsDuplicateMatch);
+
+    private bool DuplicateClaimIsClosed =>
+        DuplicateClaim is not null && IsClosedStatus(DuplicateClaim.Status);
+
+    private string DuplicateClaimMessage => DuplicateClaim is null
+        ? string.Empty
+        : DuplicateClaimIsClosed
+            ? $"You already have a closed claim ({DuplicateClaim.Status} — Closed) for this sponsorship reference or exam/certification: {DuplicateClaim.ApplicationNumber}. A duplicate claim cannot be created, so please do not continue with these details."
+            : $"You already have a claim ({DuplicateClaim.Status}) for this sponsorship reference or exam/certification: {DuplicateClaim.ApplicationNumber}. Please check it before creating another claim for the same sponsorship.";
+
+    private bool IsDuplicateMatch(MyApplicationSummary claim) =>
+        (!string.IsNullOrWhiteSpace(Application.ApprovalReference) &&
+         string.Equals(claim.ApprovalReference?.Trim(), Application.ApprovalReference.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+        (!string.IsNullOrWhiteSpace(Application.ExamCode) &&
+         !string.IsNullOrWhiteSpace(Application.CertificationName) &&
+         string.Equals(claim.ExamCode?.Trim(), Application.ExamCode.Trim(), StringComparison.OrdinalIgnoreCase) &&
+         string.Equals(claim.CertificationName?.Trim(), Application.CertificationName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private bool IsClosedDuplicateMatch(MyApplicationSummary claim) =>
+        IsClosedStatus(claim.Status) && IsDuplicateMatch(claim);
+
+    private static bool IsClosedStatus(string? status) =>
+        string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(status, "Rejected", StringComparison.OrdinalIgnoreCase);
     private string? _pendingFocusElementId;
     private Guid _submissionKey;
     private bool _submissionKeyReady;
@@ -727,6 +773,19 @@
         }
 
         if (!firstRender) return;
+        try
+        {
+            _existingClaims = await ApplicationsService.GetMyApplicationsAsync();
+        }
+        catch (SessionExpiredException)
+        {
+            // The API client redirects to sign-in and preserves the claim workspace URL.
+        }
+        catch (Exception exception)
+        {
+            // Early duplicate warning is advisory; the backend guard still applies on submit.
+            Logger.LogWarning("Existing claims lookup for duplicate warning failed. ExceptionType={ExceptionType}", exception.GetType().Name);
+        }
         try
         {
             var pending = await JS.InvokeAsync<string?>("localStorage.getItem", SubmissionPendingStorageName);
@@ -811,6 +870,12 @@
 
     private void HandleStepSubmit(EditContext editContext)
     {
+        if (CurrentStep <= 1 && DuplicateClaimIsClosed)
+        {
+            StepError = DuplicateClaimMessage;
+            _pendingFocusElementId = CurrentStep == 1 ? "ApprovalReference" : "CertificationName";
+            return;
+        }
         if (!ValidateCurrentStep())
         {
             var messages = ApplicationEditContext.GetValidationMessages().Distinct().ToArray();
