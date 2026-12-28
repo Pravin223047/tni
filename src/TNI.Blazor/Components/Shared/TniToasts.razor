@@ -14,8 +14,7 @@
                 <div class="flex items-start gap-3 px-4 py-3.5 sm:px-5">
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-black text-white @IconClass(toast.Type)" aria-hidden="true">@Icon(toast.Type)</span>
                     <div class="min-w-0 flex-1">
-                        <p class="text-[0.65rem] font-bold uppercase tracking-[0.16em] @LabelClass(toast.Type)">@TypeLabel(toast.Type)</p>
-                        <p class="mt-0.5 break-words text-sm font-bold leading-5 text-slate-900">@toast.Title</p>
+                        <p class="break-words text-sm font-bold leading-5 text-slate-900">@toast.Title</p>
                         <p class="mt-1 break-words text-sm leading-6 text-slate-600">@toast.Message</p>
                     </div>
                     <button type="button" @onclick="() => Toasts.Dismiss(toast.Id)" aria-label="Dismiss notification"
@@ -63,14 +62,6 @@
         _ => "i"
     };
 
-    private static string TypeLabel(ToastType type) => type switch
-    {
-        ToastType.Success => "Success",
-        ToastType.Error => "Error",
-        ToastType.Warning => "Warning",
-        ToastType.Validation => "Validation",
-        _ => "Information"
-    };
 
     private static string IconClass(ToastType type) => type switch
     {
@@ -92,14 +83,6 @@
         _ => "from-cyan-500 via-blue-600 to-violet-600"
     };
 
-    private static string LabelClass(ToastType type) => type switch
-    {
-        ToastType.Success => "text-cyan-700",
-        ToastType.Error => "text-violet-700",
-        ToastType.Warning => "text-blue-700",
-        ToastType.Validation => "text-violet-600",
-        _ => "text-blue-600"
-    };
 
     public void Dispose()
     {
