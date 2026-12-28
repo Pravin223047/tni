@@ -28,23 +28,23 @@ public sealed class EmailTemplateRenderer(IConfiguration configuration) : IEmail
             ? string.Empty
             : "<div style='display:inline-block;margin-top:8px;padding:4px 10px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.12);color:#fecdd3;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase'>" + WebUtility.HtmlEncode(confidentialLabel) + "</div>";
         return $"""
-        <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{WebUtility.HtmlEncode(title)}</title></head>
-        <body style="margin:0;padding:16px;background:#eef4ff;background:linear-gradient(135deg,#eff6ff,#eef2ff);font-family:Inter,Arial,Helvetica,sans-serif;color:#1e293b">
-        <div style="box-sizing:border-box;width:100%;max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #dbeafe;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(7,27,69,.18)">
+        <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>:root{color-scheme:light dark}body{margin:0!important;padding:0!important;width:100%!important}.tni-shell{width:100%!important;max-width:none!important;margin:0!important;border-radius:0!important}@media (prefers-color-scheme:dark){body,.tni-shell{background:#020617!important;color:#e2e8f0!important}.tni-content{background:#0f172a!important;color:#e2e8f0!important}.tni-content *{color:#e2e8f0!important;border-color:#334155!important}.tni-content a{color:#7dd3fc!important}.tni-content p[style]{background:#172554!important}.tni-footer{background:#020617!important;color:#cbd5e1!important;border-top-color:#334155!important}.tni-footer *{color:#cbd5e1!important;border-color:#334155!important}.tni-logo{background:#ffffff!important}}</style><title>{WebUtility.HtmlEncode(title)}</title></head>
+        <body class="tni-body" style="margin:0;padding:0;width:100%;background:#eef4ff;background:linear-gradient(135deg,#eff6ff,#eef2ff);font-family:Inter,Arial,Helvetica,sans-serif;color:#1e293b">
+        <div class="tni-shell" style="box-sizing:border-box;width:100%;max-width:none;margin:0;background:#ffffff;border:0;border-radius:0;overflow:hidden">
           <div style="height:5px;background:#2563eb;background:linear-gradient(90deg,#22d3ee,#2563eb,#7c3aed)"></div>
           <div style="padding:20px 22px;background:#071b45;background:linear-gradient(135deg,#071b45,#123a7d 58%,#312e81);color:#ffffff">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;table-layout:fixed"><tr>
               <td style="width:64%;vertical-align:middle;overflow-wrap:anywhere">
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>
-                  <td style="vertical-align:middle;padding-right:12px"><img src="cid:tni-logo" alt="TNI Intelligence logo" width="48" height="48" style="display:block;width:48px;height:48px;object-fit:contain;background:#ffffff;border-radius:14px;padding:4px;box-sizing:border-box" /></td>
+                  <td style="vertical-align:middle;padding-right:12px"><img class="tni-logo" src="cid:tni-logo" alt="TNI Intelligence logo" width="48" height="48" style="display:block;width:48px;height:48px;object-fit:contain;background:#ffffff;border-radius:14px;padding:4px;box-sizing:border-box" /></td>
                   <td style="vertical-align:middle"><div style="font-size:22px;font-weight:800;color:#ffffff;line-height:1.2;letter-spacing:-.02em">TNI Intelligence</div><div style="font-size:13px;color:#bfdbfe;margin-top:2px">Employee Portal · Learning &amp; Development</div>{confidential}</td>
                 </tr></table>
               </td>
-              <td style="width:36%;text-align:right;vertical-align:middle"><span style="display:inline-block;background:#ffffff;border-radius:14px;padding:8px 10px;box-shadow:0 12px 28px rgba(3,7,18,.28)"><img src="cid:yash-logo" alt="YASH Technologies logo" width="104" style="display:block;width:104px;max-width:100%;height:auto" /></span></td>
+              <td style="width:36%;text-align:right;vertical-align:middle"><span class="tni-logo" style="display:inline-block;background:#ffffff;border-radius:14px;padding:8px 10px;box-shadow:0 12px 28px rgba(3,7,18,.28)"><img src="cid:yash-logo" alt="YASH Technologies logo" width="104" style="display:block;width:104px;max-width:100%;height:auto" /></span></td>
             </tr></table>
           </div>
-          <div style="padding:26px 22px;line-height:1.65;font-size:14px;overflow-wrap:anywhere;word-break:break-word">{bodyHtml}</div>
-          <div style="padding:20px 22px;background:#ffffff;background:linear-gradient(135deg,#ffffff,#eff6ff,#eef2ff);border-top:1px solid #dbeafe">
+          <div class="tni-content" style="padding:26px 22px;line-height:1.65;font-size:14px;overflow-wrap:anywhere;word-break:break-word">{bodyHtml}</div>
+          <div class="tni-footer" style="padding:20px 22px;background:#ffffff;background:linear-gradient(135deg,#ffffff,#eff6ff,#eef2ff);border-top:1px solid #dbeafe">
             <div style="height:4px;width:64px;border-radius:999px;background:#22d3ee;background:linear-gradient(90deg,#22d3ee,#7c3aed);margin-bottom:12px"></div>
             <div style="font-size:15px;font-weight:800;color:#172554">TNI Intelligence</div>
             <div style="font-size:12px;color:#475569;margin-top:4px">Enterprise intelligence for certification, documents and HR workflows.</div>
