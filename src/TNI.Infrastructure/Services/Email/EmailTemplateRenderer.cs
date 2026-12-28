@@ -28,7 +28,7 @@ public sealed class EmailTemplateRenderer(IConfiguration configuration) : IEmail
         <div style="box-sizing:border-box;width:100%;max-width:680px;margin:0 auto;background:#fff;border:1px solid #dce4ee;border-radius:12px;overflow:hidden">
           <div style="padding:18px 20px;border-bottom:4px solid #1765a8">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;table-layout:fixed"><tr>
-              <td style="width:68%;vertical-align:middle;overflow-wrap:anywhere"><div style="font-size:22px;font-weight:700;color:#174f83;line-height:1.25">TNI Intelligence</div><div style="font-size:13px;color:#68788a">Learning &amp; Development</div>{(string.IsNullOrWhiteSpace(confidentialLabel) ? "" : $"<div style="font-size:11px;color:#8a3440;font-weight:700;margin-top:4px">{WebUtility.HtmlEncode(confidentialLabel)}</div>")}</td>
+              <td style="width:68%;vertical-align:middle;overflow-wrap:anywhere"><div style="font-size:22px;font-weight:700;color:#174f83;line-height:1.25">TNI Intelligence</div><div style="font-size:13px;color:#68788a">Learning &amp; Development</div>{(string.IsNullOrWhiteSpace(confidentialLabel) ? "" : $"<div style='font-size:11px;color:#8a3440;font-weight:700;margin-top:4px'>{WebUtility.HtmlEncode(confidentialLabel)}</div>")}</td>
               <td style="width:32%;text-align:right;vertical-align:middle"><img src="cid:yash-logo" alt="YASH Technologies" width="96" style="display:block;width:96px;max-width:100%;height:auto;margin-left:auto" /></td>
             </tr></table>
           </div>
