@@ -103,7 +103,7 @@
                     <p class="mt-1 text-sm leading-6">@DuplicateClaimMessage</p>
                     <a href="/applications/@DuplicateClaim.Id"
                        class="mt-2 inline-flex text-sm font-semibold underline underline-offset-2">
-                        Open existing claim @DuplicateClaim.ApplicationNumber
+                        Open existing claim (Application ID: @DuplicateClaim.ApplicationNumber)
                     </a>
                 </div>
             }
@@ -680,8 +680,8 @@
     private string DuplicateClaimMessage => DuplicateClaim is null
         ? string.Empty
         : DuplicateClaimIsClosed
-            ? $"You already have a closed claim ({DuplicateClaim.Status} — Closed) for this sponsorship reference or exam/certification: {DuplicateClaim.ApplicationNumber}. A duplicate claim cannot be created, so please do not continue with these details."
-            : $"You already have a claim ({DuplicateClaim.Status}) for this sponsorship reference or exam/certification: {DuplicateClaim.ApplicationNumber}. Please check it before creating another claim for the same sponsorship.";
+            ? $"You already have a closed claim ({ClosedStatusLabel(DuplicateClaim.Status)}) for this sponsorship reference or exam/certification. Application ID: {DuplicateClaim.ApplicationNumber}. A duplicate claim cannot be created, so please do not continue with these details."
+            : $"You already have a claim ({DuplicateClaim.Status}) for this sponsorship reference or exam/certification. Application ID: {DuplicateClaim.ApplicationNumber}. Please check it before creating another claim for the same sponsorship.";
 
     // Warning match is deliberately broad: the same approval reference, exam
     // code or certification name as an existing claim is enough to warn, even
@@ -709,6 +709,11 @@
             ? string.Empty
             : string.Join(' ', value.Trim().ToUpperInvariant()
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    private static string ClosedStatusLabel(string? status) =>
+        string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase) ? "Approved — Closed"
+        : string.Equals(status, "Rejected", StringComparison.OrdinalIgnoreCase) ? "Rejected — Closed"
+        : $"{status} — Closed";
 
     private static bool IsClosedStatus(string? status) =>
         string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase) ||
