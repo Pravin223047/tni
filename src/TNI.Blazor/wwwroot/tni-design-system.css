@@ -215,8 +215,8 @@ select.form-input, select.tni-input, select.tni-select {
 }
 .tni-dashboard-hero-overlay {
   z-index:2; background:linear-gradient(90deg,
-    rgb(3 29 81 / .76) 0%, rgb(5 43 103 / .52) 28%,
-    rgb(5 43 103 / .12) 49%, transparent 66%);
+    rgb(3 29 81 / .42) 0%, rgb(5 43 103 / .24) 30%,
+    rgb(5 43 103 / .05) 48%, transparent 58%);
   pointer-events:none;
 }
 .tni-dashboard-hero-content { z-index:3; max-width:58%; overflow:visible; }
@@ -234,9 +234,9 @@ select.form-input, select.tni-input, select.tni-select {
 /* Always paint a deliberate campus-toned fallback beneath the hero asset. */
 .tni-dashboard-hero-fallback {
   position:absolute; inset:0; z-index:0;
-  background-color:#0b3970;
+  background-color:#155e9c;
   background-image:radial-gradient(ellipse at 78% 45%, rgb(49 116 190 / .62), transparent 38%),
-    linear-gradient(115deg, #031d51 0%, #0b3970 52%, #164f86 100%);
+    linear-gradient(115deg, #0b4a8f 0%, #1673c4 55%, #2f97dd 100%);
 }
 @media (max-width:639px) {
   .tni-dashboard-hero { min-height:8.5rem; }
