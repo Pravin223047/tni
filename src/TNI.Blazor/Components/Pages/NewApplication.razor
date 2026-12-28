@@ -90,30 +90,9 @@
     <NavigationLock ConfirmExternalNavigation="false"
                     OnBeforeInternalNavigation="ConfirmLeaveAsync" />
 
-    @if (_leaveDialogOpen)
-    {
-        <div class="fixed inset-0 z-[110] flex items-end justify-center bg-[#071b45]/60 p-3 backdrop-blur-sm sm:items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-description">
-            <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-2xl shadow-slate-900/20 backdrop-blur-sm">
-                <div class="absolute inset-x-0 top-0 z-10 h-1 origin-left bg-[linear-gradient(90deg,#06b6d4,#2563eb,#7c3aed,#06b6d4)] bg-[length:200%_100%] [animation:tni-toast-timer_8s_linear_forwards] motion-reduce:[animation:none]" aria-hidden="true"></div>
-                <div class="bg-gradient-to-r from-[#071b45] via-blue-700 to-violet-700 px-5 pb-4 pt-5 text-white sm:px-6">
-                    <div class="flex items-start gap-3">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-700 text-sm font-black text-white shadow-lg shadow-violet-950/30" aria-hidden="true">!</span>
-                        <div class="min-w-0 pt-0.5">
-                            <h2 id="leave-title" class="mt-0.5 text-lg font-extrabold leading-6 text-white sm:text-xl">Leave this page?</h2>
-                            <p class="mt-0.5 text-xs font-semibold uppercase tracking-[0.14em] text-cyan-200">Unsaved claim details</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="bg-gradient-to-br from-white via-blue-50/60 to-violet-50/70 p-5 sm:p-6">
-                    <p id="leave-description" class="text-sm leading-6 text-slate-600">Your claim details are not saved yet. Leave for <span class="font-semibold text-slate-800">@_pendingLeaveTarget</span> and discard them, or stay and keep editing. Staying is chosen automatically after 8 seconds.</p>
-                    <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                        <button type="button" @onclick="() => CompleteLeaveDialog(false)" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200">Stay</button>
-                        <button type="button" @onclick="() => CompleteLeaveDialog(true)" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-violet-200 bg-white/90 px-5 py-2.5 text-sm font-semibold text-violet-700 shadow-sm transition hover:bg-violet-50 focus:outline-none focus:ring-4 focus:ring-violet-100">Leave</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    }
+    <TniLeaveDialog Open="_leaveDialogOpen"
+                    Description="@($"Your claim details are not saved yet. Leave for {_pendingLeaveTarget} and discard them, or stay and keep editing. Staying is chosen automatically after 8 seconds.")"
+                    OnDecision="CompleteLeaveDialog" />
     <EditForm EditContext="@ApplicationEditContext"
               OnSubmit="@HandleStepSubmitAsync"
               class="w-full"
