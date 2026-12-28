@@ -512,12 +512,17 @@ window.tniNavigation = (() => {
         if (window.history.length > 1) { window.history.back(); return true; }
         return false;
     }
+    function goForward() {
+        window.history.forward();
+        return true;
+    }
     function keepCaretAtEnd(element) {
         requestAnimationFrame(() => { const end = element.value.length; element.setSelectionRange(end, end); });
     }
 
     return {
         goBack,
+        goForward,
         keepCaretAtEnd,
         clearGlobalSearch,
         focusDrawer,
