@@ -27,10 +27,7 @@ public sealed class MailKitFinalDecisionEmailSender(IConfiguration configuration
         if (message.AttachmentBytes is not { Length: > 0 })
             throw new ArgumentException("Final decision PDF attachment is required.", nameof(message));
         var body = new BodyBuilder { HtmlBody = message.HtmlBody, TextBody = message.PlainTextBody };
-        using (var logo = typeof(MailKitFinalDecisionEmailSender).Assembly.GetManifestResourceStream("TNI.Infrastructure.Assets.yash-logo.jpg"))
-        {
-            if (logo is not null) body.LinkedResources.Add("yash-logo.jpg", logo).ContentId = "yash-logo";
-        }
+        EmailBranding.AddLinkedLogos(body);
         if (message.AttachmentBytes is { Length: > 0 } attachmentBytes)
         {
             if (string.IsNullOrWhiteSpace(message.AttachmentFileName) ||

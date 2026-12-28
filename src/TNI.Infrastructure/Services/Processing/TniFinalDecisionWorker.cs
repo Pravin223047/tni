@@ -150,12 +150,7 @@ public sealed class TniFinalDecisionWorker(
                     $"<li><strong>{e(x.Label)}</strong> ({x.OccurredAtUtc:dd MMM yyyy HH:mm} UTC)</li>"));
             var amount = templates.Money(details.HrApprovedAmount);
             var html = $"""
-                <div style="box-sizing:border-box;width:100%;max-width:680px;margin:auto;color:#263445;line-height:1.6;overflow-wrap:anywhere;word-break:break-word">
-                  <header style="border-bottom:4px solid #1765a8;padding:18px 22px">
-                    <h1 style="margin:0;color:#174f83;font-size:22px">TNI Intelligence</h1>
-                    <div>Learning &amp; Development · Claim Reimbursement</div>
-                  </header>
-                  <main style="padding:24px 20px;overflow-wrap:anywhere;word-break:break-word">
+                <div style="color:#1e293b;line-height:1.6;overflow-wrap:anywhere;word-break:break-word">
                     <p>Dear {e(details.EmployeeName)},</p>
                     <h2>{e(heading)}</h2>
                     <p>{e(summary)}</p>
@@ -177,13 +172,9 @@ public sealed class TniFinalDecisionWorker(
                     <h3>HR remarks / next action</h3>
                     <p>{(string.IsNullOrWhiteSpace(details.ReviewerComments) ? "No additional remarks were recorded." : e(details.ReviewerComments))}</p>
                     <h3>Application timeline</h3><ol>{timelineHtml}</ol>
-                    {(templates.PublicUrl($"/applications/{job.ApplicationId}") is { } claimUrl ? $"<p><a href=\"{e(claimUrl)}\" style=\"display:inline-block;background:#1765a8;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px\">View claim in TNI</a></p>" : "")}
+                    {(templates.PublicUrl($"/applications/{job.ApplicationId}") is { } claimUrl ? $"<p><a href=\"{e(claimUrl)}\" style=\"display:inline-block;background:#2563eb;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px;box-shadow:0 10px 24px rgba(37,99,235,.28)\">View claim in TNI</a></p>" : "")}
                     <p>The final decision PDF is attached to this email.</p>
                     <p>Regards,<br/><strong>Learning &amp; Development Team</strong><br/>YASH Technologies</p>
-                    <p style="font-size:11px;color:#718096;border-top:1px solid #e5eaf0;padding-top:12px">
-                      This is an automated notification of the decision recorded by an authorized HR reviewer.
-                    </p>
-                  </main>
                 </div>
                 """;
             html = templates.Wrap(subject, html);

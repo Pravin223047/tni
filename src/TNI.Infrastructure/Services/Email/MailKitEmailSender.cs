@@ -181,8 +181,7 @@ public sealed class MailKitEmailSender : IEmailSender
     private static MimeEntity BuildBody((string Html, string Plain) rendered)
     {
         var builder = new BodyBuilder { HtmlBody = rendered.Html, TextBody = rendered.Plain };
-        using var logo = typeof(MailKitEmailSender).Assembly.GetManifestResourceStream("TNI.Infrastructure.Assets.yash-logo.jpg");
-        if (logo is not null) builder.LinkedResources.Add("yash-logo.jpg", logo).ContentId = "yash-logo";
+        EmailBranding.AddLinkedLogos(builder);
         return builder.ToMessageBody();
     }
 }

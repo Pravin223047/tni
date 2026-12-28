@@ -19,6 +19,7 @@
 </ItemGroup>
 <ItemGroup>
 <FrameworkReference Include="Microsoft.AspNetCore.App" />
+<EmbeddedResource Include="..\TNI.Blazor\wwwroot\favicon.png" Link="Assets\tni-logo.png" LogicalName="TNI.Infrastructure.Assets.tni-logo.png" />
 <EmbeddedResource Include="..\TNI.Blazor\wwwroot\yash-logo.jpg" Link="Assets\yash-logo.jpg" LogicalName="TNI.Infrastructure.Assets.yash-logo.jpg" />
 <EmbeddedResource Include="..\TNI.Blazor\wwwroot\pdf-background.png" Link="Assets\pdf-background.png" LogicalName="TNI.Infrastructure.Assets.pdf-background.png" />
 </ItemGroup>

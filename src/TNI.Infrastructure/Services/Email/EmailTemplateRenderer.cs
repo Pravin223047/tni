@@ -14,7 +14,7 @@ public sealed class EmailTemplateRenderer(IConfiguration configuration) : IEmail
         var body = $"""
             <h2 style="margin:0 0 16px;color:#174f83;font-size:24px;line-height:1.3;overflow-wrap:anywhere">{WebUtility.HtmlEncode(heading)}</h2>
             <p style="margin:0 0 20px">{WebUtility.HtmlEncode(intro)}</p>
-            <p style="margin:0 0 20px"><a href="{url}" style="display:inline-block;background:#1765a8;color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:8px">{WebUtility.HtmlEncode(buttonText)}</a></p>
+            <p style="margin:0 0 20px"><a href="{url}" style="display:inline-block;background:#2563eb;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:12px;box-shadow:0 10px 24px rgba(37,99,235,.28)">{WebUtility.HtmlEncode(buttonText)}</a></p>
             <p style="margin:0 0 12px">{WebUtility.HtmlEncode(expiryNote)}</p>
             <p style="margin:0;font-size:12px;color:#68788a;overflow-wrap:anywhere;word-break:break-word">If the button does not work, copy this link into your browser:<br/><a href="{url}" style="color:#1765a8;overflow-wrap:anywhere;word-break:break-all">{url}</a></p>
             """;
@@ -22,21 +22,37 @@ public sealed class EmailTemplateRenderer(IConfiguration configuration) : IEmail
         return (Wrap(heading, body), plain);
     }
 
-    public string Wrap(string title, string bodyHtml, string? confidentialLabel = null) => $"""
+    public string Wrap(string title, string bodyHtml, string? confidentialLabel = null)
+    {
+        var confidential = string.IsNullOrWhiteSpace(confidentialLabel)
+            ? string.Empty
+            : "<div style='display:inline-block;margin-top:8px;padding:4px 10px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.12);color:#fecdd3;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase'>" + WebUtility.HtmlEncode(confidentialLabel) + "</div>";
+        return $"""
         <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{WebUtility.HtmlEncode(title)}</title></head>
-        <body style="margin:0;padding:16px;background:#f3f6fa;font-family:Arial,Helvetica,sans-serif;color:#263445">
-        <div style="box-sizing:border-box;width:100%;max-width:680px;margin:0 auto;background:#fff;border:1px solid #dce4ee;border-radius:12px;overflow:hidden">
-          <div style="padding:18px 20px;border-bottom:4px solid #1765a8">
+        <body style="margin:0;padding:16px;background:#eef4ff;background:linear-gradient(135deg,#eff6ff,#eef2ff);font-family:Inter,Arial,Helvetica,sans-serif;color:#1e293b">
+        <div style="box-sizing:border-box;width:100%;max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #dbeafe;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(7,27,69,.18)">
+          <div style="height:5px;background:#2563eb;background:linear-gradient(90deg,#22d3ee,#2563eb,#7c3aed)"></div>
+          <div style="padding:20px 22px;background:#071b45;background:linear-gradient(135deg,#071b45,#123a7d 58%,#312e81);color:#ffffff">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;table-layout:fixed"><tr>
-              <td style="width:68%;vertical-align:middle;overflow-wrap:anywhere"><div style="font-size:22px;font-weight:700;color:#174f83;line-height:1.25">TNI Intelligence</div><div style="font-size:13px;color:#68788a">Learning &amp; Development</div>{(string.IsNullOrWhiteSpace(confidentialLabel) ? "" : $"<div style='font-size:11px;color:#8a3440;font-weight:700;margin-top:4px'>{WebUtility.HtmlEncode(confidentialLabel)}</div>")}</td>
-              <td style="width:32%;text-align:right;vertical-align:middle"><img src="cid:yash-logo" alt="YASH Technologies" width="96" style="display:block;width:96px;max-width:100%;height:auto;margin-left:auto" /></td>
+              <td style="width:64%;vertical-align:middle;overflow-wrap:anywhere">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>
+                  <td style="vertical-align:middle;padding-right:12px"><img src="cid:tni-logo" alt="TNI Intelligence logo" width="48" height="48" style="display:block;width:48px;height:48px;object-fit:contain;background:#ffffff;border-radius:14px;padding:4px;box-sizing:border-box" /></td>
+                  <td style="vertical-align:middle"><div style="font-size:22px;font-weight:800;color:#ffffff;line-height:1.2;letter-spacing:-.02em">TNI Intelligence</div><div style="font-size:13px;color:#bfdbfe;margin-top:2px">Employee Portal · Learning &amp; Development</div>{confidential}</td>
+                </tr></table>
+              </td>
+              <td style="width:36%;text-align:right;vertical-align:middle"><span style="display:inline-block;background:#ffffff;border-radius:14px;padding:8px 10px;box-shadow:0 12px 28px rgba(3,7,18,.28)"><img src="cid:yash-logo" alt="YASH Technologies logo" width="104" style="display:block;width:104px;max-width:100%;height:auto" /></span></td>
             </tr></table>
           </div>
-          <div style="padding:24px 20px;line-height:1.65;font-size:14px;overflow-wrap:anywhere;word-break:break-word">{bodyHtml}
-            <p style="font-size:11px;color:#718096;border-top:1px solid #e5eaf0;padding-top:12px;margin:24px 0 0">TNI Intelligence · YASH Technologies. This is an automated message; please do not share confidential claim information.</p>
+          <div style="padding:26px 22px;line-height:1.65;font-size:14px;overflow-wrap:anywhere;word-break:break-word">{bodyHtml}</div>
+          <div style="padding:20px 22px;background:#ffffff;background:linear-gradient(135deg,#ffffff,#eff6ff,#eef2ff);border-top:1px solid #dbeafe">
+            <div style="height:4px;width:64px;border-radius:999px;background:#22d3ee;background:linear-gradient(90deg,#22d3ee,#7c3aed);margin-bottom:12px"></div>
+            <div style="font-size:15px;font-weight:800;color:#172554">TNI Intelligence</div>
+            <div style="font-size:12px;color:#475569;margin-top:4px">Enterprise intelligence for certification, documents and HR workflows.</div>
+            <div style="font-size:11px;color:#64748b;border-top:1px solid #dbeafe;padding-top:12px;margin-top:14px">Certification · Documents · HR Workflows<br/>Automated message from TNI Intelligence · YASH Technologies. Please do not share confidential claim information.</div>
           </div>
         </div></body></html>
         """;
+    }
 
     public string? PublicUrl(string path)
     {
@@ -45,7 +61,7 @@ public sealed class EmailTemplateRenderer(IConfiguration configuration) : IEmail
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
             string.IsNullOrWhiteSpace(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo))
             return null;
-        return new Uri(uri, path.TrimStart('/')).ToString();
+        return new Uri(uri.ToString().TrimEnd('/') + "/" + path.TrimStart('/')).ToString();
     }
 
     public string Money(decimal? value) => value.HasValue

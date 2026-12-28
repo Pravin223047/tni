@@ -35,14 +35,7 @@ public sealed class MailKitReportEmailSender(IConfiguration configuration) : IRe
         mime.To.Add(MailboxAddress.Parse(message.Recipient));
 
         var builder = new BodyBuilder { HtmlBody = message.HtmlBody, TextBody = message.PlainTextBody };
-        using (var logoStream = typeof(MailKitReportEmailSender).Assembly.GetManifestResourceStream("TNI.Infrastructure.Assets.yash-logo.jpg"))
-        {
-            if (logoStream is not null)
-            {
-                var resource = builder.LinkedResources.Add("yash-logo.jpg", logoStream);
-                resource.ContentId = "yash-logo";
-            }
-        }
+        EmailBranding.AddLinkedLogos(builder);
         var attachment = builder.Attachments.Add(
             message.AttachmentFileName,
             message.AttachmentBytes,

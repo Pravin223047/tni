@@ -252,28 +252,17 @@ public sealed class ReportEmailDeliveryService(
         };
         var sponsorshipReference = a.SponsorshipReferenceNumber ?? "Not available";
         var cta = CtaHtml($"/applications/{a.ApplicationId}", "View claim in TNI");
-        var html = $@"<div style=""margin:0;padding:16px;background:#f3f6fa;overflow-wrap:anywhere;word-break:break-word;font-family:Arial,sans-serif;color:#263445"">
-<div style=""box-sizing:border-box;width:100%;max-width:680px;margin:auto;background:#fff;border:1px solid #dce4ee;border-radius:12px;overflow:hidden"">
-<div style=""padding:18px 24px;border-bottom:4px solid #1765a8"">
-<table role=""presentation"" cellpadding=""0"" cellspacing=""0"" border=""0"" width=""100%"" style=""border-collapse:collapse""><tr>
-<td width=""25%"" style=""width:25%"">&nbsp;</td>
-<td width=""50%"" align=""center"" style=""width:50%;text-align:center"">
-<h1 style=""font-size:22px;color:#174f83;margin:0 0 3px"">TNI Intelligence</h1>
-<div style=""font-size:13px;color:#68788a"">Learning &amp; Development</div></td>
-<td width=""25%"" align=""right"" valign=""middle"" style=""width:25%;text-align:right"">
-<img src=""cid:yash-logo"" alt=""YASH Technologies"" width=""132"" style=""display:block;width:132px;max-width:100%;height:auto;margin-left:auto"" /></td>
-</tr></table></div>
-<div style=""padding:24px 20px;line-height:1.65;overflow-wrap:anywhere;word-break:break-word;font-size:14px"">
-<p><strong>{System.Net.WebUtility.HtmlEncode(a.EmployeeName)}</strong><br/>Employee ID: {System.Net.WebUtility.HtmlEncode(a.EmployeeId)}<br/>{System.Net.WebUtility.HtmlEncode(a.ApplicationNumber)}<br/>Date of Issue: {a.AssessedAt.ToLocalTime():dd/MM/yyyy}<br/>YASH Technologies Private Limited</p>
+        var body = $@"<p><strong>{System.Net.WebUtility.HtmlEncode(a.EmployeeName)}</strong><br/>Employee ID: {System.Net.WebUtility.HtmlEncode(a.EmployeeId)}<br/>{System.Net.WebUtility.HtmlEncode(a.ApplicationNumber)}<br/>Date of Issue: {a.AssessedAt.ToLocalTime():dd/MM/yyyy}<br/>YASH Technologies Private Limited</p>
 <p><strong>Subject: {System.Net.WebUtility.HtmlEncode(subject)}</strong></p>
 <p>Dear {System.Net.WebUtility.HtmlEncode(a.EmployeeName)},</p>
 <p>We are writing to provide an update on the review of your application for {System.Net.WebUtility.HtmlEncode(a.CertificationName)}. The Learning &amp; Development team has reviewed the information and supporting documents submitted with your application. The assessment outcome and observations are provided below for your reference.</p>
-<p style=""background:#eef4fa;padding:14px;border-left:4px solid #1765a8""><strong>Assessment status: {data.Outcome}</strong><br/>Documents reviewed: {data.DocumentsAnalyzed} | Documents requiring submission: {data.DocumentsMissing}</p>
+<p style=""background:#eff6ff;background:linear-gradient(135deg,#eff6ff,#eef2ff);padding:16px;border:1px solid #dbeafe;border-left:5px solid #2563eb;border-radius:16px""><strong>Assessment status: {data.Outcome}</strong><br/>Documents reviewed: {data.DocumentsAnalyzed} | Documents requiring submission: {data.DocumentsMissing}</p>
 <p>{paragraph}</p><p><strong>Assessment findings</strong></p><ul>{findings}</ul>
 <p>{(data.DocumentsMissing > 0 ? "Please update the application and provide missing information within 2 days." : "Please retain this communication for your records.")}</p>
 <p style='overflow-wrap:anywhere'><strong>Application ID:</strong> {System.Net.WebUtility.HtmlEncode(a.ApplicationNumber)}<br/><strong>Certification:</strong> {System.Net.WebUtility.HtmlEncode(a.CertificationName)} ({System.Net.WebUtility.HtmlEncode(a.ExamCode)})<br/><strong>Provider:</strong> {System.Net.WebUtility.HtmlEncode(a.Provider)}<br/><strong>Sponsorship reference number:</strong> {System.Net.WebUtility.HtmlEncode(sponsorshipReference)}<br/><strong>Sponsorship approved amount:</strong> {_templates.Money(a.ApprovedAmount)}<br/><strong>Actual amount paid:</strong> {_templates.Money(a.ActualAmountPaid)}</p>{cta}<p>The assessment PDF is attached to this email.</p><p>Thanking you,<br/><strong>Learning &amp; Development Team</strong><br/><strong>YASH Technologies</strong></p>
 <p style=""font-size:11px;color:#718096;border-top:1px solid #e5eaf0;padding-top:12px"">This assessment communication is based on the information available at the time of review. It does not replace the organization's final reimbursement authorization.</p>
-</div></div></div>";
+";
+        var html = _templates.Wrap(subject, body);
         var plain = $"TNI Intelligence - Learning & Development\n{subject}\n\nDear {a.EmployeeName},\n\nWe are writing to provide an update on your {a.CertificationName} application. Outcome: {data.Outcome}.\n\n{System.Net.WebUtility.HtmlDecode(paragraph)}\n\nAssessment findings:\n{string.Join("\n", data.Findings.Select(f => $"{f.Category}: {f.Message}"))}\n\nThanking you,\nLearning & Development Team\nYASH Technologies";
         return (subject, html, plain);
     }
@@ -310,7 +299,7 @@ public sealed class ReportEmailDeliveryService(
     {
         var url = _templates.PublicUrl(path);
         return url is null ? string.Empty :
-            $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(url)}\" style=\"display:inline-block;background:#1765a8;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px\">{System.Net.WebUtility.HtmlEncode(text)}</a></p>";
+            $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(url)}\" style=\"display:inline-block;background:#2563eb;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px;box-shadow:0 10px 24px rgba(37,99,235,.28)\">{System.Net.WebUtility.HtmlEncode(text)}</a></p>";
     }
 
     private async Task SafeMarkFailedAsync(Guid id, string code)
