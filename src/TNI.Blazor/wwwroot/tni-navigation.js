@@ -112,7 +112,7 @@ window.tniNavigation = (() => {
                 ? Math.max(0, copyrightRect.right - availableRight)
                 : 0;
             const offset = requiredShift > 0 ? requiredShift : 0;
-            copyright.style.transition = reducedMotion ? 'none' : 'transform 90ms cubic-bezier(.2,.8,.2,1)';
+            copyright.style.transition = 'none';
             copyright.style.transform = `translate3d(-${offset}px,0,0)`;
             copyright.toggleAttribute('data-saarthi-expanded', true);
         };
