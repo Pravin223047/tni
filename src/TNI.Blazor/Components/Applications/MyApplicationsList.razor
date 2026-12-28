@@ -58,9 +58,7 @@
                            autocomplete="off"
                            spellcheck="false"
                            placeholder="Application ID, application reference, certification or provider"
-                           @bind="_search"
-                           @bind:event="oninput"
-                           @bind:after="() => ResetPage()" />
+                           value="@_search" @oninput="OnSearchInput" />
 
                     @if (!string.IsNullOrEmpty(_search))
                     {
@@ -80,8 +78,7 @@
                 <span class="mb-1.5 block">Filter by status</span>
 
                 <select class="mt-1 block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                        @bind="_statusFilter"
-                        @bind:after="() => ResetPage()">
+                        value="@_statusFilter" @onchange="OnStatusFilterChanged">
                     <option value="">All statuses</option>
 
                     @foreach (var status in StatusOptions)
@@ -97,8 +94,7 @@
 
                 <select aria-label="@ApplicationSortAriaLabel"
                         class="mt-1 block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                        @bind="_sort"
-                        @bind:after="() => ResetPage()">
+                        value="@_sort" @onchange="OnSortChanged">
                     <option value="newest">Newest first</option>
                     <option value="oldest">Oldest first</option>
                     <option value="id">Application ID (A–Z)</option>
@@ -528,8 +524,7 @@
                         Rows
                         <select class="form-input tni-rows-select"
                                 aria-label="Rows per page"
-                                @bind="_pageSize"
-                                @bind:after="() => ResetPage()">
+                                value="@_pageSize" @onchange="OnPageSizeChanged">
                             <option value="5">5</option>
                             <option value="10">10</option>
                             <option value="20">20</option>
@@ -987,4 +982,8 @@
         "Rejected" => "Rejected — Closed",
         _ => value
     };
+    private void OnSearchInput(ChangeEventArgs args) { _search = args.Value?.ToString() ?? string.Empty; ResetPage(); }
+    private void OnStatusFilterChanged(ChangeEventArgs args) { _statusFilter = args.Value?.ToString() ?? string.Empty; ResetPage(); }
+    private void OnSortChanged(ChangeEventArgs args) { _sort = args.Value?.ToString() ?? "newest"; ResetPage(); }
+    private void OnPageSizeChanged(ChangeEventArgs args) { if (int.TryParse(args.Value?.ToString(), out var size)) _pageSize = Math.Clamp(size, 5, 50); ResetPage(); }
 }

@@ -251,8 +251,7 @@
                 <label for="tni-saarthi-question" class="sr-only">Ask TNI Saarthi a question</label>
                 <textarea @ref="_questionInput"
                           id="tni-saarthi-question"
-                          @bind="_question"
-                          @bind:event="oninput"
+                          value="@_question" @oninput="OnQuestionInput"
                           maxlength="1500"
                           rows="2"
                           placeholder="Ask Saarthi about a TNI workflow…"
@@ -1112,4 +1111,5 @@
                 true,
                 "TniAdmin")
         };
+    private void OnQuestionInput(ChangeEventArgs args) => _question = args.Value?.ToString() ?? string.Empty;
 }

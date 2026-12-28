@@ -59,8 +59,7 @@
         <form class="mt-4 space-y-3" @onsubmit="AskSupportAsync" @onsubmit:preventDefault>
             <label for="support-question" class="block text-sm font-semibold text-slate-800">Your support question</label>
             <textarea id="support-question"
-                      @bind="_question"
-                      @bind:event="oninput"
+                      value="@_question" @oninput="OnQuestionInput"
                       maxlength="1500"
                       rows="3"
                       placeholder="For example: How can I check the status of a submitted claim?"
@@ -343,4 +342,5 @@
     private sealed record SupportQuestionRequest(string Question);
 
     private sealed record SupportAnswerResponse(string Answer, bool EscalateToHr);
+    private void OnQuestionInput(ChangeEventArgs args) => _question = args.Value?.ToString() ?? string.Empty;
 }

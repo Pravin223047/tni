@@ -132,7 +132,7 @@
                 <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
                     <div>
                         <label for="document-type" class="mb-1.5 block text-sm font-semibold text-slate-700">Document type</label>
-                        <select id="document-type" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" @bind="_documentType">
+                        <select id="document-type" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" value="@_documentType" @onchange="OnDocumentTypeChanged">
                             <option value="1">Sponsorship approval letter</option>
                             <option value="2">Bank statement</option>
                             <option value="3">Exam payment receipt</option>
@@ -373,4 +373,5 @@
         }
             ? "This document file is no longer available. Upload a replacement document before analyzing or downloading it."
             : "The document could not be processed. Please try again.";
+    private void OnDocumentTypeChanged(ChangeEventArgs args) { if (int.TryParse(args.Value?.ToString(), out var type)) _documentType = type; }
 }
