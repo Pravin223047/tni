@@ -5,7 +5,6 @@
 
 @attribute [Authorize]
 
-@using TNI.Blazor.Services.Certifications
 @using System.ComponentModel.DataAnnotations
 @using System.Reflection
 @using Microsoft.AspNetCore.Authorization
@@ -113,27 +112,11 @@
                     <div class="tni-claim-form-grid grid min-w-0 grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
                             <label for="CertificationName" class="form-label">Certification Name *</label>
-                            <div class="relative">
                             <InputText id="CertificationName"
                                        @bind-Value="Application.CertificationName"
-                                       @bind-Value:event="oninput"
                                        autocomplete="off"
                                        class="form-input"
-                                       placeholder="Type certification name or code" />
-                            @if (CertificationSuggestions.Count > 0)
-                            {
-                                <div class="mt-2 max-h-72 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-xl" role="listbox" aria-label="Certification suggestions">
-                                @foreach (var item in CertificationSuggestions)
-                                {
-                                    <button type="button" role="option" class="block w-full px-4 py-3 text-left hover:bg-blue-50" @onclick="() => SelectCertification(item)">
-                                        <span class="block font-semibold text-slate-900">@item.Name</span>
-                                        <span class="block text-xs text-slate-600">@item.ExamCode · @item.Provider · @item.Category</span>
-                                    </button>
-                                }
-                                </div>
-                            }
-                            </div>
-                            <p class="mt-1 text-xs text-slate-500">Select a suggestion to autofill code/provider/category, or type Other manually.</p>
+                                       placeholder="Enter certification name" />
                             <ValidationMessage For="@(() => Application.CertificationName)" class="validation-message" />
                         </div>
                         <div>
@@ -494,6 +477,10 @@
                 </div>
             }
 
+            @if (!string.IsNullOrWhiteSpace(StepError))
+            {
+                <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800" role="alert">@StepError</div>
+            }
             <ValidationSummary class="validation-summary" />
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -517,7 +504,7 @@
 
                 @if (CurrentStep < ReviewStep)
                 {
-                    <button type="submit"
+                    <button type="button" @onclick="() => HandleStepSubmit(ApplicationEditContext)"
                             
                             class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
                         @(CurrentStep == DocumentStep ? "Review Application" : "Next")
@@ -649,8 +636,6 @@
     private readonly SelectedFileModel?[] SelectedFiles = new SelectedFileModel?[4];
 
     private TniApplicationModel Application { get; set; } = new();
-    private IReadOnlyList<CertificationSuggestion> CertificationSuggestions => CertificationCatalog.Search(Application.CertificationName).Where(x => !string.Equals(x.Name, Application.CertificationName?.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-    private void SelectCertification(CertificationSuggestion item) { Application.CertificationName = item.Name; Application.ExamCode = item.ExamCode; Application.Provider = item.Provider; Application.Category = item.Category; }
 
     private EditContext ApplicationEditContext { get; set; } = default!;
 
@@ -669,6 +654,7 @@
     private int CurrentStep { get; set; }
 
     private string? FileError { get; set; }
+    private string? StepError { get; set; }
 
     private string? SubmitError { get; set; }
 
@@ -818,8 +804,15 @@
     {
         if (!ValidateCurrentStep())
         {
+            var messages = ApplicationEditContext.GetValidationMessages().Distinct().ToArray();
+            StepError = messages.Length > 0
+                ? string.Join(" ", messages)
+                : FileError ?? "Please complete the required fields on this step.";
+            _pendingFocusElementId = CurrentStepFieldNames.FirstOrDefault(name =>
+                ApplicationEditContext.GetValidationMessages(new FieldIdentifier(Application, name)).Any());
             return;
         }
+        StepError = null;
 
         if (CurrentStep < ReviewStep)
         {
