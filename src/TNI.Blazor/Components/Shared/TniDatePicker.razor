@@ -27,7 +27,7 @@
                 aria-label="@($"Open {AriaLabel} calendar")"
                 title="Open calendar"
                 class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 text-white shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-200"
-                @onclick="ToggleAsync">
+                @onmousedown:preventDefault @onclick="Toggle" @onclick:preventDefault @onclick:stopPropagation>
             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <rect x="3.5" y="5" width="17" height="16" rx="2" />
                 <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
@@ -41,8 +41,11 @@
 
     @if (_open)
     {
-        <button type="button" tabindex="-1" aria-hidden="true" class="fixed inset-0 z-[60] cursor-default bg-transparent" @onclick="CloseAsync"></button>
+        <div aria-hidden="true" class="fixed inset-0 z-[60] cursor-default bg-transparent" @onclick="CloseAsync"></div>
         <div class="fixed inset-x-4 bottom-4 z-[70] mx-auto max-h-[min(24rem,calc(100dvh-2rem))] w-[16rem] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 @(_opensUp ? "sm:bottom-[calc(100%+0.375rem)] sm:top-auto" : "sm:bottom-auto sm:top-[calc(100%+0.375rem)]") rounded-2xl border border-blue-100 bg-white shadow-2xl shadow-slate-900/25"
+             tabindex="-1"
+             @ref="_popup"
+             @onclick:stopPropagation
              role="dialog"
              aria-modal="false"
              aria-label="@($"{AriaLabel} calendar")">
@@ -50,7 +53,7 @@
                 <button type="button"
                         class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg font-bold transition hover:bg-white/25 focus:outline-none focus:ring-4 focus:ring-white/40"
                         aria-label="Previous month"
-                        @onclick="PreviousMonth">‹</button>
+                        @onclick="PreviousMonth" @onclick:preventDefault @onclick:stopPropagation>‹</button>
                 <div class="min-w-0 text-center">
                     <div class="truncate text-sm font-bold">@_viewMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</div>
                     <div class="text-[10px] leading-tight text-blue-100">Future dates are disabled</div>
@@ -59,7 +62,7 @@
                         class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg font-bold transition hover:bg-white/25 focus:outline-none focus:ring-4 focus:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
                         aria-label="Next month"
                         disabled="@(!CanGoNextMonth)"
-                        @onclick="NextMonth">›</button>
+                        @onclick="NextMonth" @onclick:preventDefault @onclick:stopPropagation>›</button>
             </div>
 
             <div class="p-2">
@@ -85,7 +88,7 @@
                                 aria-label="@date.ToString("dddd, dd MMMM yyyy", CultureInfo.InvariantCulture)"
                                 disabled="@isFuture"
                                 class="@DayClass(isSelected, isToday, isFuture)"
-                                @onclick="() => SelectAsync(date)">
+                                @onclick="() => SelectAsync(date)" @onclick:preventDefault @onclick:stopPropagation>
                             @date.Day
                         </button>
                     }
@@ -94,10 +97,10 @@
                 <div class="mt-1.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5">
                     <button type="button"
                             class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                            @onclick="ClearAsync">Clear</button>
+                            @onclick="ClearAsync" @onclick:preventDefault @onclick:stopPropagation>Clear</button>
                     <button type="button"
                             class="rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-200"
-                            @onclick="() => SelectAsync(Today)">Today</button>
+                            @onclick="() => SelectAsync(Today)" @onclick:preventDefault @onclick:stopPropagation>Today</button>
                 </div>
             </div>
         </div>
@@ -120,6 +123,8 @@
     private bool _open;
     private bool _opensUp;
     private bool _editing;
+    private bool _positioned;
+    private ElementReference _popup;
     private string _text = string.Empty;
     private string? _manualError;
     private DateTime _viewMonth = FirstOfMonth(DateTime.Today);
@@ -142,15 +147,28 @@
         }
     }
 
-    private async Task ToggleAsync()
+    // Synchronous toggle: awaiting JS interop before the render left the
+    // calendar unopened on desktop when the interop call was slow/blocked.
+    private void Toggle()
     {
         _open = !_open;
+        _positioned = false;
         if (_open)
         {
             _viewMonth = FirstOfMonth(Value?.Date ?? Today);
-            try { _opensUp = await JS.InvokeAsync<bool>("tniNavigation.datePickerOpensUp", Id); }
-            catch { _opensUp = false; }
         }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_open || _positioned) return;
+        _positioned = true;
+        try { _opensUp = await JS.InvokeAsync<bool>("tniNavigation.datePickerOpensUp", Id); }
+        catch { _opensUp = false; }
+        // Focus the popup so Escape/outside handling works even when the
+        // calendar was opened by tap and the input never had focus.
+        try { await _popup.FocusAsync(preventScroll: true); } catch { }
+        StateHasChanged();
     }
 
     private async Task CloseAsync()
@@ -200,10 +218,35 @@
         await FocusInputAsync();
     }
 
-    private void OnManualInput(ChangeEventArgs args)
+    private async Task OnManualInput(ChangeEventArgs args)
     {
         _text = args.Value?.ToString() ?? string.Empty;
         _manualError = null;
+        // Commit as soon as a complete valid date is typed. Waiting for the
+        // blur/change event raced the Next submit, so a valid manual date
+        // still blocked Next as "required".
+        var text = _text.Trim();
+        if (text.Length == 0)
+        {
+            if (Value is not null)
+            {
+                Value = null;
+                _lastValue = null;
+                await ValueChanged.InvokeAsync(null);
+                NotifyFieldChanged();
+            }
+            return;
+        }
+        if (DateTime.TryParseExact(text, ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "yyyy-MM-dd"],
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            && parsed.Date <= Today && Value?.Date != parsed.Date)
+        {
+            Value = parsed.Date;
+            _lastValue = Value;
+            _viewMonth = FirstOfMonth(parsed.Date);
+            await ValueChanged.InvokeAsync(Value);
+            NotifyFieldChanged();
+        }
     }
 
     private async Task OnManualKeyDownAsync(KeyboardEventArgs args)
