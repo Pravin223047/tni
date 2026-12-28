@@ -122,7 +122,7 @@ window.tniNavigation = (() => {
         );
         const handleLauncherFocus = () => setCopyrightExpanded(true);
         const handleLauncherBlur = () => setCopyrightExpanded(
-            launcher.matches(':hover') || launcher.getAttribute('aria-expanded') === 'true'
+            launcher.getAttribute('aria-expanded') === 'true'
         );
         launcher.addEventListener('mouseenter', handleLauncherEnter);
         launcher.addEventListener('mouseleave', handleLauncherLeave);
