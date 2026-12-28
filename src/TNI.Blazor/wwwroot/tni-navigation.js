@@ -503,7 +503,12 @@ window.tniNavigation = (() => {
         previousFocus = null;
     }
 
+    function keepCaretAtEnd(element) {
+        requestAnimationFrame(() => { const end = element.value.length; element.setSelectionRange(end, end); });
+    }
+
     return {
+        keepCaretAtEnd,
         focusDrawer,
         focusTrigger,
         focusElement,
