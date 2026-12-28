@@ -593,6 +593,8 @@
     {
         CancelPendingSearch();
         _search = string.Empty;
+        _searchInitial = string.Empty;
+        _searchInputKey++;
         _status = string.Empty;
         _queueCountsLoaded = false;
         _sort = "submitted";
