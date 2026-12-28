@@ -13,7 +13,7 @@ public sealed class TniApplicationProcessingJobRepository(TNIIntelligenceDbConte
         var existing = await db.TniApplicationProcessingJobs.AsNoTracking().SingleOrDefaultAsync(x => x.IdempotencyKey == idempotencyKey, ct);
         if (existing is not null)
         {
-            if (existing.Status is TniProcessingJobStatus.Failed or TniProcessingJobStatus.Completed)
+            if (existing.Status is not TniProcessingJobStatus.Processing)
             {
                 var now = DateTime.UtcNow;
                 await db.TniApplicationProcessingJobs.Where(x => x.Id == existing.Id && x.IdempotencyKey == idempotencyKey)
