@@ -117,11 +117,12 @@ window.tniNavigation = (() => {
             copyright.style.transform = `translate3d(-${offset}px,0,0)`;
             copyright.toggleAttribute('data-saarthi-expanded', true);
         };
-        const handleLauncherEnter = () => setCopyrightExpanded(true);
+        const syncLauncherExpanded = () => requestAnimationFrame(() => setCopyrightExpanded(launcher.classList.contains('w-[172px]') || launcher.getAttribute('aria-expanded') === 'true'));
+        const handleLauncherEnter = syncLauncherExpanded;
         const handleLauncherLeave = () => setCopyrightExpanded(
-            launcher.matches(':focus') || launcher.getAttribute('aria-expanded') === 'true'
+            launcher.classList.contains('w-[172px]') || launcher.getAttribute('aria-expanded') === 'true'
         );
-        const handleLauncherFocus = () => setCopyrightExpanded(true);
+        const handleLauncherFocus = syncLauncherExpanded;
         const handleLauncherBlur = () => setCopyrightExpanded(
             launcher.getAttribute('aria-expanded') === 'true'
         );

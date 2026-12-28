@@ -20,6 +20,7 @@
 <div class="pointer-events-none fixed inset-0 z-[120]">
     @if (_isOpen)
     {
+        <button type="button" aria-label="Close Saarthi panel outside" tabindex="-1" class="pointer-events-auto fixed inset-0 cursor-default bg-transparent" @onclick="ClosePanelAsync"></button>
         <section @ref="_panel"
                  id="tni-saarthi-panel"
                  role="dialog"
