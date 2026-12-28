@@ -509,6 +509,26 @@ window.tniNavigation = (() => {
         if (input) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
         history.replaceState(null, '', location.pathname);
     }
+    function syncHistory(url) {
+        const key = 'tni-breadcrumb-history';
+        let state;
+        try { state = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { state = null; }
+        if (!state || !Array.isArray(state.stack) || typeof state.index !== 'number') {
+            state = { stack: [url], index: 0 };
+        } else if (state.stack[state.index] === url) {
+            // Same page re-render; keep position.
+        } else if (state.stack[state.index - 1] === url) {
+            state.index -= 1;
+        } else if (state.stack[state.index + 1] === url) {
+            state.index += 1;
+        } else {
+            state.stack = state.stack.slice(0, state.index + 1);
+            state.stack.push(url);
+            state.index = state.stack.length - 1;
+        }
+        try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { }
+        return { canBack: state.index > 0, canForward: state.index < state.stack.length - 1 };
+    }
     function goBack() {
         if (window.history.length > 1) { window.history.back(); return true; }
         return false;
@@ -533,6 +553,7 @@ window.tniNavigation = (() => {
 
     return {
         goBack,
+        syncHistory,
         goForward,
         keepCaretAtEnd,
         userTimeZone,
