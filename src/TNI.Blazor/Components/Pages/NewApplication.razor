@@ -88,7 +88,7 @@
     <NavigationLock ConfirmExternalNavigation="@(ApplicationEditContext.IsModified() && !IsSubmitting && string.IsNullOrWhiteSpace(SubmitSuccess))"
                     OnBeforeInternalNavigation="ConfirmLeaveAsync" />
     <EditForm EditContext="@ApplicationEditContext"
-              OnSubmit="@HandleStepSubmit"
+              OnSubmit="@HandleStepSubmitAsync"
               class="w-full"
               FormName="NewTniApplication">
 
@@ -134,6 +134,7 @@
                             <label for="Provider" class="form-label">Certification Provider *</label>
                             <InputText id="Provider"
                                        @bind-Value="Application.Provider"
+                                       @bind-Value:event="oninput"
                                        class="form-input"
                                        placeholder="e.g. Microsoft, AWS, Google" />
                             <ValidationMessage For="@(() => Application.Provider)" class="validation-message" />
@@ -509,7 +510,7 @@
 
                 @if (CurrentStep < ReviewStep)
                 {
-                    <button type="button" @onclick="() => HandleStepSubmit(ApplicationEditContext)"
+                    <button type="submit" formnovalidate
                             class="@(CurrentStep == 0 ? "sm:col-span-2 " : "")inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
                         @(CurrentStep == DocumentStep ? "Review Application" : "Next")
                         <span aria-hidden="true">→</span>
@@ -666,13 +667,15 @@
 
     private bool IsSubmitting { get; set; }
     private IReadOnlyList<MyApplicationSummary> _existingClaims = [];
+    private bool _existingClaimsLoaded;
+    private Guid? _acknowledgedDuplicateClaimId;
 
     private MyApplicationSummary? DuplicateClaim =>
         _existingClaims.FirstOrDefault(IsClosedDuplicateMatch)
         ?? _existingClaims.FirstOrDefault(IsDuplicateMatch);
 
     private bool DuplicateClaimIsClosed =>
-        DuplicateClaim is not null && IsClosedStatus(DuplicateClaim.Status);
+        DuplicateClaim is not null && IsClosedDuplicateMatch(DuplicateClaim);
 
     private string DuplicateClaimMessage => DuplicateClaim is null
         ? string.Empty
@@ -680,16 +683,32 @@
             ? $"You already have a closed claim ({DuplicateClaim.Status} — Closed) for this sponsorship reference or exam/certification: {DuplicateClaim.ApplicationNumber}. A duplicate claim cannot be created, so please do not continue with these details."
             : $"You already have a claim ({DuplicateClaim.Status}) for this sponsorship reference or exam/certification: {DuplicateClaim.ApplicationNumber}. Please check it before creating another claim for the same sponsorship.";
 
+    // Warning match is deliberately broad: the same approval reference, exam
+    // code or certification name as an existing claim is enough to warn, even
+    // when the other fields are typed slightly differently.
     private bool IsDuplicateMatch(MyApplicationSummary claim) =>
-        (!string.IsNullOrWhiteSpace(Application.ApprovalReference) &&
-         string.Equals(claim.ApprovalReference?.Trim(), Application.ApprovalReference.Trim(), StringComparison.OrdinalIgnoreCase)) ||
-        (!string.IsNullOrWhiteSpace(Application.ExamCode) &&
-         !string.IsNullOrWhiteSpace(Application.CertificationName) &&
-         string.Equals(claim.ExamCode?.Trim(), Application.ExamCode.Trim(), StringComparison.OrdinalIgnoreCase) &&
-         string.Equals(claim.CertificationName?.Trim(), Application.CertificationName.Trim(), StringComparison.OrdinalIgnoreCase));
+        NormalizedEquals(claim.ApprovalReference, Application.ApprovalReference) ||
+        NormalizedEquals(claim.ExamCode, Application.ExamCode) ||
+        NormalizedEquals(claim.CertificationName, Application.CertificationName);
 
+    // Blocking a closed claim stays strict (approval reference, or exam code
+    // and certification name together) so a genuine retake after a rejection
+    // is not blocked by a single shared field.
     private bool IsClosedDuplicateMatch(MyApplicationSummary claim) =>
-        IsClosedStatus(claim.Status) && IsDuplicateMatch(claim);
+        IsClosedStatus(claim.Status) &&
+        (NormalizedEquals(claim.ApprovalReference, Application.ApprovalReference) ||
+         (NormalizedEquals(claim.ExamCode, Application.ExamCode) &&
+          NormalizedEquals(claim.CertificationName, Application.CertificationName)));
+
+    private static bool NormalizedEquals(string? existing, string? entered) =>
+        !string.IsNullOrWhiteSpace(entered) &&
+        string.Equals(NormalizeForDuplicateCheck(existing), NormalizeForDuplicateCheck(entered), StringComparison.Ordinal);
+
+    private static string NormalizeForDuplicateCheck(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? string.Empty
+            : string.Join(' ', value.Trim().ToUpperInvariant()
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static bool IsClosedStatus(string? status) =>
         string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase) ||
@@ -751,26 +770,15 @@
             {
                 await JS.InvokeVoidAsync("tniNavigation.focusElement", elementId);
             }
-            catch (JSDisconnectedException)
+            catch (Exception exception) when (exception is JSDisconnectedException or JSException)
             {
-                // The browser circuit may close before deferred focus is applied.
+                // Focus is best-effort; a JS failure must not break the circuit
+                // and swallow the validation message that triggered it.
             }
         }
 
         if (!firstRender) return;
-        try
-        {
-            _existingClaims = await ApplicationsService.GetMyApplicationsAsync();
-        }
-        catch (SessionExpiredException)
-        {
-            // The API client redirects to sign-in and preserves the claim workspace URL.
-        }
-        catch (Exception exception)
-        {
-            // Early duplicate warning is advisory; the backend guard still applies on submit.
-            Logger.LogWarning("Existing claims lookup for duplicate warning failed. ExceptionType={ExceptionType}", exception.GetType().Name);
-        }
+        await LoadExistingClaimsAsync();
         try
         {
             var pending = await JS.InvokeAsync<string?>("localStorage.getItem", SubmissionPendingStorageName);
@@ -808,8 +816,35 @@
         StateHasChanged();
     }
 
+    private async Task LoadExistingClaimsAsync()
+    {
+        if (_existingClaimsLoaded) return;
+        try
+        {
+            _existingClaims = await ApplicationsService.GetMyApplicationsAsync();
+            _existingClaimsLoaded = true;
+        }
+        catch (SessionExpiredException)
+        {
+            // The API client redirects to sign-in and preserves the claim workspace URL.
+        }
+        catch (Exception exception)
+        {
+            // Leave _existingClaimsLoaded false so Next retries the lookup
+            // instead of silently never showing a duplicate warning.
+            Logger.LogWarning("Existing claims lookup for duplicate warning failed. ExceptionType={ExceptionType}", exception.GetType().Name);
+        }
+    }
+
     private void ValidateChangedField(object? sender, FieldChangedEventArgs args)
     {
+        if (args.FieldIdentifier.FieldName is nameof(TniApplicationModel.CertificationName)
+            or nameof(TniApplicationModel.ExamCode)
+            or nameof(TniApplicationModel.ApprovalReference))
+        {
+            _acknowledgedDuplicateClaimId = null;
+        }
+
         ValidationMessages.Clear(args.FieldIdentifier);
 
         var property = GetApplicationProperty(args.FieldIdentifier.FieldName);
@@ -853,14 +888,8 @@
             ?? throw new InvalidOperationException($"Application field '{propertyName}' was not found.");
     }
 
-    private void HandleStepSubmit(EditContext editContext)
+    private async Task HandleStepSubmitAsync(EditContext editContext)
     {
-        if (CurrentStep <= 1 && DuplicateClaimIsClosed)
-        {
-            StepError = DuplicateClaimMessage;
-            _pendingFocusElementId = CurrentStep == 1 ? "ApprovalReference" : "CertificationName";
-            return;
-        }
         if (!ValidateCurrentStep())
         {
             var messages = ApplicationEditContext.GetValidationMessages().Distinct().ToArray();
@@ -871,6 +900,28 @@
                 ApplicationEditContext.GetValidationMessages(new FieldIdentifier(Application, name)).Any());
             return;
         }
+
+        if (CurrentStep <= 1)
+        {
+            // Retry the duplicate lookup here if the first-render load failed,
+            // so Next always surfaces a duplicate instead of advancing silently.
+            await LoadExistingClaimsAsync();
+
+            if (DuplicateClaimIsClosed)
+            {
+                StepError = DuplicateClaimMessage;
+                _pendingFocusElementId = CurrentStep == 1 ? "ApprovalReference" : "CertificationName";
+                return;
+            }
+
+            if (DuplicateClaim is not null && _acknowledgedDuplicateClaimId != DuplicateClaim.Id)
+            {
+                _acknowledgedDuplicateClaimId = DuplicateClaim.Id;
+                StepError = $"{DuplicateClaimMessage} Click Next again only if this is a different claim.";
+                return;
+            }
+        }
+
         StepError = null;
 
         if (CurrentStep < ReviewStep)
