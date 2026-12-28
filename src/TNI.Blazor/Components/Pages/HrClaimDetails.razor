@@ -12,10 +12,12 @@
 @using TNI.Blazor.Models.Hr
 @using TNI.Blazor.Components.Hr
 @using TNI.Blazor.Services.Authentication
+@using TNI.Blazor.Services.Notifications
 
 @inject HrClaimsService HrClaimsService
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject ILogger<HrClaimDetails> Logger
+@inject ToastService Toasts
 
 <PageTitle>@(_isLoading ? "Loading claim details… | TNI Intelligence" : "HR Claim Details | TNI Intelligence")</PageTitle>
 
@@ -413,7 +415,7 @@
 
 @if (_viewerDocument is not null && _viewerUrl is not null)
 {
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 sm:p-6" role="presentation" @onclick="CloseDocumentViewerAsync" @onkeydown="HandleViewerKeyDownAsync">
+    <div class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/70 p-3 sm:p-6" role="presentation" @onclick="CloseDocumentViewerAsync" @onkeydown="HandleViewerKeyDownAsync">
         <section role="dialog" aria-modal="true" aria-labelledby="document-viewer-title" class="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" @onclick:stopPropagation="true">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
                 <div class="min-w-0">
@@ -1149,7 +1151,7 @@
         try
         {
             var bytes = await HrClaimsService.DownloadDocumentAsync(ApplicationId, document.Id);
-            if (bytes is null || bytes.Length == 0) { _actionError = "The document is not currently available."; return; }
+            if (bytes is null || bytes.Length == 0) { _actionError = "The document is not currently available."; Toasts.Error(_actionError, "Document unavailable"); return; }
             if (view)
             {
                 // In-page viewer: window.open after this async download is
@@ -1167,6 +1169,7 @@
         {
             Logger.LogWarning("Document open failed for document {DocumentId}. ExceptionType={ExceptionType}", document.Id, exception.GetType().Name);
             _actionError = "The document could not be opened. Refresh and try again.";
+            Toasts.Error(_actionError, "Document could not be opened");
         }
         finally { _downloadingDocumentId = null; }
     }
