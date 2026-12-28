@@ -297,7 +297,7 @@
             @onmouseleave="HandleLauncherMouseLeave"
             @onfocus="HandleLauncherFocus"
             @onblur="HandleLauncherBlur"
-            class="pointer-events-auto absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] group isolate flex h-14 min-h-14 min-w-0 shrink-0 items-center justify-center overflow-hidden rounded-full bg-transparent p-0 text-blue-700 shadow-none transition-[width] duration-200 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-inset motion-reduce:transition-none @SaarthiLauncherWidthClass">
+            class="pointer-events-auto absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] group isolate flex h-11 min-h-11 min-w-0 shrink-0 items-center justify-center overflow-hidden rounded-full bg-transparent p-0 text-blue-700 shadow-none transition-[width] duration-200 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-inset motion-reduce:transition-none @SaarthiLauncherWidthClass">
         <span class="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-full" aria-hidden="true">
             <span class="absolute -inset-[100%] rounded-full bg-[conic-gradient(from_0deg,#2563eb_0deg,#4f46e5_90deg,#8b5cf6_180deg,#6d28d9_270deg,#2563eb_360deg)] animate-[spin_5.5s_linear_infinite] motion-reduce:animate-none"></span>
         </span>
@@ -358,7 +358,7 @@
                 : "Curated TNI guidance is available. Optional AI assistance is unavailable.";
 
     private string SaarthiLauncherWidthClass =>
-        _isOpen || _launcherExpanded ? "w-[172px] rounded-full" : "w-14";
+        _isOpen || _launcherExpanded ? "w-[172px] rounded-full"  : "w-11";
 
     private string SaarthiLauncherIconPositionClass =>
         _isOpen || _launcherExpanded ? "left-9" : "left-1/2";
