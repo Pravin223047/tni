@@ -169,7 +169,7 @@
                         </div>
                         <div>
                             <label for="ExamDate" class="form-label">Exam Date *</label>
-                            <TniDatePicker Id="ExamDate" HintId="ExamDate-hint" AriaLabel="Exam Date" @bind-Value="Application.ExamDate" ValueExpression="() => Application.ExamDate" />
+                            <TniDatePicker Id="ExamDate" HintId="ExamDate-hint" AriaLabel="Exam Date" @bind-Value="Application.ExamDate" />
                                 <span id="ExamDate-hint" class="tni-date-hint">Select the examination date · DD/MM/YYYY · Future dates disabled</span>
                             <ValidationMessage For="@(() => Application.ExamDate)" class="validation-message" />
                         </div>
@@ -221,7 +221,7 @@
                         </div>
                         <div>
                             <label for="ApprovalDate" class="form-label">Approval Date *</label>
-                            <TniDatePicker Id="ApprovalDate" HintId="ApprovalDate-hint" AriaLabel="Approval Date" @bind-Value="Application.ApprovalDate" ValueExpression="() => Application.ApprovalDate" />
+                            <TniDatePicker Id="ApprovalDate" HintId="ApprovalDate-hint" AriaLabel="Approval Date" @bind-Value="Application.ApprovalDate" />
                                 <span id="ApprovalDate-hint" class="tni-date-hint">Select the approval date · DD/MM/YYYY · Future dates disabled</span>
                             <ValidationMessage For="@(() => Application.ApprovalDate)" class="validation-message" />
                         </div>
