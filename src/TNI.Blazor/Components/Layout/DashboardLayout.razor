@@ -272,7 +272,7 @@
                                    @oninput="HandleGlobalSearchInputAsync"
                                    @onkeydown="HandleSearchKeyDown"
                                    class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
-                            @if (!string.IsNullOrEmpty(_searchTerm))
+                            @if (!string.IsNullOrEmpty(_headerTerm))
                             {
                                 <button type="button" @onclick="ClearHeaderSearchAsync"
                                         aria-label="Clear application search"
@@ -353,6 +353,8 @@
 
 @code {
     private string? _searchTerm;
+    private string? _headerTerm;
+    private CancellationTokenSource? _searchDebounceCts;
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalApplications = [];
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalResults = [];
     private int _globalSelectedIndex;
@@ -414,6 +416,8 @@
 
     private Task ClearHeaderSearchAsync()
     {
+        _searchDebounceCts?.Cancel();
+        _headerTerm = string.Empty;
         _searchTerm = string.Empty;
         _globalResults = [];
         _globalSelectedIndex = 0;
@@ -422,11 +426,11 @@
         return Task.CompletedTask;
     }
 
-    private Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
+    private async Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
     {
-        _searchTerm = args.Value?.ToString() ?? string.Empty;
-        var term = _searchTerm.Trim();
-        if (term.Length == 0) { _globalResults = []; return Task.CompletedTask; }
+        _headerTerm = args.Value?.ToString() ?? string.Empty;
+        var term = _headerTerm.Trim();
+        if (term.Length == 0) { _globalResults = []; _searchTerm = string.Empty; return; }
         _globalResults = _globalApplications.Where(x =>
             x.ApplicationNumber.Contains(term, StringComparison.OrdinalIgnoreCase) ||
             x.Id.ToString("D").Contains(term, StringComparison.OrdinalIgnoreCase) ||
@@ -437,18 +441,38 @@
             .Take(3)
             .ToList();
         _globalSelectedIndex = 0;
-        return Task.CompletedTask;
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts = new CancellationTokenSource();
+        var token = _searchDebounceCts.Token;
+        try
+        {
+            await Task.Delay(250, token);
+            _searchTerm = _headerTerm;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) { }
     }
-    private void OpenGlobalResult(TNI.Blazor.Models.Applications.MyApplicationSummary result)
+    private async Task OpenGlobalResult(TNI.Blazor.Models.Applications.MyApplicationSummary result)
     {
         _globalResults = [];
-        Navigation.NavigateTo($"/applications?search={Uri.EscapeDataString(result.ApprovalReference)}");
+        _headerTerm = result.ApprovalReference;
+        _searchTerm = result.ApprovalReference;
+        var target = $"/applications?search={Uri.EscapeDataString(result.ApprovalReference)}";
+        if (Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/').Equals("applications", StringComparison.OrdinalIgnoreCase))
+        {
+            await JS.InvokeVoidAsync("history.replaceState", null, string.Empty, target);
+            await InvokeAsync(StateHasChanged);
+        }
+        else
+        {
+            Navigation.NavigateTo(target);
+        }
     }
     private Task HandleSearchKeyDown(KeyboardEventArgs args)
     {
         if (args.Key == "ArrowDown" && _globalResults.Count > 0) _globalSelectedIndex = Math.Min(_globalSelectedIndex + 1, _globalResults.Count - 1);
         else if (args.Key == "ArrowUp") _globalSelectedIndex = Math.Max(_globalSelectedIndex - 1, 0);
-        else if (args.Key == "Enter" && SelectedGlobalResult is not null) OpenGlobalResult(SelectedGlobalResult);
+        else if (args.Key == "Enter" && SelectedGlobalResult is not null) _ = OpenGlobalResult(SelectedGlobalResult);
         else if (args.Key == "Escape") _globalResults = [];
         return Task.CompletedTask;
     }
