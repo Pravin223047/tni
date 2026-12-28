@@ -43,10 +43,12 @@ public sealed class MailKitReportEmailSender(IConfiguration configuration) : IRe
                 resource.ContentId = "yash-logo";
             }
         }
-        builder.Attachments.Add(
+        var attachment = builder.Attachments.Add(
             message.AttachmentFileName,
             message.AttachmentBytes,
             ContentType.Parse(message.AttachmentContentType));
+        attachment.ContentDisposition = new ContentDisposition(ContentDisposition.Attachment)
+            { FileName = message.AttachmentFileName };
         mime.Body = builder.ToMessageBody();
 
         using var client = new SmtpClient();

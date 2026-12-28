@@ -101,8 +101,10 @@ public sealed class TniFinalDecisionWorker(
                 .Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.Remarks, x.OccurredAtUtc })
                 .ToListAsync(ct);
 
+            var templates = scope.ServiceProvider.GetService<IEmailTemplateRenderer>()
+                ?? throw new InvalidOperationException("Email template renderer is not registered.");
             var (subject, heading, summary) = BuildDecision(job.DecisionType, details.Status.ToString(),
-                details.HrApprovedAmount, details.ReviewerComments);
+                details.HrApprovedAmount, details.ReviewerComments, templates);
             var pdfGenerator = scope.ServiceProvider.GetRequiredService<IFinalDecisionPdfGenerator>();
             var pdfData = new FinalDecisionPdfData
             {
@@ -130,8 +132,9 @@ public sealed class TniFinalDecisionWorker(
                 ReviewerComments = details.ReviewerComments,
                 ReviewedAt = details.ReviewedAt,
                 ApplicationCreatedAt = details.CreatedAt,
-                Timeline = timeline.Select(x => new FinalDecisionTimelineItem(
-                    x.EventType, x.FromStatus, x.ToStatus, x.Remarks, x.OccurredAtUtc)).ToArray()
+                Timeline = timeline.Select(x => (Label: SafeTimelineLabel(x.EventType, x.ToStatus), x.OccurredAtUtc))
+                    .Where(x => x.Label is not null)
+                    .Select(x => new FinalDecisionTimelineItem(x.Label!, null, null, null, x.OccurredAtUtc)).ToArray()
             };
             var pdfBytes = await pdfGenerator.GenerateAsync(pdfData, ct);
             if (pdfBytes.Length == 0 || pdfBytes.Length < 5 ||
@@ -139,26 +142,26 @@ public sealed class TniFinalDecisionWorker(
                 throw new InvalidOperationException("FinalDecisionPdfGenerationFailed");
             var pdfHash = Convert.ToHexString(SHA256.HashData(pdfBytes));
             Func<string?, string?> e = WebUtility.HtmlEncode;
-            var timelineHtml = timeline.Count == 0
-                ? "<li>No workflow events were recorded.</li>"
-                : string.Join("", timeline.Select(x =>
-                    $"<li><strong>{e(x.EventType)}</strong>: {e(x.FromStatus)} → {e(x.ToStatus)} " +
-                    $"({x.OccurredAtUtc.ToString("dd MMM yyyy HH:mm 'UTC'")})" +
-                    (string.IsNullOrWhiteSpace(x.Remarks) ? "" : $" — {e(x.Remarks)}") + "</li>"));
-            var amount = details.HrApprovedAmount?.ToString("N2") ?? "Not applicable";
+            var safeTimeline = timeline.Select(x => (Label: SafeTimelineLabel(x.EventType, x.ToStatus), x.OccurredAtUtc))
+                .Where(x => x.Label is not null).ToList();
+            var timelineHtml = safeTimeline.Count == 0
+                ? "<li>Claim submitted and reviewed.</li>"
+                : string.Join("", safeTimeline.Select(x =>
+                    $"<li><strong>{e(x.Label)}</strong> ({x.OccurredAtUtc:dd MMM yyyy HH:mm} UTC)</li>"));
+            var amount = templates.Money(details.HrApprovedAmount);
             var html = $"""
-                <div style="font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#263445;line-height:1.6">
+                <div style="box-sizing:border-box;width:100%;max-width:680px;margin:auto;color:#263445;line-height:1.6;overflow-wrap:anywhere;word-break:break-word">
                   <header style="border-bottom:4px solid #1765a8;padding:18px 22px">
                     <h1 style="margin:0;color:#174f83;font-size:22px">TNI Intelligence</h1>
                     <div>Learning &amp; Development · Claim Reimbursement</div>
                   </header>
-                  <main style="padding:24px">
+                  <main style="padding:24px 20px;overflow-wrap:anywhere;word-break:break-word">
                     <p>Dear {e(details.EmployeeName)},</p>
                     <h2>{e(heading)}</h2>
                     <p>{e(summary)}</p>
                     <h3>Application details</h3>
-                    <table cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
-                      <tr><td>Application number</td><td><strong>{e(details.ApplicationNumber)}</strong></td></tr>
+                    <table cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;table-layout:fixed;overflow-wrap:anywhere;word-break:break-word">
+                      <tr><td style="width:38%">Application ID</td><td><strong>{e(details.ApplicationNumber)}</strong></td></tr>
                       <tr><td>Employee ID</td><td>{e(details.EmployeeId)}</td></tr>
                       <tr><td>Certification</td><td>{e(details.CertificationName)}</td></tr>
                       <tr><td>Provider</td><td>{e(details.Provider)}</td></tr>
@@ -166,12 +169,16 @@ public sealed class TniFinalDecisionWorker(
                       <tr><td>Exam date</td><td>{details.ExamDate:dd MMM yyyy}</td></tr>
                       <tr><td>Decision status</td><td><strong>{e(details.Status.ToString())}</strong></td></tr>
                       <tr><td>HR-approved reimbursement</td><td><strong>{e(amount)}</strong></td></tr>
-                      <tr><td>Actual amount paid</td><td>{details.ActualAmountPaid:N2}</td></tr>
+                      <tr><td>Actual amount paid</td><td>{templates.Money(details.ActualAmountPaid)}</td></tr>
+                      <tr><td>Sponsorship reference number</td><td>{e(details.ApprovalReference)}</td></tr>
+                      <tr><td>Sponsorship approved amount</td><td>{templates.Money(details.ApprovedAmount)}</td></tr>
                       <tr><td>Decision date</td><td>{details.ReviewedAt?.ToString("dd MMM yyyy HH:mm 'UTC'") ?? "Pending"}</td></tr>
                     </table>
                     <h3>HR remarks / next action</h3>
                     <p>{(string.IsNullOrWhiteSpace(details.ReviewerComments) ? "No additional remarks were recorded." : e(details.ReviewerComments))}</p>
                     <h3>Application timeline</h3><ol>{timelineHtml}</ol>
+                    {(templates.PublicUrl($"/applications/{job.ApplicationId}") is { } claimUrl ? $"<p><a href=\"{e(claimUrl)}\" style=\"display:inline-block;background:#1765a8;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px\">View claim in TNI</a></p>" : "")}
+                    <p>The final decision PDF is attached to this email.</p>
                     <p>Regards,<br/><strong>Learning &amp; Development Team</strong><br/>YASH Technologies</p>
                     <p style="font-size:11px;color:#718096;border-top:1px solid #e5eaf0;padding-top:12px">
                       This is an automated notification of the decision recorded by an authorized HR reviewer.
@@ -179,8 +186,9 @@ public sealed class TniFinalDecisionWorker(
                   </main>
                 </div>
                 """;
-            var plain = $"TNI Intelligence - {heading}\nApplication: {details.ApplicationNumber}\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nCertification: {details.CertificationName}\nStatus: {details.Status}\nHR-approved amount: {amount}\nActual amount paid: {details.ActualAmountPaid:N2}\nHR remarks: {details.ReviewerComments ?? "None"}\n\n{summary}\n\nTimeline:\n" +
-                string.Join("\n", timeline.Select(x => $"{x.OccurredAtUtc:u} {x.EventType}: {x.FromStatus} -> {x.ToStatus} {x.Remarks}"));
+            html = templates.Wrap(subject, html);
+            var plain = $"TNI Intelligence - {heading}\nApplication: {details.ApplicationNumber}\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nCertification: {details.CertificationName}\nStatus: {details.Status}\nHR-approved amount: {amount}\nActual amount paid: {templates.Money(details.ActualAmountPaid)}\nSponsorship reference number: {details.ApprovalReference}\nHR remarks: {details.ReviewerComments ?? "None"}\nFinal decision PDF attached.\n\n{summary}\n\nTimeline:\n" +
+                string.Join("\n", safeTimeline.Select(x => $"{x.OccurredAtUtc:dd MMM yyyy HH:mm} UTC - {x.Label}"));
             var sender = scope.ServiceProvider.GetRequiredService<IFinalDecisionEmailSender>();
             var safeApplicationNumber = string.Concat(details.ApplicationNumber.Select(character =>
                 char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-'));
@@ -220,12 +228,28 @@ public sealed class TniFinalDecisionWorker(
         return true;
     }
 
+    private static string? SafeTimelineLabel(string eventType, string? toStatus) => eventType switch
+    {
+        "ApplicationSubmitted" or "Submitted" => "Claim submitted",
+        "DocumentReviewRequired" => "Documents sent for HR review",
+        "AssessmentCompleted" => "Assessment completed",
+        "InformationRequested" => "HR requested additional information",
+        "ApplicationResubmitted" or "Resubmitted" => "Claim resubmitted",
+        "Approved" or "ClaimApproved" => "Claim approved by HR",
+        "Rejected" or "ClaimRejected" => "Claim rejected by HR",
+        _ when toStatus is "Approved" => "Claim approved by HR",
+        _ when toStatus is "Rejected" => "Claim rejected by HR",
+        _ when toStatus is "InformationRequested" => "HR requested additional information",
+        _ when toStatus is "UnderReview" => "Claim under HR review",
+        _ => null
+    };
+
     private static (string Subject, string Heading, string Summary) BuildDecision(
-        string decisionType, string status, decimal? amount, string? remarks) =>
+        string decisionType, string status, decimal? amount, string? remarks, IEmailTemplateRenderer templates) =>
         decisionType switch
         {
-            "Approve" => ($"Claim reimbursement approved — {status}", "Your reimbursement claim has been approved.",
-                $"HR has approved your reimbursement claim. The approved reimbursement amount is {amount:N2}."),
+            "Approve" => ("Your certification reimbursement claim has been approved", "Your reimbursement claim has been approved.",
+                $"HR has approved your reimbursement claim. The approved reimbursement amount is {templates.Money(amount)}."),
             "Reject" => ("Claim reimbursement decision — Rejected", "Your reimbursement claim was rejected.",
                 "HR has completed its review and recorded a rejection decision. Review the remarks and contact the Learning & Development team if clarification is required."),
             "RequestInformation" => ("Additional information required — Claim reimbursement", "Additional information is required.",

@@ -78,7 +78,9 @@ public static class AzureConfigurationBootstrapper
         "AzureBlobStorage:*",
         "AllowedHosts",
         "Cors:AllowedOrigins:*",
-        "Verification:BaseUrl"
+        "Verification:BaseUrl",
+        "App:PublicBaseUrl",
+        "ReportEmail:HrEmail"
     ];
 
     public static IReadOnlyList<string> GetConfiguredSourceNames(IConfiguration configuration)

@@ -74,6 +74,7 @@ public static class DependencyInjection
         });
         services.AddScoped<ICompanyEmailValidator, CompanyEmailValidator>();
         services.AddScoped<IEmployeeIdentityService, EmployeeIdentityService>();
+        services.AddScoped<IEmailTemplateRenderer, EmailTemplateRenderer>();
         services.AddScoped<IEmailSender, MailKitEmailSender>();
         services.AddScoped<IReportEmailSender, MailKitReportEmailSender>();
         services.AddScoped<IFinalDecisionEmailSender, MailKitFinalDecisionEmailSender>();

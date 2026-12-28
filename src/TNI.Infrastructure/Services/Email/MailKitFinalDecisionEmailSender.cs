@@ -24,7 +24,13 @@ public sealed class MailKitFinalDecisionEmailSender(IConfiguration configuration
         var mime = new MimeMessage { MessageId = message.MessageId, Subject = message.Subject };
         mime.From.Add(new MailboxAddress(configuration["EmailSettings:SenderName"] ?? "TNI Intelligence", senderEmail));
         mime.To.Add(MailboxAddress.Parse(message.Recipient));
+        if (message.AttachmentBytes is not { Length: > 0 })
+            throw new ArgumentException("Final decision PDF attachment is required.", nameof(message));
         var body = new BodyBuilder { HtmlBody = message.HtmlBody, TextBody = message.PlainTextBody };
+        using (var logo = typeof(MailKitFinalDecisionEmailSender).Assembly.GetManifestResourceStream("TNI.Infrastructure.Assets.yash-logo.jpg"))
+        {
+            if (logo is not null) body.LinkedResources.Add("yash-logo.jpg", logo).ContentId = "yash-logo";
+        }
         if (message.AttachmentBytes is { Length: > 0 } attachmentBytes)
         {
             if (string.IsNullOrWhiteSpace(message.AttachmentFileName) ||
@@ -36,8 +42,10 @@ public sealed class MailKitFinalDecisionEmailSender(IConfiguration configuration
                 if (!string.Equals(actualHash, message.AttachmentSha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Final decision attachment integrity check failed.");
             }
-            body.Attachments.Add(message.AttachmentFileName, attachmentBytes,
+            var attachment = body.Attachments.Add(message.AttachmentFileName, attachmentBytes,
                 ContentType.Parse(message.AttachmentContentType));
+            attachment.ContentDisposition = new ContentDisposition(ContentDisposition.Attachment)
+                { FileName = message.AttachmentFileName };
         }
         mime.Body = body.ToMessageBody();
 

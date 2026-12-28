@@ -4,6 +4,11 @@ public static class AuthenticationFrontendOriginResolver
 {
     public static string Resolve(HttpRequest request, IConfiguration configuration)
     {
+        // Explicit public base URL wins (production/tunnel), never hard-coded.
+        var publicBase = configuration["App:PublicBaseUrl"] ?? configuration["Verification:BaseUrl"];
+        if (TryGetTrustedOrigin(publicBase, out var publicOrigin))
+            return publicOrigin;
+
         var host = request.Host.Host;
         var scheme = request.IsHttps ? "https" : "http";
         if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||

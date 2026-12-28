@@ -17,11 +17,14 @@ public sealed class MailKitEmailSender : IEmailSender
 
     private readonly IConfiguration _configuration;
     private readonly ILogger<MailKitEmailSender> _logger;
+    private readonly IEmailTemplateRenderer _templates;
 
-    public MailKitEmailSender(IConfiguration configuration, ILogger<MailKitEmailSender> logger)
+    public MailKitEmailSender(IConfiguration configuration, ILogger<MailKitEmailSender> logger,
+        IEmailTemplateRenderer? templates = null)
     {
         _configuration = configuration;
         _logger = logger;
+        _templates = templates ?? new EmailTemplateRenderer(configuration);
     }
 
     public async Task SendVerificationEmailAsync(
@@ -90,22 +93,11 @@ public sealed class MailKitEmailSender : IEmailSender
 
         message.Subject = "Verify your TNI Intelligence account";
 
-        message.Body = new BodyBuilder
-
-        {
-
-            HtmlBody = $"""
-                <h2>Welcome to TNI Intelligence</h2>
-                <p>Please verify your company email address.</p>
-                <p>
-                <a href="{System.Net.WebUtility.HtmlEncode(verificationUrl)}">
-                                        Verify Email Address
-                </a>
-                </p>
-                <p>This verification link expires in 15 minutes.</p>
-                """
-
-        }.ToMessageBody();
+        var rendered = _templates.RenderAction("Verify your email address",
+            "Welcome to TNI Intelligence. Please verify your company email address to activate your account.",
+            "Verify Email Address", verificationUrl,
+            "This verification link expires in 15 minutes. If you did not create this account, you can ignore this email.");
+        message.Body = BuildBody(rendered);
 
         using var client = new SmtpClient();
         _logger.LogInformation("SMTP connect starting. HostConfigured={HostConfigured} Port={Port}", !string.IsNullOrWhiteSpace(host), port);
@@ -166,10 +158,11 @@ public sealed class MailKitEmailSender : IEmailSender
         message.From.Add(new MailboxAddress(senderName, senderEmail));
         message.To.Add(MailboxAddress.Parse(recipient));
         message.Subject = "Reset your TNI Intelligence password";
-        message.Body = new BodyBuilder
-        {
-            HtmlBody = $"<h2>Password reset request</h2><p>Use the secure link below to reset your password.</p><p><a href=\"{System.Net.WebUtility.HtmlEncode(resetUrl)}\">Reset password</a></p><p>This link expires in 15 minutes. If you did not request this, you can ignore this email.</p>"
-        }.ToMessageBody();
+        var rendered = _templates.RenderAction("Reset your password",
+            "We received a request to reset your TNI Intelligence password.",
+            "Reset Password", resetUrl,
+            "This link expires in 15 minutes. If you did not request this, you can ignore this email and your password will remain unchanged.");
+        message.Body = BuildBody(rendered);
 
         using var client = new SmtpClient();
         _logger.LogInformation("SMTP connect starting. HostConfigured={HostConfigured} Port={Port}", !string.IsNullOrWhiteSpace(host), port);
@@ -184,4 +177,12 @@ public sealed class MailKitEmailSender : IEmailSender
         await client.DisconnectAsync(true, cancellationToken);
     }
 
+
+    private static MimeEntity BuildBody((string Html, string Plain) rendered)
+    {
+        var builder = new BodyBuilder { HtmlBody = rendered.Html, TextBody = rendered.Plain };
+        using var logo = typeof(MailKitEmailSender).Assembly.GetManifestResourceStream("TNI.Infrastructure.Assets.yash-logo.jpg");
+        if (logo is not null) builder.LinkedResources.Add("yash-logo.jpg", logo).ContentId = "yash-logo";
+        return builder.ToMessageBody();
+    }
 }

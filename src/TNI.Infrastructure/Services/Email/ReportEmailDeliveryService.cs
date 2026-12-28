@@ -20,9 +20,11 @@ public sealed class ReportEmailDeliveryService(
     IDocumentStorageService storage,
     IConfiguration configuration,
     ILogger<ReportEmailDeliveryService> logger,
-    IApplicationReportDataProvider reportDataProvider) : IReportEmailDeliveryService
+    IApplicationReportDataProvider reportDataProvider,
+    IEmailTemplateRenderer? templates = null) : IReportEmailDeliveryService
 {
     private readonly IApplicationReportDataProvider _reportDataProvider = reportDataProvider;
+    private readonly IEmailTemplateRenderer _templates = templates ?? new EmailTemplateRenderer(configuration);
     private const long DefaultMaxAttachmentBytes = 15 * 1024 * 1024;
 
     public async Task SendReportsAsync(Guid assessmentId, CancellationToken ct = default)
@@ -195,7 +197,7 @@ public sealed class ReportEmailDeliveryService(
 
             var maxBytes = configuration.GetValue<long>(
                 "ReportEmail:MaxAttachmentBytes", DefaultMaxAttachmentBytes);
-            if (bytes.Length == 0 || bytes.LongLength > maxBytes)
+            if (bytes.Length < 5 || bytes.LongLength > maxBytes || !bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
                 throw new InvalidOperationException("ReportAttachmentInvalid");
 
             var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
@@ -206,7 +208,7 @@ public sealed class ReportEmailDeliveryService(
             var audience = report.ReportType == TniReportType.Employee ? "employee" : "hr";
             var (subject, htmlBody, plainBody) = report.ReportType == TniReportType.Employee
                 ? await BuildEmployeeEmailAsync(report.AssessmentId, ct)
-                : BuildHrEmail(report.AssessmentId);
+                : await BuildHrEmailAsync(report.AssessmentId, ct);
             await sender.SendReportAsync(new ReportEmailMessage(
                 recipientEmail, subject, htmlBody, $"tni-report-{audience}.pdf",
                 "application/pdf", bytes, hash, row.MessageId, report.ReportType, plainBody), ct);
@@ -244,12 +246,12 @@ public sealed class ReportEmailDeliveryService(
                 $"<li><strong>{System.Net.WebUtility.HtmlEncode(f.Category)}</strong>: {System.Net.WebUtility.HtmlEncode(f.Message)}</li>"));
         string paragraph = data.Outcome switch
         {
-            "Passed" => $"The information and supporting documents submitted with your application have met the evaluated assessment criteria. Your application details have been forwarded to the Learning &amp; Development team for the next stage of verification. Once the team completes its confirmation, you will receive a separate email notification. You may then submit your reimbursement claim in accordance with the applicable company process. Approved amount: {Money(a.ApprovedAmount)}. Actual amount paid recorded: {Money(a.ActualAmountPaid)}.",
+            "Passed" => $"The information and supporting documents submitted with your application have met the evaluated assessment criteria. Sponsorship approved amount: {_templates.Money(a.ApprovedAmount)}. Actual amount paid recorded: {_templates.Money(a.ActualAmountPaid)}. Your claim is now awaiting the final HR decision.",
             "Failed" => "The review identified one or more items that do not currently meet the required assessment criteria. Please refer to the findings below for the reason(s), including any missing or inconsistent information. Update the application details and upload the corrected or missing supporting documents within 2 days of receiving this communication. The application can be reviewed again after the required updates have been submitted.",
-            _ => "The initial assessment requires additional review by the Learning & Development team. This status is not a final approval or rejection. The team will review the outstanding points and contact you if clarification or further documents are required. Please wait for the team's confirmation before proceeding with a reimbursement claim."
+            _ => "The initial assessment requires additional review by the Learning & Development team. This status is not a final approval or rejection. The team will review the outstanding points and contact you if clarification or further documents are required. No action is needed unless HR requests information."
         };
-        var html = $@"<div style=""margin:0;padding:24px;background:#f3f6fa;font-family:Arial,sans-serif;color:#263445"">
-<div style=""max-width:680px;margin:auto;background:#fff;border:1px solid #dce4ee"">
+        var html = $@"<div style=""margin:0;padding:16px;background:#f3f6fa;overflow-wrap:anywhere;word-break:break-word;font-family:Arial,sans-serif;color:#263445"">
+<div style=""box-sizing:border-box;width:100%;max-width:680px;margin:auto;background:#fff;border:1px solid #dce4ee;border-radius:12px;overflow:hidden"">
 <div style=""padding:18px 24px;border-bottom:4px solid #1765a8"">
 <table role=""presentation"" cellpadding=""0"" cellspacing=""0"" border=""0"" width=""100%"" style=""border-collapse:collapse""><tr>
 <td width=""25%"" style=""width:25%"">&nbsp;</td>
@@ -259,7 +261,7 @@ public sealed class ReportEmailDeliveryService(
 <td width=""25%"" align=""right"" valign=""middle"" style=""width:25%;text-align:right"">
 <img src=""cid:yash-logo"" alt=""YASH Technologies"" width=""132"" style=""display:block;width:132px;max-width:100%;height:auto;margin-left:auto"" /></td>
 </tr></table></div>
-<div style=""padding:28px 32px;line-height:1.65;font-size:14px"">
+<div style=""padding:24px 20px;line-height:1.65;overflow-wrap:anywhere;word-break:break-word;font-size:14px"">
 <p><strong>{System.Net.WebUtility.HtmlEncode(a.EmployeeName)}</strong><br/>Employee ID: {System.Net.WebUtility.HtmlEncode(a.EmployeeId)}<br/>{System.Net.WebUtility.HtmlEncode(a.ApplicationNumber)}<br/>Date of Issue: {a.AssessedAt.ToLocalTime():dd/MM/yyyy}<br/>YASH Technologies Private Limited</p>
 <p><strong>Subject: {System.Net.WebUtility.HtmlEncode(subject)}</strong></p>
 <p>Dear {System.Net.WebUtility.HtmlEncode(a.EmployeeName)},</p>
@@ -267,28 +269,47 @@ public sealed class ReportEmailDeliveryService(
 <p style=""background:#eef4fa;padding:14px;border-left:4px solid #1765a8""><strong>Assessment status: {data.Outcome}</strong><br/>Documents reviewed: {data.DocumentsAnalyzed} | Documents requiring submission: {data.DocumentsMissing}</p>
 <p>{paragraph}</p><p><strong>Assessment findings</strong></p><ul>{findings}</ul>
 <p>{(data.DocumentsMissing > 0 ? "Please update the application and provide missing information within 2 days." : "Please retain this communication for your records.")}</p>
-<p>Thanking you,<br/><strong>Learning &amp; Development Team</strong><br/><strong>YASH Technologies</strong></p>
+<p style="overflow-wrap:anywhere"><strong>Application ID:</strong> {System.Net.WebUtility.HtmlEncode(a.ApplicationNumber)}<br/><strong>Certification:</strong> {System.Net.WebUtility.HtmlEncode(a.CertificationName)} ({System.Net.WebUtility.HtmlEncode(a.ExamCode)})<br/><strong>Provider:</strong> {System.Net.WebUtility.HtmlEncode(a.Provider)}<br/><strong>Sponsorship reference number:</strong> {System.Net.WebUtility.HtmlEncode(a.SponsorshipReferenceNumber ?? "Not available")}<br/><strong>Sponsorship approved amount:</strong> {_templates.Money(a.ApprovedAmount)}<br/><strong>Actual amount paid:</strong> {_templates.Money(a.ActualAmountPaid)}</p>{CtaHtml($"/applications/{a.ApplicationId}", "View claim in TNI")}<p>The assessment PDF is attached to this email.</p><p>Thanking you,<br/><strong>Learning &amp; Development Team</strong><br/><strong>YASH Technologies</strong></p>
 <p style=""font-size:11px;color:#718096;border-top:1px solid #e5eaf0;padding-top:12px"">This assessment communication is based on the information available at the time of review. It does not replace the organization's final reimbursement authorization.</p>
 </div></div></div>";
         var plain = $"TNI Intelligence - Learning & Development\n{subject}\n\nDear {a.EmployeeName},\n\nWe are writing to provide an update on your {a.CertificationName} application. Outcome: {data.Outcome}.\n\n{System.Net.WebUtility.HtmlDecode(paragraph)}\n\nAssessment findings:\n{string.Join("\n", data.Findings.Select(f => $"{f.Category}: {f.Message}"))}\n\nThanking you,\nLearning & Development Team\nYASH Technologies";
         return (subject, html, plain);
     }
 
-    private (string Subject, string Html, string Plain) BuildHrEmail(Guid assessmentId)
+    private async Task<(string Subject, string Html, string Plain)> BuildHrEmailAsync(Guid assessmentId, CancellationToken ct)
     {
-        var subject = $"Internal Application Review — HR Action Required | {assessmentId:N}";
-        var html = $@"<div style=""font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#263445;line-height:1.6"">
-<div style=""border-bottom:4px solid #1765a8;padding:18px 20px""><table role=""presentation"" cellpadding=""0"" cellspacing=""0"" border=""0"" width=""100%""><tr><td width=""25%"">&nbsp;</td><td width=""50%"" align=""center""><h2 style=""margin:0;color:#174f83"">TNI Intelligence</h2><div>Learning &amp; Development</div><div style=""font-size:11px;color:#8a3440"">Confidential HR Communication</div></td><td width=""25%"" align=""right"" valign=""middle""><img src=""cid:yash-logo"" alt=""YASH Technologies"" width=""132"" style=""display:block;width:132px;max-width:100%;height:auto;margin-left:auto""/></td></tr></table></div>
-<p><strong>Subject: {subject}</strong></p><p>Dear Authorized HR Reviewer,</p>
-<p>The attached internal assessment report contains the persisted assessment snapshot, detailed findings, policy-rule observations, and the HR review section for the associated application. Please review the evidence and applicable policy before recording an organizational decision.</p>
+        var data = await _reportDataProvider.GetHrReportDataAsync(assessmentId, ct);
+        var a = data.Application;
+        var outcome = data.RequiresManualReview ? "Manual review required" : data.IsWithinPolicy && data.DocumentsMissing == 0 ? "Assessment passed" : "Assessment findings require review";
+        var subject = $"HR action required — {a.ApplicationNumber} | {outcome}";
+        string E(string? value) => System.Net.WebUtility.HtmlEncode(value ?? "Not available");
+        var body = $@"
+<p>Dear Authorized HR Reviewer,</p>
+<p>A claim assessment is ready for HR review. The detailed HR assessment PDF is attached.</p>
+<table role=""presentation"" cellpadding=""6"" cellspacing=""0"" border=""0"" width=""100%"" style=""width:100%;border-collapse:collapse;table-layout:fixed;overflow-wrap:anywhere;word-break:break-word"">
+<tr><td style=""width:38%""><strong>Application ID</strong></td><td>{E(a.ApplicationNumber)}</td></tr>
+<tr><td><strong>Employee</strong></td><td>{E(a.EmployeeName)} ({E(a.EmployeeId)})</td></tr>
+<tr><td><strong>Certification</strong></td><td>{E(a.CertificationName)} ({E(a.ExamCode)})</td></tr>
+<tr><td><strong>Provider</strong></td><td>{E(a.Provider)}</td></tr>
+<tr><td><strong>Sponsorship reference number</strong></td><td>{E(a.SponsorshipReferenceNumber)}</td></tr>
+<tr><td><strong>Assessment outcome</strong></td><td>{E(outcome)}</td></tr>
+<tr><td><strong>Sponsorship approved amount</strong></td><td>{_templates.Money(a.ApprovedAmount)}</td></tr>
+<tr><td><strong>Actual amount paid</strong></td><td>{_templates.Money(a.ActualAmountPaid)}</td></tr>
+<tr><td><strong>Documents analysed / missing</strong></td><td>{data.DocumentsAnalyzed} / {data.DocumentsMissing}</td></tr>
+</table>
+{CtaHtml($"/hr/claims/{a.ApplicationId}", "Open HR claim")}
 <p><strong>Important:</strong> The AI-generated assessment is advisory only. It is not an approval or rejection. The final organizational decision must be made by an authorized HR reviewer.</p>
-<p>Thanking you,<br/><strong>Learning &amp; Development Team</strong><br/><strong>YASH Technologies</strong></p>
-<p style=""font-size:11px;color:#a33"">Confidential — for authorized HR recipients only.</p></div>";
-        var plain = $"TNI Intelligence - Confidential HR Communication\n{subject}\n\nDear Authorized HR Reviewer,\n\nThe attached internal assessment report contains detailed findings, policy observations and the HR decision section. Review the evidence and applicable policy before recording a decision.\n\nThe AI-generated assessment is advisory only. It is not an approval or rejection. The final organizational decision must be made by an authorized HR reviewer.\n\nLearning & Development Team\nYASH Technologies";
-        return (subject, html, plain);
+<p>Thanking you,<br/><strong>Learning &amp; Development Team</strong><br/><strong>YASH Technologies</strong></p>";
+        var plain = $"TNI Intelligence - Confidential HR Communication\n{subject}\n\nEmployee: {a.EmployeeName} ({a.EmployeeId})\nApplication ID: {a.ApplicationNumber}\nCertification: {a.CertificationName} ({a.ExamCode})\nProvider: {a.Provider}\nSponsorship reference number: {a.SponsorshipReferenceNumber ?? "Not available"}\nOutcome: {outcome}\nSponsorship approved amount: {_templates.Money(a.ApprovedAmount)}\nActual amount paid: {_templates.Money(a.ActualAmountPaid)}\n\nThe HR assessment PDF is attached. The AI assessment is advisory only; final decision must be made by authorized HR.\n\nLearning & Development Team\nYASH Technologies";
+        return (subject, _templates.Wrap(subject, body, "Confidential HR Communication"), plain);
     }
 
-    private static string Money(decimal? value) => value.HasValue ? $"INR {value.Value:N2}" : "not available";
+    private string CtaHtml(string path, string text)
+    {
+        var url = _templates.PublicUrl(path);
+        return url is null ? string.Empty :
+            $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(url)}\" style=\"display:inline-block;background:#1765a8;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px\">{System.Net.WebUtility.HtmlEncode(text)}</a></p>";
+    }
 
     private async Task SafeMarkFailedAsync(Guid id, string code)
     {
