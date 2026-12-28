@@ -288,7 +288,16 @@ public sealed class HrClaimsController : ControllerBase
                 "HRReviewer", $"Document {documentId:D} manually reviewed.", HttpContext.TraceIdentifier));
             await _db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            return Ok(new { documentId, status = document.VerificationStatus.ToString() });
+            var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+            var processingQueued = false;
+            if (application is not null && application.Status is TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired)
+            {
+                var currentDocuments = await _db.TniApplicationDocuments.AsNoTracking()
+                    .Where(x => x.ApplicationId == applicationId && x.IsCurrent).ToListAsync(ct);
+                if (currentDocuments.Count >= 4 && currentDocuments.All(x => x.VerificationStatus == DocumentVerificationStatus.Verified))
+                    processingQueued = await _processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
+            }
+            return Ok(new { documentId, status = document.VerificationStatus.ToString(), processingQueued });
         }
         catch (InvalidOperationException ex)
         {

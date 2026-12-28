@@ -67,6 +67,7 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         if (currentDocuments.Count == 0)
             throw new InvalidOperationException("No current documents are available for application processing.");
 
+        var manualReviewDocuments = new List<TniApplicationDocument>();
         foreach (var document in currentDocuments)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -81,25 +82,8 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
 
                 if (verificationResult.Status == DocumentVerificationStatus.RequiresReview)
                 {
-                    var previousStatus = application.Status;
-                    if (application.Status == TniApplicationStatus.Submitted)
-                    {
-                        application.RequireDocumentReview();
-                        await _unitOfWork.SaveChangesAsync(cancellationToken);
-                    }
-                    else if (application.Status != TniApplicationStatus.DocumentReviewRequired)
-                    {
-                        throw new InvalidOperationException($"Cannot route document review from application status {application.Status}.");
-                    }
-
-                    await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
-                        applicationId,
-                        "DocumentReviewRequired",
-                        previousStatus.ToString(),
-                        TniApplicationStatus.DocumentReviewRequired.ToString(),
-                        correlationId,
-                        $"DocumentId={document.Id};DocumentType={document.DocumentType};Reason={verificationResult.Notes ?? "Manual verification required"}"), cancellationToken);
-                    return ProcessingJobOutcome.Handled;
+                    manualReviewDocuments.Add(document);
+                    continue;
                 }
 
                 if (verificationResult.Status == DocumentVerificationStatus.Failed)
@@ -119,6 +103,25 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
             var extraction = await _analysis.AnalyzeAsSystemAsync(applicationId, document.Id, correlationId, cancellationToken);
             if (extraction is null)
                 throw new InvalidOperationException($"Extraction did not complete for current document {document.Id}.");
+        }
+
+        if (manualReviewDocuments.Count > 0)
+        {
+            var previousStatus = application.Status;
+            if (application.Status == TniApplicationStatus.Submitted)
+            {
+                application.RequireDocumentReview();
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            else if (application.Status != TniApplicationStatus.DocumentReviewRequired)
+            {
+                throw new InvalidOperationException($"Cannot route document review from application status {application.Status}.");
+            }
+            await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                applicationId, "DocumentReviewRequired", previousStatus.ToString(),
+                TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
+                $"DocumentsAwaitingManualReview={manualReviewDocuments.Count};DocumentTypes={string.Join(",", manualReviewDocuments.Select(x => x.DocumentType))}"), cancellationToken);
+            return ProcessingJobOutcome.Handled;
         }
 
         _logger.LogInformation(
