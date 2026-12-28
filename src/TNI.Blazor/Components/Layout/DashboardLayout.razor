@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
@@ -241,7 +242,7 @@
 
             <div class="flex min-h-svh min-w-0 flex-1 flex-col overflow-x-clip lg:pl-60">
                 <header class="relative sticky top-0 z-30 border-b border-blue-100 bg-white shadow-sm">
-                    <div class="mx-auto flex min-h-16 w-full max-w-[1600px] min-w-0 items-center gap-3 px-3 sm:px-6 lg:px-8">
+                    <div class="mx-auto flex min-h-16 w-full max-w-[1600px] min-w-0 flex-wrap items-center gap-3 px-3 py-2 sm:px-6 lg:px-8">
                         <button type="button"
                                 @ref="_mobileMenuButton"
                                 class="tni-mobile-menu-button group relative lg:hidden"
@@ -259,7 +260,7 @@
                         <img width="192" height="192" decoding="async" src="/tni-intelligence-logo.webp"
                              alt="TNI Intelligence logo"
                              class="h-10 w-10 shrink-0 rounded-full object-contain sm:h-11 sm:w-11" />
-                        <label class="relative hidden min-w-0 max-w-xl flex-1 md:block">
+                        <label class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                             <span class="sr-only">Search application IDs, references and certifications</span>
                             <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                                  fill="none"
@@ -369,7 +370,16 @@
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalResults = [];
     private int _globalSelectedIndex;
     private TNI.Blazor.Models.Applications.MyApplicationSummary? SelectedGlobalResult => _globalResults.Count == 0 ? null : _globalResults[Math.Clamp(_globalSelectedIndex, 0, _globalResults.Count - 1)];
-    protected override async Task OnInitializedAsync() { try { _globalApplications = await GlobalSearchService.GetMyApplicationsAsync(); } catch { } }
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        try { _globalApplications = await GlobalSearchService.GetMyApplicationsAsync(); } catch { }
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
+        InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
     private ElementReference _headerSearchInput;
     private bool _focusHeaderSearchAfterRender;
     private int _searchInputKey;
