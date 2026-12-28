@@ -543,6 +543,10 @@ window.tniNavigation = (() => {
         const rect = element.getBoundingClientRect();
         return rect.bottom + 380 > window.innerHeight && rect.top > 380;
     }
+    function inputValue(elementId) {
+        const element = document.getElementById(elementId);
+        return element ? element.value : null;
+    }
     function userTimeZone() {
         try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; }
         catch { return null; }
@@ -557,6 +561,7 @@ window.tniNavigation = (() => {
         goForward,
         keepCaretAtEnd,
         userTimeZone,
+        inputValue,
         datePickerOpensUp,
         clearGlobalSearch,
         focusDrawer,

@@ -99,7 +99,6 @@
                     <div class="flex items-start gap-3">
                         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-700 text-sm font-black text-white shadow-lg shadow-violet-950/30" aria-hidden="true">!</span>
                         <div class="min-w-0 pt-0.5">
-                            <p class="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-cyan-100">TNI Intelligence · Warning</p>
                             <h2 id="leave-title" class="mt-0.5 text-lg font-extrabold leading-6 text-white sm:text-xl">Leave this page?</h2>
                             <p class="mt-0.5 text-xs font-semibold uppercase tracking-[0.14em] text-cyan-200">Unsaved claim details</p>
                         </div>
@@ -538,7 +537,7 @@
                 @if (CurrentStep < ReviewStep)
                 {
                     <button type="submit" formnovalidate
-                            class="@(CurrentStep == 0 ? "w-44 sm:w-52 " : "w-full ")inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
+                            class="@(CurrentStep == 0 ? w-36 sm:w-40 " : "w-full ")inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
                         @(CurrentStep == DocumentStep ? "Review Application" : "Next")
                         <span aria-hidden="true">→</span>
                     </button>
@@ -964,6 +963,7 @@
 
     private async Task HandleStepSubmitAsync(EditContext editContext)
     {
+        await CommitTypedDatesAsync();
         if (!ValidateCurrentStep())
         {
             // Field-level messages only: no summary/StepError duplicate of the same text.
@@ -1014,6 +1014,34 @@
                 if (ApplicationEditContext.GetValidationMessages(actualAmountField).Any())
                     _pendingFocusElementId = "ActualAmountPaid";
             }
+        }
+    }
+
+    // A manually typed date can still be sitting in the input when Next is
+    // clicked (change/blur races the submit), leaving the model null and a
+    // stale "required" error. Read the typed text and commit it first.
+    private async Task CommitTypedDatesAsync()
+    {
+        foreach (var (elementId, setter) in new (string, Action<DateTime>)[]
+        {
+            (nameof(TniApplicationModel.ExamDate), value => Application.ExamDate = value),
+            (nameof(TniApplicationModel.ApprovalDate), value => Application.ApprovalDate = value)
+        })
+        {
+            try
+            {
+                var text = await JS.InvokeAsync<string?>("tniNavigation.inputValue", elementId);
+                if (!string.IsNullOrWhiteSpace(text) &&
+                    DateTime.TryParseExact(text.Trim(), ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "yyyy-MM-dd"],
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var parsed) &&
+                    parsed.Date <= DateTime.Today)
+                {
+                    setter(parsed.Date);
+                    ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, elementId));
+                }
+            }
+            catch (Exception exception) when (exception is JSDisconnectedException or JSException) { }
         }
     }
 

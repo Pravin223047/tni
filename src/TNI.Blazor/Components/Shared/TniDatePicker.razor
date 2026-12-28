@@ -14,7 +14,7 @@
                value="@_text"
                aria-describedby="@HintId"
                aria-label="@AriaLabel"
-               aria-invalid="@(!string.IsNullOrEmpty(_manualError)).ToString().ToLowerInvariant()"
+               aria-invalid="@IsInvalid.ToString().ToLowerInvariant()"
                class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-500"
                @onfocus="() => _editing = true"
                @oninput="OnManualInput"
@@ -131,6 +131,9 @@
     private DateTime? _lastValue;
 
     private static DateTime Today => DateTime.Today;
+    private bool IsInvalid => !string.IsNullOrEmpty(_manualError)
+        || (EditContext is not null && ValueExpression is not null
+            && EditContext.GetValidationMessages(FieldIdentifier.Create(ValueExpression)).Any());
     private bool CanGoNextMonth => _viewMonth < FirstOfMonth(Today);
     private int LeadingBlanks => (int)_viewMonth.DayOfWeek;
     private IEnumerable<DateTime> DaysInViewMonth =>
