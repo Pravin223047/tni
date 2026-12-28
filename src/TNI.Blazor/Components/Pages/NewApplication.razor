@@ -169,19 +169,8 @@
                         </div>
                         <div>
                             <label for="ExamDate" class="form-label">Exam Date *</label>
-                            <div class="tni-date-field">
-                                <InputDate id="ExamDate"
-                                           @bind-Value="Application.ExamDate"
-                                           aria-describedby="ExamDate-hint"
-                                           class="form-input tni-date-input" />
-                                <span class="tni-date-calendar" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                        <rect x="3.5" y="5" width="17" height="16" rx="2" />
-                                        <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
-                                    </svg>
-                                </span>
-                                <span id="ExamDate-hint" class="tni-date-hint">Select the examination date · DD/MM/YYYY</span>
-                            </div>
+                            <TniDatePicker Id="ExamDate" HintId="ExamDate-hint" AriaLabel="Exam Date" @bind-Value="Application.ExamDate" ValueExpression="() => Application.ExamDate" />
+                                <span id="ExamDate-hint" class="tni-date-hint">Select the examination date · DD/MM/YYYY · Future dates disabled</span>
                             <ValidationMessage For="@(() => Application.ExamDate)" class="validation-message" />
                         </div>
                         <div>
@@ -232,19 +221,8 @@
                         </div>
                         <div>
                             <label for="ApprovalDate" class="form-label">Approval Date *</label>
-                            <div class="tni-date-field">
-                                <InputDate id="ApprovalDate"
-                                           @bind-Value="Application.ApprovalDate"
-                                           aria-describedby="ApprovalDate-hint"
-                                           class="form-input tni-date-input" />
-                                <span class="tni-date-calendar" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                        <rect x="3.5" y="5" width="17" height="16" rx="2" />
-                                        <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
-                                    </svg>
-                                </span>
-                                <span id="ApprovalDate-hint" class="tni-date-hint">Select the approval date · DD/MM/YYYY</span>
-                            </div>
+                            <TniDatePicker Id="ApprovalDate" HintId="ApprovalDate-hint" AriaLabel="Approval Date" @bind-Value="Application.ApprovalDate" ValueExpression="() => Application.ApprovalDate" />
+                                <span id="ApprovalDate-hint" class="tni-date-hint">Select the approval date · DD/MM/YYYY · Future dates disabled</span>
                             <ValidationMessage For="@(() => Application.ApprovalDate)" class="validation-message" />
                         </div>
                         <div>

@@ -1,0 +1,200 @@
+@using System.Globalization
+@using System.Linq.Expressions
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+
+<div class="relative min-w-0" @onkeydown="OnKeyDown">
+    <button type="button"
+            id="@Id"
+            class="form-input flex h-11 min-h-[2.75rem] w-full min-w-0 items-center justify-between gap-3 rounded-[.65rem] border border-[#98a2b3] bg-white px-[.9rem] text-left text-[#101828] focus:outline-none focus:ring-4 focus:ring-blue-100"
+            aria-haspopup="dialog"
+            aria-expanded="@_open.ToString().ToLowerInvariant()"
+            aria-describedby="@HintId"
+            aria-label="@AriaLabel"
+            @onclick="Toggle">
+        <span class="@(Value is null ? "text-slate-500" : "text-slate-900")">
+            @(Value?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? Placeholder)
+        </span>
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 text-white shadow-sm" aria-hidden="true">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3.5" y="5" width="17" height="16" rx="2" />
+                <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
+            </svg>
+        </span>
+    </button>
+
+    @if (_open)
+    {
+        <div class="mt-2 w-full max-w-sm overflow-hidden rounded-3xl border border-blue-100 bg-white shadow-xl shadow-slate-900/10"
+             role="dialog"
+             aria-modal="false"
+             aria-label="@($"{AriaLabel} calendar")">
+            <div class="flex items-center justify-between gap-3 bg-gradient-to-r from-[#071b45] via-blue-700 to-violet-700 px-4 py-3 text-white">
+                <button type="button"
+                        class="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-lg font-bold transition hover:bg-white/25 focus:outline-none focus:ring-4 focus:ring-white/40"
+                        aria-label="Previous month"
+                        @onclick="PreviousMonth">‹</button>
+                <div class="min-w-0 text-center">
+                    <div class="truncate font-bold">@_viewMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</div>
+                    <div class="text-xs text-blue-100">Future dates are disabled</div>
+                </div>
+                <button type="button"
+                        class="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-lg font-bold transition hover:bg-white/25 focus:outline-none focus:ring-4 focus:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
+                        aria-label="Next month"
+                        disabled="@(!CanGoNextMonth)"
+                        @onclick="NextMonth">›</button>
+            </div>
+
+            <div class="p-3">
+                <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-500" aria-hidden="true">
+                    @foreach (var day in WeekDays)
+                    {
+                        <span class="py-1">@day</span>
+                    }
+                </div>
+                <div class="mt-1 grid grid-cols-7 gap-1" role="grid" aria-label="@_viewMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture)">
+                    @for (var i = 0; i < LeadingBlanks; i++)
+                    {
+                        <span aria-hidden="true"></span>
+                    }
+                    @foreach (var date in DaysInViewMonth)
+                    {
+                        var isFuture = date.Date > Today;
+                        var isSelected = Value?.Date == date.Date;
+                        var isToday = date.Date == Today;
+                        <button type="button"
+                                role="gridcell"
+                                aria-selected="@isSelected.ToString().ToLowerInvariant()"
+                                aria-label="@date.ToString("dddd, dd MMMM yyyy", CultureInfo.InvariantCulture)"
+                                disabled="@isFuture"
+                                class="@DayClass(isSelected, isToday, isFuture)"
+                                @onclick="() => SelectAsync(date)">
+                            @date.Day
+                        </button>
+                    }
+                </div>
+
+                <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    <button type="button"
+                            class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                            @onclick="ClearAsync">Clear</button>
+                    <button type="button"
+                            class="rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-200"
+                            @onclick="() => SelectAsync(Today)">Today</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly string[] WeekDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+    [Parameter] public string Id { get; set; } = string.Empty;
+    [Parameter] public string? HintId { get; set; }
+    [Parameter] public string AriaLabel { get; set; } = "Select date";
+    [Parameter] public string Placeholder { get; set; } = "dd/mm/yyyy";
+    [Parameter] public DateTime? Value { get; set; }
+    [Parameter] public EventCallback<DateTime?> ValueChanged { get; set; }
+    [Parameter] public Expression<Func<DateTime?>>? ValueExpression { get; set; }
+
+    [CascadingParameter] private EditContext? EditContext { get; set; }
+
+    private bool _open;
+    private DateTime _viewMonth = FirstOfMonth(DateTime.Today);
+    private DateTime? _lastValue;
+
+    private static DateTime Today => DateTime.Today;
+    private bool CanGoNextMonth => _viewMonth < FirstOfMonth(Today);
+    private int LeadingBlanks => (int)_viewMonth.DayOfWeek;
+    private IEnumerable<DateTime> DaysInViewMonth =>
+        Enumerable.Range(1, DateTime.DaysInMonth(_viewMonth.Year, _viewMonth.Month))
+            .Select(day => new DateTime(_viewMonth.Year, _viewMonth.Month, day));
+
+    protected override void OnParametersSet()
+    {
+        if (Value?.Date != _lastValue?.Date)
+        {
+            _lastValue = Value;
+            _viewMonth = FirstOfMonth(Value?.Date ?? Today);
+        }
+    }
+
+    private void Toggle()
+    {
+        _open = !_open;
+        if (_open)
+        {
+            _viewMonth = FirstOfMonth(Value?.Date ?? Today);
+        }
+    }
+
+    private void PreviousMonth() => _viewMonth = _viewMonth.AddMonths(-1);
+
+    private void NextMonth()
+    {
+        if (CanGoNextMonth)
+        {
+            _viewMonth = _viewMonth.AddMonths(1);
+        }
+    }
+
+    private async Task SelectAsync(DateTime date)
+    {
+        if (date.Date > Today)
+        {
+            return;
+        }
+
+        Value = date.Date;
+        _lastValue = Value;
+        _open = false;
+        await ValueChanged.InvokeAsync(Value);
+        NotifyFieldChanged();
+    }
+
+    private async Task ClearAsync()
+    {
+        Value = null;
+        _lastValue = null;
+        _open = false;
+        await ValueChanged.InvokeAsync(null);
+        NotifyFieldChanged();
+    }
+
+    private void NotifyFieldChanged()
+    {
+        if (EditContext is not null && ValueExpression is not null)
+        {
+            EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
+        }
+    }
+
+    private void OnKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            _open = false;
+        }
+    }
+
+    private static string DayClass(bool isSelected, bool isToday, bool isFuture)
+    {
+        const string baseClass = "flex aspect-square w-full items-center justify-center rounded-xl text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-blue-200";
+        if (isFuture)
+        {
+            return $"{baseClass} cursor-not-allowed text-slate-300 line-through opacity-50";
+        }
+
+        if (isSelected)
+        {
+            return $"{baseClass} bg-gradient-to-br from-cyan-500 via-blue-600 to-violet-600 text-white shadow-md shadow-blue-600/25";
+        }
+
+        return isToday
+            ? $"{baseClass} text-blue-700 ring-2 ring-blue-500 hover:bg-blue-50"
+            : $"{baseClass} text-slate-700 hover:bg-blue-50 hover:text-blue-700";
+    }
+
+    private static DateTime FirstOfMonth(DateTime date) => new(date.Year, date.Month, 1);
+}
