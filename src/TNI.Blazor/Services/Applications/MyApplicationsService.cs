@@ -8,6 +8,8 @@ namespace TNI.Blazor.Services.Applications;
 public sealed class MyApplicationsService
 {
     private readonly AuthenticatedApiClient _apiClient;
+    private IReadOnlyList<MyApplicationSummary>? _cachedApplications;
+    private DateTimeOffset _cachedAt;
 
     public MyApplicationsService(AuthenticatedApiClient apiClient)
     {
@@ -17,13 +19,17 @@ public sealed class MyApplicationsService
     public async Task<IReadOnlyList<MyApplicationSummary>> GetMyApplicationsAsync(
         CancellationToken cancellationToken = default)
     {
+        if (_cachedApplications is not null && DateTimeOffset.UtcNow - _cachedAt < TimeSpan.FromSeconds(30))
+            return _cachedApplications;
         var applications = await _apiClient.GetAsync<List<MyApplicationSummary>>(
             "api/applications/my-applications",
             cancellationToken);
 
-        return applications
+        _cachedApplications = applications
             ?? throw new InvalidDataException(
                 "The applications API returned an empty response.");
+        _cachedAt = DateTimeOffset.UtcNow;
+        return _cachedApplications;
     }
 
     public async Task<ApplicationDetails> GetApplicationDetailsAsync(

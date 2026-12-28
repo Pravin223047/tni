@@ -539,7 +539,7 @@
     private string ClaimDetailsUrl(Guid applicationId) =>
         $"/hr/claims/{applicationId:D}" + BuildQueueUrl()["/hr/claims".Length..];
 
-    private void PreserveQueueUrl() => Navigation.NavigateTo(BuildQueueUrl(), replace: true);
+    private void PreserveQueueUrl() => _ = JS.InvokeVoidAsync("history.replaceState", null, string.Empty, BuildQueueUrl());
 
     private ValueTask UpdateQueueUrlWithoutNavigationAsync() =>
         JS.InvokeVoidAsync("history.replaceState", null, string.Empty, BuildQueueUrl());
