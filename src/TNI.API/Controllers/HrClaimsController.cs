@@ -176,7 +176,7 @@ public sealed class HrClaimsController : ControllerBase
     public async Task<IActionResult> Download(Guid applicationId, Guid documentId, CancellationToken ct)
     {
         var document = await _db.TniApplicationDocuments.AsNoTracking()
-            .SingleOrDefaultAsync(x => x.ApplicationId == applicationId && x.Id == documentId && x.IsCurrent, ct);
+            .SingleOrDefaultAsync(x => x.ApplicationId == applicationId && x.Id == documentId && (x.IsCurrent || x.IsPendingReplacement), ct);
         if (document is null) return NotFound();
         try
         {

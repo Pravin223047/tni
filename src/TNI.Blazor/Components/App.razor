@@ -30,6 +30,13 @@
             link.click();
             link.remove();
         };
+        window.openTniDocument = (fileName, base64, contentType) => {
+            const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+            const url = URL.createObjectURL(new Blob([bytes], { type: contentType || "application/octet-stream" }));
+            const opened = window.open(url, "_blank", "noopener");
+            if (!opened) window.downloadTniDocument(fileName, base64);
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        };
     </script>
     <script src="tni-dialog-focus.js"></script>
     <script src="tni-navigation.js"></script>
