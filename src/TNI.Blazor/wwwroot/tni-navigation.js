@@ -62,6 +62,7 @@ window.tniNavigation = (() => {
                 dock.style.width = expanded ? '188px' : '';
                 requestAnimationFrame(() => scheduleUpdate());
                 window.setTimeout(() => scheduleUpdate(), 280);
+                window.setTimeout(() => scheduleUpdate(), 450);
             }
             const copyright = getCurrentCopyrightNode();
             if (!copyright) return;
