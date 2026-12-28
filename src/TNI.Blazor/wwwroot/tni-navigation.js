@@ -503,12 +503,18 @@ window.tniNavigation = (() => {
         previousFocus = null;
     }
 
+    function clearGlobalSearch() {
+        const input = document.querySelector('input[role="searchbox"]');
+        if (input) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
+        history.replaceState(null, '', location.pathname);
+    }
     function keepCaretAtEnd(element) {
         requestAnimationFrame(() => { const end = element.value.length; element.setSelectionRange(end, end); });
     }
 
     return {
         keepCaretAtEnd,
+        clearGlobalSearch,
         focusDrawer,
         focusTrigger,
         focusElement,

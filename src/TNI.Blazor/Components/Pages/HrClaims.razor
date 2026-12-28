@@ -566,7 +566,7 @@
         _search = string.Empty;
         _page = 1;
         _focusSearchAfterRender = true;
-        await UpdateQueueUrlWithoutNavigationAsync();
+        await JS.InvokeVoidAsync("tniNavigation.clearGlobalSearch");
         await LoadQueueAsync();
     }
 

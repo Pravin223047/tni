@@ -903,14 +903,13 @@
         _page = 1;
     }
 
-    private Task ClearSearchAsync()
+    private async Task ClearSearchAsync()
     {
         _search = string.Empty;
         ResetPage();
 
         _focusSearchAfterRender = true;
-
-        return Task.CompletedTask;
+        await JS.InvokeVoidAsync("tniNavigation.clearGlobalSearch");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
