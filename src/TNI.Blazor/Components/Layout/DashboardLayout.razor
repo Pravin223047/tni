@@ -417,7 +417,7 @@
         }
     }
 
-    private Task ClearHeaderSearchAsync()
+    private async Task ClearHeaderSearchAsync()
     {
         _searchDebounceCts?.Cancel();
         _headerTerm = string.Empty;
@@ -426,7 +426,7 @@
         _globalSelectedIndex = 0;
         _searchInputKey++;
         _focusHeaderSearchAfterRender = true;
-        return Task.CompletedTask;
+        await JS.InvokeVoidAsync("history.replaceState", null, string.Empty, "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0]);
     }
 
     private async Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
