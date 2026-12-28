@@ -1,0 +1,43 @@
+namespace TNI.Blazor.Services.Notifications;
+
+public enum ToastType { Success, Error, Warning, Info, Validation }
+
+public sealed record ToastMessage(Guid Id, ToastType Type, string Title, string Message);
+
+/// <summary>App-wide toast notifications. Scoped per circuit; rendered once in Routes.</summary>
+public sealed class ToastService
+{
+    private readonly List<ToastMessage> _toasts = [];
+    public IReadOnlyList<ToastMessage> Toasts => _toasts;
+    public event Action? Changed;
+
+    public void Show(ToastType type, string message, string? title = null)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+        // De-dupe identical visible toasts.
+        if (_toasts.Any(t => t.Type == type && t.Message == message)) return;
+        _toasts.Add(new ToastMessage(Guid.NewGuid(), type, title ?? DefaultTitle(type), message.Trim()));
+        if (_toasts.Count > 5) _toasts.RemoveAt(0);
+        Changed?.Invoke();
+    }
+
+    public void Success(string message, string? title = null) => Show(ToastType.Success, message, title);
+    public void Error(string message, string? title = null) => Show(ToastType.Error, message, title);
+    public void Warning(string message, string? title = null) => Show(ToastType.Warning, message, title);
+    public void Info(string message, string? title = null) => Show(ToastType.Info, message, title);
+    public void Validation(string message, string? title = null) => Show(ToastType.Validation, message, title);
+
+    public void Dismiss(Guid id)
+    {
+        if (_toasts.RemoveAll(t => t.Id == id) > 0) Changed?.Invoke();
+    }
+
+    private static string DefaultTitle(ToastType type) => type switch
+    {
+        ToastType.Success => "Success",
+        ToastType.Error => "Something went wrong",
+        ToastType.Warning => "Please check",
+        ToastType.Validation => "Validation",
+        _ => "Information"
+    };
+}

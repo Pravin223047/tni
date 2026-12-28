@@ -9,6 +9,7 @@ using TNI.Blazor.Components;
 using TNI.Blazor.Services.Authentication;
 using TNI.Blazor.Services.Applications;
 using TNI.Blazor.Services.Hr;
+using TNI.Blazor.Services.Notifications;
 
 using TNI.Blazor.Endpoints;
 
@@ -60,6 +61,7 @@ builder.Services.AddScoped<AuthApiService>();
 builder.Services.AddScoped<SessionTokenAccessor>();
 builder.Services.AddScoped<MyApplicationsService>();
 builder.Services.AddScoped<HrClaimsService>();
+builder.Services.AddScoped<ToastService>();
 
 builder.Services.AddMemoryCache();
 
