@@ -69,7 +69,7 @@ else
 
         <form method="post"
               action="/auth/session/login?returnUrl=@Uri.EscapeDataString(SafeReturnUrl)"
-              class="space-y-5">
+              class="space-y-5" onsubmit="const b=this.querySelector('button[type=submit]');if(b){b.disabled=true;b.setAttribute('aria-busy','true');b.classList.add('cursor-wait','opacity-80');b.innerHTML='<span class=&quot;h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white&quot; aria-hidden=&quot;true&quot;></span> Signing in...';}">
             <AntiforgeryToken />
             <input type="hidden" name="ReturnUrl" value="@SafeReturnUrl" />
 

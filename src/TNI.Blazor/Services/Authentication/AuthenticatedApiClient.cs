@@ -132,13 +132,8 @@ public sealed class AuthenticatedApiClient
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            if (IsAccessTokenExpired(token))
-            {
-                ExpireSessionAndRedirect();
-                throw new SessionExpiredException();
-            }
-
-            throw await CreateApiExceptionAsync(response, cancellationToken);
+            ExpireSessionAndRedirect();
+            throw new SessionExpiredException();
         }
 
         if (!response.IsSuccessStatusCode)
@@ -207,13 +202,8 @@ public sealed class AuthenticatedApiClient
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            if (IsAccessTokenExpired(token))
-            {
-                ExpireSessionAndRedirect();
-                throw new SessionExpiredException();
-            }
-
-            throw await CreateApiExceptionAsync(response, cancellationToken);
+            ExpireSessionAndRedirect();
+            throw new SessionExpiredException();
         }
 
         if (!response.IsSuccessStatusCode)
@@ -247,13 +237,8 @@ public sealed class AuthenticatedApiClient
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            if (IsAccessTokenExpired(token))
-            {
-                ExpireSessionAndRedirect();
-                throw new SessionExpiredException();
-            }
-
-            throw await CreateApiExceptionAsync(response, cancellationToken);
+            ExpireSessionAndRedirect();
+            throw new SessionExpiredException();
         }
 
         if (!response.IsSuccessStatusCode)
@@ -287,49 +272,6 @@ public sealed class AuthenticatedApiClient
         throw new SessionExpiredException();
     }
 
-    private static bool IsAccessTokenExpired(string token)
-    {
-        // Read only the JWT payload expiry claim. Signature and issuer validation
-        // remain the API's responsibility; this check only prevents treating an
-        // unrelated 401 as proof that the browser session has expired.
-        var segments = token.Split('.');
-        if (segments.Length != 3)
-        {
-            return false;
-        }
-
-        try
-        {
-            var payload = segments[1]
-                .Replace('-', '+')
-                .Replace('_', '/');
-            payload = payload.PadRight(
-                payload.Length + ((4 - payload.Length % 4) % 4), '=');
-
-            using var document = JsonDocument.Parse(
-                Convert.FromBase64String(payload));
-            if (!document.RootElement.TryGetProperty("exp", out var expiry) ||
-                !expiry.TryGetInt64(out var expirySeconds))
-            {
-                return false;
-            }
-
-            var expiryUtc = DateTimeOffset.FromUnixTimeSeconds(expirySeconds);
-            return expiryUtc <= DateTimeOffset.UtcNow;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            return false;
-        }
-    }
 
     private void ExpireSessionAndRedirect()
     {
