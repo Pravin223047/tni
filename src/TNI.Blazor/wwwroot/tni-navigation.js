@@ -21,6 +21,8 @@ window.tniNavigation = (() => {
         if (!launcher) return;
 
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+        const originalLauncherBottom = launcher.style.bottom;
+        const originalTooltipBottom = tooltip?.style.bottom ?? '';
         let copyrightNode = null;
         const copyrightOriginalStyles = new Map();
         const restoreCopyrightNode = node => {
@@ -47,7 +49,19 @@ window.tniNavigation = (() => {
             }
             return copyrightNode;
         };
+        const setLauncherExpandedInset = expanded => {
+            launcher.style.bottom = expanded
+                ? 'max(1.5rem, env(safe-area-inset-bottom))'
+                : originalLauncherBottom;
+            if (tooltip) {
+                tooltip.style.bottom = expanded
+                    ? 'calc(1.5rem + env(safe-area-inset-bottom) + 3.375rem + 0.5rem)'
+                    : originalTooltipBottom;
+            }
+            launcher.style.transitionProperty = 'width,border-radius,transform,bottom';
+        };
         const setCopyrightExpanded = expanded => {
+            setLauncherExpandedInset(expanded);
             const copyright = getCurrentCopyrightNode();
             if (!copyright) return;
             const original = copyrightOriginalStyles.get(copyright);
@@ -125,7 +139,7 @@ window.tniNavigation = (() => {
             } else {
                 launcher.style.removeProperty('--tw-content');
             }
-            launcher.style.transitionProperty = 'width,border-radius,transform';
+            launcher.style.transitionProperty = 'width,border-radius,transform,bottom';
             launcher.style.transitionDuration = reducedMotion ? '0ms' : '200ms';
             launcher.style.transitionTimingFunction = 'cubic-bezier(.4,0,.2,1)';
             if (tooltip) tooltip.style.transform = '';
@@ -167,7 +181,7 @@ window.tniNavigation = (() => {
                 : dockRect.left + (dockRect.width - launcherRect.width) / 2;
             const deltaX = targetLeft - launcherRect.left;
             const deltaY = dockRect.top + (dockRect.height - launcherRect.height) / 2 - launcherRect.top;
-            launcher.style.transitionProperty = 'width,border-radius,transform';
+            launcher.style.transitionProperty = 'width,border-radius,transform,bottom';
             launcher.style.transitionDuration = reducedMotion || launcher.hasAttribute('data-footer-docked') ? '0ms' : '320ms';
             launcher.style.transitionTimingFunction = 'cubic-bezier(.2,.8,.2,1)';
             launcher.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0)`;
@@ -284,6 +298,8 @@ window.tniNavigation = (() => {
                 launcher.style.transitionProperty = originalTransitionProperty;
                 launcher.style.transitionDuration = originalTransitionDuration;
                 launcher.style.transitionTimingFunction = originalTransitionTimingFunction;
+                launcher.style.bottom = originalLauncherBottom;
+                if (tooltip) tooltip.style.bottom = originalTooltipBottom;
             }
         };
     }
