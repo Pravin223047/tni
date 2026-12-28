@@ -27,7 +27,10 @@
                 .Trim('/');
             var isDashboardPage = currentPage.Equals("dashboard", StringComparison.OrdinalIgnoreCase);
             var isApplicationsPage = currentPage.Equals("applications", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("applications/", StringComparison.OrdinalIgnoreCase);
-            var isNewApplicationPage = currentPage.Equals("new-application", StringComparison.OrdinalIgnoreCase) || currentPage.Equals("claim-reimbursement", StringComparison.OrdinalIgnoreCase);
+            var isNewApplicationPage = currentPage.Equals("new-application", StringComparison.OrdinalIgnoreCase)
+                || currentPage.StartsWith("new-application/", StringComparison.OrdinalIgnoreCase)
+                || currentPage.Equals("claim-reimbursement", StringComparison.OrdinalIgnoreCase)
+                || currentPage.StartsWith("claim-reimbursement/", StringComparison.OrdinalIgnoreCase);
             var isDocumentsPage = currentPage.Equals("documents", StringComparison.OrdinalIgnoreCase);
             var isPolicyPage = currentPage.Equals("policy", StringComparison.OrdinalIgnoreCase);
             var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);
@@ -150,7 +153,7 @@
                     </a>
                     <a href="/new-application"
                        aria-current="@(isNewApplicationPage ? "page" : null)"
-                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isNewApplicationPage ? "bg-blue-600 text-white shadow-lg shadow-blue-950/20" : "text-slate-200 hover:bg-white/10 hover:text-white")">
+                       class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition @(isNewApplicationPage ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
                         <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 5v14m-7-7h14" />
                             <circle cx="12" cy="12" r="9" stroke-width="1.8" />
