@@ -491,7 +491,8 @@ window.tniNavigation = (() => {
         if (!elementId) return;
         const element = document.getElementById(elementId);
         if (element && !element.disabled) {
-            element.focus();
+            element.focus({ preventScroll: true });
+            element.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
     }
 

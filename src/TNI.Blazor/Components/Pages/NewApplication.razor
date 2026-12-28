@@ -864,7 +864,14 @@
             }
         }
 
-        ValidateCrossFieldRules();
+        var crossFieldValid = ValidateCrossFieldRules();
+        // Clear a stale step banner as soon as the edited step is valid again,
+        // instead of leaving the old error visible until the next Next click.
+        if (crossFieldValid && CurrentStepFieldNames.All(name =>
+                !ApplicationEditContext.GetValidationMessages(new FieldIdentifier(Application, name)).Any()))
+        {
+            StepError = null;
+        }
         ApplicationEditContext.NotifyValidationStateChanged();
     }
 
@@ -918,6 +925,7 @@
             {
                 _acknowledgedDuplicateClaimId = DuplicateClaim.Id;
                 StepError = $"{DuplicateClaimMessage} Click Next again only if this is a different claim.";
+                _pendingFocusElementId = CurrentStep == 1 ? "ApprovalReference" : "CertificationName";
                 return;
             }
         }
@@ -1073,6 +1081,7 @@
             ClearCurrentStepValidation();
             CurrentStep--;
             FileError = null;
+            StepError = null;
         }
     }
 
@@ -1154,6 +1163,7 @@
         ClearCurrentStepValidation();
         CurrentStep = Math.Clamp(step, 0, ReviewStep - 1);
         FileError = null;
+        StepError = null;
         SubmitError = null;
     }
 
