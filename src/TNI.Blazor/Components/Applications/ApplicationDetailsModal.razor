@@ -54,7 +54,7 @@
                             </span>
                         }
                     </div>
-                    <p class="mt-1 min-h-8 text-xs font-semibold @(_copyApplicationIdStatus == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite" aria-atomic="true">@(_copyApplicationIdStatus == "Copied" ? "Application ID copied" : _copyApplicationIdStatus == "Failed" ? "Copy application ID failed. Select the Application ID above and copy it manually." : string.Empty)</p>
+                    <p class="mt-0 h-0 overflow-hidden text-xs font-semibold @(_copyApplicationIdStatus == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite" aria-atomic="true">@(_copyApplicationIdStatus == "Copied" ? "Application ID copied" : _copyApplicationIdStatus == "Failed" ? "Copy application ID failed. Select the Application ID above and copy it manually." : string.Empty)</p>
                 </div>
                 <button type="button"
                         aria-label="Close application details"
@@ -120,7 +120,7 @@
                                             <span id="modal-copy-application-reference-tooltip" role="tooltip" class="pointer-events-none absolute right-0 top-full z-50 mt-2 w-max max-w-[min(22rem,calc(100vw-2rem))] break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-white shadow-xl @((ActiveIdentifierTooltip == "application-reference-copy") ? string.Empty : "hidden")">Copy application reference</span></span>
                             </div>
                         </div>
-                        <p class="mt-1 min-h-8 text-xs font-semibold @( _copyApplicationReferenceStatus == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite" aria-atomic="true">@(_copyApplicationReferenceStatus == "Failed" ? "Copy application reference failed. Select the Application Reference above and copy it manually." : _copyApplicationReferenceStatus == "Copied" ? "Application Reference copied" : string.Empty)</p>
+                        <p class="mt-0 h-0 overflow-hidden text-xs font-semibold @( _copyApplicationReferenceStatus == "Failed" ? "text-rose-700" : "text-emerald-700")" role="status" aria-live="polite" aria-atomic="true">@(_copyApplicationReferenceStatus == "Failed" ? "Copy application reference failed. Select the Application Reference above and copy it manually." : _copyApplicationReferenceStatus == "Copied" ? "Application Reference copied" : string.Empty)</p>
                     </section>
 
                     <section class="rounded-2xl border border-blue-100 p-4 sm:p-5">
