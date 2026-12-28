@@ -468,12 +468,13 @@
             Navigation.NavigateTo(target);
         }
     }
-    private Task HandleSearchKeyDown(KeyboardEventArgs args)
+    private async Task HandleSearchKeyDown(KeyboardEventArgs args)
     {
         if (args.Key == "ArrowDown" && _globalResults.Count > 0) _globalSelectedIndex = Math.Min(_globalSelectedIndex + 1, _globalResults.Count - 1);
         else if (args.Key == "ArrowUp") _globalSelectedIndex = Math.Max(_globalSelectedIndex - 1, 0);
         else if (args.Key == "Enter" && SelectedGlobalResult is not null) _ = OpenGlobalResult(SelectedGlobalResult);
         else if (args.Key == "Escape") _globalResults = [];
-        return Task.CompletedTask;
+        if ((args.Key == "ArrowUp" || args.Key == "ArrowDown") && _globalResults.Count > 0)
+            await JS.InvokeVoidAsync("tniNavigation.keepCaretAtEnd", _headerSearchInput);
     }
 }

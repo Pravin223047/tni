@@ -522,7 +522,7 @@
                     of @FilteredApplications.Count
                 </p>
 
-                <nav class="tni-pagination-controls" aria-label="Application list pagination">
+                <nav class="tni-pagination-controls relative z-[121]" aria-label="Application list pagination">
 
                     <label class="tni-rows-control text-xs font-medium text-slate-600">
                         Rows
@@ -927,9 +927,10 @@
         _page = Math.Max(1, _page - 1);
     }
 
-    private void NextPage()
+    private async Task NextPage()
     {
         _page = Math.Min(TotalPages, _page + 1);
+        await InvokeAsync(StateHasChanged);
     }
 
     private string MailIndicator(Guid id)
