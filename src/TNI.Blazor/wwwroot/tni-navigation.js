@@ -54,7 +54,7 @@ window.tniNavigation = (() => {
             // The Razor base position and expanded position are identical. Hover/focus
             // therefore changes width only and cannot jump the launcher vertically.
             launcher.style.bottom = 'max(1rem, env(safe-area-inset-bottom))';
-            launcher.style.transitionProperty = 'width,border-radius,transform';
+            launcher.style.transitionProperty = 'width,transform';
         };
         const setCopyrightExpanded = expanded => {
             setLauncherExpandedInset();
@@ -83,16 +83,26 @@ window.tniNavigation = (() => {
             const parentRect = copyright.parentElement
                 ? measureBaseRect(copyright.parentElement)
                 : null;
-            if (parentRect) {
+            const copyrightRect = measureBaseRect(copyright);
+            const launcherBaseRect = measureBaseRect(launcher);
+            const overlapsVertically = Boolean(
+                copyrightRect &&
+                launcherBaseRect &&
+                launcherBaseRect.bottom > copyrightRect.top &&
+                launcherBaseRect.top < copyrightRect.bottom
+            );
+
+            if (parentRect && overlapsVertically) {
                 copyright.style.maxWidth = `${Math.max(0, targetLauncherLeft - 12 - parentRect.left)}px`;
+            } else {
+                copyright.style.maxWidth = original?.maxWidth ?? '';
             }
 
-            const copyrightRect = measureBaseRect(copyright);
             const availableRight = targetLauncherLeft - 12;
-            const requiredShift = copyrightRect
+            const requiredShift = overlapsVertically && copyrightRect
                 ? Math.max(0, copyrightRect.right - availableRight)
                 : 0;
-            const offset = Math.max(24, requiredShift);
+            const offset = requiredShift > 0 ? requiredShift : 0;
             copyright.style.transition = reducedMotion ? 'none' : 'transform 240ms cubic-bezier(.2,.8,.2,1)';
             copyright.style.transform = `translate3d(-${offset}px,0,0)`;
             copyright.toggleAttribute('data-saarthi-expanded', true);
@@ -135,7 +145,7 @@ window.tniNavigation = (() => {
             } else {
                 launcher.style.removeProperty('--tw-content');
             }
-            launcher.style.transitionProperty = 'width,border-radius,transform';
+            launcher.style.transitionProperty = 'width,transform';
             launcher.style.transitionDuration = reducedMotion ? '0ms' : '200ms';
             launcher.style.transitionTimingFunction = 'cubic-bezier(.4,0,.2,1)';
             launcher.removeAttribute('data-footer-docked');
@@ -176,7 +186,7 @@ window.tniNavigation = (() => {
                 : dockRect.left + (dockRect.width - launcherRect.width) / 2;
             const deltaX = targetLeft - launcherRect.left;
             const deltaY = dockRect.top + (dockRect.height - launcherRect.height) / 2 - launcherRect.top;
-            launcher.style.transitionProperty = 'width,border-radius,transform';
+            launcher.style.transitionProperty = 'width,transform';
             launcher.style.transitionDuration = reducedMotion || launcher.hasAttribute('data-footer-docked') ? '0ms' : '320ms';
             launcher.style.transitionTimingFunction = 'cubic-bezier(.2,.8,.2,1)';
             launcher.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0)`;
