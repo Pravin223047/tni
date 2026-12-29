@@ -130,7 +130,6 @@
                             <label for="CertificationName" class="form-label">Certification Name *</label>
                             <InputText id="CertificationName"
                                        @bind-Value="Application.CertificationName"
-                                       @bind-Value:event="oninput"
                                        autocomplete="off"
                                        class="form-input"
                                        placeholder="Enter certification name" />
@@ -140,7 +139,6 @@
                             <label for="Provider" class="form-label">Certification Provider *</label>
                             <InputText id="Provider"
                                        @bind-Value="Application.Provider"
-                                       @bind-Value:event="oninput"
                                        class="form-input"
                                        placeholder="e.g. Microsoft, AWS, Google" />
                             <ValidationMessage For="@(() => Application.Provider)" class="validation-message" />
@@ -149,7 +147,6 @@
                             <label for="ExamCode" class="form-label">Exam Name / Code *</label>
                             <InputText id="ExamCode"
                                        @bind-Value="Application.ExamCode"
-                                       @bind-Value:event="oninput"
                                        class="form-input"
                                        placeholder="e.g. AZ-204" />
                             <ValidationMessage For="@(() => Application.ExamCode)" class="validation-message" />
@@ -217,7 +214,6 @@
                             <label for="ApprovalReference" class="form-label">Approval Reference Number *</label>
                             <InputText id="ApprovalReference"
                                        @bind-Value="Application.ApprovalReference"
-                                       @bind-Value:event="oninput"
                                        class="form-input"
                                        placeholder="Enter approval reference" />
                             <ValidationMessage For="@(() => Application.ApprovalReference)" class="validation-message" />

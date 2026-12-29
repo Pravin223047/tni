@@ -21,6 +21,22 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("@bind-Value=\"Application.Category\"", page);
     }
 
+    [Fact]
+    public void NoComponentBindingUsesDomEventModifierThatCrashesCircuit()
+    {
+        // @bind-Value:event="oninput" on InputText generates an unmatched
+        // DOM oninput EventCallback<string>; the browser sends
+        // ChangeEventArgs, crashing the circuit on first keystroke and
+        // killing Next, toast, calendar and Saarthi together.
+        var root = FindRepositoryRoot();
+        var components = Path.Combine(root, "src", "TNI.Blazor", "Components");
+        foreach (var file in Directory.EnumerateFiles(components, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = File.ReadAllText(file);
+            Assert.DoesNotContain(":event=\"on", text);
+        }
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
