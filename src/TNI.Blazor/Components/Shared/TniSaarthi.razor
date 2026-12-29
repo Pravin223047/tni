@@ -594,40 +594,47 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        try
         {
-            await JS.InvokeVoidAsync("tniNavigation.bindFooterDock");
-            _footerDockBound = true;
-        }
+            if (firstRender)
+            {
+                await JS.InvokeVoidAsync("tniNavigation.bindFooterDock");
+                _footerDockBound = true;
+            }
 
-        if (_focusQuestionAfterRender && _isOpen)
-        {
-            _focusQuestionAfterRender = false;
-            await _questionInput.FocusAsync();
-        }
+            if (_focusQuestionAfterRender && _isOpen)
+            {
+                _focusQuestionAfterRender = false;
+                await _questionInput.FocusAsync();
+            }
 
-        if (_focusLauncherAfterRender && !_isOpen)
-        {
-            _focusLauncherAfterRender = false;
-            await _launcher.FocusAsync();
-        }
+            if (_focusLauncherAfterRender && !_isOpen)
+            {
+                _focusLauncherAfterRender = false;
+                await _launcher.FocusAsync();
+            }
 
-        if (_isOpen && !_composerKeyboardBound)
-        {
-            _composerKeyboardBound = true;
-            await JS.InvokeVoidAsync("tniNavigation.bindChatComposer", _questionInput);
-        }
+            if (_isOpen && !_composerKeyboardBound)
+            {
+                _composerKeyboardBound = true;
+                await JS.InvokeVoidAsync("tniNavigation.bindChatComposer", _questionInput);
+            }
 
-        if (_isOpen && !_panelFocusTrapBound)
-        {
-            _panelFocusTrapBound = true;
-            await JS.InvokeVoidAsync("tniNavigation.bindPanelFocusTrap", _panel);
-        }
+            if (_isOpen && !_panelFocusTrapBound)
+            {
+                _panelFocusTrapBound = true;
+                await JS.InvokeVoidAsync("tniNavigation.bindPanelFocusTrap", _panel);
+            }
 
-        if (_scrollMessagesAfterRender && _isOpen)
+            if (_scrollMessagesAfterRender && _isOpen)
+            {
+                _scrollMessagesAfterRender = false;
+                await JS.InvokeVoidAsync("tniNavigation.scrollToBottom", _messageList);
+            }
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or JSException or InvalidOperationException)
         {
-            _scrollMessagesAfterRender = false;
-            await JS.InvokeVoidAsync("tniNavigation.scrollToBottom", _messageList);
+            // Panel must still open/close even if an optional JS helper fails.
         }
     }
 
