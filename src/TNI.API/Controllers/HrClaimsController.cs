@@ -147,11 +147,11 @@ public sealed class HrClaimsController : ControllerBase
                 document.VerificationStatus == DocumentVerificationStatus.Failed ? 25 : 0;
             var overallPercent = (verificationPercent + analysisPercent) / 2;
             var progressStage = document.IsAnalyzed && document.VerificationStatus == DocumentVerificationStatus.Verified ? "Complete" :
+                analysisPercent == 50 ? "Analysis running" :
+                document.VerificationStatus == DocumentVerificationStatus.Processing ? "Verification running" :
                 document.VerificationStatus == DocumentVerificationStatus.RequiresReview ? "Waiting for HR verification" :
                 document.VerificationStatus == DocumentVerificationStatus.Rejected ? "Invalid — replacement unlocked" :
-                document.VerificationStatus == DocumentVerificationStatus.Failed ? "Retrying automatically" :
-                analysisPercent == 50 ? "Analysis running" :
-                document.VerificationStatus == DocumentVerificationStatus.Processing ? "Verification running" : "Uploaded — queued";
+                document.VerificationStatus == DocumentVerificationStatus.Failed ? "Retrying automatically" : "Uploaded — queued";
             return new
             {
                 document.Id, document.DocumentType, document.OriginalFileName, document.ContentType,

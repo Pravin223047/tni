@@ -151,16 +151,20 @@ public sealed class ClaimNextRegressionTests
         Assert.DoesNotContain(".WriteTo.Console(", program);
         Assert.DoesNotContain("dispatch heartbeat", worker);
         Assert.DoesNotContain("lastHeartbeatUtc", worker);
-        // Per-document circular gradient rings + remaining, HR per-doc
-        // unlock, same-file block, finding override and Finance mail.
-        Assert.Contains("PercentRing", workspace);
+        // Per-document loading spinner only while verification/analysis
+        // is actively running; completed/waiting documents show no rings.
+        // HR per-doc unlock, same-file block, finding override, Finance mail.
+        Assert.Contains("DocumentProgressSpinner", workspace);
+        Assert.Contains("IsDocumentProgressActive(document.ProgressStage)", workspace);
+        Assert.DoesNotContain("PercentRing", workspace);
         Assert.Contains("VerificationPercent", workspace);
         Assert.Contains("AnalysisPercent", workspace);
         Assert.Contains("RemainingPercent", workspace);
-        var ring = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Shared", "PercentRing.razor"));
+        var ring = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Shared", "DocumentProgressSpinner.razor"));
         Assert.Contains("linearGradient", ring);
-        Assert.Contains("stroke-dashoffset", ring);
-        Assert.Contains("% remaining", ring);
+        Assert.Contains("animate-spin", ring);
+        Assert.Contains("motion-reduce:animate-none", ring);
+        Assert.False(File.Exists(Path.Combine(root, "src", "TNI.Blazor", "Components", "Shared", "PercentRing.razor")));
         var hr = File.ReadAllText(Path.Combine(root, "src", "TNI.API", "Controllers", "HrClaimsController.cs"));
         Assert.Contains("unlock-replacement", hr);
         Assert.Contains("assessment/findings/override", hr);
@@ -170,9 +174,9 @@ public sealed class ClaimNextRegressionTests
             "src", "TNI.Application", "Features", "UploadApplicationDocument", "Commands",
             "UploadApplicationDocumentCommandHandler.cs")));
         var hrDetails = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor"));
-        Assert.Contains("<PercentRing Percent=\"@document.OverallPercent\" Label=\"Overall\" />", hrDetails);
-        Assert.Contains("<PercentRing Percent=\"@document.VerificationPercent\" Label=\"Verification\" />", hrDetails);
-        Assert.Contains("<PercentRing Percent=\"@document.AnalysisPercent\" Label=\"Analysis\" />", hrDetails);
+        Assert.Contains("DocumentProgressSpinner", hrDetails);
+        Assert.Contains("IsDocumentProgressActive(document.ProgressStage)", hrDetails);
+        Assert.DoesNotContain("PercentRing", hrDetails);
         Assert.Contains("!IsClosed(app.Status) && _details.Application.CanCurrentUserDecide", hrDetails);
         Assert.Contains("Closed claims cannot override assessment findings.", hr);
         Assert.Contains("verificationPercent, analysisPercent, overallPercent", hr);

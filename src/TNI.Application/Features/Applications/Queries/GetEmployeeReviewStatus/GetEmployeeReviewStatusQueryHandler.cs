@@ -61,11 +61,11 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                 document.VerificationStatus == DocumentVerificationStatus.Failed ? 25 : 0;
             var overallPercent = (verificationPercent + analysisPercent) / 2;
             var progressStage = analysed && document.VerificationStatus == DocumentVerificationStatus.Verified ? "Complete" :
+                analysisPercent == 50 ? "Analysis running" :
+                document.VerificationStatus == DocumentVerificationStatus.Processing ? "Verification running" :
                 document.VerificationStatus == DocumentVerificationStatus.RequiresReview ? "Waiting for HR verification" :
                 document.VerificationStatus == DocumentVerificationStatus.Rejected ? "Invalid — replacement unlocked" :
-                document.VerificationStatus == DocumentVerificationStatus.Failed ? "Retrying automatically" :
-                analysisPercent == 50 ? "Analysis running" :
-                document.VerificationStatus == DocumentVerificationStatus.Processing ? "Verification running" : "Uploaded — queued";
+                document.VerificationStatus == DocumentVerificationStatus.Failed ? "Retrying automatically" : "Uploaded — queued";
             documentStatuses.Add(new EmployeeDocumentStatus(
                 document.Id,
                 (int)document.DocumentType,

@@ -1,0 +1,22 @@
+@namespace TNI.Blazor.Components.Shared
+<div class="relative h-10 w-10 shrink-0" role="progressbar" aria-valuenow="@Percent" aria-valuemin="0" aria-valuemax="100"
+     aria-label="@Label @Percent percent complete, @(100 - Percent) percent remaining">
+    <svg viewBox="0 0 40 40" class="h-10 w-10 animate-spin motion-reduce:animate-none" aria-hidden="true">
+        <defs>
+            <linearGradient id="@_gradientId" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#06b6d4" />
+                <stop offset="55%" stop-color="#2563eb" />
+                <stop offset="100%" stop-color="#7c3aed" />
+            </linearGradient>
+        </defs>
+        <circle cx="20" cy="20" r="16" fill="none" stroke="#dbeafe" stroke-width="4" />
+        <circle cx="20" cy="20" r="16" fill="none" stroke="url(#@_gradientId)" stroke-width="4" stroke-linecap="round"
+                stroke-dasharray="72 29" />
+    </svg>
+    <span class="absolute inset-0 flex items-center justify-center text-[10px] font-extrabold text-blue-950">@Percent%</span>
+</div>
+@code {
+    [Parameter] public int Percent { get; set; }
+    [Parameter] public string Label { get; set; } = "Processing";
+    private readonly string _gradientId = $"document-progress-{Guid.NewGuid():N}";
+}
