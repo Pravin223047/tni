@@ -14,8 +14,10 @@ public sealed class ToastService
     public void Show(ToastType type, string message, string? title = null)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
-        // De-dupe identical visible toasts.
-        if (_toasts.Any(t => t.Type == type && t.Message == message)) return;
+        // Replace an identical visible toast instead of dropping the new one:
+        // dropping it made a repeated Next click look silent, because the
+        // earlier toast had already been seen or was about to expire.
+        _toasts.RemoveAll(t => t.Type == type && t.Message == message);
         _toasts.Add(new ToastMessage(Guid.NewGuid(), type, title ?? DefaultTitle(type), message.Trim()));
         if (_toasts.Count > 5) _toasts.RemoveAt(0);
         Changed?.Invoke();

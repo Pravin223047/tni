@@ -94,7 +94,7 @@
                     Description="@($"Your claim details are not saved yet. Leave for {_pendingLeaveTarget} and discard them, or stay and keep editing. Staying is chosen automatically after 8 seconds.")"
                     OnDecision="CompleteLeaveDialog" />
     <EditForm EditContext="@ApplicationEditContext"
-              OnSubmit="@HandleStepSubmitAsync"
+              OnSubmit="@HandleFormSubmitAsync"
               class="w-full"
               FormName="NewTniApplication">
 
@@ -515,7 +515,7 @@
 
                 @if (CurrentStep < ReviewStep)
                 {
-                    <button type="submit" formnovalidate disabled="@IsCheckingStep" aria-busy="@IsCheckingStep"
+                    <button type="button" @onclick="HandleStepSubmitAsync" disabled="@IsCheckingStep" aria-busy="@IsCheckingStep"
                             class="@(CurrentStep == 0 ? "w-36 sm:w-40 " : "w-full ")inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
                         @if (IsCheckingStep)
                         {
@@ -876,12 +876,12 @@
         try
         {
             // Never let a slow lookup make Next look silently dead.
-            _existingClaims = await ApplicationsService.GetMyApplicationsAsync()
-                .WaitAsync(TimeSpan.FromSeconds(10));
+            using var lookupTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            _existingClaims = await ApplicationsService.GetMyApplicationsAsync(lookupTimeout.Token);
             _existingClaimsLoaded = true;
             return true;
         }
-        catch (TimeoutException)
+        catch (OperationCanceledException)
         {
             Logger.LogWarning("Existing claims lookup for duplicate warning timed out.");
             return false;
@@ -959,14 +959,20 @@
             ?? throw new InvalidOperationException($"Application field '{propertyName}' was not found.");
     }
 
-    private async Task HandleStepSubmitAsync(EditContext editContext)
+    private Task HandleFormSubmitAsync(EditContext editContext) => HandleStepSubmitAsync();
+
+    // Next is a plain button with a direct click handler, not a form submit:
+    // a submit can be swallowed by browser validation/enhanced-form handling
+    // and leave a valid step silently stuck with no toast. Enter in a field
+    // still submits the form into this same handler.
+    private async Task HandleStepSubmitAsync()
     {
         if (IsCheckingStep) return;
         IsCheckingStep = true;
         StateHasChanged();
         try
         {
-        await CommitTypedDatesAsync();
+        await CommitDomFieldValuesAsync();
         if (!ValidateCurrentStep())
         {
             // Field-level messages only: no summary/StepError duplicate of the same text.
@@ -1037,31 +1043,48 @@
         }
     }
 
-    // A manually typed date can still be sitting in the input when Next is
-    // clicked (change/blur races the submit), leaving the model null and a
-    // stale "required" error. Read the typed text and commit it first.
-    private async Task CommitTypedDatesAsync()
+    // Values typed before the interactive circuit connects, or set without
+    // an input/change event, can sit in the DOM while the model is still
+    // empty: Next then fails as "required", validation looks stale, the
+    // duplicate check sees nothing and the leave guard sees no unsaved
+    // details. Read the visible field values and commit them to the model
+    // before validating, so what the employee sees is what is checked.
+    private async Task CommitDomFieldValuesAsync()
     {
-        foreach (var (elementId, setter) in new (string, Action<DateTime>)[]
+        foreach (var propertyName in CurrentStepFieldNames)
         {
-            (nameof(TniApplicationModel.ExamDate), value => Application.ExamDate = value),
-            (nameof(TniApplicationModel.ApprovalDate), value => Application.ApprovalDate = value)
-        })
-        {
+            string? text;
             try
             {
-                var text = await JS.InvokeAsync<string?>("tniNavigation.inputValue", elementId);
-                if (!string.IsNullOrWhiteSpace(text) &&
+                text = await JS.InvokeAsync<string?>("tniNavigation.inputValue", propertyName).AsTask()
+                    .WaitAsync(TimeSpan.FromSeconds(2));
+            }
+            catch (Exception exception) when (exception is JSDisconnectedException or JSException or TimeoutException)
+            {
+                continue;
+            }
+            if (text is null) continue;
+            var property = GetApplicationProperty(propertyName);
+            var current = property.GetValue(Application);
+            object? parsed = property.PropertyType switch
+            {
+                var t when t == typeof(string) => text,
+                var t when t == typeof(DateTime?) =>
                     DateTime.TryParseExact(text.Trim(), ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "yyyy-MM-dd"],
                         System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.None, out var parsed) &&
-                    parsed.Date <= DateTime.Today)
-                {
-                    setter(parsed.Date);
-                    ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, elementId));
-                }
+                        System.Globalization.DateTimeStyles.None, out var date) && date.Date <= DateTime.Today
+                        ? date.Date : current,
+                var t when t == typeof(decimal?) =>
+                    decimal.TryParse(text.Trim(), System.Globalization.NumberStyles.Number,
+                        System.Globalization.CultureInfo.InvariantCulture, out var amount)
+                        ? amount : current,
+                _ => current
+            };
+            if (!Equals(current, parsed))
+            {
+                property.SetValue(Application, parsed);
+                ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, propertyName));
             }
-            catch (Exception exception) when (exception is JSDisconnectedException or JSException) { }
         }
     }
 
