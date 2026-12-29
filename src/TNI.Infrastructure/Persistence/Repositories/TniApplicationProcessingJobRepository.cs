@@ -20,7 +20,7 @@ public sealed class TniApplicationProcessingJobRepository(TNIIntelligenceDbConte
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, TniProcessingJobStatus.Pending)
                         .SetProperty(x => x.AttemptCount, 0).SetProperty(x => x.NextAttemptAtUtc, now)
                         .SetProperty(x => x.LeaseToken, (Guid?)null).SetProperty(x => x.LeaseExpiresAtUtc, (DateTime?)null)
-                        .SetProperty(x => x.CompletedAtUtc, (DateTime?)null).SetProperty(x => x.LastErrorCode, (string?)null)
+                        .SetProperty(x => x.CompletedAtUtc, (DateTime?)null).SetProperty(x => x.LastErrorCode, (string?)null).SetProperty(x => x.ProgressPercent, 0).SetProperty(x => x.ProgressStage, "Queued").SetProperty(x => x.ProgressMessage, "Claim queued for background processing.")
                         .SetProperty(x => x.UpdatedAtUtc, now), ct);
                 return await db.TniApplicationProcessingJobs.AsNoTracking().SingleAsync(x => x.Id == existing.Id, ct);
             }
@@ -60,6 +60,9 @@ public sealed class TniApplicationProcessingJobRepository(TNIIntelligenceDbConte
             ((x.Status == TniProcessingJobStatus.Pending || x.Status == TniProcessingJobStatus.RetryScheduled) && x.NextAttemptAtUtc <= now ||
              x.Status == TniProcessingJobStatus.Processing && x.LeaseExpiresAtUtc <= now))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, TniProcessingJobStatus.Processing)
+                .SetProperty(x => x.ProgressPercent, x => x.ProgressPercent < 5 ? 5 : x.ProgressPercent)
+                .SetProperty(x => x.ProgressStage, "Processing")
+                .SetProperty(x => x.ProgressMessage, "Background processing started. You can leave this page; processing continues on the server.")
                 .SetProperty(x => x.AttemptCount, x => x.AttemptCount + 1).SetProperty(x => x.LeaseToken, (Guid?)token)
                 .SetProperty(x => x.LeaseExpiresAtUtc, expiry).SetProperty(x => x.UpdatedAtUtc, now), ct);
         if (changed != 1) return null;
@@ -77,7 +80,7 @@ public sealed class TniApplicationProcessingJobRepository(TNIIntelligenceDbConte
     {
         var now = DateTime.UtcNow;
         return await db.TniApplicationProcessingJobs.Where(x => x.Id == jobId && x.Status == TniProcessingJobStatus.Processing && x.LeaseToken == leaseToken)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, TniProcessingJobStatus.Completed).SetProperty(x => x.CompletedAtUtc, now)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, TniProcessingJobStatus.Completed).SetProperty(x => x.ProgressPercent, x => x.ProgressPercent < 90 ? 90 : x.ProgressPercent).SetProperty(x => x.ProgressStage, "AssessmentComplete").SetProperty(x => x.ProgressMessage, "Documents and assessment complete. Report and mail processing continue in the background.").SetProperty(x => x.CompletedAtUtc, now)
                 .SetProperty(x => x.LeaseToken, (Guid?)null).SetProperty(x => x.LeaseExpiresAtUtc, (DateTime?)null).SetProperty(x => x.UpdatedAtUtc, now), ct) == 1;
     }
 
@@ -90,7 +93,30 @@ public sealed class TniApplicationProcessingJobRepository(TNIIntelligenceDbConte
         var terminal = job.AttemptCount >= job.MaxAttempts;
         return await db.TniApplicationProcessingJobs.Where(x => x.Id == jobId && x.Status == TniProcessingJobStatus.Processing && x.LeaseToken == leaseToken)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, terminal ? TniProcessingJobStatus.Failed : TniProcessingJobStatus.RetryScheduled)
+                .SetProperty(x => x.ProgressStage, terminal ? "Failed" : "AutoRetryScheduled")
+                .SetProperty(x => x.ProgressMessage, terminal ? "Automatic processing could not complete. HR can re-run analysis or verify the document manually." : "A document could not be processed yet. Other documents continue and this claim will retry automatically; assessment waits until all documents are analysed.")
                 .SetProperty(x => x.LastErrorCode, safeCode).SetProperty(x => x.NextAttemptAtUtc, terminal ? DateTime.MaxValue : now.Add(retryDelay))
                 .SetProperty(x => x.LeaseToken, (Guid?)null).SetProperty(x => x.LeaseExpiresAtUtc, (DateTime?)null).SetProperty(x => x.UpdatedAtUtc, now), ct) == 1;
     }
+
+    public async Task<bool> UpdateProgressAsync(Guid jobId, Guid leaseToken, int percent, string stage, string? message, CancellationToken ct = default)
+    {
+        var clamped = Math.Clamp(percent, 0, 100);
+        var safeStage = string.IsNullOrWhiteSpace(stage) ? "Processing" : stage[..Math.Min(stage.Length, 80)];
+        var safeMessage = string.IsNullOrWhiteSpace(message) ? null : message[..Math.Min(message.Length, 300)];
+        // Monotonic: a retry never moves the employee-visible percent backwards.
+        return await db.TniApplicationProcessingJobs
+            .Where(x => x.Id == jobId && x.Status == TniProcessingJobStatus.Processing && x.LeaseToken == leaseToken)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.ProgressPercent, x => x.ProgressPercent < clamped ? clamped : x.ProgressPercent)
+                .SetProperty(x => x.ProgressStage, safeStage)
+                .SetProperty(x => x.ProgressMessage, safeMessage)
+                .SetProperty(x => x.UpdatedAtUtc, DateTime.UtcNow), ct) == 1;
+    }
+
+    public Task<TniApplicationProcessingJob?> GetLatestByApplicationIdAsync(Guid applicationId, CancellationToken ct = default) =>
+        db.TniApplicationProcessingJobs.AsNoTracking()
+            .Where(x => x.ApplicationId == applicationId)
+            .OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.UpdatedAtUtc)
+            .FirstOrDefaultAsync(ct);
 }

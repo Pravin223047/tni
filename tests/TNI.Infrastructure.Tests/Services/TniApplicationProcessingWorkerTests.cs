@@ -75,6 +75,8 @@ public sealed class TniApplicationProcessingWorkerTests
         { CompleteCount++; return Task.FromResult(true); }
         public Task<bool> MarkFailedAsync(Guid jobId, Guid leaseToken, string errorCode, TimeSpan retryDelay, CancellationToken ct = default)
         { FailCount++; return Task.FromResult(true); }
+        public Task<bool> UpdateProgressAsync(Guid jobId, Guid leaseToken, int percent, string stage, string? message, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<TniApplicationProcessingJob?> GetLatestByApplicationIdAsync(Guid applicationId, CancellationToken ct = default) => Task.FromResult<TniApplicationProcessingJob?>(_job);
     }
 
     private sealed class FakeEvents : ITniApplicationWorkflowEventWriter
@@ -84,9 +86,9 @@ public sealed class TniApplicationProcessingWorkerTests
         { Items.Add(workflowEvent); return Task.CompletedTask; }
     }
     private sealed class FixedProcessor(ProcessingJobOutcome outcome) : IApplicationProcessingJobProcessor
-    { public Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, string correlationId, CancellationToken cancellationToken) => Task.FromResult(outcome); }
+    { public Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, Guid jobId, Guid leaseToken, string correlationId, CancellationToken cancellationToken) => Task.FromResult(outcome); }
     private sealed class DelayedProcessor(TimeSpan delay) : IApplicationProcessingJobProcessor
-    { public async Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, string correlationId, CancellationToken cancellationToken) { await Task.Delay(delay, cancellationToken); return ProcessingJobOutcome.Handled; } }
+    { public async Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, Guid jobId, Guid leaseToken, string correlationId, CancellationToken cancellationToken) { await Task.Delay(delay, cancellationToken); return ProcessingJobOutcome.Handled; } }
     private sealed class ThrowingProcessor : IApplicationProcessingJobProcessor
-    { public Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, string correlationId, CancellationToken cancellationToken) => throw new InvalidOperationException("transient"); }
+    { public Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, Guid jobId, Guid leaseToken, string correlationId, CancellationToken cancellationToken) => throw new InvalidOperationException("transient"); }
 }

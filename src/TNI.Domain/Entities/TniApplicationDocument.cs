@@ -254,8 +254,9 @@ public class TniApplicationDocument
     // Resolve a document that the automated verifier explicitly routed to HR.
     public void ResolveManualReview(bool verified, string notes)
     {
-        if (VerificationStatus != DocumentVerificationStatus.RequiresReview)
-            throw new InvalidOperationException("Only documents requiring manual review can be resolved by HR.");
+        if (VerificationStatus is not (DocumentVerificationStatus.RequiresReview
+            or DocumentVerificationStatus.Rejected or DocumentVerificationStatus.Failed))
+            throw new InvalidOperationException("Only documents requiring manual review, invalid, or failed can be resolved by HR.");
         Required(notes, nameof(notes));
         if (notes.Trim().Length > 2000)
             throw new ArgumentException("Manual review notes cannot exceed 2000 characters.", nameof(notes));

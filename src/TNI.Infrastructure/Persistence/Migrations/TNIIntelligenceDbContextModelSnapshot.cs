@@ -621,6 +621,9 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("LeaseToken").HasColumnType("uniqueidentifier");
                     b.Property<int>("MaxAttempts").HasColumnType("int");
                     b.Property<DateTime>("NextAttemptAtUtc").HasColumnType("datetime2");
+                    b.Property<string>("ProgressMessage").HasMaxLength(300).HasColumnType("nvarchar(300)");
+                    b.Property<int>("ProgressPercent").ValueGeneratedOnAdd().HasColumnType("int").HasDefaultValue(0);
+                    b.Property<string>("ProgressStage").IsRequired().ValueGeneratedOnAdd().HasMaxLength(80).HasColumnType("nvarchar(80)").HasDefaultValue("Queued");
                     b.Property<int>("Status").HasColumnType("int");
                     b.Property<DateTime>("UpdatedAtUtc").HasColumnType("datetime2");
                     b.HasKey("Id");

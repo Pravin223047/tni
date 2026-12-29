@@ -9,4 +9,5 @@ public interface ITniReportDispatchJobRepository
     Task<TniReportDispatchJob?> TryClaimNextAsync(int maxAttempts, TimeSpan staleLease, CancellationToken ct = default);
     Task MarkCompletedAsync(Guid id, CancellationToken ct = default);
     Task MarkFailedAsync(Guid id, string errorCode, TimeSpan retryDelay, int maxAttempts, CancellationToken ct = default);
+    Task<TniReportDispatchJob> RequeueAsync(Guid assessmentId, Guid applicationId, CancellationToken ct = default);
 }

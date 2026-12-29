@@ -21,6 +21,7 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITniApplicationWorkflowEventWriter _events;
     private readonly ILogger<ApplicationProcessingJobProcessor> _logger;
+    private readonly ITniApplicationProcessingJobRepository _jobs;
 
     public ApplicationProcessingJobProcessor(
         ITniApplicationRepository applications,
@@ -30,7 +31,8 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         ISystemApplicationAssessmentService assessment,
         IUnitOfWork unitOfWork,
         ITniApplicationWorkflowEventWriter events,
-        ILogger<ApplicationProcessingJobProcessor> logger)
+        ILogger<ApplicationProcessingJobProcessor> logger,
+        ITniApplicationProcessingJobRepository jobs)
     {
         _applications = applications;
         _documents = documents;
@@ -40,9 +42,10 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         _unitOfWork = unitOfWork;
         _events = events;
         _logger = logger;
+        _jobs = jobs;
     }
 
-    public async Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, string correlationId, CancellationToken cancellationToken)
+    public async Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, Guid jobId, Guid leaseToken, string correlationId, CancellationToken cancellationToken)
     {
         if (applicationId == Guid.Empty) throw new ArgumentException("Application ID is required.", nameof(applicationId));
         if (string.IsNullOrWhiteSpace(correlationId)) throw new ArgumentException("Correlation ID is required.", nameof(correlationId));
@@ -78,66 +81,100 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         if (currentDocuments.Count == 0)
             throw new InvalidOperationException("No current documents are available for application processing.");
 
+        await ReportProgressAsync(jobId, leaseToken, 10, "VerifyingDocuments",
+            "Verifying and analysing documents in the background. You can leave this page; processing continues on the server.", cancellationToken);
         var manualReviewDocuments = new List<TniApplicationDocument>();
-        foreach (var document in currentDocuments)
+        var invalidDocuments = new List<(TniApplicationDocument Document, string Reason)>();
+        var retryableFailures = new List<(TniApplicationDocument Document, string Reason)>();
+        var analysedCount = 0;
+        for (var index = 0; index < currentDocuments.Count; index++)
         {
+            var document = currentDocuments[index];
             cancellationToken.ThrowIfCancellationRequested();
-
-            if (document.VerificationStatus == DocumentVerificationStatus.RequiresReview)
+            var beforePercent = 10 + (int)Math.Round(60d * index / Math.Max(1, currentDocuments.Count));
+            var afterPercent = 10 + (int)Math.Round(60d * (index + 1) / Math.Max(1, currentDocuments.Count));
+            await ReportProgressAsync(jobId, leaseToken, beforePercent, "AnalysingDocuments",
+                $"Processing document {index + 1} of {currentDocuments.Count}. Assessment waits until all documents are analysed.", cancellationToken);
+            try
             {
-                manualReviewDocuments.Add(document);
-                continue;
-            }
-            if (document.VerificationStatus != DocumentVerificationStatus.Verified)
-            {
-                var verificationResult = await _verification.VerifyAsSystemAsync(
-                    applicationId, document.Id, correlationId, cancellationToken);
-
-                if (verificationResult is null)
-                    throw new InvalidOperationException($"Verification could not load current document {document.Id}.");
-
-                if (verificationResult.Status == DocumentVerificationStatus.RequiresReview)
+                if (document.VerificationStatus == DocumentVerificationStatus.RequiresReview)
                 {
                     manualReviewDocuments.Add(document);
                     continue;
                 }
-
-                if (verificationResult.Status == DocumentVerificationStatus.Failed)
-                    throw new InvalidOperationException($"Document verification failed for {document.Id}; retry is permitted.");
-
-                if (verificationResult.Status == DocumentVerificationStatus.Rejected)
-                    throw new InvalidOperationException($"Document verification rejected {document.Id}; it is not eligible for extraction or assessment.");
-
-                if (!verificationResult.IsVerified)
-                    throw new InvalidOperationException($"Document {document.Id} did not reach a verified state.");
-            }
-
-            // AnalyzeAsSystemAsync is idempotent for an existing extraction and enforces application/document association.
-            _logger.LogInformation(
-                "Application processing stage started. Stage=DocumentAnalysis ApplicationId={ApplicationId} DocumentId={DocumentId} DocumentType={DocumentType} CorrelationId={CorrelationId}",
-                applicationId, document.Id, document.DocumentType, correlationId);
-            var extraction = await _analysis.AnalyzeAsSystemAsync(applicationId, document.Id, correlationId, cancellationToken);
-            if (extraction is null)
-                throw new InvalidOperationException($"Extraction did not complete for current document {document.Id}.");
-
-            if (document.IsPendingReplacement && document.VerificationStatus == DocumentVerificationStatus.Verified)
-            {
-                var previous = allDocuments.SingleOrDefault(x =>
-                    x.DocumentType == document.DocumentType && x.IsCurrent && x.Id != document.Id);
-                if (previous is not null)
+                if (document.VerificationStatus == DocumentVerificationStatus.Rejected)
                 {
-                    previous.MarkAsSuperseded(document.Id);
+                    invalidDocuments.Add((document, document.VerificationNotes ?? "This document was found invalid."));
+                    continue;
+                }
+                if (document.VerificationStatus != DocumentVerificationStatus.Verified)
+                {
+                    var verificationResult = await _verification.VerifyAsSystemAsync(
+                        applicationId, document.Id, correlationId, cancellationToken);
+                    if (verificationResult is null)
+                        throw new InvalidOperationException($"Verification could not load current document {document.Id}.");
+                    if (verificationResult.Status == DocumentVerificationStatus.RequiresReview)
+                    {
+                        manualReviewDocuments.Add(document);
+                        continue;
+                    }
+                    if (verificationResult.Status == DocumentVerificationStatus.Rejected)
+                    {
+                        invalidDocuments.Add((document, verificationResult.Notes ?? "This document was found invalid."));
+                        continue;
+                    }
+                    if (verificationResult.Status == DocumentVerificationStatus.Failed)
+                        throw new InvalidOperationException($"Document verification failed for {document.Id}; retry is permitted.");
+                    if (!verificationResult.IsVerified)
+                        throw new InvalidOperationException($"Document {document.Id} did not reach a verified state.");
+                }
+
+                _logger.LogInformation(
+                    "Application processing stage started. Stage=DocumentAnalysis ApplicationId={ApplicationId} DocumentId={DocumentId} DocumentType={DocumentType} CorrelationId={CorrelationId}",
+                    applicationId, document.Id, document.DocumentType, correlationId);
+                var extraction = await _analysis.AnalyzeAsSystemAsync(applicationId, document.Id, correlationId, cancellationToken);
+                if (extraction is null)
+                    throw new InvalidOperationException($"Extraction did not complete for current document {document.Id}.");
+                analysedCount++;
+
+                if (document.IsPendingReplacement && document.VerificationStatus == DocumentVerificationStatus.Verified)
+                {
+                    var previous = allDocuments.SingleOrDefault(x =>
+                        x.DocumentType == document.DocumentType && x.IsCurrent && x.Id != document.Id);
+                    if (previous is not null)
+                    {
+                        previous.MarkAsSuperseded(document.Id);
+                        await _unitOfWork.SaveChangesAsync(cancellationToken);
+                    }
+                    document.ActivateReplacement();
                     await _unitOfWork.SaveChangesAsync(cancellationToken);
                 }
-                document.ActivateReplacement();
-                await _unitOfWork.SaveChangesAsync(cancellationToken);
-                _logger.LogInformation(
-                    "Replacement document auto-activated. ApplicationId={ApplicationId} DocumentId={DocumentId} DocumentType={DocumentType} Version={VersionNumber}",
-                    applicationId, document.Id, document.DocumentType, document.VersionNumber);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception exception)
+            {
+                // One document failing must not stop the others.
+                _logger.LogError(exception,
+                    "Document processing failed; continuing other documents. ApplicationId={ApplicationId} DocumentId={DocumentId} DocumentType={DocumentType}",
+                    applicationId, document.Id, document.DocumentType);
+                retryableFailures.Add((document, "Automatic analysis could not complete for this document yet. It will retry automatically; HR can also re-run analysis or verify it manually."));
+            }
+            finally
+            {
+                await ReportProgressAsync(jobId, leaseToken, afterPercent, "AnalysingDocuments",
+                    $"{analysedCount} of {currentDocuments.Count} documents analysed. Assessment waits until all documents are analysed.", cancellationToken);
             }
         }
 
-        if (manualReviewDocuments.Count > 0)
+        if (retryableFailures.Count > 0)
+        {
+            await ReportProgressAsync(jobId, leaseToken, 70, "AutoRetryScheduled",
+                $"{analysedCount} of {currentDocuments.Count} documents analysed. {retryableFailures.Count} document(s) will retry automatically; other documents are complete and assessment is waiting.", cancellationToken);
+            throw new InvalidOperationException(
+                $"Document processing incomplete for {retryableFailures.Count} document(s); retry is permitted. Others continued.");
+        }
+
+        if (manualReviewDocuments.Count > 0 || invalidDocuments.Count > 0)
         {
             var previousStatus = application.Status;
             if (application.Status == TniApplicationStatus.Submitted)
@@ -149,16 +186,23 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
             {
                 throw new InvalidOperationException($"Cannot route document review from application status {application.Status}.");
             }
-            if (previousStatus != TniApplicationStatus.DocumentReviewRequired)
+            var reasons = manualReviewDocuments.Select(x => $"{x.DocumentType}: HR manual verification is required. {(x.VerificationNotes ?? string.Empty)}".Trim())
+                .Concat(invalidDocuments.Select(x => $"{x.Document.DocumentType}: {x.Reason} Only this document is unlocked for replacement."))
+                .ToArray();
+            await ReportProgressAsync(jobId, leaseToken, 70, "WaitingForHrOrReplacement",
+                string.Join(" ", reasons) + " Assessment waits until all documents are analysed.", cancellationToken);
+            if (previousStatus != TniApplicationStatus.DocumentReviewRequired || invalidDocuments.Count > 0)
             {
                 await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
                     applicationId, "DocumentReviewRequired", previousStatus.ToString(),
                     TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
-                    $"DocumentsAwaitingManualReview={manualReviewDocuments.Count};DocumentTypes={string.Join(",", manualReviewDocuments.Select(x => x.DocumentType))};DocumentIds={string.Join(",", manualReviewDocuments.Select(x => x.Id))}"), cancellationToken);
+                    $"DocumentsAwaitingManualReview={manualReviewDocuments.Count};InvalidDocuments={invalidDocuments.Count};DocumentIds={string.Join(",", manualReviewDocuments.Select(x => x.Id).Concat(invalidDocuments.Select(x => x.Document.Id)))};Reasons={string.Join(" | ", reasons)}"), cancellationToken);
             }
             return ProcessingJobOutcome.Handled;
         }
 
+        await ReportProgressAsync(jobId, leaseToken, 80, "Assessment",
+            "All documents analysed. Assessment is running in the background.", cancellationToken);
         _logger.LogInformation(
             "Application processing stage started. Stage=Assessment ApplicationId={ApplicationId} CorrelationId={CorrelationId}",
             applicationId, correlationId);
@@ -173,6 +217,8 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
             applicationId, "AssessmentCompleted", application.Status.ToString(), application.Status.ToString(),
             correlationId, $"DocumentsAnalyzed={assessment.DocumentsAnalyzed};RequiresManualReview={assessment.RequiresManualReview}"), cancellationToken);
 
+        await ReportProgressAsync(jobId, leaseToken, 90, "AssessmentComplete",
+            "Documents and assessment complete. Report and mail processing continue in the background.", cancellationToken);
         var fromStatus = application.Status;
         switch (application.Status)
         {
@@ -198,5 +244,12 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
 
         _logger.LogInformation("Application {ApplicationId} completed system processing. ActorRole=System CorrelationId={CorrelationId}", applicationId, correlationId);
         return ProcessingJobOutcome.Handled;
+    }
+
+    private async Task ReportProgressAsync(Guid jobId, Guid leaseToken, int percent, string stage, string message, CancellationToken ct)
+    {
+        try { await _jobs.UpdateProgressAsync(jobId, leaseToken, percent, stage, message, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        { _logger.LogWarning("Could not persist claim processing progress. JobId={JobId} Percent={Percent}", jobId, percent); }
     }
 }

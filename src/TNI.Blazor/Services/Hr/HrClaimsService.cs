@@ -62,6 +62,11 @@ public sealed class HrClaimsService(AuthenticatedApiClient apiClient)
         apiClient.PostAsync<object, HrDocumentActionResponse>(
             $"api/hr/claims/{applicationId:D}/documents/{documentId:D}/analyze", new { }, cancellationToken);
 
+    public Task<HrDocumentActionResponse?> ResendEmailAsync(Guid applicationId,
+        CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<object, HrDocumentActionResponse>(
+            $"api/hr/claims/{applicationId:D}/resend-email", new { }, cancellationToken);
+
     public Task<HrDocumentActionResponse?> ResolveManualDocumentReviewAsync(Guid applicationId, Guid documentId,
         bool verified, string notes, CancellationToken cancellationToken = default) =>
         apiClient.PostAsync<object, HrDocumentActionResponse>(

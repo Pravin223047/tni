@@ -14,6 +14,14 @@ public sealed class EmployeeReviewStatus
     public DateTimeOffset? HrEmailSentAtUtc { get; set; }
     public bool DispatchWorkerEnabled { get; set; }
     public string? TraceId { get; set; }
+    public string ApplicationStatus { get; set; } = string.Empty;
+    public string ApplicationStatusLabel { get; set; } = string.Empty;
+    public int ProcessingPercent { get; set; }
+    public string ProcessingStage { get; set; } = "Queued";
+    public string? ProcessingMessage { get; set; }
+    public int ProcessingAttempt { get; set; }
+    public int ProcessingMaxAttempts { get; set; }
+    public DateTimeOffset? NextRetryAtUtc { get; set; }
 }
 
 public sealed class EmployeeDocumentStatus
@@ -23,4 +31,6 @@ public sealed class EmployeeDocumentStatus
     public string FileName { get; set; } = string.Empty;
     public string VerificationStatus { get; set; } = string.Empty;
     public bool IsAnalyzed { get; set; }
+    public string? Reason { get; set; }
+    public bool ReplacementUnlocked { get; set; }
 }

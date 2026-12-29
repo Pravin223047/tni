@@ -285,6 +285,10 @@
                             <p class="font-semibold text-slate-900">@ReportName(report.ReportType)</p>
                             <p class="mt-1 text-xs text-slate-500">Generated @Date(report.GeneratedAt) · @FormatBytes(report.FileSizeBytes)</p>
                             <p class="mt-2 text-xs text-slate-600">Email: @ReportEmailStatus(report.EmailStatuses)</p>
+                            @if (CanResendEmail(report.EmailStatuses))
+                            {
+                                <button type="button" disabled="@_isResendingEmail" @onclick="ResendEmailAsync" class="mt-3 inline-flex min-h-9 items-center rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50">@(_isResendingEmail ? "Queueing resend…" : "Resend email")</button>
+                            }
                             <button type="button" disabled="@(_downloadingReportId == report.Id)"
                                     @onclick="() => DownloadReportAsync(report)"
                                     class="mt-3 inline-flex min-h-9 items-center rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
@@ -507,6 +511,7 @@
     private string _manualReviewNotes = string.Empty;
     private bool _isSubmittingManualReview;
     private bool _isRecoveringAssessment;
+    private bool _isResendingEmail;
     private Guid? _downloadingReportId;
     private Guid? _downloadingDocumentId;
     private string? _userTimeZoneId;
@@ -719,6 +724,24 @@
         finally { _isRecoveringAssessment = false; }
     }
 
+    private async Task ResendEmailAsync()
+    {
+        if (_isResendingEmail) return;
+        _isResendingEmail = true; _actionError = null;
+        try
+        {
+            var result = await HrClaimsService.ResendEmailAsync(ApplicationId);
+            _feedback = "Mail resend queued. Sent mail will not be resent; only not-sent/failed mail will retry.";
+            await LoadDetailsAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch (ApiRequestException ex) { _actionError = ex.Message; }
+        finally { _isResendingEmail = false; }
+    }
+
+    private static bool CanResendEmail(IReadOnlyList<string> statuses) =>
+        statuses.Count == 0 || statuses.Any(x => !x.Equals("Sent", StringComparison.OrdinalIgnoreCase));
+
     private async Task VerifyDocumentAsync(Guid documentId)
     {
         _busyDocumentId = documentId;
@@ -799,7 +822,7 @@
 
     private static bool CanDecide(string status) => status.Equals("UnderReview", StringComparison.OrdinalIgnoreCase);
     private static bool IsVerificationRetryable(string status) => status is "Pending" or "Failed" or "pending" or "failed";
-    private static bool IsManualReview(string status) => status is "RequiresReview" or "requiresReview";
+    private static bool IsManualReview(string status) => status is "RequiresReview" or "requiresReview" or "Rejected" or "rejected" or "Failed" or "failed";
     private static string? Optional(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string ShortStatus(string status) => status switch
@@ -1235,7 +1258,7 @@
     private static string ReportEmailStatus(IReadOnlyList<string> statuses)
     {
         if (statuses.Count == 0) return "Not available";
-        if (statuses.All(status => status.Equals("sent", StringComparison.OrdinalIgnoreCase))) return "Sent";
+        if (statuses.All(status => status.Equals("sent", StringComparison.OrdinalIgnoreCase))) return "Mail Sent";
         if (statuses.Any(status => status.Equals("failed", StringComparison.OrdinalIgnoreCase))) return "Delivery issue";
         if (statuses.Any(status => status.Equals("pending", StringComparison.OrdinalIgnoreCase) || status.Equals("processing", StringComparison.OrdinalIgnoreCase))) return "Queued";
         return "Pending";

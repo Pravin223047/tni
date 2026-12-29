@@ -79,7 +79,7 @@ public sealed class TniApplicationProcessingWorker : BackgroundService
         {
             await events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(job.ApplicationId,
                 "ProcessingStarted", "Submitted", "Processing", correlationId, $"JobId={job.Id}"), cancellationToken);
-            var outcome = await processor.ProcessAsync(job.ApplicationId, correlationId, leaseLost.Token);
+            var outcome = await processor.ProcessAsync(job.ApplicationId, job.Id, job.LeaseToken.Value, correlationId, leaseLost.Token);
             if (Volatile.Read(ref leaseOwned) == 0) return true;
 
             if (outcome == ProcessingJobOutcome.Failed)

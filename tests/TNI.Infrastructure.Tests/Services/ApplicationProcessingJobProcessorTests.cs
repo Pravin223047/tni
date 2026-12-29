@@ -21,7 +21,7 @@ public sealed class ApplicationProcessingJobProcessorTests
         var fixture = new Fixture();
         fixture.SetupVerifiedDocument();
 
-        var result = await fixture.Processor.ProcessAsync(fixture.Application.Id, "corr-success", CancellationToken.None);
+        var result = await fixture.Processor.ProcessAsync(fixture.Application.Id, Guid.NewGuid(), Guid.NewGuid(), "corr-success", CancellationToken.None);
 
         Assert.Equal(TNI.Application.Abstractions.Processing.ProcessingJobOutcome.Handled, result);
         Assert.Equal(TniApplicationStatus.UnderReview, fixture.Application.Status);
@@ -38,7 +38,7 @@ public sealed class ApplicationProcessingJobProcessorTests
         fixture.Verification.Setup(x => x.VerifyAsSystemAsync(fixture.Application.Id, fixture.Document.Id, "corr-review", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DocumentVerificationResult(DocumentVerificationStatus.RequiresReview, "Signature needs manual review"));
 
-        var result = await fixture.Processor.ProcessAsync(fixture.Application.Id, "corr-review", CancellationToken.None);
+        var result = await fixture.Processor.ProcessAsync(fixture.Application.Id, Guid.NewGuid(), Guid.NewGuid(), "corr-review", CancellationToken.None);
 
         Assert.Equal(TNI.Application.Abstractions.Processing.ProcessingJobOutcome.Handled, result);
         Assert.Equal(TniApplicationStatus.DocumentReviewRequired, fixture.Application.Status);
@@ -60,9 +60,10 @@ public sealed class ApplicationProcessingJobProcessorTests
             .ReturnsAsync(new DocumentVerificationResult(DocumentVerificationStatus.Failed, "Temporary provider error"));
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            fixture.Processor.ProcessAsync(fixture.Application.Id, "corr-fail", CancellationToken.None));
+            fixture.Processor.ProcessAsync(fixture.Application.Id, Guid.NewGuid(), Guid.NewGuid(), "corr-fail", CancellationToken.None));
 
         Assert.Contains("retry is permitted", exception.Message);
+        Assert.Contains("Others continued", exception.Message);
         Assert.Equal(TniApplicationStatus.Submitted, fixture.Application.Status);
         fixture.Assessment.Verify(x => x.AssessAsSystemAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -73,11 +74,36 @@ public sealed class ApplicationProcessingJobProcessorTests
         var fixture = new Fixture();
         fixture.SetupVerifiedDocument();
 
-        await fixture.Processor.ProcessAsync(fixture.Application.Id, "corr-first", CancellationToken.None);
-        await fixture.Processor.ProcessAsync(fixture.Application.Id, "corr-redelivery", CancellationToken.None);
+        await fixture.Processor.ProcessAsync(fixture.Application.Id, Guid.NewGuid(), Guid.NewGuid(), "corr-first", CancellationToken.None);
+        await fixture.Processor.ProcessAsync(fixture.Application.Id, Guid.NewGuid(), Guid.NewGuid(), "corr-redelivery", CancellationToken.None);
 
         fixture.Assessment.Verify(x => x.AssessAsSystemAsync(fixture.Application.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
         fixture.Analysis.Verify(x => x.AnalyzeAsSystemAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_OneAnalysisFailureContinuesOthersAndAssessmentWaits()
+    {
+        var fixture = new Fixture();
+        fixture.SetupVerifiedDocument();
+        var second = TniApplicationDocument.Create(fixture.Application.Id, fixture.Application.EmployeeUserId,
+            TniDocumentType.ExamCertificate, "cert.pdf", "applications/test/cert.pdf", new string('B', 64),
+            "application/pdf", 1024);
+        fixture.Documents.Setup(x => x.GetByApplicationIdAsync(fixture.Application.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<TniApplicationDocument>)new[] { fixture.Document, second });
+        fixture.Verification.Setup(x => x.VerifyAsSystemAsync(fixture.Application.Id, second.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DocumentVerificationResult(DocumentVerificationStatus.Verified, "Verified"));
+        fixture.Analysis.Setup(x => x.AnalyzeAsSystemAsync(fixture.Application.Id, fixture.Document.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("analysis transient"));
+        fixture.Analysis.Setup(x => x.AnalyzeAsSystemAsync(fixture.Application.Id, second.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AnalyzeApplicationDocumentResult(Guid.NewGuid(), second.Id, "test-model", 2, 1, 0, DateTime.UtcNow));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            fixture.Processor.ProcessAsync(fixture.Application.Id, Guid.NewGuid(), Guid.NewGuid(), "corr-continue", CancellationToken.None));
+
+        fixture.Analysis.Verify(x => x.AnalyzeAsSystemAsync(fixture.Application.Id, second.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        fixture.Assessment.Verify(x => x.AssessAsSystemAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        fixture.Jobs.Verify(x => x.UpdateProgressAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), 70, "AutoRetryScheduled", It.Is<string>(m => m.Contains("retry automatically")), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private sealed class Fixture
@@ -93,6 +119,7 @@ public sealed class ApplicationProcessingJobProcessorTests
         public Mock<ISystemDocumentAnalysisService> Analysis { get; } = new();
         public Mock<ISystemApplicationAssessmentService> Assessment { get; } = new();
         public Mock<IUnitOfWork> UnitOfWork { get; } = new();
+        public Mock<ITniApplicationProcessingJobRepository> Jobs { get; } = new();
         public FakeEvents Events { get; } = new();
         public ApplicationProcessingJobProcessor Processor { get; }
 
@@ -109,8 +136,10 @@ public sealed class ApplicationProcessingJobProcessorTests
                 .ReturnsAsync(new AnalyzeApplicationDocumentResult(Guid.NewGuid(), Document.Id, "test-model", 2, 1, 0, DateTime.UtcNow));
             Assessment.Setup(x => x.AssessAsSystemAsync(Application.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ApplicationAssessmentResult { ApplicationId = Application.Id, DocumentsAnalyzed = 1, DocumentsMissing = 0 });
+            Jobs.Setup(x => x.UpdateProgressAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
             Processor = new ApplicationProcessingJobProcessor(Applications.Object, Documents.Object, Verification.Object,
-                Analysis.Object, Assessment.Object, UnitOfWork.Object, Events, NullLogger<ApplicationProcessingJobProcessor>.Instance);
+                Analysis.Object, Assessment.Object, UnitOfWork.Object, Events, NullLogger<ApplicationProcessingJobProcessor>.Instance, Jobs.Object);
         }
 
         public void SetupVerifiedDocument() => Verification.Setup(x => x.VerifyAsSystemAsync(Application.Id, Document.Id,

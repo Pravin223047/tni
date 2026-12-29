@@ -16,11 +16,19 @@ public sealed record EmployeeReviewStatus(
     bool DispatchWorkerEnabled,
     string? TraceId,
     string ApplicationStatus = "",
-    string ApplicationStatusLabel = "");
+    string ApplicationStatusLabel = "",
+    int ProcessingPercent = 0,
+    string ProcessingStage = "Queued",
+    string? ProcessingMessage = null,
+    int ProcessingAttempt = 0,
+    int ProcessingMaxAttempts = 0,
+    DateTimeOffset? NextRetryAtUtc = null);
 
 public sealed record EmployeeDocumentStatus(
     Guid DocumentId,
     int DocumentType,
     string FileName,
     string VerificationStatus,
-    bool IsAnalyzed);
+    bool IsAnalyzed,
+    string? Reason = null,
+    bool ReplacementUnlocked = false);

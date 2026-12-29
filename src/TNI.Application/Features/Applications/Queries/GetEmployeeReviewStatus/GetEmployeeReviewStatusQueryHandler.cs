@@ -17,7 +17,8 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
     ITniReportDispatchJobRepository dispatchJobs,
     ITniReportGenerationRepository generations,
     ITniApplicationReportRepository reports,
-    ITniReportEmailDeliveryRepository deliveries)
+    ITniReportEmailDeliveryRepository deliveries,
+    ITniApplicationProcessingJobRepository processingJobs)
     : IRequestHandler<GetEmployeeReviewStatusQuery, EmployeeReviewStatus?>
 {
     private static readonly JsonSerializerOptions JsonOptions = AssessmentJsonSerializerOptions.Create();
@@ -35,12 +36,24 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         foreach (var document in currentDocuments)
         {
             var extraction = await extractions.GetLatestByDocumentIdAsync(document.Id, ct);
+            var analysed = extraction is not null;
+            var unlocked = document.VerificationStatus is DocumentVerificationStatus.Rejected or DocumentVerificationStatus.Failed;
+            var reason = document.VerificationStatus switch
+            {
+                DocumentVerificationStatus.Rejected => $"This document is invalid: {document.VerificationNotes ?? "HR/AI could not accept it."} Only this document is unlocked — please replace only this document.",
+                DocumentVerificationStatus.Failed => "Automatic analysis could not complete for this document yet. It will retry automatically; HR can re-run analysis or verify it manually. Only this document is unlocked for replacement.",
+                DocumentVerificationStatus.RequiresReview => $"HR manual verification is required for this document. {document.VerificationNotes ?? string.Empty} Assessment waits until all documents are analysed.".Trim(),
+                _ when !analysed => "Analysis is pending or retrying automatically. Assessment waits until all documents are analysed.",
+                _ => null
+            };
             documentStatuses.Add(new EmployeeDocumentStatus(
                 document.Id,
                 (int)document.DocumentType,
                 document.OriginalFileName,
                 document.VerificationStatus.ToString(),
-                extraction is not null));
+                analysed,
+                reason,
+                unlocked));
         }
 
         var assessmentHistory = await assessments.GetHistoryAsync(request.ApplicationId, ct);
@@ -112,8 +125,23 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             return Rank(next) >= Rank(current) ? next : current;
         }
 
+        var processingJob = await processingJobs.GetLatestByApplicationIdAsync(request.ApplicationId, ct);
+        var analysedCount = documentStatuses.Count(x => x.IsAnalyzed);
+        var derivedPercent = documentStatuses.Count == 0 ? 0 : 10 + (int)Math.Round(60d * analysedCount / documentStatuses.Count);
+        var percent = Math.Max(processingJob?.ProgressPercent ?? 0, derivedPercent);
+        if (latestAssessment is not null) percent = Math.Max(percent, 90);
+        if (reportStatus == "Completed") percent = Math.Max(percent, 95);
+        else if (reportStatus == "Processing") percent = Math.Max(percent, 92);
+        if (employeeMailStatus == "Sent") percent = Math.Max(percent, 98);
+        if (employeeMailStatus == "Sent" && hrMailStatus == "Sent" && reportStatus == "Completed") percent = 100;
+        percent = Math.Clamp(percent, 0, 100);
+        var stage = percent == 100 ? "Complete" : processingJob?.ProgressStage ?? (latestAssessment is not null ? "ReportAndMail" : "AnalysingDocuments");
+        var message = percent == 100 ? "Processing complete. Mail Sent." : processingJob?.ProgressMessage ??
+            $"{analysedCount} of {documentStatuses.Count} documents analysed. Assessment waits until all documents are analysed. Processing continues on the server if you leave or close this page.";
         return new EmployeeReviewStatus(request.ApplicationId, submissionStatus, documentStatuses,
             assessmentResult, reportStatus, dispatchStatus, employeeMailStatus, employeeSentAt,
-            hrMailStatus, hrSentAt, false, request.TraceId, application.Status.ToString(), applicationStatusLabel);
+            hrMailStatus, hrSentAt, false, request.TraceId, application.Status.ToString(), applicationStatusLabel,
+            percent, stage, message, processingJob?.AttemptCount ?? 0, processingJob?.MaxAttempts ?? 0,
+            processingJob is null ? null : new DateTimeOffset(DateTime.SpecifyKind(processingJob.NextAttemptAtUtc, DateTimeKind.Utc)));
     }
 }

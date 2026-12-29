@@ -175,6 +175,24 @@
             </div>
             @if (_reviewStatus is not null)
             {
+                <div class="mt-5 rounded-2xl border border-blue-100 bg-blue-50/60 p-4" role="status" aria-live="polite">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm font-bold text-blue-950">Processing @_reviewStatus.ProcessingPercent% complete</p>
+                        <p class="text-xs font-semibold text-blue-800">@_reviewStatus.ProcessingStage@(_reviewStatus.ProcessingMaxAttempts > 0 ? $" · Attempt {_reviewStatus.ProcessingAttempt}/{_reviewStatus.ProcessingMaxAttempts}" : string.Empty)</p>
+                    </div>
+                    <div class="mt-3 h-3 overflow-hidden rounded-full bg-blue-100" role="progressbar" aria-valuenow="@_reviewStatus.ProcessingPercent" aria-valuemin="0" aria-valuemax="100" aria-label="Claim processing progress">
+                        <div class="h-full rounded-full bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 transition-all duration-500" style="width:@(_reviewStatus.ProcessingPercent)%"></div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_reviewStatus.ProcessingMessage))
+                    {
+                        <p class="mt-2 text-sm leading-6 text-blue-900">@_reviewStatus.ProcessingMessage</p>
+                    }
+                    <p class="mt-1 text-xs text-blue-800">Progress is saved on the server and continues in the background if you change page or close this page.</p>
+                    @foreach (var document in _reviewStatus.Documents.Where(x => !string.IsNullOrWhiteSpace(x.Reason)))
+                    {
+                        <p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"><strong>@DocumentName(document.DocumentType):</strong> @document.Reason @(document.ReplacementUnlocked ? "Open Documents and replace only this document." : string.Empty)</p>
+                    }
+                </div>
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <StatusTile Label="Assessment" Value="@AssessmentDisplayLabel" />
                     <StatusTile Label="PDF reports" Value="@_reviewStatus.ReportGenerationStatus" />
@@ -187,11 +205,11 @@
                 }
                 @if (_reviewStatus.EmployeeEmailStatus == "Sent")
                 {
-                    <p class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Your employee report email was accepted by the mail server. Inbox delivery is not confirmed; check spam/blocked mail if it does not arrive.</p>
+                    <p class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Mail Sent — employee report email sent. Check spam/blocked mail if it does not arrive.</p>
                 }
                 @if (_reviewStatus.HrEmailStatus == "Sent")
                 {
-                    <p class="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">The HR notification was accepted by the mail server; inbox delivery is not confirmed.</p>
+                    <p class="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Mail Sent — HR notification email sent.</p>
                 }
                 @if (_reviewStatus.Documents.Any(x => !x.IsAnalyzed))
                 {
@@ -209,11 +227,11 @@
                     <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Current status: @ApplicationStatusText(_application.Status)</p><p class="break-words text-xs leading-5 text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     @if (_reviewStatus?.EmployeeEmailSentAtUtc is not null)
                     {
-                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Employee report email accepted by mail server</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.EmployeeEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Employee report — Mail Sent</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.EmployeeEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     }
                     @if (_reviewStatus?.HrEmailSentAtUtc is not null)
                     {
-                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">HR notification accepted by mail server</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.HrEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">HR notification — Mail Sent</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.HrEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     }
                 </ol>
                 <p class="mt-2 text-xs text-slate-500">Only timestamps exposed by the current application and report-delivery APIs are shown. Full HR action history requires a backend audit-events endpoint.</p>
@@ -321,7 +339,6 @@
     private ApplicationAssessmentResult? _assessment;
     private EmployeeReviewStatus? _reviewStatus;
     private bool _isLoading = true;
-    private bool _isAssessing;
     private bool _isWorkflowRunning;
     private string? _error;
     private string? _documentActionMessage;
@@ -340,7 +357,7 @@
     private string AssessmentLabel => _assessment is null ? "Waiting" :
         _assessment.RequiresManualReview ? "Under Review" :
         _assessment.IsWithinPolicy ? "Passed (preliminary)" : "Failed (preliminary)";
-    private string AssessmentDisplayLabel => _isAssessing ? "Analyzing" : AssessmentLabel;
+    private string AssessmentDisplayLabel => AssessmentLabel;
 
     private static string ApplicationStatusText(string status) => status switch
     {
@@ -353,19 +370,21 @@
     };
 
     private string WorkflowHeadline => _reviewStatus?.EmployeeEmailStatus == "Sent"
-        ? "Review email accepted by mail server" : _assessment is not null ? "Assessment completed" :
+        ? "Mail Sent" : _assessment is not null ? "Assessment completed" :
         _isWorkflowRunning ? "Processing your application" : "Application received";
 
     private string WorkflowDescription => _reviewStatus?.EmployeeEmailStatus == "Sent"
-        ? "Your employee report was accepted by the mail server; inbox delivery is not confirmed. HR notification status is shown separately."
+        ? "Mail Sent. HR notification status is shown separately."
         : _workflowMessage ?? "Documents are being checked and your review will continue automatically.";
 
-    protected override async Task OnParametersSetAsync()
+    protected override void OnParametersSet()
     {
         _pollingCts?.Cancel();
         _pollingCts?.Dispose();
         _pollingCts = new CancellationTokenSource();
-        await LoadAndProcessAsync(_pollingCts.Token);
+        // Do not block first render on document analysis/report/mail.
+        // Server workers persist progress; this page only polls it.
+        _ = LoadAndProcessAsync(_pollingCts.Token);
     }
 
     private Task RetryLoadAsync() => LoadAndProcessAsync(CancellationToken.None);
@@ -497,8 +516,15 @@
         _workflowMessage = null;
         try
         {
-            _application = await ApplicationsService.GetApplicationDetailsAsync(ApplicationId, ct);
-            _documents = await ApplicationsService.GetDocumentsAsync(ApplicationId, ct);
+            var detailsTask = ApplicationsService.GetApplicationDetailsAsync(ApplicationId, ct);
+            var documentsTask = ApplicationsService.GetDocumentsAsync(ApplicationId, ct);
+            var reviewTask = ApplicationsService.GetReviewStatusAsync(ApplicationId, ct);
+            _application = await detailsTask;
+            _documents = await documentsTask;
+            _reviewStatus = await reviewTask;
+            _assessment = _reviewStatus.Assessment;
+            _isLoading = false;
+            await InvokeAsync(StateHasChanged);
             await RunAutomaticWorkflowAsync(ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -548,102 +574,33 @@
     {
         if (_isWorkflowRunning) return;
         _isWorkflowRunning = true;
-        _workflowMessage = null;
         try
         {
-            _reviewStatus = await ApplicationsService.GetReviewStatusAsync(ApplicationId, ct);
-            _assessment = _reviewStatus.Assessment;
-
-            var requiredDocumentTypes = new[] { 1, 2, 3, 4 };
-            var presentTypes = _reviewStatus.Documents.Select(x => x.DocumentType).ToHashSet();
-            var missingTypes = requiredDocumentTypes.Where(x => !presentTypes.Contains(x)).ToArray();
-            if (missingTypes.Length > 0)
+            // Processing is server-side and persisted. Polling here only
+            // refreshes the visible percent; leaving/closing the page does
+            // not stop document analysis, assessment, report or mail.
+            for (var attempt = 0; attempt < 200 && !ct.IsCancellationRequested; attempt++)
             {
-                _workflowMessage = "Your application is saved, but one or more required documents are missing. Upload the missing documents to continue.";
-                return;
-            }
-
-            // Automatic recovery: retry incomplete analysis in rounds with
-            // backoff, continuing other documents, instead of stalling or
-            // requiring a page reload after the first failure.
-            for (var round = 0; round < 3; round++)
-            {
-                var pending = _reviewStatus.Documents.Where(x => !x.IsAnalyzed).ToArray();
-                if (pending.Length == 0) break;
-                foreach (var document in pending)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    try
-                    {
-                        await ApplicationsService.AnalyzeDocumentAsync(ApplicationId, document.DocumentId, ct);
-                    }
-                    catch (Exception exception) when (exception is not OperationCanceledException and not SessionExpiredException)
-                    {
-                        Logger.LogError("Document analysis failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId} DocumentId={DocumentId} Round={Round}", exception.GetType().Name, ApplicationId, document.DocumentId, round + 1);
-                    }
-                }
                 await RefreshStatusCoreAsync(ct);
-                if (!_reviewStatus.Documents.Any(x => !x.IsAnalyzed)) break;
-                if (round < 2)
-                {
-                    _workflowMessage = "Document analysis is still processing. Retrying automatically…";
-                    await InvokeAsync(StateHasChanged);
-                    await Task.Delay(TimeSpan.FromSeconds(2 * (round + 1)), ct);
-                }
-            }
-
-            await RefreshStatusCoreAsync(ct);
-            if (_reviewStatus.Documents.Any(x => !x.IsAnalyzed))
-            {
-                _workflowMessage = "Document analysis is still incomplete. Use Refresh status to retry processing; your application is saved.";
-                return;
-            }
-
-            if (_assessment is null || _reviewStatus.DispatchStatus == "NotQueued")
-            {
-                _isAssessing = true;
-                try { _assessment = await ApplicationsService.AssessAsync(ApplicationId, ct); }
-                finally { _isAssessing = false; }
-                await RefreshStatusCoreAsync(ct);
-            }
-
-            // Poll the durable backend status; the assessment/dispatch operations are idempotent by evidence fingerprint and assessment ID.
-            for (var attempt = 0; attempt < 30 && !ct.IsCancellationRequested; attempt++)
-            {
-                if (_reviewStatus.EmployeeEmailStatus == "Sent" && _reviewStatus.HrEmailStatus == "Sent") break;
-                if (_reviewStatus.DispatchStatus == "Failed" || _reviewStatus.ReportGenerationStatus == "Failed") break;
+                await InvokeAsync(StateHasChanged);
+                if (_reviewStatus is null || _reviewStatus.ProcessingPercent >= 100) break;
+                if (_reviewStatus.ProcessingStage is "WaitingForHrOrReplacement" or "Failed") break;
                 await Task.Delay(TimeSpan.FromSeconds(3), ct);
-                await RefreshStatusCoreAsync(ct);
             }
-
-            if (_reviewStatus.DispatchStatus == "Failed" || _reviewStatus.ReportGenerationStatus == "Failed" ||
-                _reviewStatus.EmployeeEmailStatus == "Failed" || _reviewStatus.HrEmailStatus == "Failed")
-                _workflowMessage = "Your assessment is saved, but report processing or delivery needs attention. Your application has not been lost; contact support with the reference information if the status does not recover.";
-            else if (_reviewStatus.EmployeeEmailStatus != "Sent")
-                _workflowMessage = "Your assessment is saved. Report delivery is still processing; this page will retain the latest status when refreshed.";
+            _workflowMessage = _reviewStatus?.ProcessingMessage;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (UnauthorizedAccessException)
-        {
-            _workflowMessage = "Your session has expired. Sign in again to view the latest application status.";
-        }
-        catch (SessionExpiredException)
-        {
-            // Expected session-expiry navigation; do not render an application error.
-        }
+        catch (SessionExpiredException) { }
         catch (Exception exception)
         {
-            Logger.LogError("Automatic application workflow failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId}", exception.GetType().Name, ApplicationId);
-            _workflowMessage = exception is ApiRequestException apiError
-                ? $"{apiError.UserMessage} Reference: {apiError.TraceId ?? "not available"}."
-                : "We saved your application, but could not complete the next processing step. Refresh this page to retry.";
+            Logger.LogError("Claim processing status polling failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId}", exception.GetType().Name, ApplicationId);
+            _workflowMessage = "Processing continues on the server. Refresh status to see the latest saved percent.";
         }
-        finally { _isWorkflowRunning = false; }
+        finally { _isWorkflowRunning = false; await InvokeAsync(StateHasChanged); }
     }
 
     private async Task RefreshStatusAsync()
     {
-        // Refresh must recover processing, not only re-read a stalled status.
         try { await RunAutomaticWorkflowAsync(CancellationToken.None); }
         catch (SessionExpiredException)
         {

@@ -101,9 +101,15 @@ public sealed class ClaimNextRegressionTests
         var workspace = File.ReadAllText(Path.Combine(root,
             "src", "TNI.Blazor", "Components", "Pages", "ApplicationWorkspace.razor"));
         Assert.Contains("await RunAutomaticWorkflowAsync(CancellationToken.None)", workspace);
-        Assert.Contains("Retrying automatically", workspace);
+        Assert.Contains("Processing @_reviewStatus.ProcessingPercent% complete", workspace);
+        Assert.Contains("continues in the background if you change page or close this page", workspace);
+        Assert.Contains("Mail Sent", workspace);
+        Assert.Contains("Resend email", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor")));
+        Assert.Contains("resend-email", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.API", "Controllers", "HrClaimsController.cs")));
         Assert.Contains("[overflow-wrap:anywhere]", workspace);
-        Assert.Contains("Sent to mail server", File.ReadAllText(Path.Combine(root,
+        Assert.Contains("Mail Sent", File.ReadAllText(Path.Combine(root,
             "src", "TNI.Blazor", "Components", "Applications", "EmailStatusBadge.razor")));
         Assert.Contains("RecipientRejected", File.ReadAllText(Path.Combine(root,
             "src", "TNI.Infrastructure", "Services", "Email", "ReportEmailDeliveryService.cs")));

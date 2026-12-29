@@ -18,6 +18,9 @@ public sealed class TniApplicationProcessingJob
     public Guid? LeaseToken { get; private set; }
     public DateTime? CompletedAtUtc { get; private set; }
     public string? LastErrorCode { get; private set; }
+    public int ProgressPercent { get; private set; }
+    public string ProgressStage { get; private set; } = "Queued";
+    public string? ProgressMessage { get; private set; }
 
     private TniApplicationProcessingJob() { }
 

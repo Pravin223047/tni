@@ -15,6 +15,7 @@ using TNI.Application.Features.DocumentVerification;
 using TNI.Application.Features.DocumentIntelligence;
 using TNI.Application.Features.DocumentIntelligence.Commands.AnalyzeApplicationDocument;
 using TNI.Application.Abstractions.Processing;
+using TNI.Application.Abstractions.Persistence;
 
 namespace TNI.API.Controllers;
 
@@ -28,12 +29,14 @@ public sealed class HrClaimsController : ControllerBase
     private readonly ISystemDocumentVerificationService _verification;
     private readonly ISystemDocumentAnalysisService _analysis;
     private readonly IApplicationProcessingEnqueuer _processingEnqueuer;
+    private readonly ITniReportDispatchJobRepository _dispatchJobs;
     private readonly ILogger<HrClaimsController> _logger;
     public HrClaimsController(TNIIntelligenceDbContext db, IDocumentStorageService storage,
         ISystemDocumentVerificationService verification, ISystemDocumentAnalysisService analysis,
-        IApplicationProcessingEnqueuer processingEnqueuer, ILogger<HrClaimsController> logger)
+        IApplicationProcessingEnqueuer processingEnqueuer, ILogger<HrClaimsController> logger,
+        ITniReportDispatchJobRepository dispatchJobs)
     { _db = db; _storage = storage; _verification = verification; _analysis = analysis;
-      _processingEnqueuer = processingEnqueuer; _logger = logger; }
+      _processingEnqueuer = processingEnqueuer; _logger = logger; _dispatchJobs = dispatchJobs; }
 
     public sealed record DecisionRequest(decimal? HrApprovedAmount, string? Remarks, string? Reason,
         string? Disposition, string? ExpectedRowVersion);
@@ -273,6 +276,12 @@ public sealed class HrClaimsController : ControllerBase
         {
             var result = await _analysis.AnalyzeAsSystemAsync(applicationId, documentId,
                 $"hr:{actorId.Value:N}:{HttpContext.TraceIdentifier}", ct);
+            if (result is not null)
+            {
+                var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+                if (app is not null && app.Status is TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired)
+                    await _processingEnqueuer.EnqueueWhenReadyAsync(app, ct);
+            }
             return result is null ? NotFound() : Ok(new { documentId, status = "Analyzed", result });
         }
         catch (DocumentAnalysisInProgressException ex)
@@ -305,6 +314,11 @@ public sealed class HrClaimsController : ControllerBase
             await transaction.CommitAsync(ct);
             var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
             var processingQueued = false;
+            if (application is not null && application.Status == TniApplicationStatus.UnderReview && request.Verified)
+            {
+                application.ReopenForDocumentProcessing();
+                await _db.SaveChangesAsync(ct);
+            }
             if (application is not null && application.Status is TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired)
             {
                 // Enqueuer checks all required types; a verified pending replacement
@@ -320,10 +334,36 @@ public sealed class HrClaimsController : ControllerBase
         }
     }
 
+
+    /// <summary>HR resend: requeues report/mail dispatch only when mail is not sent or failed. Sent mail is never resent.</summary>
+    [HttpPost("{applicationId:guid}/resend-email")]
+    public async Task<IActionResult> ResendEmail(Guid applicationId, CancellationToken ct)
+    {
+        var actorId = GetReviewerId();
+        if (actorId is null) return Unauthorized();
+        var application = await _db.TniApplications.AsNoTracking().SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (application is null) return NotFound();
+        if (application.EmployeeUserId == actorId) return Forbid();
+        var assessment = await _db.TniApplicationAssessments.AsNoTracking()
+            .Where(x => x.ApplicationId == applicationId).OrderByDescending(x => x.AssessedAt)
+            .Select(x => new { x.Id }).FirstOrDefaultAsync(ct);
+        if (assessment is null)
+            return Conflict(new ProblemDetails { Title = "Mail cannot be resent yet", Detail = "Assessment is not complete, so no report mail is ready. Assessment waits until all documents are analysed.", Status = 409 });
+        var reportIds = await _db.TniApplicationReports.AsNoTracking()
+            .Where(x => x.AssessmentId == assessment.Id).Select(x => x.Id).ToArrayAsync(ct);
+        var deliveries = await _db.TniReportEmailDeliveries.AsNoTracking()
+            .Where(x => reportIds.Contains(x.ReportId)).Select(x => x.Status).ToArrayAsync(ct);
+        if (deliveries.Length > 0 && deliveries.All(x => x == TniReportEmailDeliveryStatus.Sent))
+            return Conflict(new ProblemDetails { Title = "Mail Sent", Detail = "Employee and HR mail are already sent, so resend is not needed.", Status = 409 });
+        var job = await _dispatchJobs.RequeueAsync(assessment.Id, applicationId, ct);
+        _logger.LogInformation("HR requested claim mail resend. ApplicationId={ApplicationId} AssessmentId={AssessmentId} DispatchStatus={Status}", applicationId, assessment.Id, job.Status);
+        return Accepted(new { applicationId, status = "MailResendQueued", dispatchStatus = job.Status.ToString() });
+    }
+
     private static string EmailDeliverySummary(TNI.Domain.Enums.TniReportEmailDeliveryStatus[]? statuses)
     {
         if (statuses is null || statuses.Length == 0) return "Not available";
-        if (statuses.All(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Sent)) return "Sent";
+        if (statuses.All(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Sent)) return "Mail Sent";
         if (statuses.Any(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Failed)) return "Delivery issue";
         if (statuses.Any(status => status is TNI.Domain.Enums.TniReportEmailDeliveryStatus.Pending or TNI.Domain.Enums.TniReportEmailDeliveryStatus.Processing)) return "Queued";
         return "Pending";

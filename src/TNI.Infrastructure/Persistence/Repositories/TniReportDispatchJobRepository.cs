@@ -112,4 +112,25 @@ public sealed class TniReportDispatchJobRepository(TNIIntelligenceDbContext db) 
                 .SetProperty(x => x.NextAttemptAtUtc, terminal ? DateTime.MaxValue : now.Add(retryDelay))
                 .SetProperty(x => x.UpdatedAtUtc, now), ct);
     }
+
+    public async Task<TniReportDispatchJob> RequeueAsync(Guid assessmentId, Guid applicationId, CancellationToken ct = default)
+    {
+        var current = await db.TniReportDispatchJobs.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.AssessmentId == assessmentId, ct);
+        if (current is null) return await EnqueueAsync(assessmentId, applicationId, ct);
+        if (current.Status != TniReportDispatchStatus.Processing)
+        {
+            var now = DateTime.UtcNow;
+            await db.TniReportDispatchJobs.Where(x => x.Id == current.Id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Status, TniReportDispatchStatus.Pending)
+                    .SetProperty(x => x.AttemptCount, 0)
+                    .SetProperty(x => x.NextAttemptAtUtc, now)
+                    .SetProperty(x => x.CompletedAtUtc, (DateTime?)null)
+                    .SetProperty(x => x.LastErrorCode, (string?)null)
+                    .SetProperty(x => x.UpdatedAtUtc, now), ct);
+            return await db.TniReportDispatchJobs.AsNoTracking().SingleAsync(x => x.Id == current.Id, ct);
+        }
+        return current;
+    }
 }
