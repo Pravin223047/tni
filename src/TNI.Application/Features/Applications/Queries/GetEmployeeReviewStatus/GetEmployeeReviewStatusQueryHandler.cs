@@ -105,7 +105,8 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             var job = await dispatchJobs.GetByAssessmentIdAsync(latestAssessment.Id, cancellationToken);
             dispatchStatus = job?.Status.ToString() ?? "NotQueued";
             dispatchAttemptCount = job?.AttemptCount ?? 0;
-            dispatchNextAttemptAtUtc = job is null || job.Status == TniReportDispatchStatus.Completed ? null :
+            dispatchNextAttemptAtUtc = job is null || job.Status is TniReportDispatchStatus.Completed or TniReportDispatchStatus.Processing ||
+                job.NextAttemptAtUtc == DateTime.MaxValue ? null :
                 new DateTimeOffset(DateTime.SpecifyKind(job.NextAttemptAtUtc, DateTimeKind.Utc));
             dispatchLastErrorCode = job?.LastErrorCode;
             dispatchUpdatedAtUtc = job is null ? null :
@@ -180,7 +181,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                     : "Assessment complete. PDF report and mail processing continue in the background; you can leave or close this page.") :
             processingJob?.ProgressMessage ??
             $"{analysedCount} of {documentStatuses.Count} documents analysed. Assessment waits until all documents are analysed. Processing continues on the server if you leave or close this page.";
-        var mailDiagnostic = percent == 100 ? null :
+        var mailDiagnostic = percent == 100 || (employeeMailStatus == "Sent" && hrMailStatus == "Sent") ? null :
             latestAssessment is null ? "Assessment pending; report mail is not queued yet." :
             dispatchStatus == "NotQueued" ? "Assessment complete but report/mail dispatch is not queued. Use Refresh status or ask HR to resend email." :
             dispatchStatus == "Failed" ? $"Mail dispatch failed ({dispatchLastErrorCode ?? "unknown error"}), attempt {dispatchAttemptCount}. It retries automatically; Refresh status/HR Resend requeues it now." :
@@ -220,7 +221,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                 : $"Replacement required for {invalidDocs.Length} invalid document(s). Replace only those document(s); assessment starts automatically after analysis completes.";
             mailDiagnostic = hrEmailStatus switch
             {
-                "Sent" => "HR verification required email: Mail Sent to you. Report mail will start after HR verification, analysis and assessment.",
+                "Sent" => null,
                 "Failed" => "HR verification required email could not be sent yet and will retry automatically. Use Refresh status to retry now; HR can also resend.",
                 _ => "HR verification required email is pending. Use Refresh status to send/retry it now."
             };

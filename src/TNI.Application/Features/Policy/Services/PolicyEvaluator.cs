@@ -102,7 +102,9 @@ public sealed class PolicyEvaluator : IPolicyEvaluator
 
                 "Claim eligibility cannot yet be confirmed.",
 
-                PolicyFindingSeverity.Information);
+                PolicyFindingSeverity.RequiresReview);
+
+            requiresManualReview = true;
 
         }
 

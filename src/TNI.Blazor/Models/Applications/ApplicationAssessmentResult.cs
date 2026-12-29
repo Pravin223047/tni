@@ -32,7 +32,14 @@ public sealed class AssessmentFinding
 {
     public string Code { get; init; } = string.Empty;
     public string Title { get; init; } = string.Empty;
+    public string Category { get; init; } = string.Empty;
+    public string Rule { get; init; } = string.Empty;
     public string Description { get; init; } = string.Empty;
+    public string Message { get; init; } = string.Empty;
+    public Guid? DocumentId { get; init; }
+    public string DisplayTitle => !string.IsNullOrWhiteSpace(Category) ? Category :
+        !string.IsNullOrWhiteSpace(Rule) ? Rule : Title;
+    public string DisplayMessage => !string.IsNullOrWhiteSpace(Message) ? Message : Description;
     public AssessmentFindingSeverity Severity { get; init; }
 }
 

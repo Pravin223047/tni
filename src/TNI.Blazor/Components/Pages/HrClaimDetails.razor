@@ -284,10 +284,7 @@
                             <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">@finding.Label</h4>
-                                    @if (finding.Severity.Equals("Information", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        <span class="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">Information</span>
-                                    }
+                                    <span class="rounded-full border px-2 py-0.5 text-[11px] font-semibold @(finding.Severity.Equals("Information", StringComparison.OrdinalIgnoreCase) ? "border-blue-200 bg-blue-50 text-blue-800" : "border-amber-300 bg-amber-50 text-amber-900")">@finding.Severity</span>
                                 </div>
                                 <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800">@finding.Value</p>
                                 @if (IsFindingOverridden(finding))
@@ -640,7 +637,8 @@
             if (requestVersion != Volatile.Read(ref _detailsLoadVersion)) return;
             _details = details;
             if (_details is null) _error = "The HR service returned no claim details.";
-            if (_details is not null && _approvedAmount is null && _details.Application.ActualAmountPaid > 0)
+            if (_details is not null && _approvedAmount is null && _details.Application.ActualAmountPaid > 0 &&
+                _details.Assessment is not null && !HasAdverseFinding(_details.Assessment.AssessmentJson))
                 _approvedAmount = _details.Application.ActualAmountPaid;
         }
         catch (SessionExpiredException) { }
@@ -1421,8 +1419,13 @@
             .GroupBy(finding => $"{NormalizeFindingText(finding.Label)}|{NormalizeFindingText(finding.Value)}",
                 StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
-            .GroupBy(finding => NormalizeFindingText(finding.Label), StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.First())
+            .OrderBy(finding => finding.Severity switch
+            {
+                "Non Compliance" => 0,
+                "Requires Review" => 1,
+                "Warning" => 2,
+                _ => 3
+            })
             .ToArray();
     }
 

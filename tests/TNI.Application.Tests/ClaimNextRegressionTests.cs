@@ -209,6 +209,9 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("IsMailComplete", workspace);
         Assert.Contains("DisplayTimeline", workspace);
         Assert.Contains("TimelineStatusMismatch", workspace);
+        Assert.Contains("Adverse assessment findings must be resolved or overridden", hr);
+        Assert.Contains("Assessment finding was not found in the latest assessment.", hr);
+        Assert.Contains("GetApplicationDetailsAsync(ApplicationId, ct)", workspace);
     }
 
     [Fact]

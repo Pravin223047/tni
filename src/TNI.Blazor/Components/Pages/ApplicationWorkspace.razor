@@ -240,7 +240,7 @@
                         <span class="block">Dispatch: @_reviewStatus.DispatchStatus · Attempt @_reviewStatus.DispatchAttemptCount · Worker @(_reviewStatus.DispatchWorkerEnabled ? "enabled" : "disabled")@(string.IsNullOrWhiteSpace(_reviewStatus.DispatchLastErrorCode) ? string.Empty : $" · Error {_reviewStatus.DispatchLastErrorCode}")@(_reviewStatus.DispatchNextAttemptAtUtc is null ? string.Empty : $" · Next attempt {_reviewStatus.DispatchNextAttemptAtUtc.Value.ToLocalTime():dd MMM yyyy, HH:mm}")</span>
                     </p>
                 }
-                @if (!_reviewStatus.DispatchWorkerEnabled)
+                @if (!_reviewStatus.DispatchWorkerEnabled && !IsMailComplete)
                 {
                     <p class="mt-4 rounded-xl border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900" role="alert">Mail dispatch worker is disabled, so queued mail cannot be sent. Set <strong>ReportDispatch:Enabled=true</strong> in Azure App Configuration (it overrides appsettings.json) and restart the API. Refresh/HR Resend only requeues; do not resubmit the application.</p>
                 }
@@ -374,8 +374,8 @@
                             @foreach (var finding in _assessment.Findings)
                             {
                                 <div class="rounded-xl border border-slate-200 p-3">
-                                    <p class="text-xs font-bold text-slate-800">@FindingTitle(finding.Code)</p>
-                                    <p class="mt-1 text-xs text-slate-600">@finding.Description</p>
+                                    <p class="text-xs font-bold text-slate-800">@(string.IsNullOrWhiteSpace(finding.DisplayTitle) ? FindingTitle(finding.Code) : finding.DisplayTitle) · @finding.Severity</p>
+                                    <p class="mt-1 text-xs text-slate-600">@finding.DisplayMessage</p>
                                 </div>
                             }
                         </div>
@@ -470,6 +470,11 @@
         "HrDocumentReplacementUnlocked" => "Document replacement unlocked",
         "AssessmentFindingOverridden" => "Assessment finding overridden",
         "FinanceMailSent" => "Finance mail — Mail Sent",
+        "ProcessingFailed" => "Processing retrying",
+        "EmployeeComment" => "Employee comment added",
+        "FinalDecisionEmailSent" => "Final decision — Mail Sent",
+        "FinalDecisionEmailFailed" => "Final decision email retrying",
+        "Resubmitted" or "ApplicationResubmitted" => "Claim resubmitted",
         _ => eventType
     };
 
@@ -756,6 +761,7 @@
     {
         _reviewStatus = await ApplicationsService.GetReviewStatusAsync(ApplicationId, ct);
         _assessment = _reviewStatus.Assessment;
+        _application = await ApplicationsService.GetApplicationDetailsAsync(ApplicationId, ct);
         _documents = await ApplicationsService.GetDocumentsAsync(ApplicationId, ct);
         try { _timeline = await ApplicationsService.GetTimelineAsync(ApplicationId, ct); }
         catch (Exception ex) when (ex is not OperationCanceledException and not SessionExpiredException) { /* Timeline is supplementary; status polling continues. */ }
