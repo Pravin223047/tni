@@ -174,9 +174,14 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             application.Status == TniApplicationStatus.DocumentReviewRequired);
         var showPercent = !hrVerificationRequired;
         var hrEmailStatus = "NotRequired";
+        // Always expose when the HR-verification email was sent so the
+        // workspace timeline can show "HR verification required — Mail
+        // Sent" even if its separate timeline fetch raced the worker.
+        var sent = await workflowEvents.GetLatestAsync(request.ApplicationId, "HrVerificationEmailSent", ct);
+        DateTimeOffset? hrVerificationEmailSentAtUtc = sent is null ? null :
+            new DateTimeOffset(DateTime.SpecifyKind(sent.OccurredAtUtc, DateTimeKind.Utc));
         if (hrVerificationRequired)
         {
-            var sent = await workflowEvents.GetLatestAsync(request.ApplicationId, "HrVerificationEmailSent", ct);
             var failed = await workflowEvents.GetLatestAsync(request.ApplicationId, "HrVerificationEmailFailed", ct);
             hrEmailStatus = sent is not null && (failed is null || sent.OccurredAtUtc >= failed.OccurredAtUtc) ? "Sent" :
                 failed is not null ? "Failed" : "Pending";
@@ -201,6 +206,6 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             percent, stage, message, processingJob?.AttemptCount ?? 0, processingJob?.MaxAttempts ?? 0,
             processingJob is null ? null : new DateTimeOffset(DateTime.SpecifyKind(processingJob.NextAttemptAtUtc, DateTimeKind.Utc)),
             dispatchAttemptCount, dispatchNextAttemptAtUtc, dispatchLastErrorCode, dispatchUpdatedAtUtc, mailDiagnostic,
-            showPercent, hrVerificationRequired, hrEmailStatus);
+            showPercent, hrVerificationRequired, hrEmailStatus, hrVerificationEmailSentAtUtc);
     }
 }

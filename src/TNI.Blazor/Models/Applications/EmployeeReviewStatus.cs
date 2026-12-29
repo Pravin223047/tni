@@ -30,6 +30,7 @@ public sealed class EmployeeReviewStatus
     public bool ShowProcessingPercent { get; set; } = true;
     public bool HrVerificationRequired { get; set; }
     public string HrVerificationEmailStatus { get; set; } = "NotRequired";
+    public DateTimeOffset? HrVerificationEmailSentAtUtc { get; set; }
 }
 
 public sealed class EmployeeDocumentStatus

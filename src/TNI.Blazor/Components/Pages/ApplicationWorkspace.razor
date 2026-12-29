@@ -256,6 +256,10 @@
                     {
                         <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Current status: @ApplicationStatusText(_application.Status)</p><p class="break-words text-xs leading-5 text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     }
+                    @if (_reviewStatus?.HrVerificationEmailSentAtUtc is not null && !_timeline.Any(x => x.EventType == "HrVerificationEmailSent"))
+                    {
+                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">HR verification required — Mail Sent</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.HrVerificationEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    }
                     @if (_reviewStatus?.EmployeeEmailSentAtUtc is not null && !_timeline.Any(x => x.EventType == "MailSent"))
                     {
                         <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Employee report — Mail Sent</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.EmployeeEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
@@ -643,12 +647,25 @@
             // Processing is server-side and persisted. Polling here only
             // refreshes the visible percent; leaving/closing the page does
             // not stop document analysis, assessment, report or mail.
+            var waitingEmailPolls = 0;
             for (var attempt = 0; attempt < 200 && !ct.IsCancellationRequested; attempt++)
             {
                 await RefreshStatusCoreAsync(ct);
                 await InvokeAsync(StateHasChanged);
                 if (_reviewStatus is null || _reviewStatus.ProcessingPercent >= 100) break;
-                if (_reviewStatus.ProcessingStage is "WaitingForHrOrReplacement" or "WaitingForHrVerification" or "WaitingForReplacement" or "Failed") break;
+                if (_reviewStatus.ProcessingStage is "Failed") break;
+                if (_reviewStatus.ProcessingStage is "WaitingForHrOrReplacement" or "WaitingForHrVerification" or "WaitingForReplacement")
+                {
+                    // Refresh only requeues the durable job; the worker
+                    // (5s poll + SMTP) sends the HR-verification email
+                    // after this first poll. Breaking here left the page
+                    // stale until a second Refresh click, with the
+                    // "HR verification required — Mail Sent" timeline
+                    // entry missing. Keep polling (bounded, ~90s) until
+                    // that email is sent, so one click is enough.
+                    if (_reviewStatus.HrVerificationEmailStatus is "Sent" or "NotRequired") break;
+                    if (++waitingEmailPolls > 30) break;
+                }
                 await Task.Delay(TimeSpan.FromSeconds(3), ct);
             }
             _workflowMessage = _reviewStatus?.ProcessingMessage;

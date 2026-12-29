@@ -30,7 +30,8 @@ public sealed record EmployeeReviewStatus(
     string? MailDiagnostic = null,
     bool ShowProcessingPercent = true,
     bool HrVerificationRequired = false,
-    string HrVerificationEmailStatus = "NotRequired");
+    string HrVerificationEmailStatus = "NotRequired",
+    DateTimeOffset? HrVerificationEmailSentAtUtc = null);
 
 public sealed record EmployeeDocumentStatus(
     Guid DocumentId,

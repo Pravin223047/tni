@@ -125,6 +125,20 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("GetTimelineAsync", workspace);
         Assert.Contains("PDF report and mail are queued", File.ReadAllText(Path.Combine(root,
             "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor")));
+        // One Refresh click must be enough: polling must not break on the
+        // HR-waiting stage before the worker sends the HR-verification
+        // email, and the timeline must show its Mail Sent entry (event or
+        // sent-timestamp fallback) without a second click.
+        Assert.Contains("waitingEmailPolls", workspace);
+        Assert.Contains("HrVerificationEmailStatus is \"Sent\" or \"NotRequired\"", workspace);
+        Assert.Contains("HrVerificationEmailSentAtUtc", workspace);
+        Assert.Contains("HR verification required — Mail Sent", workspace);
+        Assert.Contains("hrVerificationEmailSentAtUtc", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Application", "Features", "Applications", "Queries",
+            "GetEmployeeReviewStatus", "GetEmployeeReviewStatusQueryHandler.cs")));
+        Assert.Contains("HrVerificationEmailSentAtUtc", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Application", "Features", "Applications", "Queries",
+            "GetEmployeeReviewStatus", "EmployeeReviewStatus.cs")));
     }
 
     private static string FindRepositoryRoot()
