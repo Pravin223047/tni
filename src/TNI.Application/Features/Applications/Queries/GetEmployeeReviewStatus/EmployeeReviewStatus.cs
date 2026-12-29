@@ -27,7 +27,10 @@ public sealed record EmployeeReviewStatus(
     DateTimeOffset? DispatchNextAttemptAtUtc = null,
     string? DispatchLastErrorCode = null,
     DateTimeOffset? DispatchUpdatedAtUtc = null,
-    string? MailDiagnostic = null);
+    string? MailDiagnostic = null,
+    bool ShowProcessingPercent = true,
+    bool HrVerificationRequired = false,
+    string HrVerificationEmailStatus = "NotRequired");
 
 public sealed record EmployeeDocumentStatus(
     Guid DocumentId,

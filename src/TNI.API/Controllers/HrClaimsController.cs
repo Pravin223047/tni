@@ -374,7 +374,23 @@ public sealed class HrClaimsController : ControllerBase
             .Where(x => x.ApplicationId == applicationId).OrderByDescending(x => x.AssessedAt)
             .Select(x => new { x.Id }).FirstOrDefaultAsync(ct);
         if (assessment is null)
-            return Conflict(new ProblemDetails { Title = "Mail cannot be resent yet", Detail = "Assessment is not complete, so no report mail is ready. Assessment waits until all documents are analysed.", Status = 409 });
+        {
+            // Before assessment, HR Resend retries the HR-verification-required
+            // employee email via durable processing (deduplicated once sent).
+            var queued = await _processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
+            _logger.LogInformation(
+                "HR resend before assessment queued processing/HR-verification email. ApplicationId={ApplicationId} ApplicationStatus={ApplicationStatus} ProcessingQueued={ProcessingQueued} ActorUserId={ActorUserId}",
+                applicationId, application.Status, queued, actorId);
+            return Accepted(new
+            {
+                applicationId,
+                status = application.Status == TniApplicationStatus.DocumentReviewRequired
+                    ? "HrVerificationEmailQueued" : "ProcessingQueued",
+                message = application.Status == TniApplicationStatus.DocumentReviewRequired
+                    ? "HR verification required email queued/retrying. It is sent once per document set; already-sent mail is not resent."
+                    : "Claim processing queued/retrying. Report mail starts after analysis and assessment."
+            });
+        }
         var reportIds = await _db.TniApplicationReports.AsNoTracking()
             .Where(x => x.AssessmentId == assessment.Id).Select(x => x.Id).ToArrayAsync(ct);
         var deliveries = await _db.TniReportEmailDeliveries.AsNoTracking()

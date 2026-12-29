@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Logging;
+using TNI.Application.Abstractions.Email;
 using TNI.Application.Abstractions.Persistence;
 using TNI.Application.Abstractions.Processing;
 using TNI.Application.Abstractions.Verification;
@@ -22,6 +25,9 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
     private readonly ITniApplicationWorkflowEventWriter _events;
     private readonly ILogger<ApplicationProcessingJobProcessor> _logger;
     private readonly ITniApplicationProcessingJobRepository _jobs;
+    private readonly IReportEmailRecipientProvider _recipients;
+    private readonly IEmailSender _email;
+    private readonly IEmailTemplateRenderer _templates;
 
     public ApplicationProcessingJobProcessor(
         ITniApplicationRepository applications,
@@ -32,7 +38,10 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         IUnitOfWork unitOfWork,
         ITniApplicationWorkflowEventWriter events,
         ILogger<ApplicationProcessingJobProcessor> logger,
-        ITniApplicationProcessingJobRepository jobs)
+        ITniApplicationProcessingJobRepository jobs,
+        IReportEmailRecipientProvider recipients,
+        IEmailSender email,
+        IEmailTemplateRenderer templates)
     {
         _applications = applications;
         _documents = documents;
@@ -43,6 +52,9 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         _events = events;
         _logger = logger;
         _jobs = jobs;
+        _recipients = recipients;
+        _email = email;
+        _templates = templates;
     }
 
     public async Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, Guid jobId, Guid leaseToken, string correlationId, CancellationToken cancellationToken)
@@ -168,6 +180,9 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
 
         if (retryableFailures.Count > 0)
         {
+            _logger.LogWarning(
+                "Claim workflow stage. Stage=AutoRetryScheduled ApplicationId={ApplicationId} RetryableFailureCount={RetryableFailureCount} AnalysedCount={AnalysedCount} CorrelationId={CorrelationId}",
+                applicationId, retryableFailures.Count, analysedCount, correlationId);
             await ReportProgressAsync(jobId, leaseToken, 70, "AutoRetryScheduled",
                 $"{analysedCount} of {currentDocuments.Count} documents analysed. {retryableFailures.Count} document(s) will retry automatically; other documents are complete and assessment is waiting.", cancellationToken);
             throw new InvalidOperationException(
@@ -189,15 +204,27 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
             var reasons = manualReviewDocuments.Select(x => $"{x.DocumentType}: HR manual verification is required. {(x.VerificationNotes ?? string.Empty)}".Trim())
                 .Concat(invalidDocuments.Select(x => $"{x.Document.DocumentType}: {x.Reason} Only this document is unlocked for replacement."))
                 .ToArray();
-            await ReportProgressAsync(jobId, leaseToken, 70, "WaitingForHrOrReplacement",
-                string.Join(" ", reasons) + " Assessment waits until all documents are analysed.", cancellationToken);
-            if (previousStatus != TniApplicationStatus.DocumentReviewRequired || invalidDocuments.Count > 0)
+            var waitingStage = manualReviewDocuments.Count > 0 ? "WaitingForHrVerification" : "WaitingForReplacement";
+            var waitingMessage = manualReviewDocuments.Count > 0
+                ? $"HR verification required for {manualReviewDocuments.Count} document(s). No action is needed from you for HR verification" +
+                  (invalidDocuments.Count > 0 ? $"; replace only the {invalidDocuments.Count} invalid document(s)." : ".") +
+                  " Assessment starts automatically after HR verifies the documents and analysis completes."
+                : $"Replacement required for {invalidDocuments.Count} invalid document(s). Replace only those document(s); assessment starts automatically after analysis completes.";
+            await ReportProgressAsync(jobId, leaseToken, 70, waitingStage, waitingMessage, cancellationToken);
+            var notificationKey = NotificationKey(manualReviewDocuments, invalidDocuments);
+            if (!await _events.ExistsAsync(applicationId, "DocumentReviewRequired", notificationKey, cancellationToken))
             {
                 await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
                     applicationId, "DocumentReviewRequired", previousStatus.ToString(),
                     TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
-                    $"DocumentsAwaitingManualReview={manualReviewDocuments.Count};InvalidDocuments={invalidDocuments.Count};DocumentIds={string.Join(",", manualReviewDocuments.Select(x => x.Id).Concat(invalidDocuments.Select(x => x.Document.Id)))};Reasons={string.Join(" | ", reasons)}"), cancellationToken);
+                    $"NotificationKey={notificationKey};DocumentsAwaitingManualReview={manualReviewDocuments.Count};InvalidDocuments={invalidDocuments.Count};DocumentIds={string.Join(",", manualReviewDocuments.Select(x => x.Id).Concat(invalidDocuments.Select(x => x.Document.Id)))};Reasons={string.Join(" | ", reasons)}"), cancellationToken);
             }
+            _logger.LogInformation(
+                "Claim workflow stage. Stage={Stage} ApplicationId={ApplicationId} ApplicationNumber={ApplicationNumber} ManualReviewCount={ManualReviewCount} InvalidCount={InvalidCount} AnalysedCount={AnalysedCount} CorrelationId={CorrelationId}",
+                waitingStage, applicationId, application.ApplicationNumber, manualReviewDocuments.Count,
+                invalidDocuments.Count, analysedCount, correlationId);
+            await SendHrVerificationEmailOnceAsync(application, manualReviewDocuments, invalidDocuments, reasons,
+                notificationKey, correlationId, cancellationToken);
             return ProcessingJobOutcome.Handled;
         }
 
@@ -244,6 +271,72 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
 
         _logger.LogInformation("Application {ApplicationId} completed system processing. ActorRole=System CorrelationId={CorrelationId}", applicationId, correlationId);
         return ProcessingJobOutcome.Handled;
+    }
+
+
+    private async Task SendHrVerificationEmailOnceAsync(TniApplication application,
+        IReadOnlyList<TniApplicationDocument> manual, IReadOnlyList<(TniApplicationDocument Document, string Reason)> invalid,
+        IReadOnlyList<string> reasons, string notificationKey, string correlationId, CancellationToken ct)
+    {
+        if (await _events.ExistsAsync(application.Id, "HrVerificationEmailSent", notificationKey, ct))
+        {
+            _logger.LogInformation("HR verification email already sent; not resending. ApplicationId={ApplicationId} NotificationKey={NotificationKey}",
+                application.Id, notificationKey);
+            return;
+        }
+        try
+        {
+            var recipient = await _recipients.GetEmployeeRecipientAsync(application.Id, ct);
+            if (!recipient.IsEligible || string.IsNullOrWhiteSpace(recipient.Email))
+                throw new InvalidOperationException("Employee email recipient is unavailable for HR verification notification.");
+            var details = new List<string>
+            {
+                $"Application ID: {application.ApplicationNumber}",
+                $"Certification: {application.CertificationName} ({application.ExamCode})"
+            };
+            details.AddRange(reasons);
+            details.Add(manual.Count > 0
+                ? "No action is needed from you for HR verification. HR will verify the document(s) manually."
+                : "Please replace only the invalid document(s) listed above.");
+            if (manual.Count > 0 && invalid.Count > 0)
+                details.Add("Replace only the invalid document(s); verified/HR-review documents stay locked.");
+            details.Add("Assessment will start automatically after HR verification and document analysis complete. You will receive the assessment/report email after that.");
+            details.Add("You can check the current status anytime in TNI Intelligence.");
+            await _email.SendClaimStatusEmailAsync(recipient.Email,
+                $"HR verification required — {application.CertificationName} ({application.ExamCode})",
+                "Your document needs HR verification",
+                "Automated verification could not complete for the document(s) below, so HR manual verification is required. This is not a rejection and not a final decision.",
+                details, _templates.PublicUrl($"/applications/{application.Id}"), ct);
+            await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                application.Id, "HrVerificationEmailSent", TniApplicationStatus.DocumentReviewRequired.ToString(),
+                TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
+                $"NotificationKey={notificationKey};MailStatus=Mail Sent;DocumentsAwaitingManualReview={manual.Count};InvalidDocuments={invalid.Count}"), ct);
+            _logger.LogInformation("HR verification email sent. ApplicationId={ApplicationId} NotificationKey={NotificationKey} MailStatus={MailStatus}",
+                application.Id, notificationKey, "Mail Sent");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "HR verification email failed; processing will retry. ApplicationId={ApplicationId} NotificationKey={NotificationKey} ErrorCode={ErrorCode}",
+                application.Id, notificationKey, ex.GetType().Name);
+            try
+            {
+                await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                    application.Id, "HrVerificationEmailFailed", TniApplicationStatus.DocumentReviewRequired.ToString(),
+                    TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
+                    $"NotificationKey={notificationKey};ErrorCode={ex.GetType().Name};Retry=Automatic"), CancellationToken.None);
+            }
+            catch (Exception eventEx) { _logger.LogError(eventEx, "Could not persist HR verification email failure. ApplicationId={ApplicationId}", application.Id); }
+            throw new InvalidOperationException("HR verification email could not be sent yet; retry is permitted.", ex);
+        }
+    }
+
+    private static string NotificationKey(IReadOnlyList<TniApplicationDocument> manual,
+        IReadOnlyList<(TniApplicationDocument Document, string Reason)> invalid)
+    {
+        var raw = string.Join("|", manual.Select(x => $"M:{x.Id:N}:v{x.VersionNumber}")
+            .Concat(invalid.Select(x => $"I:{x.Document.Id:N}:v{x.Document.VersionNumber}")).OrderBy(x => x));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)))[..24];
     }
 
     private async Task ReportProgressAsync(Guid jobId, Guid leaseToken, int percent, string stage, string message, CancellationToken ct)

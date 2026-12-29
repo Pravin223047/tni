@@ -178,6 +178,58 @@ public sealed class MailKitEmailSender : IEmailSender
     }
 
 
+
+    public async Task SendClaimStatusEmailAsync(string recipient, string subject, string heading, string intro,
+        IReadOnlyList<string> details, string? actionUrl, CancellationToken cancellationToken)
+    {
+        var items = string.Join("", details.Select(x =>
+            $"<li style=\"margin:0 0 8px\">{System.Net.WebUtility.HtmlEncode(x)}</li>"));
+        var cta = string.IsNullOrWhiteSpace(actionUrl) ? string.Empty :
+            $"<p style=\"margin:20px 0\"><a href=\"{System.Net.WebUtility.HtmlEncode(actionUrl)}\" style=\"display:inline-block;background-color:#2563eb !important;color:#ffffff !important;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:12px\">View claim in TNI</a></p>";
+        var body = $"<h2 style=\"margin:0 0 16px;color:#174f83 !important;font-size:24px;line-height:1.3\">{System.Net.WebUtility.HtmlEncode(heading)}</h2>" +
+            $"<p style=\"margin:0 0 16px\">{System.Net.WebUtility.HtmlEncode(intro)}</p><ol style=\"margin:0;padding-left:22px\">{items}</ol>{cta}" +
+            "<p style=\"margin:16px 0 0\">Thanking you,<br/><strong>Learning &amp; Development Team</strong><br/><strong>YASH Technologies</strong></p>";
+        var plain = $"TNI Intelligence\n\n{heading}\n\n{intro}\n\n" +
+            string.Join("\n", details.Select((x, i) => $"{i + 1}. {x}")) +
+            (string.IsNullOrWhiteSpace(actionUrl) ? string.Empty : $"\n\nView claim: {actionUrl}") +
+            "\n\nLearning & Development Team\nYASH Technologies";
+        await SendRenderedAsync(recipient, subject, (_templates.Wrap(heading, body), plain), "claim status", cancellationToken);
+    }
+
+    private async Task SendRenderedAsync(string recipient, string subject, (string Html, string Plain) rendered,
+        string kind, CancellationToken cancellationToken)
+    {
+        var senderEmail = _configuration["EmailSettings:SenderEmail"] ?? string.Empty;
+        var password = _configuration["EmailSettings:Password"] ?? string.Empty;
+        var host = _configuration["EmailSettings:SmtpServer"] ?? string.Empty;
+        var port = _configuration.GetValue<int>("EmailSettings:SmtpPort");
+        var senderName = _configuration["EmailSettings:SenderName"];
+        var useStartTls = _configuration.GetValue<bool>("EmailSettings:UseStartTLS");
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(senderEmail)) missing.Add("EmailSettings:SenderEmail");
+        if (string.IsNullOrWhiteSpace(password)) missing.Add("EmailSettings:Password");
+        if (string.IsNullOrWhiteSpace(host)) missing.Add("EmailSettings:SmtpServer");
+        if (port is < 1 or > 65535) missing.Add("EmailSettings:SmtpPort");
+        if (missing.Count > 0)
+        {
+            _logger.LogError("SMTP configuration validation failed. Kind={Kind} MissingOrInvalidKeys={MissingOrInvalidKeys}", kind, string.Join(",", missing));
+            throw new InvalidOperationException($"Email settings are incomplete or invalid: {string.Join(", ", missing)}.");
+        }
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(senderName, senderEmail));
+        message.To.Add(MailboxAddress.Parse(recipient));
+        message.Subject = subject;
+        message.Body = BuildBody(rendered);
+        using var client = new SmtpClient { Timeout = 30000 };
+        var domain = recipient[(recipient.LastIndexOf('@') + 1)..];
+        _logger.LogInformation("SMTP send starting. Kind={Kind} RecipientDomain={RecipientDomain} Port={Port} StartTlsEnabled={StartTlsEnabled}", kind, domain, port, useStartTls);
+        await client.ConnectAsync(host, port, useStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, cancellationToken);
+        await client.AuthenticateAsync(senderEmail, password, cancellationToken);
+        await client.SendAsync(FormatOptions.Default, new SmtpSendRequest(message), cancellationToken);
+        _logger.LogInformation("Mail Sent. Kind={Kind} RecipientDomain={RecipientDomain}", kind, domain);
+        await client.DisconnectAsync(true, cancellationToken);
+    }
+
     private static MimeEntity BuildBody((string Html, string Plain) rendered)
     {
         var builder = new BodyBuilder { HtmlBody = rendered.Html, TextBody = rendered.Plain };

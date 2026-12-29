@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TNI.Application.Abstractions.Persistence;
+using TNI.Application.Abstractions.Processing;
 using TNI.Application.Features.Applications.Queries.GetEmployeeReviewStatus;
 using TNI.Domain.Enums;
 using TNI.Infrastructure.Persistence.Context;
@@ -18,7 +19,8 @@ public sealed class EmployeeReviewStatusController(
     IConfiguration configuration,
     TNIIntelligenceDbContext db,
     ITniReportDispatchJobRepository dispatchJobs,
-    ILogger<EmployeeReviewStatusController> logger) : ControllerBase
+    ILogger<EmployeeReviewStatusController> logger,
+    IApplicationProcessingEnqueuer processingEnqueuer) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(EmployeeReviewStatus), StatusCodes.Status200OK)]
@@ -44,9 +46,7 @@ public sealed class EmployeeReviewStatusController(
         if (actorId is null) return Unauthorized();
 
         var application = await db.TniApplications.AsNoTracking()
-            .Where(x => x.Id == applicationId)
-            .Select(x => new { x.EmployeeUserId })
-            .SingleOrDefaultAsync(ct);
+            .SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (application is null || application.EmployeeUserId != actorId) return NotFound();
 
         var assessmentId = await db.TniApplicationAssessments.AsNoTracking()
@@ -56,15 +56,22 @@ public sealed class EmployeeReviewStatusController(
             .FirstOrDefaultAsync(ct);
         if (assessmentId is null)
         {
+            // Refresh is the recovery path for pre-assessment states
+            // (including existing HR-verification-waiting claims): requeue
+            // durable processing so analysis/HR-verification email retries.
+            var queued = await processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
             logger.LogInformation(
-                "Claim status refresh requested before assessment; mail dispatch not queued yet. ApplicationId={ApplicationId} ActorUserId={ActorUserId} WorkerEnabled={WorkerEnabled}",
-                applicationId, actorId, WorkerEnabled());
+                "Claim status refresh before assessment. ApplicationId={ApplicationId} ApplicationStatus={ApplicationStatus} ProcessingQueued={ProcessingQueued} ActorUserId={ActorUserId}",
+                applicationId, application.Status, queued, actorId);
             return Accepted(new
             {
                 applicationId,
-                status = "AssessmentPending",
+                status = application.Status == TniApplicationStatus.DocumentReviewRequired
+                    ? "HrVerificationRequired" : "ProcessingQueued",
                 workerEnabled = WorkerEnabled(),
-                message = "Assessment is not complete yet, so report mail is not queued. Assessment waits until all documents are analysed."
+                message = application.Status == TniApplicationStatus.DocumentReviewRequired
+                    ? "HR verification required. The HR-verification email has been queued/retrying; assessment starts automatically after HR verifies the documents and analysis completes."
+                    : "Claim processing has been queued/retrying in the background. Assessment waits until all documents are analysed."
             });
         }
 

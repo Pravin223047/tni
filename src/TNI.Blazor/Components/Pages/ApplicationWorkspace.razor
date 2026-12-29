@@ -165,7 +165,11 @@
                     <p class="text-xs font-bold uppercase tracking-wider text-blue-700">Review progress</p>
                     <h2 class="mt-1 text-lg font-bold text-slate-900">@WorkflowHeadline</h2>
                     <p class="mt-1 text-sm text-slate-600">@WorkflowDescription</p>
-                    @if (_reviewStatus?.EmployeeEmailStatus is "Pending" or "Queued" || _reviewStatus?.HrEmailStatus is "Pending" or "Queued")
+                    @if (_reviewStatus?.HrVerificationRequired == true)
+                    {
+                        <p class="mt-2 rounded-xl border border-blue-300 bg-blue-100 p-3 text-sm font-semibold text-blue-950" role="status">HR verification required — automated verification could not complete, so HR will verify the document(s) manually. This is not a rejection. @( _reviewStatus.HrVerificationEmailStatus == "Sent" ? "We have sent you an email about this (Mail Sent)." : "We are sending you an email about this; use Refresh status to retry.")</p>
+                    }
+                    else if (_reviewStatus?.EmployeeEmailStatus is "Pending" or "Queued" || _reviewStatus?.HrEmailStatus is "Pending" or "Queued")
                     {
                         <p class="mt-2 text-xs text-slate-500">Pending means the durable email dispatch queue has not yet confirmed delivery. Status refreshes automatically; sent timestamps appear in the activity timeline.</p>
                     }
@@ -177,27 +181,40 @@
             {
                 <div class="mt-5 rounded-2xl border border-blue-100 bg-blue-50/60 p-4" role="status" aria-live="polite">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <p class="text-sm font-bold text-blue-950">Processing @_reviewStatus.ProcessingPercent% complete</p>
-                        <p class="text-xs font-semibold text-blue-800">@_reviewStatus.ProcessingStage@(_reviewStatus.ProcessingMaxAttempts > 0 ? $" · Attempt {_reviewStatus.ProcessingAttempt}/{_reviewStatus.ProcessingMaxAttempts}" : string.Empty)</p>
+                        @if (_reviewStatus.ShowProcessingPercent)
+                        {
+                            <p class="text-sm font-bold text-blue-950">Processing @_reviewStatus.ProcessingPercent% complete</p>
+                        }
+                        else
+                        {
+                            <p class="text-sm font-bold text-blue-950">@(_reviewStatus.ProcessingStage == "WaitingForReplacement" ? "Replacement required" : "HR verification required")</p>
+                        }
+                        <p class="text-xs font-semibold text-blue-800">@ProcessingStageLabel@(_reviewStatus.ShowProcessingPercent && _reviewStatus.ProcessingMaxAttempts > 0 ? $" · Attempt {_reviewStatus.ProcessingAttempt}/{_reviewStatus.ProcessingMaxAttempts}" : string.Empty)</p>
                     </div>
-                    <div class="mt-3 h-3 overflow-hidden rounded-full bg-blue-100" role="progressbar" aria-valuenow="@_reviewStatus.ProcessingPercent" aria-valuemin="0" aria-valuemax="100" aria-label="Claim processing progress">
-                        <div class="h-full rounded-full bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 transition-all duration-500" style="width:@(_reviewStatus.ProcessingPercent)%"></div>
-                    </div>
+                    @if (_reviewStatus.ShowProcessingPercent)
+                    {
+                        <div class="mt-3 h-3 overflow-hidden rounded-full bg-blue-100" role="progressbar" aria-valuenow="@_reviewStatus.ProcessingPercent" aria-valuemin="0" aria-valuemax="100" aria-label="Claim processing progress">
+                            <div class="h-full rounded-full bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 transition-all duration-500" style="width:@(_reviewStatus.ProcessingPercent)%"></div>
+                        </div>
+                    }
                     @if (!string.IsNullOrWhiteSpace(_reviewStatus.ProcessingMessage))
                     {
                         <p class="mt-2 text-sm leading-6 text-blue-900">@_reviewStatus.ProcessingMessage</p>
                     }
-                    <p class="mt-1 text-xs text-blue-800">Progress is saved on the server and continues in the background if you change page or close this page.</p>
+                    @if (_reviewStatus.ShowProcessingPercent)
+                    {
+                        <p class="mt-1 text-xs text-blue-800">Progress is saved on the server and continues in the background if you change page or close this page.</p>
+                    }
                     @foreach (var document in _reviewStatus.Documents.Where(x => !string.IsNullOrWhiteSpace(x.Reason)))
                     {
                         <p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"><strong>@DocumentName(document.DocumentType):</strong> @document.Reason @(document.ReplacementUnlocked ? "Open Documents and replace only this document." : string.Empty)</p>
                     }
                 </div>
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <StatusTile Label="Assessment" Value="@AssessmentDisplayLabel" />
-                    <StatusTile Label="PDF reports" Value="@_reviewStatus.ReportGenerationStatus" />
-                    <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">Employee email</p><div class="mt-2"><EmailStatusBadge Status="@_reviewStatus.EmployeeEmailStatus" /></div></div>
-                    <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">HR notification</p><div class="mt-2"><EmailStatusBadge Status="@_reviewStatus.HrEmailStatus" /></div></div>
+                    <StatusTile Label="Assessment" Value="@(_reviewStatus.HrVerificationRequired ? "Waiting for HR verification" : AssessmentDisplayLabel)" />
+                    <StatusTile Label="PDF reports" Value="@(_reviewStatus.HrVerificationRequired ? "After assessment" : _reviewStatus.ReportGenerationStatus)" />
+                    <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">@(_reviewStatus.HrVerificationRequired ? "HR verification email" : "Employee email")</p><div class="mt-2"><EmailStatusBadge Status="@(_reviewStatus.HrVerificationRequired ? _reviewStatus.HrVerificationEmailStatus : _reviewStatus.EmployeeEmailStatus)" /></div></div>
+                    <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">HR notification</p><div class="mt-2">@if (_reviewStatus.HrVerificationRequired) { <span class="text-sm font-semibold text-slate-700">In HR queue</span> } else { <EmailStatusBadge Status="@_reviewStatus.HrEmailStatus" /> }</div></div>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(_reviewStatus.MailDiagnostic))
                 {
@@ -210,7 +227,7 @@
                 {
                     <p class="mt-4 rounded-xl border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900" role="alert">Mail dispatch worker is disabled, so queued mail cannot be sent. Set <strong>ReportDispatch:Enabled=true</strong> in Azure App Configuration (it overrides appsettings.json) and restart the API. Refresh/HR Resend only requeues; do not resubmit the application.</p>
                 }
-                @if (_reviewStatus.EmployeeEmailStatus == "Sent")
+                @if (!_reviewStatus.HrVerificationRequired && _reviewStatus.EmployeeEmailStatus == "Sent")
                 {
                     <p class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Mail Sent — employee report email sent. Check spam/blocked mail if it does not arrive.</p>
                 }
@@ -388,7 +405,9 @@
     {
         "Submitted" or "ClaimSubmitted" or "ApplicationSubmitted" => "Claim submitted",
         "ProcessingStarted" => "Document processing started",
-        "DocumentReviewRequired" => "Document review required",
+        "DocumentReviewRequired" => "HR verification required",
+        "HrVerificationEmailSent" => "HR verification required — Mail Sent",
+        "HrVerificationEmailFailed" => "HR verification email retrying",
         "AssessmentCompleted" => "Assessment completed",
         "UnderReview" => "Under HR review",
         "ReportGenerated" => "PDF reports generated",
@@ -399,11 +418,26 @@
         _ => eventType
     };
 
-    private string WorkflowHeadline => _reviewStatus?.EmployeeEmailStatus == "Sent"
+    private string ProcessingStageLabel => _reviewStatus?.ProcessingStage switch
+    {
+        "WaitingForHrVerification" or "WaitingForHrOrReplacement" => "Waiting for HR verification",
+        "WaitingForReplacement" => "Waiting for document replacement",
+        "AnalysingDocuments" or "VerifyingDocuments" => "Analysing documents",
+        "Assessment" => "Assessment running",
+        "AssessmentComplete" => "Assessment complete",
+        "AutoRetryScheduled" => "Retrying automatically",
+        "Complete" => "Complete",
+        var stage => stage ?? "Processing"
+    };
+
+    private string WorkflowHeadline => _reviewStatus?.HrVerificationRequired == true
+        ? "HR verification required" : _reviewStatus?.EmployeeEmailStatus == "Sent"
         ? "Mail Sent" : _assessment is not null ? "Assessment completed" :
         _isWorkflowRunning ? "Processing your application" : "Application received";
 
-    private string WorkflowDescription => _reviewStatus?.EmployeeEmailStatus == "Sent"
+    private string WorkflowDescription => _reviewStatus?.HrVerificationRequired == true
+        ? _reviewStatus.ProcessingMessage ?? "HR will verify the document(s) manually. No action is needed from you for HR verification."
+        : _reviewStatus?.EmployeeEmailStatus == "Sent"
         ? "Mail Sent. HR notification status is shown separately."
         : _workflowMessage ?? "Documents are being checked and your review will continue automatically.";
 
@@ -614,7 +648,7 @@
                 await RefreshStatusCoreAsync(ct);
                 await InvokeAsync(StateHasChanged);
                 if (_reviewStatus is null || _reviewStatus.ProcessingPercent >= 100) break;
-                if (_reviewStatus.ProcessingStage is "WaitingForHrOrReplacement" or "Failed") break;
+                if (_reviewStatus.ProcessingStage is "WaitingForHrOrReplacement" or "WaitingForHrVerification" or "WaitingForReplacement" or "Failed") break;
                 await Task.Delay(TimeSpan.FromSeconds(3), ct);
             }
             _workflowMessage = _reviewStatus?.ProcessingMessage;

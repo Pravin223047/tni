@@ -79,9 +79,22 @@ public sealed class TniApplicationProcessingJobRepository(TNIIntelligenceDbConte
     public async Task<bool> MarkCompletedAsync(Guid jobId, Guid leaseToken, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
+        var job = await db.TniApplicationProcessingJobs.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == jobId && x.Status == TniProcessingJobStatus.Processing && x.LeaseToken == leaseToken, ct);
+        if (job is null) return false;
+        // A handled job may be waiting for HR/replacement: never rewrite that
+        // truthful stage to AssessmentComplete/90%. Only an assessment-stage
+        // job advances to 90% for report/mail.
+        var waiting = job.ProgressStage is "WaitingForHrVerification" or "WaitingForReplacement" or "WaitingForHrOrReplacement";
+        var percent = waiting ? job.ProgressPercent : Math.Max(job.ProgressPercent, 90);
+        var stage = waiting ? job.ProgressStage : "AssessmentComplete";
+        var message = waiting ? job.ProgressMessage : "Documents and assessment complete. Report and mail processing continue in the background.";
         return await db.TniApplicationProcessingJobs.Where(x => x.Id == jobId && x.Status == TniProcessingJobStatus.Processing && x.LeaseToken == leaseToken)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, TniProcessingJobStatus.Completed).SetProperty(x => x.ProgressPercent, x => x.ProgressPercent < 90 ? 90 : x.ProgressPercent).SetProperty(x => x.ProgressStage, "AssessmentComplete").SetProperty(x => x.ProgressMessage, "Documents and assessment complete. Report and mail processing continue in the background.").SetProperty(x => x.CompletedAtUtc, now)
-                .SetProperty(x => x.LeaseToken, (Guid?)null).SetProperty(x => x.LeaseExpiresAtUtc, (DateTime?)null).SetProperty(x => x.UpdatedAtUtc, now), ct) == 1;
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, TniProcessingJobStatus.Completed)
+                .SetProperty(x => x.ProgressPercent, percent).SetProperty(x => x.ProgressStage, stage)
+                .SetProperty(x => x.ProgressMessage, message).SetProperty(x => x.CompletedAtUtc, now)
+                .SetProperty(x => x.LeaseToken, (Guid?)null).SetProperty(x => x.LeaseExpiresAtUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedAtUtc, now), ct) == 1;
     }
 
     public async Task<bool> MarkFailedAsync(Guid jobId, Guid leaseToken, string errorCode, TimeSpan retryDelay, CancellationToken ct = default)

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using TNI.Application.Abstractions.Email;
 using TNI.Application.Abstractions.Persistence;
 using TNI.Application.Abstractions.Verification;
 using TNI.Application.Features.Assessment.Models;
@@ -49,6 +50,19 @@ public sealed class ApplicationProcessingJobProcessorTests
         Assert.Contains(fixture.Document.DocumentType.ToString(), reviewEvent.Remarks);
         fixture.Analysis.Verify(x => x.AnalyzeAsSystemAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         fixture.Assessment.Verify(x => x.AssessAsSystemAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        fixture.Email.Verify(x => x.SendClaimStatusEmailAsync("employee@example.com",
+            It.Is<string>(subject => subject.Contains("HR verification required")),
+            It.IsAny<string>(), It.IsAny<string>(),
+            It.Is<IReadOnlyList<string>>(details => details.Any(d => d.Contains("No action is needed"))),
+            It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Contains(fixture.Events.Items, x => x.EventType == "HrVerificationEmailSent");
+        fixture.Jobs.Verify(x => x.UpdateProgressAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), 70,
+            "WaitingForHrVerification", It.Is<string>(m => m.Contains("HR verification required")), It.IsAny<CancellationToken>()), Times.Once);
+
+        // Reprocessing the same HR-waiting document set must not resend.
+        await fixture.Processor.ProcessAsync(fixture.Application.Id, Guid.NewGuid(), Guid.NewGuid(), "corr-review-again", CancellationToken.None);
+        fixture.Email.Verify(x => x.SendClaimStatusEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -120,6 +134,9 @@ public sealed class ApplicationProcessingJobProcessorTests
         public Mock<ISystemApplicationAssessmentService> Assessment { get; } = new();
         public Mock<IUnitOfWork> UnitOfWork { get; } = new();
         public Mock<ITniApplicationProcessingJobRepository> Jobs { get; } = new();
+        public Mock<IReportEmailRecipientProvider> Recipients { get; } = new();
+        public Mock<IEmailSender> Email { get; } = new();
+        public Mock<IEmailTemplateRenderer> Templates { get; } = new();
         public FakeEvents Events { get; } = new();
         public ApplicationProcessingJobProcessor Processor { get; }
 
@@ -138,8 +155,15 @@ public sealed class ApplicationProcessingJobProcessorTests
                 .ReturnsAsync(new ApplicationAssessmentResult { ApplicationId = Application.Id, DocumentsAnalyzed = 1, DocumentsMissing = 0 });
             Jobs.Setup(x => x.UpdateProgressAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
+            Recipients.Setup(x => x.GetEmployeeRecipientAsync(Application.Id, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ReportEmailRecipient(Application.EmployeeUserId, "employee@example.com", true));
+            Email.Setup(x => x.SendClaimStatusEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
+                    It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+            Templates.Setup(x => x.PublicUrl(It.IsAny<string>())).Returns("https://example.com/claim");
             Processor = new ApplicationProcessingJobProcessor(Applications.Object, Documents.Object, Verification.Object,
-                Analysis.Object, Assessment.Object, UnitOfWork.Object, Events, NullLogger<ApplicationProcessingJobProcessor>.Instance, Jobs.Object);
+                Analysis.Object, Assessment.Object, UnitOfWork.Object, Events, NullLogger<ApplicationProcessingJobProcessor>.Instance, Jobs.Object,
+                Recipients.Object, Email.Object, Templates.Object);
         }
 
         public void SetupVerifiedDocument() => Verification.Setup(x => x.VerifyAsSystemAsync(Application.Id, Document.Id,
@@ -152,5 +176,11 @@ public sealed class ApplicationProcessingJobProcessorTests
         public List<TniApplicationWorkflowEvent> Items { get; } = [];
         public Task AddAsync(TniApplicationWorkflowEvent workflowEvent, CancellationToken cancellationToken = default)
         { Items.Add(workflowEvent); return Task.CompletedTask; }
+        public Task<bool> ExistsAsync(Guid applicationId, string eventType, string remarksContains, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Any(x => x.ApplicationId == applicationId && x.EventType == eventType &&
+                x.Remarks != null && x.Remarks.Contains(remarksContains)));
+        public Task<TniApplicationWorkflowEvent?> GetLatestAsync(Guid applicationId, string eventType, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Where(x => x.ApplicationId == applicationId && x.EventType == eventType)
+                .OrderByDescending(x => x.OccurredAtUtc).FirstOrDefault());
     }
 }

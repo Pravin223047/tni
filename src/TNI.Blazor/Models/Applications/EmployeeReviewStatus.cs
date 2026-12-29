@@ -27,6 +27,9 @@ public sealed class EmployeeReviewStatus
     public string? DispatchLastErrorCode { get; set; }
     public DateTimeOffset? DispatchUpdatedAtUtc { get; set; }
     public string? MailDiagnostic { get; set; }
+    public bool ShowProcessingPercent { get; set; } = true;
+    public bool HrVerificationRequired { get; set; }
+    public string HrVerificationEmailStatus { get; set; } = "NotRequired";
 }
 
 public sealed class EmployeeDocumentStatus

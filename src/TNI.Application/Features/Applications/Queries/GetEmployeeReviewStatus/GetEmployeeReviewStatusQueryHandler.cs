@@ -18,7 +18,8 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
     ITniReportGenerationRepository generations,
     ITniApplicationReportRepository reports,
     ITniReportEmailDeliveryRepository deliveries,
-    ITniApplicationProcessingJobRepository processingJobs)
+    ITniApplicationProcessingJobRepository processingJobs,
+    ITniApplicationWorkflowEventWriter workflowEvents)
     : IRequestHandler<GetEmployeeReviewStatusQuery, EmployeeReviewStatus?>
 {
     private static readonly JsonSerializerOptions JsonOptions = AssessmentJsonSerializerOptions.Create();
@@ -164,11 +165,42 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             $"Mail dispatch status: {dispatchStatus}, attempt {dispatchAttemptCount}.";
         if (latestAssessment is not null && percent < 100 && dispatchStatus == "Failed")
             message = mailDiagnostic;
+
+        // HR-verification/replacement waiting is a human-wait state, not
+        // active analysis/assessment: show clear status, never a %.
+        var hrDocs = documentStatuses.Where(x => x.VerificationStatus == "RequiresReview").ToArray();
+        var invalidDocs = documentStatuses.Where(x => x.VerificationStatus == "Rejected").ToArray();
+        var hrVerificationRequired = latestAssessment is null && (hrDocs.Length > 0 || invalidDocs.Length > 0 ||
+            application.Status == TniApplicationStatus.DocumentReviewRequired);
+        var showPercent = !hrVerificationRequired;
+        var hrEmailStatus = "NotRequired";
+        if (hrVerificationRequired)
+        {
+            var sent = await workflowEvents.GetLatestAsync(request.ApplicationId, "HrVerificationEmailSent", ct);
+            var failed = await workflowEvents.GetLatestAsync(request.ApplicationId, "HrVerificationEmailFailed", ct);
+            hrEmailStatus = sent is not null && (failed is null || sent.OccurredAtUtc >= failed.OccurredAtUtc) ? "Sent" :
+                failed is not null ? "Failed" : "Pending";
+            percent = 0;
+            stage = hrDocs.Length > 0 ? "WaitingForHrVerification" : "WaitingForReplacement";
+            message = hrDocs.Length > 0
+                ? $"HR verification required for {hrDocs.Length} document(s). No action is needed from you for HR verification" +
+                  (invalidDocs.Length > 0 ? $"; replace only the {invalidDocs.Length} invalid document(s)." : ".") +
+                  " Assessment starts automatically after HR verifies the documents and analysis completes."
+                : $"Replacement required for {invalidDocs.Length} invalid document(s). Replace only those document(s); assessment starts automatically after analysis completes.";
+            mailDiagnostic = hrEmailStatus switch
+            {
+                "Sent" => "HR verification required email: Mail Sent to you. Report mail will start after HR verification, analysis and assessment.",
+                "Failed" => "HR verification required email could not be sent yet and will retry automatically. Use Refresh status to retry now; HR can also resend.",
+                _ => "HR verification required email is pending. Use Refresh status to send/retry it now."
+            };
+            if (hrEmailStatus == "Sent") employeeMailStatus = "Sent";
+        }
         return new EmployeeReviewStatus(request.ApplicationId, submissionStatus, documentStatuses,
             assessmentResult, reportStatus, dispatchStatus, employeeMailStatus, employeeSentAt,
             hrMailStatus, hrSentAt, false, request.TraceId, application.Status.ToString(), applicationStatusLabel,
             percent, stage, message, processingJob?.AttemptCount ?? 0, processingJob?.MaxAttempts ?? 0,
             processingJob is null ? null : new DateTimeOffset(DateTime.SpecifyKind(processingJob.NextAttemptAtUtc, DateTimeKind.Utc)),
-            dispatchAttemptCount, dispatchNextAttemptAtUtc, dispatchLastErrorCode, dispatchUpdatedAtUtc, mailDiagnostic);
+            dispatchAttemptCount, dispatchNextAttemptAtUtc, dispatchLastErrorCode, dispatchUpdatedAtUtc, mailDiagnostic,
+            showPercent, hrVerificationRequired, hrEmailStatus);
     }
 }
