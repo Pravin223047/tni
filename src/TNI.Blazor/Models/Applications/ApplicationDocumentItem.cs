@@ -11,4 +11,6 @@ public sealed record ApplicationDocumentItem(
     DateTime UploadedAt,
     DateTime UpdatedAt,
     DateTime? VerifiedAt,
-    bool IsAnalyzed = false);
+    bool IsAnalyzed = false,
+    bool ReplacementUnlocked = false,
+    string? ReplacementUnlockReason = null);

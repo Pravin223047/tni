@@ -188,10 +188,6 @@ public sealed class TniFinalDecisionWorker(
             var sender = scope.ServiceProvider.GetRequiredService<IFinalDecisionEmailSender>();
             var safeApplicationNumber = string.Concat(details.ApplicationNumber.Select(character =>
                 char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-'));
-            await sender.SendAsync(new FinalDecisionEmailMessage(
-                details.EmployeeEmail, subject, html, plain, job.MessageId,
-                $"TNI-Claim-Decision-{safeApplicationNumber}.pdf", "application/pdf", pdfBytes, pdfHash), ct);
-
             // HR copy designed to forward directly to Finance for actual reimbursement.
             var configuration = scope.ServiceProvider.GetService<IConfiguration>();
             var configuredHr = configuration?["ReportEmail:HrEmail"]?.Trim();
@@ -210,6 +206,10 @@ public sealed class TniFinalDecisionWorker(
             }
             if (string.IsNullOrWhiteSpace(hrEmail))
                 throw new InvalidOperationException("FinalDecisionHrRecipientUnavailable");
+            await sender.SendAsync(new FinalDecisionEmailMessage(
+                details.EmployeeEmail, subject, html, plain, job.MessageId,
+                $"TNI-Claim-Decision-{safeApplicationNumber}.pdf", "application/pdf", pdfBytes, pdfHash), ct);
+
             var financeSubject = $"For Finance — Reimbursement {details.Status} — {details.CertificationName} ({details.ExamCode}) — {amount}";
             var paymentSummary = string.IsNullOrWhiteSpace(details.PaymentNotes)
                 ? "Bank statement and payment receipt verified in TNI; use employee payroll bank details on record. No full bank account number is included in this email."
@@ -249,9 +249,12 @@ public sealed class TniFinalDecisionWorker(
             job.MarkSent(DateTime.UtcNow);
             db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
                 job.ApplicationId, "FinalDecisionEmailSent", details.Status.ToString(), details.Status.ToString(),
-                job.Id.ToString("N"), $"Decision notification delivered; job {job.Id:N}."));
+                job.Id.ToString("N"), $"Employee final mail and HR Finance-forwardable mail sent; job {job.Id:N}."));
+            db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                job.ApplicationId, "FinanceMailSent", details.Status.ToString(), details.Status.ToString(),
+                job.Id.ToString("N"), "HR Finance-forwardable mail sent with final decision PDF."));
             await db.SaveChangesAsync(ct);
-            logger.LogInformation("Final decision email delivered. JobId={JobId} ApplicationId={ApplicationId} DecisionType={DecisionType} Attempt={Attempt}",
+            logger.LogInformation("Final decision and HR Finance mail delivered. JobId={JobId} ApplicationId={ApplicationId} DecisionType={DecisionType} Attempt={Attempt}",
                 job.Id, job.ApplicationId, job.DecisionType, job.AttemptCount);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

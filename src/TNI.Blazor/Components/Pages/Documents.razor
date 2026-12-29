@@ -72,7 +72,7 @@
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <h2 id="document-statuses" class="text-lg font-bold text-slate-900">Latest documents</h2>
-                        <p class="mt-1 text-sm text-slate-500">The latest uploaded version is shown first. Verified documents are locked unless HR requests a correction.</p>
+                        <p class="mt-1 text-sm text-slate-500">The latest uploaded version is shown first. Verified documents are locked unless HR unlocks that specific document; invalid documents are unlocked automatically.</p>
                         @if (AllRequiredDocumentsVerified)
                         {
                             <p class="mt-2 text-sm font-semibold text-emerald-700" role="status">Analysis completed successfully. All 4 of 4 required documents are verified. Upload is complete; use Replace only when HR requests a correction.</p>
@@ -107,7 +107,7 @@
                                 }
                                 @if (document.VerificationStatus == 3 && document.IsCurrent)
                                 {
-                                    <p class="mt-1 text-xs font-semibold text-slate-600">🔒 Verified — locked. Replacement only when HR requests correction.</p>
+                                    <p class="mt-1 text-xs font-semibold text-slate-600">@(document.ReplacementUnlocked ? "🔓 HR unlocked this document only for replacement." : "🔒 Verified — locked. Replacement only when HR unlocks this document.")</p>
                                 }
                                 @if (document.VerificationStatus is 4 or 6)
                                 {
@@ -189,7 +189,7 @@
     private bool _isLoading = true;
     private bool _isUploading;
     private Guid? _busyDocumentId;
-    private bool SelectedTypeLocked => _documents.Any(d => d.DocumentType == _documentType && d.IsCurrent && d.VerificationStatus == 3);
+    private bool SelectedTypeLocked => _documents.Any(d => d.DocumentType == _documentType && d.IsCurrent && d.VerificationStatus == 3 && !d.ReplacementUnlocked);
     private bool AllRequiredDocumentsVerified => _documents.Count == 4 && _documents.All(document => document.IsCurrent && document.VerificationStatus == 3);
     private string? _message;
     private string? _loadError;

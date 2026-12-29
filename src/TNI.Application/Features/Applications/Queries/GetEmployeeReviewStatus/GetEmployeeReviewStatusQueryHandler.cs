@@ -38,7 +38,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         {
             var extraction = await extractions.GetLatestByDocumentIdAsync(document.Id, ct);
             var analysed = extraction is not null;
-            var unlocked = document.VerificationStatus is DocumentVerificationStatus.Rejected or DocumentVerificationStatus.Failed;
+            var unlocked = document.VerificationStatus is DocumentVerificationStatus.Rejected or DocumentVerificationStatus.Failed || document.IsReplacementUnlocked;
             var reason = document.VerificationStatus switch
             {
                 DocumentVerificationStatus.Rejected => $"This document is invalid: {document.VerificationNotes ?? "HR/AI could not accept it."} Only this document is unlocked — please replace only this document.",
@@ -47,6 +47,25 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                 _ when !analysed => "Analysis is pending or retrying automatically. Assessment waits until all documents are analysed.",
                 _ => null
             };
+            var verificationPercent = document.VerificationStatus switch
+            {
+                DocumentVerificationStatus.Verified => 100,
+                DocumentVerificationStatus.RequiresReview => 50,
+                DocumentVerificationStatus.Processing => 50,
+                DocumentVerificationStatus.Rejected => 100,
+                DocumentVerificationStatus.Failed => 25,
+                _ => 10
+            };
+            var analysisPercent = analysed ? 100 :
+                document.AnalysisLeaseExpiresAtUtc is { } lease && lease > DateTime.UtcNow ? 50 :
+                document.VerificationStatus == DocumentVerificationStatus.Failed ? 25 : 0;
+            var overallPercent = (verificationPercent + analysisPercent) / 2;
+            var progressStage = analysed && document.VerificationStatus == DocumentVerificationStatus.Verified ? "Complete" :
+                document.VerificationStatus == DocumentVerificationStatus.RequiresReview ? "Waiting for HR verification" :
+                document.VerificationStatus == DocumentVerificationStatus.Rejected ? "Invalid — replacement unlocked" :
+                document.VerificationStatus == DocumentVerificationStatus.Failed ? "Retrying automatically" :
+                analysisPercent == 50 ? "Analysis running" :
+                document.VerificationStatus == DocumentVerificationStatus.Processing ? "Verification running" : "Uploaded — queued";
             documentStatuses.Add(new EmployeeDocumentStatus(
                 document.Id,
                 (int)document.DocumentType,
@@ -54,7 +73,12 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                 document.VerificationStatus.ToString(),
                 analysed,
                 reason,
-                unlocked));
+                unlocked,
+                verificationPercent,
+                analysisPercent,
+                overallPercent,
+                100 - overallPercent,
+                progressStage));
         }
 
         var assessmentHistory = await assessments.GetHistoryAsync(request.ApplicationId, ct);

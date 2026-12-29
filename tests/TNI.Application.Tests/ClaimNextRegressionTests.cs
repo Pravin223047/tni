@@ -151,6 +151,26 @@ public sealed class ClaimNextRegressionTests
         Assert.DoesNotContain(".WriteTo.Console(", program);
         Assert.DoesNotContain("dispatch heartbeat", worker);
         Assert.DoesNotContain("lastHeartbeatUtc", worker);
+        // Per-document circular gradient rings + remaining, HR per-doc
+        // unlock, same-file block, finding override and Finance mail.
+        Assert.Contains("PercentRing", workspace);
+        Assert.Contains("VerificationPercent", workspace);
+        Assert.Contains("AnalysisPercent", workspace);
+        Assert.Contains("RemainingPercent", workspace);
+        var ring = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Shared", "PercentRing.razor"));
+        Assert.Contains("linearGradient", ring);
+        Assert.Contains("stroke-dashoffset", ring);
+        Assert.Contains("% remaining", ring);
+        var hr = File.ReadAllText(Path.Combine(root, "src", "TNI.API", "Controllers", "HrClaimsController.cs"));
+        Assert.Contains("unlock-replacement", hr);
+        Assert.Contains("assessment/findings/override", hr);
+        Assert.Contains("FinanceMail", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor")));
+        Assert.Contains("same file is already uploaded", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Application", "Features", "UploadApplicationDocument", "Commands",
+            "UploadApplicationDocumentCommandHandler.cs")));
+        Assert.Contains("FinanceMailSent", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Infrastructure", "Services", "Processing", "TniFinalDecisionWorker.cs")));
     }
 
     private static string FindRepositoryRoot()

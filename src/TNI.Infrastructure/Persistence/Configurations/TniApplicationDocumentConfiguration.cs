@@ -85,6 +85,8 @@ public class TniApplicationDocumentConfiguration
         builder.Property(x => x.VerificationNotes)
 
             .HasMaxLength(2000);
+        builder.Property(x => x.ReplacementUnlockReason).HasMaxLength(1000);
+        builder.Ignore(x => x.IsReplacementUnlocked);
 
         // Audit information
 

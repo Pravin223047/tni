@@ -28,6 +28,10 @@ public class TniApplicationDocument
     public DocumentVerificationStatus VerificationStatus { get; private set; }
     public string? VerificationNotes { get; private set; }
     public DateTime? VerifiedAt { get; private set; }
+    public DateTime? ReplacementUnlockedAtUtc { get; private set; }
+    public Guid? ReplacementUnlockedByUserId { get; private set; }
+    public string? ReplacementUnlockReason { get; private set; }
+    public bool IsReplacementUnlocked => ReplacementUnlockedAtUtc.HasValue;
     // Processing and retry information
     public int ProcessingAttemptCount { get; private set; }
     public DateTime? ProcessingStartedAt { get; private set; }
@@ -269,6 +273,25 @@ public class TniApplicationDocument
         ProcessingHeartbeatAt = null;
         NextRetryAt = null;
         UpdatedAt = now;
+    }
+    public void UnlockReplacement(Guid actorUserId, string reason)
+    {
+        if (actorUserId == Guid.Empty) throw new ArgumentException("A valid HR user ID is required.", nameof(actorUserId));
+        Required(reason, nameof(reason));
+        if (!IsCurrent) throw new InvalidOperationException("Only the current document can be unlocked for replacement.");
+        if (VerificationStatus != DocumentVerificationStatus.Verified)
+            throw new InvalidOperationException("Only a verified document needs HR unlock; invalid or failed documents are already unlocked.");
+        ReplacementUnlockedAtUtc = DateTime.UtcNow;
+        ReplacementUnlockedByUserId = actorUserId;
+        ReplacementUnlockReason = reason.Trim()[..Math.Min(reason.Trim().Length, 1000)];
+        UpdatedAt = DateTime.UtcNow;
+    }
+    public void ConsumeReplacementUnlock()
+    {
+        ReplacementUnlockedAtUtc = null;
+        ReplacementUnlockedByUserId = null;
+        ReplacementUnlockReason = null;
+        UpdatedAt = DateTime.UtcNow;
     }
     // Mark document as a pending replacement candidate
     public void MarkAsPendingReplacement(int versionNumber)

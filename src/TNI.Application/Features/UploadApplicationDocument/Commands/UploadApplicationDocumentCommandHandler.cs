@@ -99,8 +99,8 @@ public sealed class UploadApplicationDocumentCommandHandler
        // 9. Determine whether this is a first upload or replacement.
        var isReplacement = currentDocument is not null;
        if (isReplacement && currentDocument!.VerificationStatus == DocumentVerificationStatus.Verified
-           && application.Status != TniApplicationStatus.InformationRequested)
-           throw new InvalidOperationException("This document is verified and locked. Replacement is allowed only when HR requests information for this document type.");
+           && !currentDocument.IsReplacementUnlocked)
+           throw new InvalidOperationException("This document is verified and locked. Replacement is allowed only when HR unlocks this specific document type.");
        if (isReplacement && !request.ConfirmReplacement)
        {
            throw new InvalidOperationException(
@@ -155,6 +155,14 @@ public sealed class UploadApplicationDocumentCommandHandler
        var metadataPersisted = false;
        try
        {
+           var allDocuments = await _documentRepository.GetByApplicationIdAsync(request.ApplicationId, cancellationToken);
+           var duplicate = allDocuments.FirstOrDefault(x =>
+               (x.IsCurrent || x.IsPendingReplacement) &&
+               x.DocumentType != request.DocumentType &&
+               string.Equals(x.Sha256Hash, storedDocument.Sha256Hash, StringComparison.OrdinalIgnoreCase));
+           if (duplicate is not null)
+               throw new InvalidOperationException(
+                   $"The same file is already uploaded as {duplicate.DocumentType}. Upload a different file for {request.DocumentType}; one file cannot be used for multiple document types.");
            var extension = Path.GetExtension(request.OriginalFileName).ToLowerInvariant();
            var exam = string.IsNullOrWhiteSpace(application.ExamCode) ? application.CertificationName : application.ExamCode;
            var safeExam = string.Join("_", exam.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Replace(" ", "_").ToUpperInvariant();
@@ -200,6 +208,7 @@ public sealed class UploadApplicationDocumentCommandHandler
 
            if (isReplacement)
            {
+               currentDocument!.ConsumeReplacementUnlock();
                // Latest version is visible immediately; reopen so verification,
                // analysis and assessment rerun automatically on it.
                application.ReopenForDocumentProcessing();

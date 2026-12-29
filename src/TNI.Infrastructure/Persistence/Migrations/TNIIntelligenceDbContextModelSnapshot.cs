@@ -430,6 +430,9 @@ namespace TNI.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("ProcessingStartedAt")
                         .HasColumnType("datetime2");
+                    b.Property<DateTime?>("ReplacementUnlockedAtUtc").HasColumnType("datetime2");
+                    b.Property<Guid?>("ReplacementUnlockedByUserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("ReplacementUnlockReason").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
 
                     b.Property<Guid?>("ReplacedByDocumentId")
                         .HasColumnType("uniqueidentifier");

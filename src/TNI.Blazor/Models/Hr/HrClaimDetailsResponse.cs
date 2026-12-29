@@ -8,6 +8,8 @@ public sealed record HrClaimDetailsResponse
     public IReadOnlyList<HrClaimTimelineEvent> Timeline { get; init; } = Array.Empty<HrClaimTimelineEvent>();
     public IReadOnlyList<HrClaimReport> Reports { get; init; } = Array.Empty<HrClaimReport>();
     public HrMailDispatchDebug? MailDispatch { get; init; }
+    public HrFinanceMailStatus? FinanceMail { get; init; }
+    public IReadOnlyList<string> FindingOverrides { get; init; } = Array.Empty<string>();
 }
 
 public sealed record HrMailDispatchDebug
@@ -21,6 +23,16 @@ public sealed record HrMailDispatchDebug
     public string? Diagnostic { get; init; }
 }
 
+public sealed record HrFinanceMailStatus
+{
+    public string Status { get; init; } = string.Empty;
+    public string? DecisionType { get; init; }
+    public int AttemptCount { get; init; }
+    public DateTime? SentAtUtc { get; init; }
+    public string? LastErrorCode { get; init; }
+    public DateTime? NextAttemptAtUtc { get; init; }
+    public string? Diagnostic { get; init; }
+}
 public sealed record HrClaimDetailsApplication
 {
     public Guid Id { get; init; }
@@ -63,6 +75,8 @@ public sealed record HrClaimDocument
     public bool IsPendingReplacement { get; init; }
     public int VersionNumber { get; init; }
     public bool IsAnalyzed { get; init; }
+    public DateTime? ReplacementUnlockedAtUtc { get; init; }
+    public string? ReplacementUnlockReason { get; init; }
 }
 
 public sealed record HrClaimAssessment

@@ -190,6 +190,22 @@
                                     <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => OpenManualReview(document.Id, true)" class="min-h-9 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Mark verified</button>
                                     <button type="button" disabled="@(_busyDocumentId == document.Id)" @onclick="() => OpenManualReview(document.Id, false)" class="min-h-9 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Reject document</button>
                                 }
+                                @if (document.IsCurrent && document.VerificationStatus.Equals("Verified", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    @if (document.ReplacementUnlockedAtUtc is not null)
+                                    {
+                                        <span class="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">Replacement unlocked for this document only: @document.ReplacementUnlockReason</span>
+                                    }
+                                    else if (_details.Application.CanCurrentUserDecide)
+                                    {
+                                        <input aria-label="Reason to unlock @DocumentTypeDisplay(document.DocumentType)" maxlength="1000" placeholder="Reason to unlock only this document"
+                                               value="@UnlockReason(document.Id)" @oninput="e => SetUnlockReason(document.Id, e)"
+                                               class="min-h-9 min-w-56 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                                        <button type="button" disabled="@(_busyDocumentId == document.Id || string.IsNullOrWhiteSpace(UnlockReason(document.Id)))"
+                                                @onclick="() => UnlockReplacementAsync(document.Id)"
+                                                class="min-h-9 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50">Unlock replacement</button>
+                                    }
+                                }
 
                             </div>
                         </article>
@@ -263,6 +279,21 @@
                                     }
                                 </div>
                                 <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800">@finding.Value</p>
+                                @if (IsFindingOverridden(finding))
+                                {
+                                    <p class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Overridden by HR — see timeline for reason.</p>
+                                }
+                                else if (_details.Application.CanCurrentUserDecide)
+                                {
+                                    <div class="mt-3 flex flex-wrap gap-2">
+                                        <input aria-label="Reason to override @finding.Label" maxlength="1000" placeholder="HR override reason (required)"
+                                               value="@FindingReason(finding)" @oninput="e => SetFindingReason(finding, e)"
+                                               class="min-h-9 min-w-52 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                                        <button type="button" disabled="@(_busyFindingKey == FindingKey(finding) || string.IsNullOrWhiteSpace(FindingReason(finding)))"
+                                                @onclick="() => OverrideFindingAsync(finding)"
+                                                class="min-h-9 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900 hover:bg-blue-100 disabled:opacity-50">Override finding</button>
+                                    </div>
+                                }
                             </article>
                         }
                     </div>
@@ -277,6 +308,13 @@
                 <p class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700" role="status">
                     <strong>Mail debug:</strong> @_details.MailDispatch.Diagnostic
                     <span class="block">Dispatch: @_details.MailDispatch.Status · Attempt @_details.MailDispatch.AttemptCount · Worker @(_details.MailDispatch.WorkerEnabled ? "enabled" : "disabled")@(string.IsNullOrWhiteSpace(_details.MailDispatch.LastErrorCode) ? string.Empty : $" · Error {_details.MailDispatch.LastErrorCode}")@(_details.MailDispatch.NextAttemptAtUtc is null ? string.Empty : $" · Next attempt {Date(_details.MailDispatch.NextAttemptAtUtc.Value)}")</span>
+                </p>
+            }
+            @if (_details.FinanceMail is not null)
+            {
+                <p class="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-blue-900" role="status">
+                    <strong>Finance mail:</strong> @_details.FinanceMail.Status — @_details.FinanceMail.Diagnostic
+                    <span class="block">Attempt @_details.FinanceMail.AttemptCount@(_details.FinanceMail.SentAtUtc is null ? string.Empty : $" · Sent {Date(_details.FinanceMail.SentAtUtc.Value)}")@(string.IsNullOrWhiteSpace(_details.FinanceMail.LastErrorCode) ? string.Empty : $" · Error {_details.FinanceMail.LastErrorCode}")</span>
                 </p>
             }
             @if (_details.Reports.Count == 0)
@@ -517,6 +555,9 @@
     private string? _decisionIdempotencyKey;
     private bool _isSubmittingDecision;
     private Guid? _busyDocumentId;
+    private string? _busyFindingKey;
+    private readonly Dictionary<Guid, string> _unlockReasons = new();
+    private readonly Dictionary<string, string> _findingReasons = new();
     private Guid? _manualReviewDocumentId;
     private bool _manualReviewVerified;
     private string _manualReviewNotes = string.Empty;
@@ -793,6 +834,41 @@
         finally { _busyDocumentId = null; }
     }
 
+    private string UnlockReason(Guid id) => _unlockReasons.GetValueOrDefault(id, string.Empty);
+    private void SetUnlockReason(Guid id, ChangeEventArgs e) => _unlockReasons[id] = e.Value?.ToString() ?? string.Empty;
+    private async Task UnlockReplacementAsync(Guid documentId)
+    {
+        _busyDocumentId = documentId; _actionError = null;
+        try
+        {
+            await HrClaimsService.UnlockReplacementAsync(ApplicationId, documentId, UnlockReason(documentId).Trim());
+            _feedback = "Only this document is unlocked for employee replacement.";
+            await LoadDetailsAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch (ApiRequestException ex) { _actionError = ex.Message; }
+        finally { _busyDocumentId = null; }
+    }
+    private static string FindingKey(AssessmentFinding finding) =>
+        $"{NormalizeFindingText(finding.Label)}|{NormalizeFindingText(finding.Value)}";
+    private bool IsFindingOverridden(AssessmentFinding finding) =>
+        _details?.FindingOverrides.Any(x => x.StartsWith(FindingKey(finding) + " |", StringComparison.OrdinalIgnoreCase)) == true;
+    private string FindingReason(AssessmentFinding finding) => _findingReasons.GetValueOrDefault(FindingKey(finding), string.Empty);
+    private void SetFindingReason(AssessmentFinding finding, ChangeEventArgs e) =>
+        _findingReasons[FindingKey(finding)] = e.Value?.ToString() ?? string.Empty;
+    private async Task OverrideFindingAsync(AssessmentFinding finding)
+    {
+        _busyFindingKey = FindingKey(finding); _actionError = null;
+        try
+        {
+            await HrClaimsService.OverrideFindingAsync(ApplicationId, FindingKey(finding), finding.Label, FindingReason(finding).Trim());
+            _feedback = $"Assessment finding overridden by HR: {finding.Label}.";
+            await LoadDetailsAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch (ApiRequestException ex) { _actionError = ex.Message; }
+        finally { _busyFindingKey = null; }
+    }
     private void OpenManualReview(Guid documentId, bool verified)
     {
         _manualReviewDocumentId = documentId;

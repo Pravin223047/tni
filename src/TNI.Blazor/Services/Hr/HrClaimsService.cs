@@ -73,4 +73,12 @@ public sealed class HrClaimsService(AuthenticatedApiClient apiClient)
             $"api/hr/claims/{applicationId:D}/documents/{documentId:D}/manual-review",
             new { verified, notes }, cancellationToken);
 
+    public Task<HrDocumentActionResponse?> UnlockReplacementAsync(Guid applicationId, Guid documentId,
+        string reason, CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<object, HrDocumentActionResponse>(
+            $"api/hr/claims/{applicationId:D}/documents/{documentId:D}/unlock-replacement", new { reason }, cancellationToken);
+    public Task<HrDocumentActionResponse?> OverrideFindingAsync(Guid applicationId,
+        string findingKey, string label, string reason, CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<object, HrDocumentActionResponse>(
+            $"api/hr/claims/{applicationId:D}/assessment/findings/override", new { findingKey, label, reason }, cancellationToken);
 }

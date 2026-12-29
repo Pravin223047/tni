@@ -49,7 +49,10 @@ public sealed class GetApplicationDocumentsQueryHandler
                document.IsPendingReplacement,
                document.UploadedAt,
                document.UpdatedAt,
-               document.VerifiedAt
+               document.VerifiedAt,
+               false,
+               document.IsReplacementUnlocked,
+               document.ReplacementUnlockReason
            ))
            .ToList();
    }

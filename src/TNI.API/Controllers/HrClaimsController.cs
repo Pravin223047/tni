@@ -48,6 +48,8 @@ public sealed class HrClaimsController : ControllerBase
         string AssessmentSummary, string EmailStatus, string RowVersion);
     public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
     public sealed record ManualDocumentReviewRequest(bool Verified, string Notes);
+    public sealed record UnlockDocumentRequest(string Reason);
+    public sealed record OverrideFindingRequest(string FindingKey, string Label, string Reason);
 
     [HttpGet]
     public async Task<IActionResult> Queue([FromQuery] string? search, [FromQuery] string? status,
@@ -126,7 +128,7 @@ public sealed class HrClaimsController : ControllerBase
             .Select(x => new { x.FullName, x.EmployeeId, x.Email }).SingleAsync(ct);
         var docs = await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.ApplicationId == applicationId && (x.IsCurrent || x.IsPendingReplacement))
             .OrderBy(x => x.DocumentType).ThenByDescending(x => x.VersionNumber)
-            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.IsPendingReplacement, x.VersionNumber, IsAnalyzed = _db.TniDocumentExtractions.Any(e => e.DocumentId == x.Id) })
+            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.IsPendingReplacement, x.VersionNumber, x.ReplacementUnlockedAtUtc, x.ReplacementUnlockReason, IsAnalyzed = _db.TniDocumentExtractions.Any(e => e.DocumentId == x.Id) })
             .ToListAsync(ct);
         var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderByDescending(x => x.AssessedAt).Select(x => new { x.Id, x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
@@ -174,12 +176,25 @@ public sealed class HrClaimsController : ControllerBase
                                     ? $"Mail dispatch is queued, attempt {mailJob.AttemptCount}. Resend requeues it now."
                                     : $"Mail dispatch status: {mailJob.Status}, attempt {mailJob.AttemptCount}."
         };
+        var finalJob = await _db.TniFinalDecisionJobs.AsNoTracking().Where(x => x.ApplicationId == applicationId)
+            .OrderByDescending(x => x.CreatedAtUtc).Select(x => new { x.DecisionType, x.Status, x.AttemptCount, x.CompletedAtUtc, x.LastErrorCode, x.NextAttemptAtUtc }).FirstOrDefaultAsync(ct);
+        var financeMail = new
+        {
+            status = finalJob is null ? "NotStarted" : finalJob.Status == "Sent" ? "Mail Sent" : finalJob.Status,
+            finalJob?.DecisionType, attemptCount = finalJob?.AttemptCount ?? 0,
+            sentAtUtc = finalJob?.CompletedAtUtc, finalJob?.LastErrorCode, finalJob?.NextAttemptAtUtc,
+            diagnostic = finalJob is null ? "Finance-forwardable HR mail starts after final HR decision." :
+                finalJob.Status == "Sent" ? "Employee final mail and HR Finance-forwardable mail: Mail Sent." :
+                $"Final/Finance mail {finalJob.Status}, attempt {finalJob.AttemptCount}. It retries automatically in background."
+        };
+        var findingOverrides = timeline.Where(x => x.EventType == "AssessmentFindingOverridden")
+            .Select(x => x.Remarks).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
         return Ok(new { application = new { app.Id, app.ApplicationNumber, app.Status, statusLabel = HrStatusLabel(app.Status), app.EmployeeId, employee.FullName,
             employee.Email, app.CertificationName, app.Provider, app.ExamCode, app.ExamDate, app.Result,
             app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee, app.DiscountAmount,
             app.TaxAmount, app.ActualAmountPaid, app.HrApprovedAmount, app.ReviewerComments, app.CreatedAt, app.ReviewedAt,
             rowVersion = Convert.ToBase64String(app.RowVersion), canCurrentUserDecide =
-                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId }, documents = docs, assessment, timeline, reports, mailDispatch });
+                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId }, documents = docs, assessment, timeline, reports, mailDispatch, financeMail, findingOverrides });
     }
 
 
@@ -360,6 +375,59 @@ public sealed class HrClaimsController : ControllerBase
         }
     }
 
+
+    [HttpPost("{applicationId:guid}/documents/{documentId:guid}/unlock-replacement")]
+    public async Task<IActionResult> UnlockReplacement(Guid applicationId, Guid documentId,
+        [FromBody] UnlockDocumentRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 1000)
+            return BadRequest(new ProblemDetails { Title = "Unlock reason is required (max 1000 characters).", Status = 400 });
+        var actorId = GetReviewerId(); if (actorId is null) return Unauthorized();
+        var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (app is null) return NotFound(); if (app.EmployeeUserId == actorId) return Forbid();
+        if (app.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+            return Conflict(new ProblemDetails { Title = "Closed claims cannot unlock documents.", Status = 409 });
+        var document = await _db.TniApplicationDocuments.SingleOrDefaultAsync(x =>
+            x.ApplicationId == applicationId && x.Id == documentId && x.IsCurrent, ct);
+        if (document is null) return NotFound();
+        try
+        {
+            document.UnlockReplacement(actorId.Value, request.Reason);
+            _db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.Create(applicationId,
+                "HrDocumentReplacementUnlocked", app.Status.ToString(), app.Status.ToString(), actorId,
+                "HRReviewer", $"Only {document.DocumentType} unlocked for replacement. Reason: {request.Reason.Trim()}", HttpContext.TraceIdentifier));
+            await _db.SaveChangesAsync(ct);
+            _logger.LogInformation("HR unlocked one claim document for replacement. ApplicationId={ApplicationId} DocumentId={DocumentId} DocumentType={DocumentType} ActorUserId={ActorUserId}",
+                applicationId, documentId, document.DocumentType, actorId);
+            return Ok(new { documentId, status = "ReplacementUnlocked", documentType = document.DocumentType.ToString() });
+        }
+        catch (InvalidOperationException ex) { return Conflict(new ProblemDetails { Title = "Document cannot be unlocked", Detail = ex.Message, Status = 409 }); }
+    }
+
+    [HttpPost("{applicationId:guid}/assessment/findings/override")]
+    public async Task<IActionResult> OverrideFinding(Guid applicationId,
+        [FromBody] OverrideFindingRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.FindingKey) || string.IsNullOrWhiteSpace(request.Label) ||
+            string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 1000)
+            return BadRequest(new ProblemDetails { Title = "Finding and override reason are required (reason max 1000 characters).", Status = 400 });
+        var actorId = GetReviewerId(); if (actorId is null) return Unauthorized();
+        var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (app is null) return NotFound(); if (app.EmployeeUserId == actorId) return Forbid();
+        if (!await _db.TniApplicationAssessments.AnyAsync(x => x.ApplicationId == applicationId, ct))
+            return Conflict(new ProblemDetails { Title = "Assessment must exist before overriding a finding.", Status = 409 });
+        var key = request.FindingKey.Trim()[..Math.Min(request.FindingKey.Trim().Length, 300)];
+        var already = await _db.TniApplicationWorkflowEvents.AnyAsync(x => x.ApplicationId == applicationId &&
+            x.EventType == "AssessmentFindingOverridden" && x.Remarks != null && x.Remarks.StartsWith(key + " |"), ct);
+        if (already) return Conflict(new ProblemDetails { Title = "Finding already overridden.", Status = 409 });
+        _db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.Create(applicationId,
+            "AssessmentFindingOverridden", app.Status.ToString(), app.Status.ToString(), actorId,
+            "HRReviewer", $"{key} | {request.Label.Trim()} | Reason: {request.Reason.Trim()}", HttpContext.TraceIdentifier));
+        await _db.SaveChangesAsync(ct);
+        _logger.LogInformation("HR overrode assessment finding. ApplicationId={ApplicationId} FindingLabel={FindingLabel} ActorUserId={ActorUserId}",
+            applicationId, request.Label.Trim(), actorId);
+        return Ok(new { applicationId, status = "FindingOverridden", findingKey = key });
+    }
 
     /// <summary>HR resend: requeues report/mail dispatch only when mail is not sent or failed. Sent mail is never resent.</summary>
     [HttpPost("{applicationId:guid}/resend-email")]

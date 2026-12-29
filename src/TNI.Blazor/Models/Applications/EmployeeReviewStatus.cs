@@ -42,6 +42,11 @@ public sealed class EmployeeDocumentStatus
     public bool IsAnalyzed { get; set; }
     public string? Reason { get; set; }
     public bool ReplacementUnlocked { get; set; }
+    public int VerificationPercent { get; set; }
+    public int AnalysisPercent { get; set; }
+    public int OverallPercent { get; set; }
+    public int RemainingPercent { get; set; } = 100;
+    public string ProgressStage { get; set; } = "Uploaded";
 }
 
 public sealed class EmployeeTimelineEvent

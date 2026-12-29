@@ -40,4 +40,9 @@ public sealed record EmployeeDocumentStatus(
     string VerificationStatus,
     bool IsAnalyzed,
     string? Reason = null,
-    bool ReplacementUnlocked = false);
+    bool ReplacementUnlocked = false,
+    int VerificationPercent = 0,
+    int AnalysisPercent = 0,
+    int OverallPercent = 0,
+    int RemainingPercent = 100,
+    string ProgressStage = "Uploaded");

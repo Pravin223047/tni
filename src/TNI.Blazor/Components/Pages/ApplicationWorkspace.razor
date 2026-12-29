@@ -9,6 +9,7 @@
 @using Microsoft.JSInterop
 @using System.Net
 @using TNI.Blazor.Models.Applications
+@using TNI.Blazor.Components.Shared
 @using TNI.Blazor.Services.Applications
 @using TNI.Blazor.Services.Authentication
 
@@ -209,6 +210,29 @@
                     {
                         <p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"><strong>@DocumentName(document.DocumentType):</strong> @document.Reason @(document.ReplacementUnlocked ? "Open Documents and replace only this document." : string.Empty)</p>
                     }
+                    <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Per-document verification and analysis progress">
+                        @foreach (var document in _reviewStatus.Documents)
+                        {
+                            <article class="rounded-2xl border border-blue-100 bg-white p-3">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <h3 class="break-words text-sm font-bold text-slate-900">@DocumentName(document.DocumentType)</h3>
+                                        <p class="mt-1 text-xs font-semibold text-blue-800">@document.ProgressStage</p>
+                                        <p class="mt-1 text-xs text-slate-600">Overall @document.OverallPercent% complete · @document.RemainingPercent% remaining</p>
+                                        @if (document.ReplacementUnlocked)
+                                        {
+                                            <p class="mt-1 text-xs font-semibold text-amber-800">Replacement unlocked for this document only.</p>
+                                        }
+                                    </div>
+                                    <PercentRing Percent="@document.OverallPercent" Label="Overall" />
+                                </div>
+                                <div class="mt-3 flex items-start justify-around gap-3">
+                                    <PercentRing Percent="@document.VerificationPercent" Label="Verification" />
+                                    <PercentRing Percent="@document.AnalysisPercent" Label="Analysis" />
+                                </div>
+                            </article>
+                        }
+                    </div>
                 </div>
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <StatusTile Label="Assessment" Value="@(_reviewStatus.HrVerificationRequired ? "Waiting for HR verification" : AssessmentDisplayLabel)" />
