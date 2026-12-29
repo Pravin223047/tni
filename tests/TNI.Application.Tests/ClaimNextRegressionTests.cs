@@ -184,6 +184,33 @@ public sealed class ClaimNextRegressionTests
             "src", "TNI.Infrastructure", "Services", "Processing", "TniFinalDecisionWorker.cs")));
     }
 
+
+    [Fact]
+    public void ClaimAuditRefreshSafetyAndTimelineRegressionsAreGuarded()
+    {
+        var root = FindRepositoryRoot();
+        var hr = File.ReadAllText(Path.Combine(root, "src", "TNI.API", "Controllers", "HrClaimsController.cs"));
+        Assert.Contains("QueueProcessingAfterDocumentChangeAsync", hr);
+        Assert.Contains("InformationRequested", hr);
+        Assert.Contains("Closed claims cannot change document verification.", hr);
+        Assert.Contains("Information findings do not require an HR override.", hr);
+        var assessment = File.ReadAllText(Path.Combine(root, "src", "TNI.Application", "Features",
+            "Assessment", "Services", "ApplicationAssessmentService.cs"));
+        Assert.Contains("hasAdverseFinding", assessment);
+        Assert.Contains("RecommendedPayableAmount = recommendedPayableAmount", assessment);
+        Assert.Contains("VerificationStatus = document.VerificationStatus.ToString()", assessment);
+        var hrDetails = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor"));
+        Assert.Contains("Not recommended — HR review required", hrDetails);
+        Assert.Contains("!finding.Severity.Equals(\"Information\"", hrDetails);
+        Assert.Contains("IsMailDispatchComplete", hrDetails);
+        Assert.Contains("Current status:", hrDetails);
+        var workspace = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Pages", "ApplicationWorkspace.razor"));
+        Assert.Contains("AssessmentWithinPolicySafe", workspace);
+        Assert.Contains("IsMailComplete", workspace);
+        Assert.Contains("DisplayTimeline", workspace);
+        Assert.Contains("TimelineStatusMismatch", workspace);
+    }
+
     [Fact]
     public void EveryMigrationIsDiscoverableByEntityFramework()
     {

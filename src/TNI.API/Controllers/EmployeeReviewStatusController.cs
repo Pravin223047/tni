@@ -45,9 +45,38 @@ public sealed class EmployeeReviewStatusController(
             ? parsed : (Guid?)null;
         if (actorId is null) return Unauthorized();
 
-        var application = await db.TniApplications.AsNoTracking()
+        var application = await db.TniApplications
             .SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (application is null || application.EmployeeUserId != actorId) return NotFound();
+
+        // A pending replacement or a document awaiting HR/invalid state
+        // means the latest assessment (if any) is stale: refresh must
+        // requeue processing first, not only requeue old report mail.
+        var hasStaleDocumentState = await db.TniApplicationDocuments.AsNoTracking().AnyAsync(x =>
+            x.ApplicationId == applicationId &&
+            (x.IsPendingReplacement ||
+             (x.IsCurrent && x.VerificationStatus == DocumentVerificationStatus.RequiresReview) ||
+             (x.IsCurrent && x.VerificationStatus == DocumentVerificationStatus.Rejected)), ct);
+        if (hasStaleDocumentState &&
+            application.Status is not (TniApplicationStatus.Approved or TniApplicationStatus.Rejected))
+        {
+            if (application.Status is TniApplicationStatus.UnderReview or TniApplicationStatus.InformationRequested)
+            {
+                application.ReopenForDocumentProcessing();
+                await db.SaveChangesAsync(ct);
+            }
+            var queuedStale = await processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
+            logger.LogInformation(
+                "Claim status refresh requeued processing for stale document state. ApplicationId={ApplicationId} ApplicationStatus={ApplicationStatus} ProcessingQueued={ProcessingQueued} ActorUserId={ActorUserId}",
+                applicationId, application.Status, queuedStale, actorId);
+            return Accepted(new
+            {
+                applicationId,
+                status = "ProcessingQueued",
+                workerEnabled = WorkerEnabled(),
+                message = "Claim processing has been queued/retrying in the background. The latest verified replacement becomes current automatically, then assessment, reports and mail refresh."
+            });
+        }
 
         var assessmentId = await db.TniApplicationAssessments.AsNoTracking()
             .Where(x => x.ApplicationId == applicationId)

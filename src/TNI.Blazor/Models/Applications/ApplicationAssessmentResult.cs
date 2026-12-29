@@ -13,6 +13,7 @@ public sealed class ApplicationAssessmentResult
     public int DocumentsMissing { get; init; }
     public bool RequiresManualReview { get; init; }
     public bool IsWithinPolicy { get; init; }
+    public decimal? RecommendedPayableAmount { get; init; }
     public PolicyEvaluationResult PolicyEvaluation { get; init; } = new();
     public IReadOnlyList<AssessmentFinding> Findings { get; init; } = [];
 }

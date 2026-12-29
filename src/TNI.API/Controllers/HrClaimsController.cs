@@ -190,7 +190,7 @@ public sealed class HrClaimsController : ControllerBase
         {
             status = assessment is null ? "AssessmentPending" : mailJob?.Status.ToString() ?? "NotQueued",
             attemptCount = mailJob?.AttemptCount ?? 0,
-            nextAttemptAtUtc = mailJob?.NextAttemptAtUtc,
+            nextAttemptAtUtc = mailJob is null || mailJob.Status == TniReportDispatchStatus.Completed ? (DateTime?)null : mailJob.NextAttemptAtUtc,
             lastErrorCode = mailJob?.LastErrorCode,
             updatedAtUtc = mailJob?.UpdatedAtUtc,
             workerEnabled,
@@ -214,7 +214,7 @@ public sealed class HrClaimsController : ControllerBase
         {
             status = finalJob is null ? "NotStarted" : finalJob.Status == "Sent" ? "Mail Sent" : finalJob.Status,
             finalJob?.DecisionType, attemptCount = finalJob?.AttemptCount ?? 0,
-            sentAtUtc = finalJob?.CompletedAtUtc, finalJob?.LastErrorCode, finalJob?.NextAttemptAtUtc,
+            sentAtUtc = finalJob?.CompletedAtUtc, finalJob?.LastErrorCode, nextAttemptAtUtc = finalJob is null || finalJob.Status == "Sent" ? (DateTime?)null : finalJob.NextAttemptAtUtc,
             diagnostic = finalJob is null ? "Finance-forwardable HR mail starts after final HR decision." :
                 finalJob.Status == "Sent" ? "Employee final mail and HR Finance-forwardable mail: Mail Sent." :
                 $"Final/Finance mail {finalJob.Status}, attempt {finalJob.AttemptCount}. It retries automatically in background."
@@ -325,12 +325,18 @@ public sealed class HrClaimsController : ControllerBase
         if (!await IsReviewableDocumentAsync(applicationId, documentId, ct)) return NotFound();
         var actorId = GetReviewerId();
         if (actorId is null) return Unauthorized();
-        if (await _db.TniApplications.AnyAsync(x => x.Id == applicationId && x.EmployeeUserId == actorId.Value, ct)) return Forbid();
+        var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (application is null) return NotFound();
+        if (application.EmployeeUserId == actorId.Value) return Forbid();
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+            return Conflict(new ProblemDetails { Title = "Closed claims cannot change document verification.", Status = 409 });
         try
         {
             var result = await _verification.VerifyAsSystemAsync(applicationId, documentId,
                 $"hr:{actorId.Value:N}:{HttpContext.TraceIdentifier}", ct);
-            return result is null ? NotFound() : Ok(new { documentId, status = result.Status.ToString(), result.Notes });
+            if (result is null) return NotFound();
+            var processingQueued = await QueueProcessingAfterDocumentChangeAsync(application, ct);
+            return Ok(new { documentId, status = result.Status.ToString(), result.Notes, processingQueued });
         }
         catch (InvalidOperationException ex)
         {
@@ -344,18 +350,18 @@ public sealed class HrClaimsController : ControllerBase
         if (!await IsReviewableDocumentAsync(applicationId, documentId, ct)) return NotFound();
         var actorId = GetReviewerId();
         if (actorId is null) return Unauthorized();
-        if (await _db.TniApplications.AnyAsync(x => x.Id == applicationId && x.EmployeeUserId == actorId.Value, ct)) return Forbid();
+        var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (application is null) return NotFound();
+        if (application.EmployeeUserId == actorId.Value) return Forbid();
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+            return Conflict(new ProblemDetails { Title = "Closed claims cannot re-run document analysis.", Status = 409 });
         try
         {
             var result = await _analysis.AnalyzeAsSystemAsync(applicationId, documentId,
                 $"hr:{actorId.Value:N}:{HttpContext.TraceIdentifier}", ct);
-            if (result is not null)
-            {
-                var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
-                if (app is not null && app.Status is TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired)
-                    await _processingEnqueuer.EnqueueWhenReadyAsync(app, ct);
-            }
-            return result is null ? NotFound() : Ok(new { documentId, status = "Analyzed", result });
+            if (result is null) return NotFound();
+            var processingQueued = await QueueProcessingAfterDocumentChangeAsync(application, ct);
+            return Ok(new { documentId, status = "Analyzed", result, processingQueued });
         }
         catch (DocumentAnalysisInProgressException ex)
         {
@@ -371,7 +377,12 @@ public sealed class HrClaimsController : ControllerBase
             return BadRequest(new ProblemDetails { Title = "Manual review notes are required and must not exceed 2000 characters", Status = 400 });
         var actorId = GetReviewerId();
         if (actorId is null) return Unauthorized();
-        if (await _db.TniApplications.AnyAsync(x => x.Id == applicationId && x.EmployeeUserId == actorId.Value, ct)) return Forbid();
+        var existingApplication = await _db.TniApplications.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (existingApplication is null) return NotFound();
+        if (existingApplication.EmployeeUserId == actorId.Value) return Forbid();
+        if (existingApplication.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+            return Conflict(new ProblemDetails { Title = "Closed claims cannot change document verification.", Status = 409 });
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var document = await _db.TniApplicationDocuments.SingleOrDefaultAsync(x =>
             x.ApplicationId == applicationId && x.Id == documentId && (x.IsCurrent || x.IsPendingReplacement), ct);
@@ -386,18 +397,12 @@ public sealed class HrClaimsController : ControllerBase
             await _db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
-            var processingQueued = false;
-            if (application is not null && application.Status == TniApplicationStatus.UnderReview && request.Verified)
-            {
-                application.ReopenForDocumentProcessing();
-                await _db.SaveChangesAsync(ct);
-            }
-            if (application is not null && application.Status is TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired)
-            {
-                // Enqueuer checks all required types; a verified pending replacement
-                // is analysed, auto-activated and assessed by the processor.
-                processingQueued = await _processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
-            }
+            // Any manual resolution (verified or rejected) refreshes the
+            // workflow: a verified pending replacement is analysed,
+            // auto-activated and assessed; a rejected one routes back to
+            // replacement-required instead of leaving a stale assessment.
+            var processingQueued = application is not null &&
+                await QueueProcessingAfterDocumentChangeAsync(application, ct);
             return Ok(new { documentId, status = document.VerificationStatus.ToString(), processingQueued });
         }
         catch (InvalidOperationException ex)
@@ -448,8 +453,13 @@ public sealed class HrClaimsController : ControllerBase
         if (app is null) return NotFound(); if (app.EmployeeUserId == actorId) return Forbid();
         if (app.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
             return Conflict(new ProblemDetails { Title = "Closed claims cannot override assessment findings.", Status = 409 });
-        if (!await _db.TniApplicationAssessments.AnyAsync(x => x.ApplicationId == applicationId, ct))
+        var latestAssessmentJson = await _db.TniApplicationAssessments.AsNoTracking()
+            .Where(x => x.ApplicationId == applicationId).OrderByDescending(x => x.AssessedAt)
+            .Select(x => x.AssessmentJson).FirstOrDefaultAsync(ct);
+        if (latestAssessmentJson is null)
             return Conflict(new ProblemDetails { Title = "Assessment must exist before overriding a finding.", Status = 409 });
+        if (IsInformationFinding(latestAssessmentJson, request.FindingKey, request.Label))
+            return Conflict(new ProblemDetails { Title = "Information findings do not require an HR override.", Status = 409 });
         var key = request.FindingKey.Trim()[..Math.Min(request.FindingKey.Trim().Length, 300)];
         var already = await _db.TniApplicationWorkflowEvents.AnyAsync(x => x.ApplicationId == applicationId &&
             x.EventType == "AssessmentFindingOverridden" && x.Remarks != null && x.Remarks.StartsWith(key + " |"), ct);
@@ -526,6 +536,64 @@ public sealed class HrClaimsController : ControllerBase
                     ? "Mail is already processing in the background."
                     : "Mail resend requeued and will be picked up by the background worker."
         });
+    }
+
+    private async Task<bool> QueueProcessingAfterDocumentChangeAsync(TniApplication application, CancellationToken ct)
+    {
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+            return false;
+        if (application.Status is TniApplicationStatus.UnderReview or TniApplicationStatus.InformationRequested)
+        {
+            application.ReopenForDocumentProcessing();
+            await _db.SaveChangesAsync(ct);
+        }
+        var queued = await _processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
+        _logger.LogInformation(
+            "Claim processing queued after HR document change. ApplicationId={ApplicationId} ApplicationStatus={ApplicationStatus} ProcessingQueued={ProcessingQueued}",
+            application.Id, application.Status, queued);
+        return queued;
+    }
+
+    private static bool IsInformationFinding(string assessmentJson, string findingKey, string label)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(assessmentJson);
+            return ContainsInformationFinding(document.RootElement, findingKey, label);
+        }
+        catch (JsonException) { return false; }
+    }
+
+    private static bool ContainsInformationFinding(JsonElement element, string findingKey, string label)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            if (element.TryGetProperty("findings", out var findings) && findings.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var finding in findings.EnumerateArray())
+                {
+                    if (finding.ValueKind != JsonValueKind.Object) continue;
+                    var code = finding.TryGetProperty("code", out var codeValue) ? codeValue.GetString() : null;
+                    var title = finding.TryGetProperty("title", out var titleValue) ? titleValue.GetString() :
+                        finding.TryGetProperty("category", out var categoryValue) ? categoryValue.GetString() :
+                        finding.TryGetProperty("rule", out var ruleValue) ? ruleValue.GetString() : null;
+                    var matches = (!string.IsNullOrWhiteSpace(code) &&
+                                   findingKey.Contains(code, StringComparison.OrdinalIgnoreCase)) ||
+                                  (!string.IsNullOrWhiteSpace(title) &&
+                                   string.Equals(title.Trim(), label.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (!matches) continue;
+                    if (!finding.TryGetProperty("severity", out var severity)) return false;
+                    return severity.ValueKind == JsonValueKind.Number
+                        ? severity.TryGetInt32(out var numeric) && numeric == 1
+                        : string.Equals(severity.GetString(), "information", StringComparison.OrdinalIgnoreCase) ||
+                          string.Equals(severity.GetString(), "Information", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            return element.EnumerateObject().Any(property =>
+                ContainsInformationFinding(property.Value, findingKey, label));
+        }
+        return element.ValueKind == JsonValueKind.Array &&
+               element.EnumerateArray().Any(item => ContainsInformationFinding(item, findingKey, label));
     }
 
     private static string EmailDeliverySummary(TNI.Domain.Enums.TniReportEmailDeliveryStatus[]? statuses)

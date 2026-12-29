@@ -22,6 +22,8 @@ public sealed class ApplicationAssessmentResult
 
     public bool IsWithinPolicy { get; init; }
 
+    public decimal? RecommendedPayableAmount { get; init; }
+
     public PolicyEvaluationResult PolicyEvaluation { get; init; } = new();
 
     public IReadOnlyList<AssessmentFinding> Findings { get; init; } = [];

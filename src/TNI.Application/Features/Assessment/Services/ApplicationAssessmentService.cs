@@ -177,7 +177,13 @@ public sealed class ApplicationAssessmentService
 
                 DocumentType = document.DocumentType.ToString(),
 
-                DocumentId = document.Id
+                DocumentId = document.Id,
+
+                VersionNumber = document.VersionNumber,
+
+                VerificationStatus = document.VerificationStatus.ToString(),
+
+                VerificationNotes = document.VerificationNotes
 
             };
 
@@ -619,6 +625,21 @@ public sealed class ApplicationAssessmentService
 
                 x.Severity == AssessmentFindingSeverity.NonCompliance);
 
+        // Any adverse finding (warning, manual-review or non-compliance)
+        // makes a full payable recommendation unsafe. HR must resolve or
+        // explicitly override the finding before deciding an amount.
+        var hasAdverseFinding = findings.Any(x =>
+            x.Severity != AssessmentFindingSeverity.Information);
+        var documentsMissing = requiredTypes.Count(
+            x => !normalizedDocuments.ContainsKey(x));
+        var isWithinPolicy = policyResult.IsWithinPolicy &&
+            !hasNonCompliance && !hasAdverseFinding &&
+            !requiresManualReview && documentsMissing == 0;
+        decimal? recommendedPayableAmount = isWithinPolicy
+            ? Math.Min(application.ApprovedAmount, application.ActualAmountPaid)
+            : null;
+        if (recommendedPayableAmount is <= 0) recommendedPayableAmount = null;
+
         var result = new ApplicationAssessmentResult
 
         {
@@ -633,15 +654,13 @@ public sealed class ApplicationAssessmentService
 
             DocumentsAnalyzed = normalizedDocuments.Count,
 
-            DocumentsMissing = requiredTypes.Count(
-
-                x => !normalizedDocuments.ContainsKey(x)),
+            DocumentsMissing = documentsMissing,
 
             RequiresManualReview = requiresManualReview,
 
-            IsWithinPolicy =
+            IsWithinPolicy = isWithinPolicy,
 
-                policyResult.IsWithinPolicy && !hasNonCompliance,
+            RecommendedPayableAmount = recommendedPayableAmount,
 
             PolicyEvaluation = policyResult,
 
@@ -783,7 +802,13 @@ public sealed class ApplicationAssessmentService
 
                     x.ExtractionId,
 
-                    x.NormalizedExtractionId
+                    x.NormalizedExtractionId,
+
+                    x.VersionNumber,
+
+                    x.VerificationStatus,
+
+                    x.VerificationNotes
 
                 })
 
@@ -1502,6 +1527,12 @@ public sealed class ApplicationAssessmentService
         public Guid? ExtractionId { get; init; }
 
         public Guid? NormalizedExtractionId { get; init; }
+
+        public int VersionNumber { get; init; }
+
+        public string VerificationStatus { get; init; } = string.Empty;
+
+        public string? VerificationNotes { get; init; }
 
     }
 

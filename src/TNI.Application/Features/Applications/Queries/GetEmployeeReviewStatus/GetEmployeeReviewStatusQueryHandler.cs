@@ -105,7 +105,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             var job = await dispatchJobs.GetByAssessmentIdAsync(latestAssessment.Id, cancellationToken);
             dispatchStatus = job?.Status.ToString() ?? "NotQueued";
             dispatchAttemptCount = job?.AttemptCount ?? 0;
-            dispatchNextAttemptAtUtc = job is null ? null :
+            dispatchNextAttemptAtUtc = job is null || job.Status == TniReportDispatchStatus.Completed ? null :
                 new DateTimeOffset(DateTime.SpecifyKind(job.NextAttemptAtUtc, DateTimeKind.Utc));
             dispatchLastErrorCode = job?.LastErrorCode;
             dispatchUpdatedAtUtc = job is null ? null :
@@ -180,7 +180,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                     : "Assessment complete. PDF report and mail processing continue in the background; you can leave or close this page.") :
             processingJob?.ProgressMessage ??
             $"{analysedCount} of {documentStatuses.Count} documents analysed. Assessment waits until all documents are analysed. Processing continues on the server if you leave or close this page.";
-        var mailDiagnostic = percent == 100 ? "Mail Sent" :
+        var mailDiagnostic = percent == 100 ? null :
             latestAssessment is null ? "Assessment pending; report mail is not queued yet." :
             dispatchStatus == "NotQueued" ? "Assessment complete but report/mail dispatch is not queued. Use Refresh status or ask HR to resend email." :
             dispatchStatus == "Failed" ? $"Mail dispatch failed ({dispatchLastErrorCode ?? "unknown error"}), attempt {dispatchAttemptCount}. It retries automatically; Refresh status/HR Resend requeues it now." :
@@ -194,8 +194,10 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         // active analysis/assessment: show clear status, never a %.
         var hrDocs = documentStatuses.Where(x => x.VerificationStatus == "RequiresReview").ToArray();
         var invalidDocs = documentStatuses.Where(x => x.VerificationStatus == "Rejected").ToArray();
-        var hrVerificationRequired = latestAssessment is null && (hrDocs.Length > 0 || invalidDocs.Length > 0 ||
-            application.Status == TniApplicationStatus.DocumentReviewRequired);
+        // Even when an older assessment exists, a document now awaiting
+        // HR verification or replacement makes that assessment stale.
+        var hrVerificationRequired = hrDocs.Length > 0 || invalidDocs.Length > 0 ||
+            application.Status == TniApplicationStatus.DocumentReviewRequired;
         var showPercent = !hrVerificationRequired;
         var hrEmailStatus = "NotRequired";
         // Always expose when the HR-verification email was sent so the

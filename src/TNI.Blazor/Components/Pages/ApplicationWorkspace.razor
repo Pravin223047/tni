@@ -233,7 +233,7 @@
                     <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">@(_reviewStatus.HrVerificationRequired ? "HR verification email" : "Employee email")</p><div class="mt-2"><EmailStatusBadge Status="@(_reviewStatus.HrVerificationRequired ? _reviewStatus.HrVerificationEmailStatus : _reviewStatus.EmployeeEmailStatus)" /></div></div>
                     <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">HR notification</p><div class="mt-2">@if (_reviewStatus.HrVerificationRequired) { <span class="text-sm font-semibold text-slate-700">In HR queue</span> } else { <EmailStatusBadge Status="@_reviewStatus.HrEmailStatus" /> }</div></div>
                 </div>
-                @if (!string.IsNullOrWhiteSpace(_reviewStatus.MailDiagnostic))
+                @if (!string.IsNullOrWhiteSpace(_reviewStatus.MailDiagnostic) && !IsMailComplete)
                 {
                     <p class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700" role="status">
                         <strong>Mail debug:</strong> @_reviewStatus.MailDiagnostic
@@ -265,9 +265,13 @@
                 <h3 class="font-semibold text-slate-900">Activity timeline</h3>
                 <ol class="tni-timeline mt-4 min-w-0 space-y-1 text-sm">
                     <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Application created</p><p class="break-words text-xs leading-5 text-slate-500">@_application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
-                    @foreach (var item in _timeline.Where(x => !x.EventType.Contains("Created", StringComparison.OrdinalIgnoreCase)))
+                    @foreach (var item in DisplayTimeline)
                     {
                         <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">@TimelineLabel(item.EventType)</p><p class="break-words text-xs leading-5 text-slate-500">@DateTime.SpecifyKind(item.OccurredAtUtc, DateTimeKind.Utc).ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    }
+                    @if (_timeline.Count > 0 && TimelineStatusMismatch)
+                    {
+                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Current status: @ApplicationStatusText(_application.Status)</p><p class="break-words text-xs leading-5 text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     }
                     @if (_timeline.Count == 0)
                     {
@@ -353,11 +357,11 @@
                     @if (_assessment is not null)
                     {
                         <div class="mt-4 space-y-3">
-                            <div class="rounded-xl @( _assessment.IsWithinPolicy ? "bg-emerald-50" : "bg-rose-50") p-4">
-                                <p class="text-xs font-semibold uppercase tracking-wide @(_assessment.IsWithinPolicy ? "text-emerald-700" : "text-rose-700")">
+                            <div class="rounded-xl @( AssessmentWithinPolicySafe ? "bg-emerald-50" : "bg-rose-50") p-4">
+                                <p class="text-xs font-semibold uppercase tracking-wide @(AssessmentWithinPolicySafe ? "text-emerald-700" : "text-rose-700")">
                                     Policy status
                                 </p>
-                                <p class="mt-1 font-bold text-slate-900">@(_assessment.IsWithinPolicy ? "Within policy" : "Exceptions found")</p>
+                                <p class="mt-1 font-bold text-slate-900">@(AssessmentWithinPolicySafe ? "Within policy" : "Exceptions found — HR review required")</p>
                             </div>
                             @if (_assessment.PolicyEvaluation.RetentionPeriodMonths.HasValue)
                             {
@@ -409,8 +413,34 @@
 
     private string AssessmentLabel => _assessment is null ? "Waiting" :
         _assessment.RequiresManualReview ? "Under Review" :
-        _assessment.IsWithinPolicy ? "Passed (preliminary)" : "Failed (preliminary)";
+        AssessmentWithinPolicySafe ? "Passed (preliminary)" : "Failed (preliminary)";
     private string AssessmentDisplayLabel => AssessmentLabel;
+    private bool AssessmentWithinPolicySafe => _assessment is not null && _assessment.IsWithinPolicy &&
+        !_assessment.RequiresManualReview && _assessment.DocumentsMissing == 0 &&
+        _assessment.Findings.All(f => f.Severity == AssessmentFindingSeverity.Information) &&
+        _assessment.PolicyEvaluation.Findings.All(f => f.Severity == AssessmentFindingSeverity.Information);
+    private bool IsMailComplete => _reviewStatus is not null &&
+        (_reviewStatus.ProcessingPercent >= 100 ||
+         (_reviewStatus.DispatchStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase) &&
+          _reviewStatus.EmployeeEmailStatus == "Sent" && _reviewStatus.HrEmailStatus == "Sent"));
+    private IReadOnlyList<EmployeeTimelineEvent> DisplayTimeline => _timeline
+        .Where(x => !x.EventType.Contains("Created", StringComparison.OrdinalIgnoreCase))
+        .GroupBy(x => string.Join("|", x.EventType, x.FromStatus, x.ToStatus, x.Remarks), StringComparer.OrdinalIgnoreCase)
+        .Select(g => g.OrderByDescending(x => x.OccurredAtUtc).First())
+        .OrderBy(x => x.OccurredAtUtc).ToArray();
+    private bool TimelineStatusMismatch
+    {
+        get
+        {
+            if (_application is null) return false;
+            var latest = _timeline.Where(x => !string.IsNullOrWhiteSpace(x.ToStatus))
+                .OrderByDescending(x => x.OccurredAtUtc).FirstOrDefault();
+            return latest is null || !string.Equals(
+                latest.ToStatus!.Replace("_", string.Empty, StringComparison.Ordinal),
+                _application.Status.Replace("_", string.Empty, StringComparison.Ordinal),
+                StringComparison.OrdinalIgnoreCase);
+        }
+    }
 
     private static string ApplicationStatusText(string status) => status switch
     {
@@ -436,6 +466,10 @@
         "Approve" => "Approved — Closed",
         "Reject" => "Rejected — Closed",
         "RequestInformation" => "Information requested",
+        "HrDocumentManualReview" => "HR document manually reviewed",
+        "HrDocumentReplacementUnlocked" => "Document replacement unlocked",
+        "AssessmentFindingOverridden" => "Assessment finding overridden",
+        "FinanceMailSent" => "Finance mail — Mail Sent",
         _ => eventType
     };
 

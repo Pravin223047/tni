@@ -33,7 +33,7 @@ public sealed class ApplicationReportDataProvider
         return new EmployeeApplicationReportData
         {
             Application = source.Application,
-            IsWithinPolicy = source.Assessment.IsWithinPolicy,
+            IsWithinPolicy = IsPolicySafe(source.Assessment),
             RequiresManualReview = source.Assessment.RequiresManualReview,
             DocumentsAnalyzed = source.Assessment.DocumentsAnalyzed,
             DocumentsMissing = source.Assessment.DocumentsMissing,
@@ -57,7 +57,7 @@ public sealed class ApplicationReportDataProvider
         {
             Application = source.Application,
             PolicyVersion = source.PolicyVersion,
-            IsWithinPolicy = source.Assessment.IsWithinPolicy,
+            IsWithinPolicy = IsPolicySafe(source.Assessment),
             RequiresManualReview = source.Assessment.RequiresManualReview,
             DocumentsAnalyzed = source.Assessment.DocumentsAnalyzed,
             DocumentsMissing = source.Assessment.DocumentsMissing,
@@ -186,6 +186,14 @@ public sealed class ApplicationReportDataProvider
             assessment,
             snapshot.PolicyVersion);
     }
+
+
+    private static bool IsPolicySafe(ApplicationAssessmentResult assessment) =>
+        assessment.IsWithinPolicy && !assessment.RequiresManualReview &&
+        assessment.DocumentsMissing == 0 &&
+        assessment.Findings.All(x => x.Severity == AssessmentFindingSeverity.Information) &&
+        assessment.PolicyEvaluation.Findings.All(x =>
+            (int)x.Severity == (int)AssessmentFindingSeverity.Information);
 
     private sealed record ReportSource(
         ApplicationReportData Application,
