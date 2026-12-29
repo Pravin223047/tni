@@ -793,7 +793,13 @@
         // Commit visible values first: details typed before the circuit
         // connected sit in the DOM only, and the guard must still see them
         // as unsaved instead of letting navigation swallow them silently.
-        await CommitDomFieldValuesAsync();
+        try { await CommitDomFieldValuesAsync(); }
+        catch (Exception exception)
+        {
+            // A JS/read failure must never silently cancel navigation:
+            // fall through to the model check and show Leave/Stay.
+            Logger.LogWarning("Leave check value read failed. ExceptionType={ExceptionType}", exception.GetType().Name);
+        }
         if (!HasUnsavedClaimDetails || IsSubmitting || !string.IsNullOrWhiteSpace(SubmitSuccess)) return;
         _pendingLeaveTarget = new Uri(context.TargetLocation).AbsolutePath;
         _leaveDecision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
