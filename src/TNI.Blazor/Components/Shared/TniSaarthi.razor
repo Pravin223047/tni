@@ -327,6 +327,7 @@
     private bool _suppressLauncherExpansion;
     private bool _isSending;
     private CancellationTokenSource? _sendCancellation;
+    private bool _stopRequested;
     private bool _focusQuestionAfterRender;
     private bool _focusLauncherAfterRender;
     private bool _serviceStatusLoading;
@@ -826,7 +827,11 @@
         }
 
         _isSending = true;
-        var sendCancellation = new CancellationTokenSource();
+        // Hard timeout: without one a slow support service left suggested
+        // questions and typed questions hanging silently for up to the
+        // default 100-second HttpClient timeout.
+        _stopRequested = false;
+        var sendCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         _sendCancellation = sendCancellation;
         var cancellationToken = sendCancellation.Token;
         _error = null;
@@ -919,7 +924,9 @@
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _error = "The request was stopped. Your conversation is still available; you can ask again when ready.";
+            _error = _stopRequested
+                ? "The request was stopped. Your conversation is still available; you can ask again when ready."
+                : "TNI Saarthi took too long to respond. Please retry or use Help & Support.";
         }
         catch (HttpRequestException)
         {
@@ -951,6 +958,7 @@
 
     private void StopSending()
     {
+        _stopRequested = true;
         _sendCancellation?.Cancel();
     }
 
