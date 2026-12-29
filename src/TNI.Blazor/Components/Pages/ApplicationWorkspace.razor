@@ -125,22 +125,31 @@
     {
         @if (!string.IsNullOrWhiteSpace(_documentActionMessage))
         {
-            <p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
+            <p class="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900" role="alert">
                 @_documentActionMessage
             </p>
         }
         @if (_application.Status.Equals("InformationRequested", StringComparison.OrdinalIgnoreCase))
         {
-            <section class="rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm sm:p-6">
-                <h2 class="text-lg font-bold text-amber-950">HR requested information</h2>
-                <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-amber-900">@(string.IsNullOrWhiteSpace(_application.ReviewerComments) ? "Please review your claim, replace any requested document, then resubmit." : _application.ReviewerComments)</p>
+            <section class="rounded-3xl border border-blue-200 bg-blue-50 p-5 shadow-sm sm:p-6">
+                <h2 class="text-lg font-bold text-blue-950">HR requested information</h2>
+                <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-blue-900">@(string.IsNullOrWhiteSpace(_application.ReviewerComments) ? "Please review your claim, replace any requested document, then resubmit." : _application.ReviewerComments)</p>
                 <div class="mt-4 flex flex-wrap gap-3">
-                    <a href="/documents" class="inline-flex min-h-10 items-center rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-900">Review documents</a>
-                    <button type="button" disabled="@_isResubmitting" @onclick="ResubmitAsync" class="min-h-10 rounded-xl bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-50">@(_isResubmitting ? "Resubmitting…" : "Resubmit claim")</button>
+                    <a href="/documents" class="inline-flex min-h-10 items-center rounded-xl border border-blue-300 bg-white px-4 py-2 text-sm font-semibold text-blue-900">Review documents</a>
+                    <button type="button" disabled="@_isResubmitting" @onclick="ResubmitAsync" class="min-h-10 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">@(_isResubmitting ? "Resubmitting…" : "Resubmit claim")</button>
                 </div>
-                @if (!string.IsNullOrWhiteSpace(_resubmitMessage)) { <p class="mt-3 text-sm font-semibold text-amber-950" role="status">@_resubmitMessage</p> }
+                @if (!string.IsNullOrWhiteSpace(_resubmitMessage)) { <p class="mt-3 text-sm font-semibold text-blue-950" role="status">@_resubmitMessage</p> }
             </section>
         }
+        @if (_application.Status is "Approved" or "Rejected")
+        {
+            <section class="rounded-3xl border border-blue-100 bg-blue-50 p-5 shadow-sm sm:p-6">
+                <h2 class="text-lg font-bold text-blue-950">This claim is closed</h2>
+                <p class="mt-1 text-sm text-blue-900">The final decision is complete, so comments and document changes are closed for this claim.</p>
+            </section>
+        }
+        else
+        {
         <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <h2 class="text-lg font-bold text-slate-900">Your comment for HR</h2>
             <p class="mt-1 text-sm text-slate-600">Add explanation if AI analysis looks wrong, a document needs context, or HR requested information.</p>
@@ -149,6 +158,7 @@
             <button type="button" disabled="@(_isAddingComment || string.IsNullOrWhiteSpace(_employeeComment))" @onclick="AddCommentAsync" class="mt-3 min-h-10 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">@(_isAddingComment ? "Adding…" : "Add comment")</button>
             @if (!string.IsNullOrWhiteSpace(_commentMessage)) { <p class="mt-3 text-sm font-semibold text-slate-700" role="status">@_commentMessage</p> }
         </section>
+        }
         <section class="rounded-3xl border border-blue-100 bg-white p-5 shadow-sm sm:p-6" aria-live="polite">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -173,7 +183,7 @@
                 </div>
                 @if (!_reviewStatus.DispatchWorkerEnabled)
                 {
-                    <p class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">Report delivery is not enabled in this environment. Contact support; do not resubmit the application.</p>
+                    <p class="mt-4 rounded-xl border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900" role="alert">Report delivery is not enabled in this environment. Contact support; do not resubmit the application.</p>
                 }
                 @if (_reviewStatus.EmployeeEmailStatus == "Sent")
                 {
@@ -185,12 +195,12 @@
                 }
                 @if (_reviewStatus.Documents.Any(x => !x.IsAnalyzed))
                 {
-                    <p class="mt-3 text-sm text-amber-800" role="status">Some documents still need analysis. <a href="/documents" class="font-semibold underline">Open Documents</a> to review or replace files.</p>
+                    <p class="mt-3 text-sm text-blue-800" role="status">Some documents still need analysis. <a href="/documents" class="font-semibold underline">Open Documents</a> to review or replace files.</p>
                 }
             }
             @if (!string.IsNullOrWhiteSpace(_workflowMessage))
             {
-                <p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="alert">@_workflowMessage</p>
+                <p class="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900" role="alert">@_workflowMessage</p>
             }
             <section class="mt-5 rounded-2xl border border-blue-100 p-4" aria-label="Application activity timeline">
                 <h3 class="font-semibold text-slate-900">Activity timeline</h3>
@@ -290,7 +300,7 @@
                             @foreach (var finding in _assessment.Findings)
                             {
                                 <div class="rounded-xl border border-slate-200 p-3">
-                                    <p class="text-xs font-bold text-slate-800">@finding.Code</p>
+                                    <p class="text-xs font-bold text-slate-800">@FindingTitle(finding.Code)</p>
                                     <p class="mt-1 text-xs text-slate-600">@finding.Description</p>
                                 </div>
                             }
@@ -720,6 +730,10 @@
             _focusedIdentifierTooltip = null;
         }
     }
+
+    private static string FindingTitle(string? code) =>
+        string.IsNullOrWhiteSpace(code) ? "Assessment finding"
+        : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(code.Replace('_', ' ').ToLowerInvariant());
 
     private void OnEmployeeCommentInput(ChangeEventArgs args) => _employeeComment = args.Value?.ToString() ?? string.Empty;
 }
