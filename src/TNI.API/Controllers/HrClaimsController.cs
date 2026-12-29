@@ -127,10 +127,41 @@ public sealed class HrClaimsController : ControllerBase
         if (app is null) return NotFound();
         var employee = await _db.Users.AsNoTracking().Where(x => x.Id == app.EmployeeUserId)
             .Select(x => new { x.FullName, x.EmployeeId, x.Email }).SingleAsync(ct);
-        var docs = await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.ApplicationId == applicationId && (x.IsCurrent || x.IsPendingReplacement))
+        var documentRows = await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.ApplicationId == applicationId && (x.IsCurrent || x.IsPendingReplacement))
             .OrderBy(x => x.DocumentType).ThenByDescending(x => x.VersionNumber)
-            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.IsPendingReplacement, x.VersionNumber, x.ReplacementUnlockedAtUtc, x.ReplacementUnlockReason, IsAnalyzed = _db.TniDocumentExtractions.Any(e => e.DocumentId == x.Id) })
+            .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.IsPendingReplacement, x.VersionNumber, x.ReplacementUnlockedAtUtc, x.ReplacementUnlockReason, x.AnalysisLeaseExpiresAtUtc, IsAnalyzed = _db.TniDocumentExtractions.Any(e => e.DocumentId == x.Id) })
             .ToListAsync(ct);
+        var docs = documentRows.Select(document =>
+        {
+            var verificationPercent = document.VerificationStatus switch
+            {
+                DocumentVerificationStatus.Verified => 100,
+                DocumentVerificationStatus.RequiresReview => 50,
+                DocumentVerificationStatus.Processing => 50,
+                DocumentVerificationStatus.Rejected => 100,
+                DocumentVerificationStatus.Failed => 25,
+                _ => 10
+            };
+            var analysisPercent = document.IsAnalyzed ? 100 :
+                document.AnalysisLeaseExpiresAtUtc is { } lease && lease > DateTime.UtcNow ? 50 :
+                document.VerificationStatus == DocumentVerificationStatus.Failed ? 25 : 0;
+            var overallPercent = (verificationPercent + analysisPercent) / 2;
+            var progressStage = document.IsAnalyzed && document.VerificationStatus == DocumentVerificationStatus.Verified ? "Complete" :
+                document.VerificationStatus == DocumentVerificationStatus.RequiresReview ? "Waiting for HR verification" :
+                document.VerificationStatus == DocumentVerificationStatus.Rejected ? "Invalid — replacement unlocked" :
+                document.VerificationStatus == DocumentVerificationStatus.Failed ? "Retrying automatically" :
+                analysisPercent == 50 ? "Analysis running" :
+                document.VerificationStatus == DocumentVerificationStatus.Processing ? "Verification running" : "Uploaded — queued";
+            return new
+            {
+                document.Id, document.DocumentType, document.OriginalFileName, document.ContentType,
+                document.FileSizeBytes, document.VerificationStatus, document.VerificationNotes,
+                document.IsCurrent, document.IsPendingReplacement, document.VersionNumber,
+                document.ReplacementUnlockedAtUtc, document.ReplacementUnlockReason, document.IsAnalyzed,
+                verificationPercent, analysisPercent, overallPercent,
+                remainingPercent = 100 - overallPercent, progressStage
+            };
+        }).ToArray();
         var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderByDescending(x => x.AssessedAt).Select(x => new { x.Id, x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
         var timeline = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
@@ -195,7 +226,7 @@ public sealed class HrClaimsController : ControllerBase
             app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee, app.DiscountAmount,
             app.TaxAmount, app.ActualAmountPaid, app.HrApprovedAmount, app.ReviewerComments, app.CreatedAt, app.ReviewedAt,
             rowVersion = Convert.ToBase64String(app.RowVersion), canCurrentUserDecide =
-                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId }, documents = docs, assessment, timeline, reports, mailDispatch, financeMail, findingOverrides });
+                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId && app.Status is not (TniApplicationStatus.Approved or TniApplicationStatus.Rejected) }, documents = docs, assessment, timeline, reports, mailDispatch, financeMail, findingOverrides });
     }
 
 
@@ -415,6 +446,8 @@ public sealed class HrClaimsController : ControllerBase
         var actorId = GetReviewerId(); if (actorId is null) return Unauthorized();
         var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (app is null) return NotFound(); if (app.EmployeeUserId == actorId) return Forbid();
+        if (app.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+            return Conflict(new ProblemDetails { Title = "Closed claims cannot override assessment findings.", Status = 409 });
         if (!await _db.TniApplicationAssessments.AnyAsync(x => x.ApplicationId == applicationId, ct))
             return Conflict(new ProblemDetails { Title = "Assessment must exist before overriding a finding.", Status = 409 });
         var key = request.FindingKey.Trim()[..Math.Min(request.FindingKey.Trim().Length, 300)];

@@ -75,6 +75,11 @@ public sealed record HrClaimDocument
     public bool IsPendingReplacement { get; init; }
     public int VersionNumber { get; init; }
     public bool IsAnalyzed { get; init; }
+    public int VerificationPercent { get; init; }
+    public int AnalysisPercent { get; init; }
+    public int OverallPercent { get; init; }
+    public int RemainingPercent { get; init; }
+    public string ProgressStage { get; init; } = string.Empty;
     public DateTime? ReplacementUnlockedAtUtc { get; init; }
     public string? ReplacementUnlockReason { get; init; }
 }

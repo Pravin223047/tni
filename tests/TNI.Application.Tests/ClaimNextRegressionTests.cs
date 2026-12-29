@@ -169,6 +169,13 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("same file is already uploaded", File.ReadAllText(Path.Combine(root,
             "src", "TNI.Application", "Features", "UploadApplicationDocument", "Commands",
             "UploadApplicationDocumentCommandHandler.cs")));
+        var hrDetails = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor"));
+        Assert.Contains("<PercentRing Percent=\"@document.OverallPercent\" Label=\"Overall\" />", hrDetails);
+        Assert.Contains("<PercentRing Percent=\"@document.VerificationPercent\" Label=\"Verification\" />", hrDetails);
+        Assert.Contains("<PercentRing Percent=\"@document.AnalysisPercent\" Label=\"Analysis\" />", hrDetails);
+        Assert.Contains("!IsClosed(app.Status) && _details.Application.CanCurrentUserDecide", hrDetails);
+        Assert.Contains("Closed claims cannot override assessment findings.", hr);
+        Assert.Contains("verificationPercent, analysisPercent, overallPercent", hr);
         Assert.Contains("FinanceMailSent", File.ReadAllText(Path.Combine(root,
             "src", "TNI.Infrastructure", "Services", "Processing", "TniFinalDecisionWorker.cs")));
     }
