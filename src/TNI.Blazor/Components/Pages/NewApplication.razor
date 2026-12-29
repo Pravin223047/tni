@@ -101,7 +101,7 @@
         <div class="w-full space-y-5">
             @if (CurrentStep <= 1 && DuplicateClaim is not null)
             {
-                <div class="rounded-2xl border @(DuplicateClaimIsClosed ? "border-rose-300 bg-rose-50 text-rose-900" : "border-amber-300 bg-amber-50 text-amber-900") p-4 sm:p-5"
+                <div class="rounded-2xl border @(DuplicateClaimIsClosed ? "border-violet-300 bg-violet-50 text-violet-950" : "border-blue-300 bg-blue-50 text-blue-950") p-4 sm:p-5"
                      role="alert" aria-live="polite">
                     <p class="text-sm font-bold">
                         @(DuplicateClaimIsClosed ? "Duplicate claim — this claim is already closed" : "Possible duplicate claim")
@@ -515,10 +515,18 @@
 
                 @if (CurrentStep < ReviewStep)
                 {
-                    <button type="submit" formnovalidate
+                    <button type="submit" formnovalidate disabled="@IsCheckingStep" aria-busy="@IsCheckingStep"
                             class="@(CurrentStep == 0 ? "w-36 sm:w-40 " : "w-full ")inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
-                        @(CurrentStep == DocumentStep ? "Review Application" : "Next")
-                        <span aria-hidden="true">→</span>
+                        @if (IsCheckingStep)
+                        {
+                            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
+                            <span>Checking…</span>
+                        }
+                        else
+                        {
+                            <span>@(CurrentStep == DocumentStep ? "Review Application" : "Next")</span>
+                            <span aria-hidden="true">→</span>
+                        }
                     </button>
                 }
                 else
@@ -674,6 +682,7 @@
     private string? SubmitSuccess { get; set; }
 
     private bool IsSubmitting { get; set; }
+    private bool IsCheckingStep { get; set; }
     private IReadOnlyList<MyApplicationSummary> _existingClaims = [];
     private bool _existingClaimsLoaded;
     private Guid? _acknowledgedDuplicateClaimId;
@@ -861,23 +870,33 @@
         StateHasChanged();
     }
 
-    private async Task LoadExistingClaimsAsync()
+    private async Task<bool> LoadExistingClaimsAsync()
     {
-        if (_existingClaimsLoaded) return;
+        if (_existingClaimsLoaded) return true;
         try
         {
-            _existingClaims = await ApplicationsService.GetMyApplicationsAsync();
+            // Never let a slow lookup make Next look silently dead.
+            _existingClaims = await ApplicationsService.GetMyApplicationsAsync()
+                .WaitAsync(TimeSpan.FromSeconds(10));
             _existingClaimsLoaded = true;
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            Logger.LogWarning("Existing claims lookup for duplicate warning timed out.");
+            return false;
         }
         catch (SessionExpiredException)
         {
             // The API client redirects to sign-in and preserves the claim workspace URL.
+            return false;
         }
         catch (Exception exception)
         {
             // Leave _existingClaimsLoaded false so Next retries the lookup
             // instead of silently never showing a duplicate warning.
             Logger.LogWarning("Existing claims lookup for duplicate warning failed. ExceptionType={ExceptionType}", exception.GetType().Name);
+            return false;
         }
     }
 
@@ -942,6 +961,11 @@
 
     private async Task HandleStepSubmitAsync(EditContext editContext)
     {
+        if (IsCheckingStep) return;
+        IsCheckingStep = true;
+        StateHasChanged();
+        try
+        {
         await CommitTypedDatesAsync();
         if (!ValidateCurrentStep())
         {
@@ -957,7 +981,12 @@
         {
             // Retry the duplicate lookup here if the first-render load failed,
             // so Next always surfaces a duplicate instead of advancing silently.
-            await LoadExistingClaimsAsync();
+            if (!await LoadExistingClaimsAsync())
+            {
+                StepError = "We could not check for an existing claim just now. Please click Next again.";
+                Toasts.Warning(StepError, "Duplicate check");
+                return;
+            }
 
             if (DuplicateClaimIsClosed)
             {
@@ -993,6 +1022,18 @@
                 if (ApplicationEditContext.GetValidationMessages(actualAmountField).Any())
                     _pendingFocusElementId = "ActualAmountPaid";
             }
+        }
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning("Claim step check failed. ExceptionType={ExceptionType}", exception.GetType().Name);
+            StepError = "Something went wrong while checking this step. Please click Next again.";
+            Toasts.Error(StepError, "Claim check");
+        }
+        finally
+        {
+            IsCheckingStep = false;
+            StateHasChanged();
         }
     }
 
