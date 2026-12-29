@@ -171,7 +171,7 @@
                     }
                 </div>
                 <button type="button" class="min-h-10 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        disabled="@_isWorkflowRunning" @onclick="RefreshStatusAsync">Refresh status</button>
+                        disabled="@_isWorkflowRunning" @onclick="RefreshStatusAsync">@(_isWorkflowRunning ? "Processing…" : "Refresh status")</button>
             </div>
             @if (_reviewStatus is not null)
             {
@@ -187,11 +187,11 @@
                 }
                 @if (_reviewStatus.EmployeeEmailStatus == "Sent")
                 {
-                    <p class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Your employee report email has been sent successfully.</p>
+                    <p class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Your employee report email was accepted by the mail server. Inbox delivery is not confirmed; check spam/blocked mail if it does not arrive.</p>
                 }
                 @if (_reviewStatus.HrEmailStatus == "Sent")
                 {
-                    <p class="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">The HR notification has been sent.</p>
+                    <p class="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">The HR notification was accepted by the mail server; inbox delivery is not confirmed.</p>
                 }
                 @if (_reviewStatus.Documents.Any(x => !x.IsAnalyzed))
                 {
@@ -204,16 +204,16 @@
             }
             <section class="mt-5 rounded-2xl border border-blue-100 p-4" aria-label="Application activity timeline">
                 <h3 class="font-semibold text-slate-900">Activity timeline</h3>
-                <ol class="tni-timeline mt-4 text-sm">
-                    <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Application created</p><p class="text-xs text-slate-500">@_application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
-                    <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Current status: @ApplicationStatusText(_application.Status)</p><p class="text-xs text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                <ol class="tni-timeline mt-4 min-w-0 space-y-1 text-sm">
+                    <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Application created</p><p class="break-words text-xs leading-5 text-slate-500">@_application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Current status: @ApplicationStatusText(_application.Status)</p><p class="break-words text-xs leading-5 text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     @if (_reviewStatus?.EmployeeEmailSentAtUtc is not null)
                     {
-                        <li class="tni-timeline-item"><p class="font-semibold text-slate-900">Employee report email sent</p><p class="text-xs text-slate-500">@_reviewStatus.EmployeeEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Employee report email accepted by mail server</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.EmployeeEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     }
                     @if (_reviewStatus?.HrEmailSentAtUtc is not null)
                     {
-                        <li class="tni-timeline-item"><p class="font-semibold text-slate-900">HR notification sent</p><p class="text-xs text-slate-500">@_reviewStatus.HrEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">HR notification accepted by mail server</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.HrEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     }
                 </ol>
                 <p class="mt-2 text-xs text-slate-500">Only timestamps exposed by the current application and report-delivery APIs are shown. Full HR action history requires a backend audit-events endpoint.</p>
@@ -353,11 +353,11 @@
     };
 
     private string WorkflowHeadline => _reviewStatus?.EmployeeEmailStatus == "Sent"
-        ? "Review email sent" : _assessment is not null ? "Assessment completed" :
+        ? "Review email accepted by mail server" : _assessment is not null ? "Assessment completed" :
         _isWorkflowRunning ? "Processing your application" : "Application received";
 
     private string WorkflowDescription => _reviewStatus?.EmployeeEmailStatus == "Sent"
-        ? "Your employee report has been emailed. HR notification status is shown separately."
+        ? "Your employee report was accepted by the mail server; inbox delivery is not confirmed. HR notification status is shown separately."
         : _workflowMessage ?? "Documents are being checked and your review will continue automatically.";
 
     protected override async Task OnParametersSetAsync()
@@ -563,26 +563,39 @@
                 return;
             }
 
-            foreach (var document in _reviewStatus.Documents.Where(x => !x.IsAnalyzed))
+            // Automatic recovery: retry incomplete analysis in rounds with
+            // backoff, continuing other documents, instead of stalling or
+            // requiring a page reload after the first failure.
+            for (var round = 0; round < 3; round++)
             {
-                ct.ThrowIfCancellationRequested();
-                try
+                var pending = _reviewStatus.Documents.Where(x => !x.IsAnalyzed).ToArray();
+                if (pending.Length == 0) break;
+                foreach (var document in pending)
                 {
-                    await ApplicationsService.AnalyzeDocumentAsync(ApplicationId, document.DocumentId, ct);
+                    ct.ThrowIfCancellationRequested();
+                    try
+                    {
+                        await ApplicationsService.AnalyzeDocumentAsync(ApplicationId, document.DocumentId, ct);
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException and not SessionExpiredException)
+                    {
+                        Logger.LogError("Document analysis failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId} DocumentId={DocumentId} Round={Round}", exception.GetType().Name, ApplicationId, document.DocumentId, round + 1);
+                    }
                 }
-                catch (Exception exception) when (exception is not OperationCanceledException and not SessionExpiredException)
+                await RefreshStatusCoreAsync(ct);
+                if (!_reviewStatus.Documents.Any(x => !x.IsAnalyzed)) break;
+                if (round < 2)
                 {
-                    Logger.LogError("Document analysis failed. ExceptionType={ExceptionType} ApplicationId={ApplicationId} DocumentId={DocumentId}", exception.GetType().Name, ApplicationId, document.DocumentId);
-                    _workflowMessage = "A document could not be analyzed. Your application is saved; refresh this page to retry processing.";
-                    await RefreshStatusCoreAsync(ct);
-                    return;
+                    _workflowMessage = "Document analysis is still processing. Retrying automatically…";
+                    await InvokeAsync(StateHasChanged);
+                    await Task.Delay(TimeSpan.FromSeconds(2 * (round + 1)), ct);
                 }
             }
 
             await RefreshStatusCoreAsync(ct);
             if (_reviewStatus.Documents.Any(x => !x.IsAnalyzed))
             {
-                _workflowMessage = "Document analysis is still incomplete. Refresh this page to continue.";
+                _workflowMessage = "Document analysis is still incomplete. Use Refresh status to retry processing; your application is saved.";
                 return;
             }
 
@@ -630,7 +643,8 @@
 
     private async Task RefreshStatusAsync()
     {
-        try { await RefreshStatusCoreAsync(CancellationToken.None); }
+        // Refresh must recover processing, not only re-read a stalled status.
+        try { await RunAutomaticWorkflowAsync(CancellationToken.None); }
         catch (SessionExpiredException)
         {
             // Expected session-expiry navigation.
