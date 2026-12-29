@@ -502,7 +502,7 @@
                 <div class="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm font-semibold text-violet-900" role="alert">@StepError</div>
             }
 
-            <div class="@(CurrentStep == 0 ? "flex justify-end" : "grid grid-cols-1 gap-3 sm:grid-cols-2")">
+            <div class="mb-24 scroll-mb-32 @(CurrentStep == 0 ? "flex justify-end" : "grid grid-cols-1 gap-3 sm:grid-cols-2")">
                 @if (CurrentStep > 0)
                 {
                     <button type="button"
@@ -883,7 +883,7 @@
         try
         {
             // Never let a slow lookup make Next look silently dead.
-            using var lookupTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var lookupTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
             _existingClaims = await ApplicationsService.GetMyApplicationsAsync(lookupTimeout.Token);
             _existingClaimsLoaded = true;
             return true;
@@ -996,9 +996,11 @@
             // so Next always surfaces a duplicate instead of advancing silently.
             if (!await LoadExistingClaimsAsync())
             {
-                StepError = "We could not check for an existing claim just now. Please click Next again.";
-                Toasts.Warning(StepError, "Duplicate check");
-                return;
+                // Never trap a valid step behind a slow lookup: warn and
+                // continue; the backend duplicate guard still blocks a
+                // duplicate at submit. A known closed duplicate below
+                // still blocks here.
+                Toasts.Warning("We could not check for an existing claim just now; it will be checked again when you submit.", "Duplicate check");
             }
 
             if (DuplicateClaimIsClosed)
@@ -1058,19 +1060,25 @@
     // before validating, so what the employee sees is what is checked.
     private async Task CommitDomFieldValuesAsync()
     {
+        Dictionary<string, string?>? values;
+        try
+        {
+            // One interop call for the whole step, hard-capped: sequential
+            // per-field calls could each stall and make Next look silently
+            // dead. Any JS failure falls back to the bound model values.
+            values = await JS.InvokeAsync<Dictionary<string, string?>>(
+                    "tniNavigation.inputValues", new object[] { CurrentStepFieldNames })
+                .AsTask().WaitAsync(TimeSpan.FromMilliseconds(750));
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning("Visible claim values could not be read. ExceptionType={ExceptionType}", exception.GetType().Name);
+            return;
+        }
+        if (values is null) return;
         foreach (var propertyName in CurrentStepFieldNames)
         {
-            string? text;
-            try
-            {
-                text = await JS.InvokeAsync<string?>("tniNavigation.inputValue", propertyName).AsTask()
-                    .WaitAsync(TimeSpan.FromSeconds(2));
-            }
-            catch (Exception exception) when (exception is JSDisconnectedException or JSException or TimeoutException)
-            {
-                continue;
-            }
-            if (text is null) continue;
+            if (!values.TryGetValue(propertyName, out var text) || text is null) continue;
             var property = GetApplicationProperty(propertyName);
             var current = property.GetValue(Application);
             object? parsed = property.PropertyType switch

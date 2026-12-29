@@ -547,6 +547,14 @@ window.tniNavigation = (() => {
         const element = document.getElementById(elementId);
         return element ? element.value : null;
     }
+    function inputValues(elementIds) {
+        const values = {};
+        for (const elementId of elementIds || []) {
+            const element = document.getElementById(elementId);
+            values[elementId] = element ? element.value : null;
+        }
+        return values;
+    }
     function userTimeZone() {
         try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; }
         catch { return null; }
@@ -562,6 +570,7 @@ window.tniNavigation = (() => {
         keepCaretAtEnd,
         userTimeZone,
         inputValue,
+        inputValues,
         datePickerOpensUp,
         clearGlobalSearch,
         focusDrawer,
