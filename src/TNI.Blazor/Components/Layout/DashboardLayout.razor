@@ -378,10 +378,27 @@
     private int _globalSelectedIndex;
     private bool _searchDropdownDismissed;
     private TNI.Blazor.Models.Applications.MyApplicationSummary? SelectedGlobalResult => _globalResults.Count == 0 ? null : _globalResults[Math.Clamp(_globalSelectedIndex, 0, _globalResults.Count - 1)];
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
+        // Do not await the API here: async initialization delays the
+        // interactive circuit, so a first Claim Reimbursement click on the
+        // prerendered dashboard changed the URL while the dashboard stayed
+        // on screen until reload. Load search data after first render.
         Navigation.LocationChanged += OnLocationChanged;
-        try { _globalApplications = await GlobalSearchService.GetMyApplicationsAsync(); } catch { }
+    }
+
+    private async Task LoadGlobalApplicationsAsync()
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            _globalApplications = await GlobalSearchService.GetMyApplicationsAsync(timeout.Token);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // Header search is optional; navigation must never wait for it.
+        }
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
@@ -410,6 +427,8 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender) _ = LoadGlobalApplicationsAsync();
+
         if (_focusDrawerAfterRender && _isMobileNavigationOpen)
         {
             _focusDrawerAfterRender = false;

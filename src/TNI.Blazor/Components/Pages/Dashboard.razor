@@ -283,7 +283,13 @@
         };
     }
 
-    protected override Task OnInitializedAsync() => LoadApplicationsAsync();
+    protected override void OnInitialized()
+    {
+        // Render immediately and load in the background. Awaiting the API
+        // in OnInitializedAsync delayed circuit readiness, so the first
+        // Claim Reimbursement click changed only the URL.
+        _ = LoadApplicationsAsync();
+    }
 
     private async Task LoadApplicationsAsync()
     {
@@ -323,6 +329,7 @@
         finally
         {
             _isLoading = false;
+            await InvokeAsync(StateHasChanged);
         }
     }
 
