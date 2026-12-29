@@ -1,0 +1,12 @@
+<Project>
+  <!-- Enterprise build gate for every TNI project: no warnings, and a
+       vulnerable NuGet package (NU1901-NU1904) fails the build instead of
+       shipping silently. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-default</AnalysisLevel>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

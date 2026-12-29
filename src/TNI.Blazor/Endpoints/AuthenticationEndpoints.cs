@@ -218,8 +218,12 @@ public static class AuthenticationEndpoints
             var reference = Uri.EscapeDataString(exception.TraceId ?? context.TraceIdentifier);
             return Results.Redirect($"/login?error=invalid&referenceId={reference}");
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            context.RequestServices.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("TNI.Blazor.Authentication")
+                .LogError(exception, "Login failed unexpectedly; generic response returned. TraceId={TraceId}",
+                    context.TraceIdentifier);
             // Unknown email, incorrect password and unexpected failures remain generic.
             return Results.Redirect("/login?error=invalid");
         }

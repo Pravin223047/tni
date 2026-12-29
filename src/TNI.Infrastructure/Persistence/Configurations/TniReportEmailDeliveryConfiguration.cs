@@ -22,7 +22,8 @@ public sealed class TniReportEmailDeliveryConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.UpdatedAtUtc).IsRequired();
         builder.HasOne<TniApplicationReport>().WithMany().HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecipientUserId).OnDelete(DeleteBehavior.Restrict).IsRequired(false);
-        builder.HasIndex(x => new { x.ReportId, x.RecipientEmail, x.RecipientUserId }).IsUnique();
+        builder.HasIndex(x => new { x.ReportId, x.RecipientEmail, x.RecipientUserId }).IsUnique()
+            .HasFilter("[RecipientUserId] IS NOT NULL");
         builder.HasIndex(x => new { x.Status, x.UpdatedAtUtc });
     }
 }

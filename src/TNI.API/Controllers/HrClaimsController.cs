@@ -56,7 +56,8 @@ public sealed class HrClaimsController : ControllerBase
         [FromQuery] string? sort = "submitted", [FromQuery] string? direction = "desc",
         [FromQuery] int page = 1, [FromQuery] int pageSize = 5, CancellationToken ct = default)
     {
-        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 5, 100);
+        page = Math.Clamp(page, 1, 10000); pageSize = Math.Clamp(pageSize, 5, 100);
+        if (search is { Length: > 200 }) search = search[..200];
         var query = from a in _db.TniApplications.AsNoTracking()
                     join u in _db.Users.AsNoTracking() on a.EmployeeUserId equals u.Id
                     select new { a, u };
@@ -544,6 +545,8 @@ public sealed class HrClaimsController : ControllerBase
 
     private async Task<IActionResult> Decide(Guid applicationId, DecisionRequest request, string action, CancellationToken ct)
     {
+        if (request.Remarks is { Length: > 2000 } || request.Reason is { Length: > 2000 })
+            return BadRequest(new ProblemDetails { Title = "Remarks/reason must be 2000 characters or fewer", Status = 400 });
         var actorText = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(actorText, out var actorId)) return Unauthorized();
         var keyText = Request.Headers["Idempotency-Key"].FirstOrDefault();
@@ -551,14 +554,14 @@ public sealed class HrClaimsController : ControllerBase
             return BadRequest(new ProblemDetails { Title = "Idempotency-Key header required", Status = 400 });
         var hashSource = JsonSerializer.Serialize(new { action, request });
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hashSource)));
+        var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
+        if (app is null) return NotFound();
+        if (app.EmployeeUserId == actorId) return Forbid();
         var existing = await _db.TniDecisionIdempotencies.AsNoTracking()
             .SingleOrDefaultAsync(x => x.ApplicationId == applicationId && x.IdempotencyKey == key, ct);
         if (existing is not null)
             return existing.RequestHash == hash ? StatusCode(existing.HttpStatusCode, JsonSerializer.Deserialize<JsonElement>(existing.ResponseJson))
                 : Conflict(new ProblemDetails { Title = "Idempotency key reused with different request", Status = 409 });
-        var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
-        if (app is null) return NotFound();
-        if (app.EmployeeUserId == actorId) return Forbid();
         if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
             return BadRequest(new ProblemDetails { Title = "ExpectedRowVersion is required", Status = 400 });
         byte[] expected;

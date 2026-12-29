@@ -72,10 +72,10 @@ public sealed class UploadApplicationDocumentCommandHandler
                "Documents cannot be uploaded to an approved or rejected application.");
        }
        // 6. Validate document type.
-       if (!Enum.IsDefined(typeof(TniDocumentType), request.DocumentType))
+       if (!Enum.IsDefined(request.DocumentType))
        {
            throw new ArgumentOutOfRangeException(
-               nameof(request.DocumentType),
+               nameof(request),
                "Invalid document type.");
        }
        // 7. Retrieve current document and version history.

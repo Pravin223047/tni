@@ -24,19 +24,19 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
 {
     private static readonly JsonSerializerOptions JsonOptions = AssessmentJsonSerializerOptions.Create();
 
-    public async Task<EmployeeReviewStatus?> Handle(GetEmployeeReviewStatusQuery request, CancellationToken ct)
+    public async Task<EmployeeReviewStatus?> Handle(GetEmployeeReviewStatusQuery request, CancellationToken cancellationToken)
     {
         if (request.ApplicationId == Guid.Empty) return null;
-        var employee = await currentEmployee.GetCurrentEmployeeAsync(ct);
-        var application = await applications.GetByIdAsync(request.ApplicationId, ct);
+        var employee = await currentEmployee.GetCurrentEmployeeAsync(cancellationToken);
+        var application = await applications.GetByIdAsync(request.ApplicationId, cancellationToken);
         if (application is null || application.EmployeeUserId != employee.UserId) return null;
 
-        var documentEntities = await documents.GetByApplicationIdAsync(request.ApplicationId, ct);
+        var documentEntities = await documents.GetByApplicationIdAsync(request.ApplicationId, cancellationToken);
         var currentDocuments = ApplicationDocumentSelection.SelectVisible(documentEntities).ToArray();
         var documentStatuses = new List<EmployeeDocumentStatus>(currentDocuments.Length);
         foreach (var document in currentDocuments)
         {
-            var extraction = await extractions.GetLatestByDocumentIdAsync(document.Id, ct);
+            var extraction = await extractions.GetLatestByDocumentIdAsync(document.Id, cancellationToken);
             var analysed = extraction is not null;
             var unlocked = document.VerificationStatus is DocumentVerificationStatus.Rejected or DocumentVerificationStatus.Failed || document.IsReplacementUnlocked;
             var reason = document.VerificationStatus switch
@@ -81,7 +81,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                 progressStage));
         }
 
-        var assessmentHistory = await assessments.GetHistoryAsync(request.ApplicationId, ct);
+        var assessmentHistory = await assessments.GetHistoryAsync(request.ApplicationId, cancellationToken);
         var latestAssessment = assessmentHistory.OrderByDescending(x => x.AssessedAt).FirstOrDefault();
         ApplicationAssessmentResult? assessmentResult = null;
         if (latestAssessment is not null)
@@ -102,7 +102,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         DateTimeOffset? hrSentAt = null;
         if (latestAssessment is not null)
         {
-            var job = await dispatchJobs.GetByAssessmentIdAsync(latestAssessment.Id, ct);
+            var job = await dispatchJobs.GetByAssessmentIdAsync(latestAssessment.Id, cancellationToken);
             dispatchStatus = job?.Status.ToString() ?? "NotQueued";
             dispatchAttemptCount = job?.AttemptCount ?? 0;
             dispatchNextAttemptAtUtc = job is null ? null :
@@ -112,13 +112,13 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                 new DateTimeOffset(DateTime.SpecifyKind(job.UpdatedAtUtc, DateTimeKind.Utc));
             foreach (var type in Enum.GetValues<TniReportType>())
             {
-                var generation = await generations.GetAsync(latestAssessment.Id, type, ct);
+                var generation = await generations.GetAsync(latestAssessment.Id, type, cancellationToken);
                 generationStates.Add(generation?.Status.ToString() ?? "Pending");
             }
-            var reportRows = await reports.GetByAssessmentIdAsync(latestAssessment.Id, ct);
+            var reportRows = await reports.GetByAssessmentIdAsync(latestAssessment.Id, cancellationToken);
             foreach (var report in reportRows)
             {
-                var reportDeliveries = await deliveries.GetByReportIdAsync(report.Id, ct);
+                var reportDeliveries = await deliveries.GetByReportIdAsync(report.Id, cancellationToken);
                 foreach (var delivery in reportDeliveries)
                 {
                     // Worst status wins: a later Sent row must never hide a
@@ -160,7 +160,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             return Rank(next) >= Rank(current) ? next : current;
         }
 
-        var processingJob = await processingJobs.GetLatestByApplicationIdAsync(request.ApplicationId, ct);
+        var processingJob = await processingJobs.GetLatestByApplicationIdAsync(request.ApplicationId, cancellationToken);
         var analysedCount = documentStatuses.Count(x => x.IsAnalyzed);
         var derivedPercent = documentStatuses.Count == 0 ? 0 : 10 + (int)Math.Round(60d * analysedCount / documentStatuses.Count);
         var percent = Math.Max(processingJob?.ProgressPercent ?? 0, derivedPercent);
@@ -201,12 +201,12 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         // Always expose when the HR-verification email was sent so the
         // workspace timeline can show "HR verification required — Mail
         // Sent" even if its separate timeline fetch raced the worker.
-        var sent = await workflowEvents.GetLatestAsync(request.ApplicationId, "HrVerificationEmailSent", ct);
+        var sent = await workflowEvents.GetLatestAsync(request.ApplicationId, "HrVerificationEmailSent", cancellationToken);
         DateTimeOffset? hrVerificationEmailSentAtUtc = sent is null ? null :
             new DateTimeOffset(DateTime.SpecifyKind(sent.OccurredAtUtc, DateTimeKind.Utc));
         if (hrVerificationRequired)
         {
-            var failed = await workflowEvents.GetLatestAsync(request.ApplicationId, "HrVerificationEmailFailed", ct);
+            var failed = await workflowEvents.GetLatestAsync(request.ApplicationId, "HrVerificationEmailFailed", cancellationToken);
             hrEmailStatus = sent is not null && (failed is null || sent.OccurredAtUtc >= failed.OccurredAtUtc) ? "Sent" :
                 failed is not null ? "Failed" : "Pending";
             percent = 0;

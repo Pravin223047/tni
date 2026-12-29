@@ -85,7 +85,7 @@ public sealed class MailKitEmailSender : IEmailSender
         _logger.LogInformation("SMTP configuration validated. HostConfigured={HostConfigured} Port={Port} SenderConfigured={SenderConfigured} StartTlsEnabled={StartTlsEnabled}",
             !string.IsNullOrWhiteSpace(host), port, !string.IsNullOrWhiteSpace(senderEmail), useStartTls);
 
-        var message = new MimeMessage();
+        using var message = new MimeMessage();
 
         message.From.Add(new MailboxAddress(senderName, senderEmail));
 
@@ -109,7 +109,7 @@ public sealed class MailKitEmailSender : IEmailSender
 
             useStartTls
                 ? SecureSocketOptions.StartTls
-                : SecureSocketOptions.None,
+                : SecureSocketOptions.StartTlsWhenAvailable,
 
             cancellationToken);
 
@@ -154,7 +154,7 @@ public sealed class MailKitEmailSender : IEmailSender
         _logger.LogInformation("SMTP configuration validated. HostConfigured={HostConfigured} Port={Port} SenderConfigured={SenderConfigured} StartTlsEnabled={StartTlsEnabled}",
             !string.IsNullOrWhiteSpace(host), port, !string.IsNullOrWhiteSpace(senderEmail), useStartTls);
 
-        var message = new MimeMessage();
+        using var message = new MimeMessage();
         message.From.Add(new MailboxAddress(senderName, senderEmail));
         message.To.Add(MailboxAddress.Parse(recipient));
         message.Subject = "Reset your TNI Intelligence password";
@@ -167,7 +167,7 @@ public sealed class MailKitEmailSender : IEmailSender
         using var client = new SmtpClient();
         _logger.LogInformation("SMTP connect starting. HostConfigured={HostConfigured} Port={Port}", !string.IsNullOrWhiteSpace(host), port);
         await client.ConnectAsync(host, port,
-            useStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None,
+            useStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.StartTlsWhenAvailable,
             cancellationToken);
         _logger.LogInformation("SMTP connected. Stage=Authenticate");
         await client.AuthenticateAsync(senderEmail, password, cancellationToken);
@@ -215,7 +215,7 @@ public sealed class MailKitEmailSender : IEmailSender
             _logger.LogError("SMTP configuration validation failed. Kind={Kind} MissingOrInvalidKeys={MissingOrInvalidKeys}", kind, string.Join(",", missing));
             throw new InvalidOperationException($"Email settings are incomplete or invalid: {string.Join(", ", missing)}.");
         }
-        var message = new MimeMessage();
+        using var message = new MimeMessage();
         message.From.Add(new MailboxAddress(senderName, senderEmail));
         message.To.Add(MailboxAddress.Parse(recipient));
         message.Subject = subject;
@@ -223,7 +223,7 @@ public sealed class MailKitEmailSender : IEmailSender
         using var client = new SmtpClient { Timeout = 30000 };
         var domain = recipient[(recipient.LastIndexOf('@') + 1)..];
         _logger.LogInformation("SMTP send starting. Kind={Kind} RecipientDomain={RecipientDomain} Port={Port} StartTlsEnabled={StartTlsEnabled}", kind, domain, port, useStartTls);
-        await client.ConnectAsync(host, port, useStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, cancellationToken);
+        await client.ConnectAsync(host, port, useStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.StartTlsWhenAvailable, cancellationToken);
         await client.AuthenticateAsync(senderEmail, password, cancellationToken);
         await client.SendAsync(FormatOptions.Default, new SmtpSendRequest(message), cancellationToken);
         _logger.LogInformation("Mail Sent. Kind={Kind} RecipientDomain={RecipientDomain}", kind, domain);

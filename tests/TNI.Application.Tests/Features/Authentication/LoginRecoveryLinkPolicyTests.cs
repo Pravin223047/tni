@@ -1,4 +1,4 @@
-using TNI.Application.Features.Authentication;
+using TNI.Domain.Policies;
 
 namespace TNI.Application.Tests.Features.Authentication;
 

@@ -20,7 +20,7 @@ public sealed class AdminIdentityController : ControllerBase
 
 
     [HttpGet("users")]
-    public async Task<IActionResult> SearchUsers([FromQuery] string? search = null, [FromQuery] int take = 50)
+    public async Task<IActionResult> SearchUsers([FromQuery] string? search = null, [FromQuery] int take = 50, CancellationToken cancellationToken = default)
     {
         take = Math.Clamp(take, 1, 100);
         var query = _users.Users.AsQueryable();
@@ -30,7 +30,7 @@ public sealed class AdminIdentityController : ControllerBase
             query = query.Where(user => user.Email!.Contains(term) || user.FullName.Contains(term) || user.EmployeeId!.Contains(term));
         }
 
-        var users = await query.OrderBy(user => user.FullName).Take(take).ToListAsync();
+        var users = await query.OrderBy(user => user.FullName).Take(take).ToListAsync(cancellationToken);
         var results = new List<object>(users.Count);
         foreach (var user in users)
         {
@@ -49,7 +49,7 @@ public sealed class AdminIdentityController : ControllerBase
     }
 
     [HttpPut("users/{userId:guid}/hr-reviewer")]
-    public async Task<IActionResult> SetHrReviewerRole(Guid userId, [FromBody] HrReviewerRoleRequest request)
+    public async Task<IActionResult> SetHrReviewerRole(Guid userId, [FromBody] HrReviewerRoleRequest request, CancellationToken cancellationToken)
     {
         var user = await _users.FindByIdAsync(userId.ToString());
         if (user is null) return NotFound();

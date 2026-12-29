@@ -21,7 +21,7 @@ public class TniApplicationDocument
     // Document versioning information
     public int VersionNumber { get; private set; } = 1;
     public bool IsCurrent { get; private set; } = true;
-    public bool IsPendingReplacement { get; private set; } = false;
+    public bool IsPendingReplacement { get; private set; }
     public DateTime? SupersededAt { get; private set; }
     public Guid? ReplacedByDocumentId { get; private set; }
     // Verification information
@@ -71,7 +71,7 @@ public class TniApplicationDocument
                 "A valid uploader user ID is required.",
                 nameof(uploadedByUserId));
         }
-        if (!Enum.IsDefined(typeof(TniDocumentType), documentType))
+        if (!Enum.IsDefined(documentType))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(documentType),
@@ -207,10 +207,7 @@ public class TniApplicationDocument
     {
         EnsureProcessing();
         Required(failureReason, nameof(failureReason));
-        if (maxAttempts <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxAttempts));
-        }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAttempts);
         var now = DateTime.UtcNow;
         VerificationStatus = DocumentVerificationStatus.Failed;
         LastFailureAt = now;

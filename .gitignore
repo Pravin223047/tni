@@ -13,3 +13,6 @@ src/**/appsettings.Development.json
 .github/modernize/reports/
 
 artifacts/report-samples/
+
+# Data Protection keys are secrets: never commit
+**/.dataprotection-keys/

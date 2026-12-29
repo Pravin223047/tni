@@ -35,7 +35,7 @@ public sealed class CreateApplicationCommandHandler
         if (request.IdempotencyKey is Guid existingKey)
         {
             if (existingKey == Guid.Empty)
-                throw new ArgumentException("A valid idempotency key is required.", nameof(request.IdempotencyKey));
+                throw new ArgumentException("A valid idempotency key is required.", nameof(request));
             var existing = await _repository.GetByEmployeeAndIdempotencyKeyAsync(employee.UserId, existingKey, cancellationToken);
             if (existing is not null)
             {

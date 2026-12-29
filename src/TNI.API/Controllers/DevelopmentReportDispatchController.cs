@@ -155,7 +155,7 @@ public sealed class DevelopmentReportDispatchController(
 
     private bool CanAccess(Guid ownerId)
     {
-        if (User.IsInRole("Admin") || User.IsInRole("Administrator")) return true;
+        if (User.IsInRole("TniAdmin")) return true;
         return Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && id == ownerId;
     }
 }

@@ -13,6 +13,8 @@ using TNI.API.Endpoints;
 using TNI.Application.Abstractions.Email;
 using Microsoft.AspNetCore.HttpOverrides;
 using TNI.API.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using TNI.Infrastructure.Persistence.Context;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -187,9 +189,40 @@ builder.Services
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+    // Default-deny: every endpoint requires authentication unless it
+    // explicitly opts out with AllowAnonymous (auth + support ask/chat).
+    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser().Build());
 
 var app = builder.Build();
+
+// Make a missing database migration visible at startup instead of failing
+// later as "Invalid column name" inside HR claim details / workers. This
+// only reports; applying migrations stays an explicit operator command.
+try
+{
+    using var migrationScope = app.Services.CreateScope();
+    var migrationDb = migrationScope.ServiceProvider
+        .GetRequiredService<TNIIntelligenceDbContext>();
+    using var migrationTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    var pendingMigrations = (await migrationDb.Database
+        .GetPendingMigrationsAsync(migrationTimeout.Token)).ToArray();
+    if (pendingMigrations.Length > 0)
+        app.Logger.LogWarning(
+            "Database migration pending: {PendingMigrations}. Stop the API and run: " +
+            "dotnet ef database update --project src/TNI.Infrastructure " +
+            "--startup-project src/TNI.API --context TNIIntelligenceDbContext",
+            string.Join(", ", pendingMigrations));
+}
+catch (Exception migrationCheckException)
+{
+    app.Logger.LogError(migrationCheckException,
+        "Database migration check failed at startup. Claim pages may fail until " +
+        "the database is reachable and migrations are applied with: " +
+        "dotnet ef database update --project src/TNI.Infrastructure " +
+        "--startup-project src/TNI.API --context TNIIntelligenceDbContext");
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -206,6 +239,23 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseRouting();
+// Security headers + no-store on authenticated API data (claim details,
+// documents, reports must never sit in a shared cache).
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
+        headers["Referrer-Policy"] = "no-referrer";
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        if (context.User.Identity?.IsAuthenticated == true)
+            headers["Cache-Control"] = "no-store";
+        return Task.CompletedTask;
+    });
+    await next();
+});
 app.UseMiddleware<ApiExceptionHandlingMiddleware>();
 app.UseCors("TniFrontend");
 

@@ -81,8 +81,11 @@ public sealed class VerifyApplicationDocumentCommandHandler
        {
            throw;
        }
-       catch (Exception)
+       catch (Exception exception)
        {
+           _logger.LogError(exception,
+               "Document verification failed with a technical error. DocumentId={DocumentId}",
+               document.Id);
            var retryAt = DateTime.UtcNow.AddMinutes(RetryDelayMinutes);
            document.MarkProcessingFailed(
                "A technical error occurred during document verification.", retryAt, MaxProcessingAttempts);

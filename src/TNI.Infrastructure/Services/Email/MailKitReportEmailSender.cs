@@ -34,7 +34,7 @@ public sealed class MailKitReportEmailSender(
         var senderName = configuration["EmailSettings:SenderName"] ?? "TNI Intelligence";
         var startTls = configuration.GetValue("EmailSettings:UseStartTLS", true);
 
-        var mime = new MimeMessage
+        using var mime = new MimeMessage
         {
             MessageId = message.MessageId,
             Subject = message.Subject
@@ -61,7 +61,7 @@ public sealed class MailKitReportEmailSender(
                 "Claim mail SMTP send starting. ReportType={ReportType} RecipientDomain={RecipientDomain} SmtpHost={SmtpHost} SmtpPort={SmtpPort} StartTls={StartTls} AttachmentBytes={AttachmentBytes}",
                 message.ReportType, recipientDomain, host, port, startTls, message.AttachmentBytes.Length);
             await client.ConnectAsync(host, port,
-                startTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, ct);
+                startTls ? SecureSocketOptions.StartTls : SecureSocketOptions.StartTlsWhenAvailable, ct);
             try
             {
                 await client.AuthenticateAsync(senderEmail, password, ct);

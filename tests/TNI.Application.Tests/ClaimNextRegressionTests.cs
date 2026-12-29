@@ -173,6 +173,34 @@ public sealed class ClaimNextRegressionTests
             "src", "TNI.Infrastructure", "Services", "Processing", "TniFinalDecisionWorker.cs")));
     }
 
+    [Fact]
+    public void EveryMigrationIsDiscoverableByEntityFramework()
+    {
+        // A migration without [DbContext]/[Migration] attributes (in the
+        // migration file or its .Designer.cs partial) is silently skipped
+        // by `dotnet ef database update`; queries then fail at runtime
+        // with "Invalid column name" (HR claim details, 2026-12-29).
+        var root = FindRepositoryRoot();
+        var migrationsDirectory = Path.Combine(root, "src", "TNI.Infrastructure",
+            "Persistence", "Migrations");
+        foreach (var migrationFile in Directory.GetFiles(migrationsDirectory, "*.cs")
+                     .Where(file => !file.EndsWith(".Designer.cs", StringComparison.Ordinal)
+                         && char.IsDigit(Path.GetFileName(file)[0])))
+        {
+            var designerFile = migrationFile[..^".cs".Length] + ".Designer.cs";
+            var source = File.ReadAllText(migrationFile)
+                + (File.Exists(designerFile) ? File.ReadAllText(designerFile) : string.Empty);
+            Assert.True(source.Contains("[Migration(\"", StringComparison.Ordinal),
+                $"{Path.GetFileName(migrationFile)} has no [Migration] attribute; EF will never apply it.");
+            Assert.True(source.Contains("[DbContext(typeof(", StringComparison.Ordinal),
+                $"{Path.GetFileName(migrationFile)} has no [DbContext] attribute; EF will never apply it.");
+        }
+        // Startup must warn visibly when migrations are pending.
+        var program = File.ReadAllText(Path.Combine(root, "src", "TNI.API", "Program.cs"));
+        Assert.Contains("GetPendingMigrationsAsync", program);
+        Assert.Contains("Database migration pending", program);
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

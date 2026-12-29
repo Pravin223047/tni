@@ -29,7 +29,7 @@ public sealed class TniApplicationProcessingJob
         if (applicationId == Guid.Empty) throw new ArgumentException("Application ID is required.", nameof(applicationId));
         if (string.IsNullOrWhiteSpace(idempotencyKey)) throw new ArgumentException("Idempotency key is required.", nameof(idempotencyKey));
         if (idempotencyKey.Length > 120) throw new ArgumentOutOfRangeException(nameof(idempotencyKey));
-        if (maxAttempts < 1) throw new ArgumentOutOfRangeException(nameof(maxAttempts));
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxAttempts, 1);
         var now = DateTime.UtcNow;
         return new() { Id = Guid.NewGuid(), ApplicationId = applicationId, IdempotencyKey = idempotencyKey,
             Status = TniProcessingJobStatus.Pending, MaxAttempts = maxAttempts, CreatedAtUtc = now,

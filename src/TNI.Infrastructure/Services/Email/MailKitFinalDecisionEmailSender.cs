@@ -21,7 +21,7 @@ public sealed class MailKitFinalDecisionEmailSender(IConfiguration configuration
         var port = configuration.GetValue<int>("EmailSettings:SmtpPort");
         if (port is < 1 or > 65535) throw new InvalidOperationException("EmailSettings:SmtpPort is invalid.");
 
-        var mime = new MimeMessage { MessageId = message.MessageId, Subject = message.Subject };
+        using var mime = new MimeMessage { MessageId = message.MessageId, Subject = message.Subject };
         mime.From.Add(new MailboxAddress(configuration["EmailSettings:SenderName"] ?? "TNI Intelligence", senderEmail));
         mime.To.Add(MailboxAddress.Parse(message.Recipient));
         if (message.AttachmentBytes is not { Length: > 0 })
@@ -48,7 +48,7 @@ public sealed class MailKitFinalDecisionEmailSender(IConfiguration configuration
 
         using var client = new SmtpClient();
         await client.ConnectAsync(host, port,
-            configuration.GetValue("EmailSettings:UseStartTLS", true) ? SecureSocketOptions.StartTls : SecureSocketOptions.None,
+            configuration.GetValue("EmailSettings:UseStartTLS", true) ? SecureSocketOptions.StartTls : SecureSocketOptions.StartTlsWhenAvailable,
             cancellationToken);
         try
         {

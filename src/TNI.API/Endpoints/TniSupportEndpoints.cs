@@ -31,6 +31,7 @@ public static class TniSupportEndpoints
             SupportQuestionRequest request,
             IStructuredDocumentModel model,
             IConfiguration configuration,
+            ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
             var question = request.Question?.Trim();
@@ -167,8 +168,10 @@ public static class TniSupportEndpoints
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                loggerFactory.CreateLogger("TNI.API.Support.Saarthi")
+                    .LogError(exception, "Saarthi ask failed; returning 503 fallback.");
                 return (IResult)Results.Problem(
                     title: "AI support is temporarily unavailable.",
                     detail: "Use the guided support links or contact HR for assistance. No support question was saved by this endpoint.",
@@ -186,6 +189,7 @@ public static class TniSupportEndpoints
             TniSaarthiChatQuota quota,
             TniSaarthiAiConcurrencyGate concurrencyGate,
             TniSaarthiAnswerCache answerCache,
+            ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
             var question = request.Question?.Trim();
@@ -437,8 +441,10 @@ public static class TniSupportEndpoints
                             citationIds,
                             "ai");
                     }
-                    catch (Exception)
+                    catch (Exception exception)
                     {
+                        loggerFactory.CreateLogger("TNI.API.Support.Saarthi")
+                            .LogError(exception, "Saarthi chat model failed; returning curated fallback.");
                         return new TniSaarthiCachedAnswer(
                             TniSaarthiSupportKnowledge.CreateLocalFallbackAnswer(page),
                             false,
@@ -457,6 +463,7 @@ public static class TniSupportEndpoints
             });
         })
         .AllowAnonymous()
+        .RequireRateLimiting("support-ai")
         .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
 
         return endpoints;

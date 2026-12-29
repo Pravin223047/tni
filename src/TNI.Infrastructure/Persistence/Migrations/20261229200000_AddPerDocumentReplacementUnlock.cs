@@ -1,7 +1,16 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-#nullable disable
+using TNI.Infrastructure.Persistence.Context;
+
 namespace TNI.Infrastructure.Persistence.Migrations;
-public partial class AddPerDocumentReplacementUnlock : Migration
+
+// The [DbContext]/[Migration] attributes are required: without them EF
+// never discovers this migration, `dotnet ef database update` silently
+// applies nothing, and every query selecting the unlock columns (HR claim
+// details, processing worker) fails with "Invalid column name".
+[DbContext(typeof(TNIIntelligenceDbContext))]
+[Migration("20261229200000_AddPerDocumentReplacementUnlock")]
+public sealed class AddPerDocumentReplacementUnlock : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
