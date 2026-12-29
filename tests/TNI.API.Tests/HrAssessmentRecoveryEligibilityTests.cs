@@ -33,6 +33,10 @@ public sealed class HrAssessmentRecoveryEligibilityTests
         documents = details.Documents.ToArray();
         documents[1] = documents[1] with { VerificationStatus = "requiresReview" };
         Assert.False(HrAssessmentRecoveryEligibility.CanRecover(details with { Documents = documents }));
+
+        documents = details.Documents.ToArray();
+        documents[2] = documents[2] with { IsAnalyzed = false };
+        Assert.False(HrAssessmentRecoveryEligibility.CanRecover(details with { Documents = documents }));
     }
 
     [Fact]
@@ -65,7 +69,8 @@ public sealed class HrAssessmentRecoveryEligibilityTests
             {
                 DocumentType = type,
                 VerificationStatus = "verified",
-                IsCurrent = true
+                IsCurrent = true,
+                IsAnalyzed = true
             }).ToArray()
         };
     }
