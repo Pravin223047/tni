@@ -15,10 +15,23 @@ public sealed class ClaimNextRegressionTests
         Assert.DoesNotContain("tniNavigation.inputValues", page);
         Assert.DoesNotContain("await LoadExistingClaimsAsync()", page.Split("private Task HandleStepSubmitAsync()")[1].Split("private bool ValidateCurrentStep()")[0]);
         Assert.DoesNotContain("mb-24", page);
-        Assert.Contains("Toasts.Validation(StepError)", page);
+        Assert.Contains("Toasts.ValidationItems(_validationProblems)", page);
         Assert.Contains("Claim details accepted", page);
         Assert.Contains("@bind-Value=\"Application.CertificationName\"", page);
         Assert.Contains("@bind-Value=\"Application.Category\"", page);
+        // First-click validation: fields commit on input via a plain
+        // ChangeEventArgs handler, never the invalid bind-event modifier.
+        Assert.Contains("OnClaimTextInput(nameof(TniApplicationModel.CertificationName)", page);
+        Assert.Contains("OnClaimNumberInput(nameof(TniApplicationModel.ApprovedAmount)", page);
+        Assert.DoesNotContain(":event=\"on", page);
+        // Navigation to claim must not wait for dashboard/layout API init.
+        var layout = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Layout", "DashboardLayout.razor"));
+        var dashboard = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Pages", "Dashboard.razor"));
+        Assert.DoesNotContain("override async Task OnInitializedAsync", layout);
+        Assert.DoesNotContain("override Task OnInitializedAsync", dashboard);
+        Assert.Contains("LoadGlobalApplicationsAsync", layout);
     }
 
     [Fact]
@@ -31,7 +44,12 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("DuplicateMatchedFields", page);
         Assert.Contains("Application ID:", page);
         Assert.Contains("Status:", page);
-        Assert.Contains("BuildValidationSummary", page);
+        Assert.Contains("BuildValidationProblems", page);
+        Assert.Contains("list-decimal space-y-1.5", page);
+        var toasts = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Shared", "TniToasts.razor"));
+        Assert.Contains("toast.Items", toasts);
+        Assert.Contains("list-decimal space-y-1.5", toasts);
         Assert.Contains("Certification Name", page);
         Assert.Contains("Exam Name / Code", page);
     }

@@ -16,6 +16,15 @@
                     <div class="min-w-0 flex-1">
                         <p class="break-words text-sm font-bold leading-5 text-slate-900">@toast.Title</p>
                         <p class="mt-1 break-words text-sm leading-6 text-slate-600">@toast.Message</p>
+                        @if (toast.Items is { Count: > 0 })
+                        {
+                            <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-5 text-slate-700">
+                                @foreach (var item in toast.Items)
+                                {
+                                    <li class="break-words pl-1">@item</li>
+                                }
+                            </ol>
+                        }
                     </div>
                     <button type="button" @onclick="() => Toasts.Dismiss(toast.Id)" aria-label="Dismiss notification"
                             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg leading-none text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">×</button>

@@ -130,6 +130,7 @@
                             <label for="CertificationName" class="form-label">Certification Name *</label>
                             <InputText id="CertificationName"
                                        @bind-Value="Application.CertificationName"
+                                       @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.CertificationName), value => Application.CertificationName = value, args)"
                                        autocomplete="off"
                                        class="form-input"
                                        placeholder="Enter certification name" />
@@ -139,6 +140,7 @@
                             <label for="Provider" class="form-label">Certification Provider *</label>
                             <InputText id="Provider"
                                        @bind-Value="Application.Provider"
+                                       @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.Provider), value => Application.Provider = value, args)"
                                        class="form-input"
                                        placeholder="e.g. Microsoft, AWS, Google" />
                             <ValidationMessage For="@(() => Application.Provider)" class="validation-message" />
@@ -147,6 +149,7 @@
                             <label for="ExamCode" class="form-label">Exam Name / Code *</label>
                             <InputText id="ExamCode"
                                        @bind-Value="Application.ExamCode"
+                                       @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.ExamCode), value => Application.ExamCode = value, args)"
                                        class="form-input"
                                        placeholder="e.g. AZ-204" />
                             <ValidationMessage For="@(() => Application.ExamCode)" class="validation-message" />
@@ -155,6 +158,7 @@
                             <label for="Category" class="form-label">Certification Category *</label>
                             <InputSelect id="Category"
                                          @bind-Value="Application.Category"
+                                         @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.Category), value => Application.Category = value, args)"
                                          class="form-input">
                                 <option value="">Select category</option>
                                 <option value="Cloud Computing">Cloud Computing</option>
@@ -176,6 +180,7 @@
                             <label for="Result" class="form-label">Certification Result *</label>
                             <InputSelect id="Result"
                                          @bind-Value="Application.Result"
+                                         @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.Result), value => Application.Result = value, args)"
                                          class="form-input">
                                 <option value="">Select result</option>
                                 <option value="Passed">Passed</option>
@@ -205,6 +210,7 @@
                             <InputNumber id="ApprovedAmount"
                                          placeholder="0.00"
                                          @bind-Value="Application.ApprovedAmount"
+                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.ApprovedAmount), value => Application.ApprovedAmount = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -214,6 +220,7 @@
                             <label for="ApprovalReference" class="form-label">Approval Reference Number *</label>
                             <InputText id="ApprovalReference"
                                        @bind-Value="Application.ApprovalReference"
+                                       @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.ApprovalReference), value => Application.ApprovalReference = value, args)"
                                        class="form-input"
                                        placeholder="Enter approval reference" />
                             <ValidationMessage For="@(() => Application.ApprovalReference)" class="validation-message" />
@@ -254,6 +261,7 @@
                             <InputNumber id="OriginalExamFee"
                                          placeholder="0.00"
                                          @bind-Value="Application.OriginalExamFee"
+                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.OriginalExamFee), value => Application.OriginalExamFee = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -264,6 +272,7 @@
                             <InputNumber id="DiscountAmount"
                                          placeholder="0.00"
                                          @bind-Value="Application.DiscountAmount"
+                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.DiscountAmount), value => Application.DiscountAmount = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -274,6 +283,7 @@
                             <InputNumber id="TaxAmount"
                                          placeholder="0.00"
                                          @bind-Value="Application.TaxAmount"
+                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.TaxAmount), value => Application.TaxAmount = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -284,6 +294,7 @@
                             <InputNumber id="ActualAmountPaid"
                                          placeholder="0.00"
                                          @bind-Value="Application.ActualAmountPaid"
+                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.ActualAmountPaid), value => Application.ActualAmountPaid = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -493,7 +504,19 @@
                 </div>
             }
 
-            @if (!string.IsNullOrWhiteSpace(StepError))
+            @if (_validationProblems.Count > 0)
+            {
+                <div class="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900" role="alert">
+                    <p class="font-semibold">Please fix the following:</p>
+                    <ol class="mt-2 list-decimal space-y-1.5 pl-5 leading-5">
+                        @foreach (var problem in _validationProblems)
+                        {
+                            <li class="break-words pl-1">@problem</li>
+                        }
+                    </ol>
+                </div>
+            }
+            else if (!string.IsNullOrWhiteSpace(StepError))
             {
                 <div class="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm font-semibold text-violet-900" role="alert">@StepError</div>
             }
@@ -672,6 +695,7 @@
     private string _pendingLeaveTarget = string.Empty;
     private TaskCompletionSource<bool>? _leaveDecision;
     private string? StepError { get; set; }
+    private IReadOnlyList<string> _validationProblems = [];
 
     private string? SubmitError { get; set; }
 
@@ -862,7 +886,9 @@
             if (string.Equals(pending, "true", StringComparison.OrdinalIgnoreCase) &&
                 Guid.TryParse(stored, out _submissionKey) && _submissionKey != Guid.Empty)
             {
-                var recovered = await ApplicationsService.GetBySubmissionKeyAsync(_submissionKey);
+                using var recoveryTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                var recovered = await ApplicationsService.GetBySubmissionKeyAsync(
+                    _submissionKey, recoveryTimeout.Token);
                 if (recovered.HasValue)
                 {
                     Navigation.NavigateTo($"/applications/{recovered.Value}");
@@ -923,6 +949,37 @@
         }
     }
 
+    // Commit claim fields on input, not only on blur/change. Otherwise the
+    // first Next click is spent committing the field (and any duplicate or
+    // validation banner shifts the button), so validation appears only on
+    // the second click. This is a plain ChangeEventArgs handler; the
+    // invalid component bind-event modifier must not be used.
+    private void OnClaimTextInput(string fieldName, Action<string> setter, ChangeEventArgs args)
+    {
+        setter(args.Value?.ToString() ?? string.Empty);
+        ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, fieldName));
+    }
+
+    private void OnClaimNumberInput(string fieldName, Action<decimal?> setter, ChangeEventArgs args)
+    {
+        var text = args.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            setter(null);
+        }
+        else if (decimal.TryParse(text, System.Globalization.NumberStyles.Number,
+                     System.Globalization.CultureInfo.InvariantCulture, out var value))
+        {
+            setter(value);
+        }
+        else
+        {
+            return;
+        }
+
+        ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, fieldName));
+    }
+
     private void ValidateChangedField(object? sender, FieldChangedEventArgs args)
     {
         if (args.FieldIdentifier.FieldName is nameof(TniApplicationModel.CertificationName)
@@ -953,9 +1010,17 @@
         }
 
         var crossFieldValid = ValidateCrossFieldRules();
-        // Clear a stale step banner as soon as the edited step is valid again,
-        // instead of leaving the old error visible until the next Next click.
-        if (crossFieldValid && CurrentStepFieldNames.All(name =>
+        // Keep the point-wise validation list accurate while typing and
+        // when a late change event arrives after the Next click. Clearing
+        // it here made first-click validation disappear; second click then
+        // appeared to be the one that worked.
+        if (_validationProblems.Count > 0)
+        {
+            _validationProblems = ValidateCurrentStep()
+                ? []
+                : BuildValidationProblems();
+        }
+        else if (crossFieldValid && CurrentStepFieldNames.All(name =>
                 !ApplicationEditContext.GetValidationMessages(new FieldIdentifier(Application, name)).Any()))
         {
             StepError = null;
@@ -999,8 +1064,9 @@
             {
                 var firstInvalid = CurrentStepFieldNames.FirstOrDefault(name =>
                     ApplicationEditContext.GetValidationMessages(new FieldIdentifier(Application, name)).Any());
-                StepError = BuildValidationSummary();
-                Toasts.Validation(StepError);
+                _validationProblems = BuildValidationProblems();
+                StepError = null;
+                Toasts.ValidationItems(_validationProblems);
                 _pendingFocusElementId = firstInvalid;
                 return Task.CompletedTask;
             }
@@ -1010,6 +1076,7 @@
             // the backend duplicate guard still runs at submit.
             if (CurrentStep <= 1 && DuplicateClaimIsClosed)
             {
+                _validationProblems = [];
                 StepError = DuplicateClaimMessage;
                 Toasts.Error(DuplicateClaimMessage, "Duplicate claim");
                 _pendingFocusElementId = DuplicateFocusFieldId;
@@ -1019,6 +1086,7 @@
                      _acknowledgedDuplicateClaimId != DuplicateClaim.Id)
             {
                 _acknowledgedDuplicateClaimId = DuplicateClaim.Id;
+                _validationProblems = [];
                 StepError = $"{DuplicateClaimMessage} Click Next again only if this is a different claim.";
                 Toasts.Warning(StepError, "Possible duplicate claim");
                 _pendingFocusElementId = DuplicateFocusFieldId;
@@ -1026,6 +1094,7 @@
             }
 
             StepError = null;
+            _validationProblems = [];
             if (CurrentStep < ReviewStep)
             {
                 CurrentStep++;
@@ -1036,6 +1105,7 @@
         catch (Exception exception)
         {
             Logger.LogWarning("Claim step check failed. ExceptionType={ExceptionType}", exception.GetType().Name);
+            _validationProblems = [];
             StepError = "Something went wrong while checking this step. Please click Next again.";
             Toasts.Error(StepError, "Claim check");
         }
@@ -1047,24 +1117,32 @@
         return Task.CompletedTask;
     }
 
-    private string BuildValidationSummary()
+    private IReadOnlyList<string> BuildValidationProblems()
     {
+        // One point per field/reason so the toast and step banner stay
+        // systematic and scannable instead of one long paragraph.
         var problems = CurrentStepFieldNames
-            .Select(name => new
-            {
-                Label = FieldLabel(name),
-                Messages = ApplicationEditContext
-                    .GetValidationMessages(new FieldIdentifier(Application, name))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToArray()
-            })
-            .Where(problem => problem.Messages.Length > 0)
-            .Select(problem => $"{problem.Label}: {string.Join(" ", problem.Messages)}")
+            .SelectMany(name => ApplicationEditContext
+                .GetValidationMessages(new FieldIdentifier(Application, name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(message => $"{FieldLabel(name)} — {message}"))
             .ToList();
-        if (!string.IsNullOrWhiteSpace(FileError)) problems.Add(FileError);
-        return problems.Count == 0
-            ? "Please check the highlighted fields on this step."
-            : $"Please fix: {string.Join(" ", problems)}";
+
+        if (CurrentStep == DocumentStep)
+        {
+            problems.AddRange(Enumerable.Range(0, SelectedFiles.Length)
+                .Where(index => SelectedFiles[index] is null)
+                .Select(index => $"{DocumentNames[index]} — Please select this required document."));
+        }
+        else if (!string.IsNullOrWhiteSpace(FileError))
+        {
+            problems.Add(FileError);
+        }
+
+        if (problems.Count == 0)
+            problems.Add("Please check the highlighted fields on this step.");
+
+        return problems;
     }
 
     private static string FieldLabel(string propertyName) => propertyName switch
@@ -1221,6 +1299,7 @@
             CurrentStep--;
             FileError = null;
             StepError = null;
+            _validationProblems = [];
         }
     }
 
@@ -1303,6 +1382,7 @@
         CurrentStep = Math.Clamp(step, 0, ReviewStep - 1);
         FileError = null;
         StepError = null;
+        _validationProblems = [];
         SubmitError = null;
     }
 
