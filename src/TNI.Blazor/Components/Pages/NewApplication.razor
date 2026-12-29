@@ -790,11 +790,18 @@
 
     private async Task ConfirmLeaveAsync(LocationChangingContext context)
     {
+        // Commit visible values first: details typed before the circuit
+        // connected sit in the DOM only, and the guard must still see them
+        // as unsaved instead of letting navigation swallow them silently.
+        await CommitDomFieldValuesAsync();
         if (!HasUnsavedClaimDetails || IsSubmitting || !string.IsNullOrWhiteSpace(SubmitSuccess)) return;
         _pendingLeaveTarget = new Uri(context.TargetLocation).AbsolutePath;
         _leaveDecision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _leaveDialogOpen = true;
-        StateHasChanged();
+        await InvokeAsync(StateHasChanged);
+        // Let the dialog paint before waiting for the decision, so the
+        // employee always sees Leave/Stay instead of a silent block.
+        await Task.Delay(50);
         var completed = await Task.WhenAny(_leaveDecision.Task, Task.Delay(TimeSpan.FromSeconds(8)));
         var leave = completed == _leaveDecision.Task && _leaveDecision.Task.Result;
         _leaveDialogOpen = false;
