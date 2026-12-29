@@ -502,7 +502,7 @@
                 <div class="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm font-semibold text-violet-900" role="alert">@StepError</div>
             }
 
-            <div class="mb-24 scroll-mb-32 @(CurrentStep == 0 ? "flex justify-end" : "grid grid-cols-1 gap-3 sm:grid-cols-2")">
+            <div class="@(CurrentStep == 0 ? "flex justify-end" : "grid grid-cols-1 gap-3 sm:grid-cols-2")">
                 @if (CurrentStep > 0)
                 {
                     <button type="button"
@@ -790,16 +790,6 @@
 
     private async Task ConfirmLeaveAsync(LocationChangingContext context)
     {
-        // Commit visible values first: details typed before the circuit
-        // connected sit in the DOM only, and the guard must still see them
-        // as unsaved instead of letting navigation swallow them silently.
-        try { await CommitDomFieldValuesAsync(); }
-        catch (Exception exception)
-        {
-            // A JS/read failure must never silently cancel navigation:
-            // fall through to the model check and show Leave/Stay.
-            Logger.LogWarning("Leave check value read failed. ExceptionType={ExceptionType}", exception.GetType().Name);
-        }
         if (!HasUnsavedClaimDetails || IsSubmitting || !string.IsNullOrWhiteSpace(SubmitSuccess)) return;
         _pendingLeaveTarget = new Uri(context.TargetLocation).AbsolutePath;
         _leaveDecision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -845,7 +835,7 @@
         }
 
         if (!firstRender) return;
-        await LoadExistingClaimsAsync();
+        _ = LoadExistingClaimsAsync();
         try
         {
             var pending = await JS.InvokeAsync<string?>("localStorage.getItem", SubmissionPendingStorageName);
@@ -892,6 +882,7 @@
             using var lookupTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
             _existingClaims = await ApplicationsService.GetMyApplicationsAsync(lookupTimeout.Token);
             _existingClaimsLoaded = true;
+            await InvokeAsync(StateHasChanged);
             return true;
         }
         catch (OperationCanceledException)
@@ -922,6 +913,7 @@
             _acknowledgedDuplicateClaimId = null;
         }
 
+        StepError = null;
         ValidationMessages.Clear(args.FieldIdentifier);
 
         var property = GetApplicationProperty(args.FieldIdentifier.FieldName);
@@ -974,76 +966,56 @@
 
     private Task HandleFormSubmitAsync(EditContext editContext) => HandleStepSubmitAsync();
 
-    // Next is a plain button with a direct click handler, not a form submit:
-    // a submit can be swallowed by browser validation/enhanced-form handling
-    // and leave a valid step silently stuck with no toast. Enter in a field
-    // still submits the form into this same handler.
-    private async Task HandleStepSubmitAsync()
+    // Next is a plain button; Enter submits into this same handler.
+    private Task HandleStepSubmitAsync()
     {
-        if (IsCheckingStep) return;
+        // Standard Blazor binding is the single source of truth. No DOM
+        // read and no awaited lookup can delay or swallow this click:
+        // every click advances, or shows a step error plus a toast.
+        if (IsCheckingStep) return Task.CompletedTask;
         IsCheckingStep = true;
-        StateHasChanged();
         try
         {
-        await CommitDomFieldValuesAsync();
-        if (!ValidateCurrentStep())
-        {
-            // Field-level messages only: no summary/StepError duplicate of the same text.
-            StepError = FileError;
-            Toasts.Validation(FileError ?? "Please complete the highlighted fields on this step.");
-            _pendingFocusElementId = CurrentStepFieldNames.FirstOrDefault(name =>
-                ApplicationEditContext.GetValidationMessages(new FieldIdentifier(Application, name)).Any());
-            return;
-        }
-
-        if (CurrentStep <= 1)
-        {
-            // Retry the duplicate lookup here if the first-render load failed,
-            // so Next always surfaces a duplicate instead of advancing silently.
-            if (!await LoadExistingClaimsAsync())
+            if (!ValidateCurrentStep())
             {
-                // Never trap a valid step behind a slow lookup: warn and
-                // continue; the backend duplicate guard still blocks a
-                // duplicate at submit. A known closed duplicate below
-                // still blocks here.
-                Toasts.Warning("We could not check for an existing claim just now; it will be checked again when you submit.", "Duplicate check");
+                var firstInvalid = CurrentStepFieldNames.FirstOrDefault(name =>
+                    ApplicationEditContext.GetValidationMessages(new FieldIdentifier(Application, name)).Any());
+                StepError = FileError ?? "Please complete the highlighted fields on this step.";
+                Toasts.Validation(StepError);
+                _pendingFocusElementId = firstInvalid;
+                return Task.CompletedTask;
             }
 
-            if (DuplicateClaimIsClosed)
+            if (CurrentStep <= 1 && !_existingClaimsLoaded)
+            {
+                // Duplicate data loads in the background on first render.
+                // Never trap Next behind it; backend guard rechecks submit.
+                Toasts.Warning("Duplicate check will run again when you submit.", "Duplicate check");
+            }
+            else if (CurrentStep <= 1 && DuplicateClaimIsClosed)
             {
                 StepError = DuplicateClaimMessage;
                 Toasts.Error(DuplicateClaimMessage, "Duplicate claim");
                 _pendingFocusElementId = CurrentStep == 1 ? "ApprovalReference" : "CertificationName";
-                return;
+                return Task.CompletedTask;
             }
-
-            if (DuplicateClaim is not null && _acknowledgedDuplicateClaimId != DuplicateClaim.Id)
+            else if (CurrentStep <= 1 && DuplicateClaim is not null &&
+                     _acknowledgedDuplicateClaimId != DuplicateClaim.Id)
             {
                 _acknowledgedDuplicateClaimId = DuplicateClaim.Id;
                 StepError = $"{DuplicateClaimMessage} Click Next again only if this is a different claim.";
                 Toasts.Warning(StepError, "Possible duplicate claim");
                 _pendingFocusElementId = CurrentStep == 1 ? "ApprovalReference" : "CertificationName";
-                return;
+                return Task.CompletedTask;
             }
-        }
 
-        StepError = null;
-
-        if (CurrentStep < ReviewStep)
-        {
-            CurrentStep++;
-            FileError = null;
-
-            if (CurrentStep == PaymentStep && !ValidateCrossFieldRules())
+            StepError = null;
+            if (CurrentStep < ReviewStep)
             {
-                var actualAmountField = new FieldIdentifier(
-                    Application,
-                    nameof(TniApplicationModel.ActualAmountPaid));
-
-                if (ApplicationEditContext.GetValidationMessages(actualAmountField).Any())
-                    _pendingFocusElementId = "ActualAmountPaid";
+                CurrentStep++;
+                FileError = null;
+                Toasts.Success($"Step {CurrentStep + 1} of {StepCount}: {StepLabels[CurrentStep]}", "Claim details accepted");
             }
-        }
         }
         catch (Exception exception)
         {
@@ -1056,57 +1028,7 @@
             IsCheckingStep = false;
             StateHasChanged();
         }
-    }
-
-    // Values typed before the interactive circuit connects, or set without
-    // an input/change event, can sit in the DOM while the model is still
-    // empty: Next then fails as "required", validation looks stale, the
-    // duplicate check sees nothing and the leave guard sees no unsaved
-    // details. Read the visible field values and commit them to the model
-    // before validating, so what the employee sees is what is checked.
-    private async Task CommitDomFieldValuesAsync()
-    {
-        Dictionary<string, string?>? values;
-        try
-        {
-            // One interop call for the whole step, hard-capped: sequential
-            // per-field calls could each stall and make Next look silently
-            // dead. Any JS failure falls back to the bound model values.
-            values = await JS.InvokeAsync<Dictionary<string, string?>>(
-                    "tniNavigation.inputValues", new object[] { CurrentStepFieldNames })
-                .AsTask().WaitAsync(TimeSpan.FromMilliseconds(750));
-        }
-        catch (Exception exception)
-        {
-            Logger.LogWarning("Visible claim values could not be read. ExceptionType={ExceptionType}", exception.GetType().Name);
-            return;
-        }
-        if (values is null) return;
-        foreach (var propertyName in CurrentStepFieldNames)
-        {
-            if (!values.TryGetValue(propertyName, out var text) || text is null) continue;
-            var property = GetApplicationProperty(propertyName);
-            var current = property.GetValue(Application);
-            object? parsed = property.PropertyType switch
-            {
-                var t when t == typeof(string) => text,
-                var t when t == typeof(DateTime?) =>
-                    DateTime.TryParseExact(text.Trim(), ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "yyyy-MM-dd"],
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.None, out var date) && date.Date <= DateTime.Today
-                        ? date.Date : current,
-                var t when t == typeof(decimal?) =>
-                    decimal.TryParse(text.Trim(), System.Globalization.NumberStyles.Number,
-                        System.Globalization.CultureInfo.InvariantCulture, out var amount)
-                        ? amount : current,
-                _ => current
-            };
-            if (!Equals(current, parsed))
-            {
-                property.SetValue(Application, parsed);
-                ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, propertyName));
-            }
-        }
+        return Task.CompletedTask;
     }
 
     private bool ValidateCurrentStep()

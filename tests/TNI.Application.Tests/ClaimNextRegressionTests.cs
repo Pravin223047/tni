@@ -1,25 +1,24 @@
 namespace TNI.Application.Tests;
 
 // Regression guard: valid claim Next must never look silently dead.
-// The step check reads visible values in one capped interop call, a
-// slow duplicate lookup warns instead of trapping the step, and the
-// Next row keeps clearance above the fixed Saarthi launcher.
+// Standard Blazor binding is the only source of truth: no DOM read,
+// no awaited duplicate lookup, and every click gives feedback.
 public sealed class ClaimNextRegressionTests
 {
     [Fact]
-    public void ClaimStepCheckIsSingleCallAndNonBlocking()
+    public void ClaimStepCheckUsesBoundModelAndAlwaysGivesFeedback()
     {
         var root = FindRepositoryRoot();
         var page = File.ReadAllText(Path.Combine(root,
             "src", "TNI.Blazor", "Components", "Pages", "NewApplication.razor"));
-        var script = File.ReadAllText(Path.Combine(root,
-            "src", "TNI.Blazor", "wwwroot", "tni-navigation.js"));
-
-        Assert.Contains("tniNavigation.inputValues", page);
-        Assert.DoesNotContain("\"tniNavigation.inputValue\"", page);
-        Assert.Contains("function inputValues", script);
-        Assert.Contains("mb-24 scroll-mb-32", page);
-        Assert.DoesNotContain("Please click Next again.\";\n                Toasts.Warning(StepError, \"Duplicate check\")", page);
+        Assert.DoesNotContain("CommitDomFieldValuesAsync", page);
+        Assert.DoesNotContain("tniNavigation.inputValues", page);
+        Assert.DoesNotContain("await LoadExistingClaimsAsync()", page.Split("private Task HandleStepSubmitAsync()")[1].Split("private bool ValidateCurrentStep()")[0]);
+        Assert.DoesNotContain("mb-24", page);
+        Assert.Contains("Toasts.Validation(StepError)", page);
+        Assert.Contains("Claim details accepted", page);
+        Assert.Contains("@bind-Value=\"Application.CertificationName\"", page);
+        Assert.Contains("@bind-Value=\"Application.Category\"", page);
     }
 
     private static string FindRepositoryRoot()
