@@ -54,21 +54,17 @@ public sealed class ReportDispatchWorker(
                 "SmtpHostConfigured={SmtpHostConfigured} SenderConfigured={SenderConfigured} PasswordConfigured={PasswordConfigured}",
                 smtpHostConfigured, senderConfigured, passwordConfigured);
 
-        var lastHeartbeatUtc = DateTime.MinValue;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
+                // No idle heartbeat log: an empty queue is normal and the
+                // per-minute summary only flooded the terminal. Queue state
+                // is still logged at startup when disabled, on every job,
+                // and in the employee/HR Mail debug panel.
                 var processed = await ProcessOneAsync(stoppingToken);
                 if (!processed)
-                {
-                    if (DateTime.UtcNow - lastHeartbeatUtc >= TimeSpan.FromMinutes(1))
-                    {
-                        lastHeartbeatUtc = DateTime.UtcNow;
-                        await LogQueueSummaryAsync("idle", stoppingToken);
-                    }
                     await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, _options.PollIntervalSeconds)), stoppingToken);
-                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex)
@@ -100,8 +96,8 @@ public sealed class ReportDispatchWorker(
                 .OrderBy(x => x.CreatedAtUtc)
                 .Select(x => new { x.Id, x.ApplicationId, x.AssessmentId, x.Status, x.AttemptCount, x.NextAttemptAtUtc, x.LastErrorCode, x.UpdatedAtUtc })
                 .FirstOrDefaultAsync(ct);
-            logger.LogInformation(
-                "Claim report/mail dispatch heartbeat. State={State} Enabled={Enabled} Pending={Pending} Failed={Failed} Processing={Processing} DueNow={DueNow} " +
+            logger.LogDebug(
+                "Claim report/mail dispatch queue summary. State={State} Enabled={Enabled} Pending={Pending} Failed={Failed} Processing={Processing} DueNow={DueNow} " +
                 "OldestJobId={OldestJobId} OldestApplicationId={OldestApplicationId} OldestAssessmentId={OldestAssessmentId} OldestStatus={OldestStatus} " +
                 "OldestAttempt={OldestAttempt} OldestNextAttemptAtUtc={OldestNextAttemptAtUtc} OldestLastErrorCode={OldestLastErrorCode} OldestUpdatedAtUtc={OldestUpdatedAtUtc}",
                 state, _options.Enabled, pending, failed, processing, due,

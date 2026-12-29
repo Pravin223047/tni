@@ -280,7 +280,7 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
     {
         if (await _events.ExistsAsync(application.Id, "HrVerificationEmailSent", notificationKey, ct))
         {
-            _logger.LogInformation("HR verification email already sent; not resending. ApplicationId={ApplicationId} NotificationKey={NotificationKey}",
+            _logger.LogDebug("HR verification email already sent; not resending. ApplicationId={ApplicationId} NotificationKey={NotificationKey}",
                 application.Id, notificationKey);
             return;
         }

@@ -17,23 +17,29 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Structured console + rolling file logs. The file sink makes background
-// worker failures (claim report/mail dispatch) visible after the terminal
-// is closed; secrets and recipient addresses must never be logged.
+// Console keeps the previous default Microsoft format (info:/warn:/fail:
+// with the category on its own line), exactly as before. Serilog only adds
+// the rolling file sink so background worker failures (claim report/mail
+// dispatch) stay visible after the terminal is closed; writeToProviders
+// forwards every event to the Microsoft console/debug providers above.
+// Secrets and recipient addresses must never be logged.
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole();
+builder.Logging.AddDebug();
+
 builder.Host.UseSerilog((context, services, loggerConfiguration) => loggerConfiguration
     .ReadFrom.Configuration(context.Configuration)
     .ReadFrom.Services(services)
     .Enrich.FromLogContext()
     .Enrich.WithProperty("Application", "TNI.API")
-    .WriteTo.Console(outputTemplate:
-        "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3}] {SourceContext} {Message:lj}{NewLine}{Exception}")
     .WriteTo.File(
         Path.Combine(AppContext.BaseDirectory, "logs", "tni-api-.log"),
         rollingInterval: RollingInterval.Day,
         retainedFileCountLimit: 14,
         shared: true,
         outputTemplate:
-            "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3}] {SourceContext} {Message:lj}{NewLine}{Exception}"));
+            "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3}] {SourceContext} {Message:lj}{NewLine}{Exception}"),
+    writeToProviders: true);
 
 using (var configurationLoggerFactory = LoggerFactory.Create(logging =>
 {

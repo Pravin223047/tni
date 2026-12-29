@@ -139,6 +139,18 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("HrVerificationEmailSentAtUtc", File.ReadAllText(Path.Combine(root,
             "src", "TNI.Application", "Features", "Applications", "Queries",
             "GetEmployeeReviewStatus", "EmployeeReviewStatus.cs")));
+        // Console logging must stay in the previous default Microsoft
+        // info:/warn: format; Serilog is file-only and the idle mail
+        // heartbeat must not flood the terminal again.
+        var program = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.API", "Program.cs"));
+        Assert.Contains("builder.Logging.AddConsole()", program);
+        Assert.Contains("builder.Logging.AddDebug()", program);
+        Assert.Contains("writeToProviders: true", program);
+        Assert.Contains(".WriteTo.File(", program);
+        Assert.DoesNotContain(".WriteTo.Console(", program);
+        Assert.DoesNotContain("dispatch heartbeat", worker);
+        Assert.DoesNotContain("lastHeartbeatUtc", worker);
     }
 
     private static string FindRepositoryRoot()
