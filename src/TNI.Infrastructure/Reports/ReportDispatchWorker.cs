@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using TNI.Application.Abstractions.Email;
 using TNI.Application.Abstractions.Persistence;
@@ -16,32 +17,106 @@ namespace TNI.Infrastructure.Reports;
 public sealed class ReportDispatchWorker(
     IServiceScopeFactory scopeFactory,
     IOptions<ReportDispatchOptions> options,
-    ILogger<ReportDispatchWorker> logger) : BackgroundService
+    ILogger<ReportDispatchWorker> logger,
+    IConfiguration? configuration = null) : BackgroundService
 {
     private readonly ReportDispatchOptions _options = options.Value;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Effective configuration only: presence flags, never secret values.
+        var smtpHostConfigured = !string.IsNullOrWhiteSpace(configuration?["EmailSettings:SmtpServer"]);
+        var senderConfigured = !string.IsNullOrWhiteSpace(configuration?["EmailSettings:SenderEmail"]);
+        var passwordConfigured = !string.IsNullOrWhiteSpace(configuration?["EmailSettings:Password"]);
+        var hrEmailConfigured = !string.IsNullOrWhiteSpace(configuration?["ReportEmail:HrEmail"]);
         if (!_options.Enabled)
         {
-            logger.LogInformation("Report dispatch worker is disabled.");
+            logger.LogWarning(
+                "Claim report/mail dispatch worker is DISABLED, so queued mail will not be sent. " +
+                "Check ReportDispatch:Enabled in Azure App Configuration (it overrides appsettings.json), set it to true and restart the API. " +
+                "Enabled={Enabled} PollIntervalSeconds={PollIntervalSeconds} MaxAttempts={MaxAttempts} " +
+                "SmtpHostConfigured={SmtpHostConfigured} SenderConfigured={SenderConfigured} PasswordConfigured={PasswordConfigured} HrEmailConfigured={HrEmailConfigured}",
+                _options.Enabled, _options.PollIntervalSeconds, _options.MaxAttempts,
+                smtpHostConfigured, senderConfigured, passwordConfigured, hrEmailConfigured);
+            await LogQueueSummaryAsync("disabled", stoppingToken);
             return;
         }
 
+        logger.LogInformation(
+            "Claim report/mail dispatch worker started. Enabled={Enabled} PollIntervalSeconds={PollIntervalSeconds} " +
+            "MaxAttempts={MaxAttempts} ProcessingLeaseMinutes={ProcessingLeaseMinutes} " +
+            "SmtpHostConfigured={SmtpHostConfigured} SenderConfigured={SenderConfigured} PasswordConfigured={PasswordConfigured} HrEmailConfigured={HrEmailConfigured}",
+            _options.Enabled, _options.PollIntervalSeconds, _options.MaxAttempts, _options.ProcessingLeaseMinutes,
+            smtpHostConfigured, senderConfigured, passwordConfigured, hrEmailConfigured);
+        if (!smtpHostConfigured || !senderConfigured || !passwordConfigured)
+            logger.LogWarning(
+                "Claim mail SMTP configuration is incomplete; dispatch will fail until it is fixed. " +
+                "SmtpHostConfigured={SmtpHostConfigured} SenderConfigured={SenderConfigured} PasswordConfigured={PasswordConfigured}",
+                smtpHostConfigured, senderConfigured, passwordConfigured);
+
+        var lastHeartbeatUtc = DateTime.MinValue;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
                 var processed = await ProcessOneAsync(stoppingToken);
                 if (!processed)
+                {
+                    if (DateTime.UtcNow - lastHeartbeatUtc >= TimeSpan.FromMinutes(1))
+                    {
+                        lastHeartbeatUtc = DateTime.UtcNow;
+                        await LogQueueSummaryAsync("idle", stoppingToken);
+                    }
                     await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, _options.PollIntervalSeconds)), stoppingToken);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Report dispatch worker iteration failed.");
+                logger.LogError(ex,
+                    "Claim report/mail dispatch worker iteration failed; it will retry after the poll interval. PollIntervalSeconds={PollIntervalSeconds}",
+                    _options.PollIntervalSeconds);
                 await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, _options.PollIntervalSeconds)), stoppingToken);
             }
+        }
+        logger.LogInformation("Claim report/mail dispatch worker stopped.");
+    }
+
+    private async Task LogQueueSummaryAsync(string state, CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<TNIIntelligenceDbContext>();
+            var now = DateTime.UtcNow;
+            var pending = await db.TniReportDispatchJobs.CountAsync(x => x.Status == TniReportDispatchStatus.Pending, ct);
+            var failed = await db.TniReportDispatchJobs.CountAsync(x => x.Status == TniReportDispatchStatus.Failed, ct);
+            var processing = await db.TniReportDispatchJobs.CountAsync(x => x.Status == TniReportDispatchStatus.Processing, ct);
+            var due = await db.TniReportDispatchJobs.CountAsync(x =>
+                (x.Status == TniReportDispatchStatus.Pending || x.Status == TniReportDispatchStatus.Failed) &&
+                x.NextAttemptAtUtc <= now, ct);
+            var oldest = await db.TniReportDispatchJobs.AsNoTracking()
+                .Where(x => x.Status == TniReportDispatchStatus.Pending || x.Status == TniReportDispatchStatus.Failed)
+                .OrderBy(x => x.CreatedAtUtc)
+                .Select(x => new { x.Id, x.ApplicationId, x.AssessmentId, x.Status, x.AttemptCount, x.NextAttemptAtUtc, x.LastErrorCode, x.UpdatedAtUtc })
+                .FirstOrDefaultAsync(ct);
+            logger.LogInformation(
+                "Claim report/mail dispatch heartbeat. State={State} Enabled={Enabled} Pending={Pending} Failed={Failed} Processing={Processing} DueNow={DueNow} " +
+                "OldestJobId={OldestJobId} OldestApplicationId={OldestApplicationId} OldestAssessmentId={OldestAssessmentId} OldestStatus={OldestStatus} " +
+                "OldestAttempt={OldestAttempt} OldestNextAttemptAtUtc={OldestNextAttemptAtUtc} OldestLastErrorCode={OldestLastErrorCode} OldestUpdatedAtUtc={OldestUpdatedAtUtc}",
+                state, _options.Enabled, pending, failed, processing, due,
+                oldest?.Id, oldest?.ApplicationId, oldest?.AssessmentId, oldest?.Status.ToString(),
+                oldest?.AttemptCount, oldest?.NextAttemptAtUtc, oldest?.LastErrorCode, oldest?.UpdatedAtUtc);
+            if (!_options.Enabled && pending + failed > 0)
+                logger.LogWarning(
+                    "Claim mail is queued but the dispatch worker is disabled. Pending={Pending} Failed={Failed} DueNow={DueNow}. " +
+                    "Set ReportDispatch:Enabled=true (Azure App Configuration overrides appsettings.json) and restart the API; HR Resend/employee Refresh only requeues, it cannot send while disabled.",
+                    pending, failed, due);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Could not read claim report/mail dispatch queue summary. State={State}", state);
         }
     }
 
@@ -53,6 +128,9 @@ public sealed class ReportDispatchWorker(
             Math.Max(1, _options.MaxAttempts),
             TimeSpan.FromMinutes(Math.Max(1, _options.ProcessingLeaseMinutes)), ct);
         if (job is null) return false;
+        logger.LogInformation(
+            "Claim report/mail dispatch job claimed. DispatchJobId={DispatchJobId} ApplicationId={ApplicationId} AssessmentId={AssessmentId} Attempt={Attempt}/{MaxAttempts} ProgressPercent={ProgressPercent}",
+            job.Id, job.ApplicationId, job.AssessmentId, job.AttemptCount, _options.MaxAttempts, 92);
 
         try
         {
@@ -75,6 +153,11 @@ public sealed class ReportDispatchWorker(
                 .AnyAsync(x => x.AssessmentId == job.AssessmentId &&
                     x.ReportType == TniReportType.HR && x.Status == TniReportGenerationStatus.Completed, ct);
 
+            logger.LogInformation(
+                "Claim report generation check. DispatchJobId={DispatchJobId} ApplicationId={ApplicationId} AssessmentId={AssessmentId} " +
+                "EmployeeGenerationCompleted={EmployeeGenerationCompleted} HrGenerationCompleted={HrGenerationCompleted} ReportCount={ReportCount} ReportTypes={ReportTypes} ProgressPercent={ProgressPercent}",
+                job.Id, job.ApplicationId, job.AssessmentId, employee, hr, reports.Count,
+                string.Join(",", reports.Select(x => x.ReportType.ToString())), 95);
             if (!ReportCompletionGate.IsReady(employee, hr, reports.Select(x => x.ReportType).ToArray()))
                 throw new InvalidOperationException("ReportCompletionGateNotSatisfied");
 
@@ -97,6 +180,11 @@ public sealed class ReportDispatchWorker(
                 x.Status == TniReportEmailDeliveryStatus.Sent);
             var allSent = deliveries.Count > 0 &&
                 deliveries.All(x => x.Status == TniReportEmailDeliveryStatus.Sent);
+            logger.LogInformation(
+                "Claim mail delivery check. DispatchJobId={DispatchJobId} ApplicationId={ApplicationId} AssessmentId={AssessmentId} " +
+                "EmployeeSent={EmployeeSent} HrSent={HrSent} DeliveryCount={DeliveryCount} DeliveryStatuses={DeliveryStatuses} ProgressPercent={ProgressPercent}",
+                job.Id, job.ApplicationId, job.AssessmentId, employeeSent, hrSent, deliveries.Count,
+                string.Join(",", deliveries.Select(x => $"{x.ReportType}:{x.Status}")), 98);
             if (!employeeSent || !hrSent || !allSent)
                 throw new InvalidOperationException("ReportEmailCompletionGateNotSatisfied");
 
@@ -104,8 +192,9 @@ public sealed class ReportDispatchWorker(
             await processingJobs.UpdateProgressByApplicationAsync(job.ApplicationId, 100, "Complete",
                 "Processing complete. Mail Sent.", ct);
             await AddTimelineEventOnceAsync(db, job.ApplicationId, "MailSent", "Employee and HR report mail sent.", ct);
-            logger.LogInformation("Assessment report dispatch completed. AssessmentId={AssessmentId} Attempts={AttemptCount}",
-                job.AssessmentId, job.AttemptCount);
+            logger.LogInformation(
+                "Claim report/mail dispatch completed. DispatchJobId={DispatchJobId} ApplicationId={ApplicationId} AssessmentId={AssessmentId} Attempts={AttemptCount} ProgressPercent={ProgressPercent} MailStatus={MailStatus}",
+                job.Id, job.ApplicationId, job.AssessmentId, job.AttemptCount, 100, "Mail Sent");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -121,6 +210,12 @@ public sealed class ReportDispatchWorker(
                 ex.Message.Contains("RecipientRejected", StringComparison.Ordinal) ? "RecipientRejected" :
                 ex.Message.Contains("SmtpTransientFailure", StringComparison.Ordinal) ? "SmtpTransientFailure" :
                 ex.Message == "ReportCompletionGateNotSatisfied" ? "ReportCompletionGateNotSatisfied" :
+                ex.Message.Contains("ReportEmailCompletionGateNotSatisfied", StringComparison.Ordinal) ? "ReportEmailCompletionGateNotSatisfied" :
+                ex.Message.Contains("AttachmentStorageFailed", StringComparison.Ordinal) ? "AttachmentStorageFailed" :
+                ex.Message.Contains("ReportAttachmentInvalid", StringComparison.Ordinal) ? "AttachmentInvalid" :
+                ex.Message.Contains("ReportAttachmentIntegrityFailed", StringComparison.Ordinal) ? "AttachmentIntegrityFailed" :
+                ex.Message.Contains("SmtpTimeout", StringComparison.Ordinal) ? "SmtpTimeout" :
+                ex.Message.Contains("SmtpOrDeliveryFailed", StringComparison.Ordinal) ? "SmtpOrDeliveryFailed" :
                 "ReportDispatchFailed";
             await SafeFailAsync(jobs, job.Id, code, job.AttemptCount, ct);
             try
@@ -130,8 +225,9 @@ public sealed class ReportDispatchWorker(
                     "Report or mail delivery needs another attempt. It will retry automatically in the background; HR can also resend email.", CancellationToken.None);
             }
             catch (Exception progressEx) { logger.LogWarning(progressEx, "Could not persist report/mail retry progress. ApplicationId={ApplicationId}", job.ApplicationId); }
-            logger.LogError(ex, "Assessment report dispatch failed. AssessmentId={AssessmentId} ErrorCode={ErrorCode} Attempt={Attempt}",
-                job.AssessmentId, code, job.AttemptCount);
+            logger.LogError(ex,
+                "Claim report/mail dispatch failed and was persisted for retry/HR resend. DispatchJobId={DispatchJobId} ApplicationId={ApplicationId} AssessmentId={AssessmentId} ErrorCode={ErrorCode} Attempt={Attempt}/{MaxAttempts}",
+                job.Id, job.ApplicationId, job.AssessmentId, code, job.AttemptCount, _options.MaxAttempts);
         }
         return true;
     }
@@ -157,6 +253,9 @@ public sealed class ReportDispatchWorker(
                 Math.Max(1, _options.InitialRetryDelaySeconds) * Math.Pow(2, Math.Max(0, attempt - 1)));
             await jobs.MarkFailedAsync(id, code, TimeSpan.FromSeconds(delaySeconds),
                 Math.Max(1, _options.MaxAttempts), ct);
+            logger.LogWarning(
+                "Claim report/mail dispatch retry scheduled. DispatchJobId={DispatchJobId} ErrorCode={ErrorCode} Attempt={Attempt}/{MaxAttempts} RetryDelaySeconds={RetryDelaySeconds} Terminal={Terminal}",
+                id, code, attempt, _options.MaxAttempts, delaySeconds, attempt >= _options.MaxAttempts);
         }
         catch (Exception ex)
         {

@@ -132,6 +132,11 @@ public sealed class MyApplicationsService
             ?? throw new InvalidDataException("The review status API returned an empty response.");
     }
 
+    public async Task RefreshReviewStatusAsync(
+        Guid applicationId, CancellationToken cancellationToken = default) =>
+        await _apiClient.PostAsync<object, object>(
+            $"api/applications/{applicationId}/review-status/refresh", new { }, cancellationToken);
+
     public async Task<IReadOnlyList<EmployeeTimelineEvent>> GetTimelineAsync(
         Guid applicationId, CancellationToken cancellationToken = default) =>
         await _apiClient.GetAsync<List<EmployeeTimelineEvent>>(

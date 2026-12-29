@@ -67,6 +67,10 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
 
         var generationStates = new List<string>();
         string dispatchStatus = "NotQueued";
+        var dispatchAttemptCount = 0;
+        DateTimeOffset? dispatchNextAttemptAtUtc = null;
+        string? dispatchLastErrorCode = null;
+        DateTimeOffset? dispatchUpdatedAtUtc = null;
         string employeeMailStatus = "Pending";
         string hrMailStatus = "Pending";
         DateTimeOffset? employeeSentAt = null;
@@ -75,6 +79,12 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         {
             var job = await dispatchJobs.GetByAssessmentIdAsync(latestAssessment.Id, ct);
             dispatchStatus = job?.Status.ToString() ?? "NotQueued";
+            dispatchAttemptCount = job?.AttemptCount ?? 0;
+            dispatchNextAttemptAtUtc = job is null ? null :
+                new DateTimeOffset(DateTime.SpecifyKind(job.NextAttemptAtUtc, DateTimeKind.Utc));
+            dispatchLastErrorCode = job?.LastErrorCode;
+            dispatchUpdatedAtUtc = job is null ? null :
+                new DateTimeOffset(DateTime.SpecifyKind(job.UpdatedAtUtc, DateTimeKind.Utc));
             foreach (var type in Enum.GetValues<TniReportType>())
             {
                 var generation = await generations.GetAsync(latestAssessment.Id, type, ct);
@@ -145,10 +155,20 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                     : "Assessment complete. PDF report and mail processing continue in the background; you can leave or close this page.") :
             processingJob?.ProgressMessage ??
             $"{analysedCount} of {documentStatuses.Count} documents analysed. Assessment waits until all documents are analysed. Processing continues on the server if you leave or close this page.";
+        var mailDiagnostic = percent == 100 ? "Mail Sent" :
+            latestAssessment is null ? "Assessment pending; report mail is not queued yet." :
+            dispatchStatus == "NotQueued" ? "Assessment complete but report/mail dispatch is not queued. Use Refresh status or ask HR to resend email." :
+            dispatchStatus == "Failed" ? $"Mail dispatch failed ({dispatchLastErrorCode ?? "unknown error"}), attempt {dispatchAttemptCount}. It retries automatically; Refresh status/HR Resend requeues it now." :
+            dispatchStatus == "Processing" ? $"Mail dispatch is processing, attempt {dispatchAttemptCount}. If it stays here, Refresh status/HR Resend safely recovers a stale worker lease." :
+            dispatchStatus == "Pending" ? $"Mail dispatch is queued, attempt {dispatchAttemptCount}, next attempt {dispatchNextAttemptAtUtc:yyyy-MM-dd HH:mm} UTC. Refresh status/HR Resend requeues it now." :
+            $"Mail dispatch status: {dispatchStatus}, attempt {dispatchAttemptCount}.";
+        if (latestAssessment is not null && percent < 100 && dispatchStatus == "Failed")
+            message = mailDiagnostic;
         return new EmployeeReviewStatus(request.ApplicationId, submissionStatus, documentStatuses,
             assessmentResult, reportStatus, dispatchStatus, employeeMailStatus, employeeSentAt,
             hrMailStatus, hrSentAt, false, request.TraceId, application.Status.ToString(), applicationStatusLabel,
             percent, stage, message, processingJob?.AttemptCount ?? 0, processingJob?.MaxAttempts ?? 0,
-            processingJob is null ? null : new DateTimeOffset(DateTime.SpecifyKind(processingJob.NextAttemptAtUtc, DateTimeKind.Utc)));
+            processingJob is null ? null : new DateTimeOffset(DateTime.SpecifyKind(processingJob.NextAttemptAtUtc, DateTimeKind.Utc)),
+            dispatchAttemptCount, dispatchNextAttemptAtUtc, dispatchLastErrorCode, dispatchUpdatedAtUtc, mailDiagnostic);
     }
 }

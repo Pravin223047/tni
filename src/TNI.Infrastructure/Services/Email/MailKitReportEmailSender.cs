@@ -1,14 +1,22 @@
 using MailKit.Net.Smtp;
 using MailKit.Security;
+using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using MimeKit;
 using TNI.Application.Abstractions.Email;
 
 namespace TNI.Infrastructure.Services.Email;
 
 /// <summary>Attachment-capable sender separate from verification-only IEmailSender.</summary>
-public sealed class MailKitReportEmailSender(IConfiguration configuration) : IReportEmailSender
+public sealed class MailKitReportEmailSender(
+    IConfiguration configuration,
+    ILogger<MailKitReportEmailSender>? logger = null) : IReportEmailSender
 {
+    private readonly ILogger<MailKitReportEmailSender> _logger =
+        logger ?? NullLogger<MailKitReportEmailSender>.Instance;
+
     public async Task SendReportAsync(ReportEmailMessage message, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -44,22 +52,54 @@ public sealed class MailKitReportEmailSender(IConfiguration configuration) : IRe
             { FileName = message.AttachmentFileName };
         mime.Body = builder.ToMessageBody();
 
-        using var client = new SmtpClient();
-        await client.ConnectAsync(host, port,
-            startTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, ct);
+        var recipientDomain = message.Recipient[(message.Recipient.LastIndexOf('@') + 1)..];
+        var stopwatch = Stopwatch.StartNew();
+        using var client = new SmtpClient { Timeout = 30_000 };
         try
         {
-            await client.AuthenticateAsync(senderEmail, password, ct);
+            _logger.LogInformation(
+                "Claim mail SMTP send starting. ReportType={ReportType} RecipientDomain={RecipientDomain} SmtpHost={SmtpHost} SmtpPort={SmtpPort} StartTls={StartTls} AttachmentBytes={AttachmentBytes}",
+                message.ReportType, recipientDomain, host, port, startTls, message.AttachmentBytes.Length);
+            await client.ConnectAsync(host, port,
+                startTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, ct);
+            try
+            {
+                await client.AuthenticateAsync(senderEmail, password, ct);
+            }
+            catch (SmtpProtocolException ex)
+            {
+                throw new InvalidOperationException("SmtpAuthenticationFailed", ex);
+            }
+            await client.SendAsync(
+                FormatOptions.Default,
+                new SmtpSendRequest(mime),
+                ct);
+            await client.DisconnectAsync(true, ct);
+            _logger.LogInformation(
+                "Claim mail SMTP send accepted. ReportType={ReportType} RecipientDomain={RecipientDomain} DurationMs={DurationMs}",
+                message.ReportType, recipientDomain, stopwatch.ElapsedMilliseconds);
         }
-        catch (SmtpProtocolException ex)
+        catch (TimeoutException ex)
         {
-            throw new InvalidOperationException("SmtpAuthenticationFailed", ex);
+            _logger.LogError(ex,
+                "Claim mail SMTP send timed out. ReportType={ReportType} RecipientDomain={RecipientDomain} SmtpHost={SmtpHost} SmtpPort={SmtpPort} DurationMs={DurationMs} ErrorCode={ErrorCode}",
+                message.ReportType, recipientDomain, host, port, stopwatch.ElapsedMilliseconds, "SmtpTimeout");
+            throw new InvalidOperationException("SmtpTimeout", ex);
         }
-        await client.SendAsync(
-            FormatOptions.Default,
-            new SmtpSendRequest(mime),
-            ct);
-        await client.DisconnectAsync(true, ct);
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(
+                "Claim mail SMTP send cancelled. ReportType={ReportType} RecipientDomain={RecipientDomain} DurationMs={DurationMs}",
+                message.ReportType, recipientDomain, stopwatch.ElapsedMilliseconds);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Claim mail SMTP send failed. ReportType={ReportType} RecipientDomain={RecipientDomain} SmtpHost={SmtpHost} SmtpPort={SmtpPort} DurationMs={DurationMs} ExceptionType={ExceptionType}",
+                message.ReportType, recipientDomain, host, port, stopwatch.ElapsedMilliseconds, ex.GetType().Name);
+            throw;
+        }
     }
 
     private string Required(string key)

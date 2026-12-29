@@ -22,7 +22,12 @@ public sealed record EmployeeReviewStatus(
     string? ProcessingMessage = null,
     int ProcessingAttempt = 0,
     int ProcessingMaxAttempts = 0,
-    DateTimeOffset? NextRetryAtUtc = null);
+    DateTimeOffset? NextRetryAtUtc = null,
+    int DispatchAttemptCount = 0,
+    DateTimeOffset? DispatchNextAttemptAtUtc = null,
+    string? DispatchLastErrorCode = null,
+    DateTimeOffset? DispatchUpdatedAtUtc = null,
+    string? MailDiagnostic = null);
 
 public sealed record EmployeeDocumentStatus(
     Guid DocumentId,

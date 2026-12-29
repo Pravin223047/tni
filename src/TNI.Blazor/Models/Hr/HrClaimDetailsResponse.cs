@@ -7,6 +7,18 @@ public sealed record HrClaimDetailsResponse
     public HrClaimAssessment? Assessment { get; init; }
     public IReadOnlyList<HrClaimTimelineEvent> Timeline { get; init; } = Array.Empty<HrClaimTimelineEvent>();
     public IReadOnlyList<HrClaimReport> Reports { get; init; } = Array.Empty<HrClaimReport>();
+    public HrMailDispatchDebug? MailDispatch { get; init; }
+}
+
+public sealed record HrMailDispatchDebug
+{
+    public string Status { get; init; } = string.Empty;
+    public int AttemptCount { get; init; }
+    public DateTime? NextAttemptAtUtc { get; init; }
+    public string? LastErrorCode { get; init; }
+    public DateTime? UpdatedAtUtc { get; init; }
+    public bool WorkerEnabled { get; init; }
+    public string? Diagnostic { get; init; }
 }
 
 public sealed record HrClaimDetailsApplication

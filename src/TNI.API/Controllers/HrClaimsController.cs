@@ -31,12 +31,14 @@ public sealed class HrClaimsController : ControllerBase
     private readonly IApplicationProcessingEnqueuer _processingEnqueuer;
     private readonly ITniReportDispatchJobRepository _dispatchJobs;
     private readonly ILogger<HrClaimsController> _logger;
+    private readonly IConfiguration _configuration;
     public HrClaimsController(TNIIntelligenceDbContext db, IDocumentStorageService storage,
         ISystemDocumentVerificationService verification, ISystemDocumentAnalysisService analysis,
         IApplicationProcessingEnqueuer processingEnqueuer, ILogger<HrClaimsController> logger,
-        ITniReportDispatchJobRepository dispatchJobs)
+        ITniReportDispatchJobRepository dispatchJobs, IConfiguration configuration)
     { _db = db; _storage = storage; _verification = verification; _analysis = analysis;
-      _processingEnqueuer = processingEnqueuer; _logger = logger; _dispatchJobs = dispatchJobs; }
+      _processingEnqueuer = processingEnqueuer; _logger = logger; _dispatchJobs = dispatchJobs;
+      _configuration = configuration; }
 
     public sealed record DecisionRequest(decimal? HrApprovedAmount, string? Remarks, string? Reason,
         string? Disposition, string? ExpectedRowVersion);
@@ -127,7 +129,7 @@ public sealed class HrClaimsController : ControllerBase
             .Select(x => new { x.Id, x.DocumentType, x.OriginalFileName, x.ContentType, x.FileSizeBytes, x.VerificationStatus, x.VerificationNotes, x.IsCurrent, x.IsPendingReplacement, x.VersionNumber, IsAnalyzed = _db.TniDocumentExtractions.Any(e => e.DocumentId == x.Id) })
             .ToListAsync(ct);
         var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => x.ApplicationId == applicationId)
-            .OrderByDescending(x => x.AssessedAt).Select(x => new { x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
+            .OrderByDescending(x => x.AssessedAt).Select(x => new { x.Id, x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
         var timeline = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorUserId, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
         var reportRows = await _db.TniApplicationReports.AsNoTracking()
@@ -148,12 +150,36 @@ public sealed class HrClaimsController : ControllerBase
             EmailStatuses = reportDeliveries.Where(delivery => delivery.ReportId == report.Id)
                 .Select(delivery => delivery.Status).ToArray()
         }).ToArray();
+        var mailJob = assessment is null ? null : await _dispatchJobs.GetByAssessmentIdAsync(assessment.Id, ct);
+        var workerEnabled = _configuration.GetValue<bool?>("ReportDispatch:Enabled") ?? true;
+        var mailDispatch = new
+        {
+            status = assessment is null ? "AssessmentPending" : mailJob?.Status.ToString() ?? "NotQueued",
+            attemptCount = mailJob?.AttemptCount ?? 0,
+            nextAttemptAtUtc = mailJob?.NextAttemptAtUtc,
+            lastErrorCode = mailJob?.LastErrorCode,
+            updatedAtUtc = mailJob?.UpdatedAtUtc,
+            workerEnabled,
+            diagnostic = assessment is null
+                ? "Assessment pending; report mail is not queued yet."
+                : !workerEnabled
+                    ? "Mail dispatch worker is disabled. Set ReportDispatch:Enabled=true in Azure App Configuration and restart the API; Resend only requeues."
+                    : mailJob is null
+                        ? "Assessment complete but mail dispatch is not queued. Use Resend email."
+                        : mailJob.Status == TniReportDispatchStatus.Failed
+                            ? $"Mail dispatch failed ({mailJob.LastErrorCode ?? "unknown error"}), attempt {mailJob.AttemptCount}. Resend requeues it now."
+                            : mailJob.Status == TniReportDispatchStatus.Processing
+                                ? $"Mail dispatch is processing, attempt {mailJob.AttemptCount}. Resend safely recovers only a stale worker lease."
+                                : mailJob.Status == TniReportDispatchStatus.Pending
+                                    ? $"Mail dispatch is queued, attempt {mailJob.AttemptCount}. Resend requeues it now."
+                                    : $"Mail dispatch status: {mailJob.Status}, attempt {mailJob.AttemptCount}."
+        };
         return Ok(new { application = new { app.Id, app.ApplicationNumber, app.Status, statusLabel = HrStatusLabel(app.Status), app.EmployeeId, employee.FullName,
             employee.Email, app.CertificationName, app.Provider, app.ExamCode, app.ExamDate, app.Result,
             app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee, app.DiscountAmount,
             app.TaxAmount, app.ActualAmountPaid, app.HrApprovedAmount, app.ReviewerComments, app.CreatedAt, app.ReviewedAt,
             rowVersion = Convert.ToBase64String(app.RowVersion), canCurrentUserDecide =
-                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId }, documents = docs, assessment, timeline, reports });
+                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId }, documents = docs, assessment, timeline, reports, mailDispatch });
     }
 
 
@@ -355,9 +381,33 @@ public sealed class HrClaimsController : ControllerBase
             .Where(x => reportIds.Contains(x.ReportId)).Select(x => x.Status).ToArrayAsync(ct);
         if (deliveries.Length > 0 && deliveries.All(x => x == TniReportEmailDeliveryStatus.Sent))
             return Conflict(new ProblemDetails { Title = "Mail Sent", Detail = "Employee and HR mail are already sent, so resend is not needed.", Status = 409 });
+        var before = await _dispatchJobs.GetByAssessmentIdAsync(assessment.Id, ct);
         var job = await _dispatchJobs.RequeueAsync(assessment.Id, applicationId, ct);
-        _logger.LogInformation("HR requested claim mail resend. ApplicationId={ApplicationId} AssessmentId={AssessmentId} DispatchStatus={Status}", applicationId, assessment.Id, job.Status);
-        return Accepted(new { applicationId, status = "MailResendQueued", dispatchStatus = job.Status.ToString() });
+        var workerEnabled = _configuration.GetValue<bool?>("ReportDispatch:Enabled") ?? true;
+        if (!workerEnabled)
+            _logger.LogWarning(
+                "HR resend requeued claim mail but dispatch worker is DISABLED, so it will stay queued. Set ReportDispatch:Enabled=true in Azure App Configuration and restart the API. ApplicationId={ApplicationId} AssessmentId={AssessmentId} DispatchJobId={DispatchJobId} PreviousStatus={PreviousStatus} DispatchStatus={DispatchStatus} ActorUserId={ActorUserId}",
+                applicationId, assessment.Id, job.Id, before?.Status.ToString() ?? "NotQueued", job.Status, actorId);
+        else
+            _logger.LogInformation(
+                "HR requested claim mail resend. ApplicationId={ApplicationId} AssessmentId={AssessmentId} DispatchJobId={DispatchJobId} PreviousStatus={PreviousStatus} DispatchStatus={DispatchStatus} Attempt={Attempt} NextAttemptAtUtc={NextAttemptAtUtc} ActorUserId={ActorUserId}",
+                applicationId, assessment.Id, job.Id, before?.Status.ToString() ?? "NotQueued",
+                job.Status, job.AttemptCount, job.NextAttemptAtUtc, actorId);
+        return Accepted(new
+        {
+            applicationId,
+            status = job.Status == TniReportDispatchStatus.Processing ? "MailProcessing" : "MailResendQueued",
+            dispatchStatus = job.Status.ToString(),
+            dispatchAttemptCount = job.AttemptCount,
+            dispatchNextAttemptAtUtc = job.NextAttemptAtUtc,
+            dispatchLastErrorCode = job.LastErrorCode,
+            workerEnabled,
+            message = !workerEnabled
+                ? "Mail requeued, but the dispatch worker is disabled. Set ReportDispatch:Enabled=true and restart the API."
+                : job.Status == TniReportDispatchStatus.Processing
+                    ? "Mail is already processing in the background."
+                    : "Mail resend requeued and will be picked up by the background worker."
+        });
     }
 
     private static string EmailDeliverySummary(TNI.Domain.Enums.TniReportEmailDeliveryStatus[]? statuses)

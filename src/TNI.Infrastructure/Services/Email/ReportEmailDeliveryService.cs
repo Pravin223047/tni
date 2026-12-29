@@ -31,6 +31,7 @@ public sealed class ReportEmailDeliveryService(
     {
         if (assessmentId == Guid.Empty) throw new ArgumentException("Assessment ID is required.", nameof(assessmentId));
 
+        logger.LogInformation("Claim report mail delivery starting. AssessmentId={AssessmentId}", assessmentId);
         var reports = await db.TniApplicationReports.AsNoTracking()
             .Where(x => x.AssessmentId == assessmentId)
             .ToListAsync(ct);
@@ -158,7 +159,14 @@ public sealed class ReportEmailDeliveryService(
         }
 
         if (failures.Count > 0)
+        {
+            logger.LogError(
+                "Claim report mail delivery incomplete. AssessmentId={AssessmentId} ErrorCodes={ErrorCodes}",
+                assessmentId, string.Join("|", failures.Distinct()));
             throw new InvalidOperationException(string.Join("|", failures.Distinct()));
+        }
+        logger.LogInformation("Claim report mail delivery completed. AssessmentId={AssessmentId} MailStatus={MailStatus}",
+            assessmentId, "Mail Sent");
 
     }
 
@@ -189,7 +197,12 @@ public sealed class ReportEmailDeliveryService(
         }
 
         if (!await deliveries.TryClaimAsync(row.Id, ct))
+        {
+            logger.LogWarning(
+                "Claim report mail delivery was not claimed; another worker may own it or it is already sent. DeliveryId={DeliveryId} ReportId={ReportId} ReportType={ReportType} Status={Status}",
+                row.Id, report.Id, report.ReportType, row.Status);
             return;
+        }
 
         try
         {
@@ -225,8 +238,8 @@ public sealed class ReportEmailDeliveryService(
                 "application/pdf", bytes, hash, row.MessageId, report.ReportType, plainBody), ct);
 
             await deliveries.MarkSentAsync(row.Id, ct);
-            logger.LogInformation("Report email sent. ReportId={ReportId} RecipientUserId={RecipientUserId} RecipientEmail={RecipientEmail} ReportType={ReportType} Sha256={Sha256}",
-                report.Id, recipientUserId, recipientEmail, report.ReportType, hash);
+            logger.LogInformation("Report email sent. ReportId={ReportId} RecipientUserId={RecipientUserId} RecipientDomain={RecipientDomain} ReportType={ReportType} Sha256={Sha256}",
+                report.Id, recipientUserId, RecipientDomain(recipientEmail), report.ReportType, hash);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -237,8 +250,8 @@ public sealed class ReportEmailDeliveryService(
         {
             var code = Classify(ex);
             await SafeMarkFailedAsync(row.Id, code);
-            logger.LogError(ex, "Report email delivery failed. ReportId={ReportId} RecipientUserId={RecipientUserId} RecipientEmail={RecipientEmail} ReportType={ReportType} ErrorCode={ErrorCode}",
-                report.Id, recipientUserId, recipientEmail, report.ReportType, code);
+            logger.LogError(ex, "Report email delivery failed. ReportId={ReportId} RecipientUserId={RecipientUserId} RecipientDomain={RecipientDomain} ReportType={ReportType} ErrorCode={ErrorCode}",
+                report.Id, recipientUserId, RecipientDomain(recipientEmail), report.ReportType, code);
             throw;
         }
     }
@@ -322,12 +335,20 @@ public sealed class ReportEmailDeliveryService(
         }
     }
 
+    private static string RecipientDomain(string email)
+    {
+        var at = email.LastIndexOf('@');
+        return at >= 0 && at < email.Length - 1 ? email[(at + 1)..] : "unknown";
+    }
+
     private static string Classify(Exception ex) => ex switch
     {
         OperationCanceledException => "Cancelled",
         _ when ex.Message.Contains("Missing email setting", StringComparison.OrdinalIgnoreCase) ||
                ex.Message.Contains("SmtpPort is invalid", StringComparison.OrdinalIgnoreCase) => "SmtpConfigurationMissing",
         _ when ex.Message == "SmtpAuthenticationFailed" => "SmtpAuthenticationFailed",
+        _ when ex.Message == "SmtpTimeout" || ex is TimeoutException => "SmtpTimeout",
+        System.Net.Sockets.SocketException => "SmtpTransientFailure",
         _ when ex.Message == "AttachmentStorageFailed" => "AttachmentStorageFailed",
         MailKit.Security.AuthenticationException => "SmtpAuthenticationFailed",
         MailKit.Net.Smtp.SmtpCommandException smtp when smtp.StatusCode is MailKit.Net.Smtp.SmtpStatusCode.AuthenticationRequired or MailKit.Net.Smtp.SmtpStatusCode.AuthenticationMechanismTooWeak => "SmtpAuthenticationFailed",

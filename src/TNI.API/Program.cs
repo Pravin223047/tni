@@ -13,12 +13,27 @@ using TNI.API.Endpoints;
 using TNI.Application.Abstractions.Email;
 using Microsoft.AspNetCore.HttpOverrides;
 using TNI.API.Infrastructure;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Logging.ClearProviders();
-builder.Logging.AddConsole();
-builder.Logging.AddDebug();
+// Structured console + rolling file logs. The file sink makes background
+// worker failures (claim report/mail dispatch) visible after the terminal
+// is closed; secrets and recipient addresses must never be logged.
+builder.Host.UseSerilog((context, services, loggerConfiguration) => loggerConfiguration
+    .ReadFrom.Configuration(context.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext()
+    .Enrich.WithProperty("Application", "TNI.API")
+    .WriteTo.Console(outputTemplate:
+        "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3}] {SourceContext} {Message:lj}{NewLine}{Exception}")
+    .WriteTo.File(
+        Path.Combine(AppContext.BaseDirectory, "logs", "tni-api-.log"),
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 14,
+        shared: true,
+        outputTemplate:
+            "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3}] {SourceContext} {Message:lj}{NewLine}{Exception}"));
 
 using (var configurationLoggerFactory = LoggerFactory.Create(logging =>
 {

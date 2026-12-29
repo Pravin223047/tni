@@ -22,6 +22,11 @@ public sealed class EmployeeReviewStatus
     public int ProcessingAttempt { get; set; }
     public int ProcessingMaxAttempts { get; set; }
     public DateTimeOffset? NextRetryAtUtc { get; set; }
+    public int DispatchAttemptCount { get; set; }
+    public DateTimeOffset? DispatchNextAttemptAtUtc { get; set; }
+    public string? DispatchLastErrorCode { get; set; }
+    public DateTimeOffset? DispatchUpdatedAtUtc { get; set; }
+    public string? MailDiagnostic { get; set; }
 }
 
 public sealed class EmployeeDocumentStatus

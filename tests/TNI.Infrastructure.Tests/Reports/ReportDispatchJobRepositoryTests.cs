@@ -99,4 +99,70 @@ public sealed class ReportDispatchJobRepositoryTests
             Assert.Null(await repo.TryClaimNextAsync(1, TimeSpan.FromMinutes(10)));
         }
     }
+
+    [Fact]
+    public async Task Claim_ReclaimsStaleProcessingJobEvenAtMaxAttempts()
+    {
+        var (connection, db, repo) = await CreateAsync();
+        await using (connection)
+        await using (db)
+        {
+            var job = await repo.EnqueueAsync(Guid.NewGuid(), Guid.NewGuid());
+            Assert.NotNull(await repo.TryClaimNextAsync(1, TimeSpan.FromMinutes(1)));
+            await db.TniReportDispatchJobs.Where(x => x.Id == job.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedAtUtc, DateTime.UtcNow.AddMinutes(-20)));
+            var reclaimed = await repo.TryClaimNextAsync(1, TimeSpan.FromMinutes(10));
+            Assert.NotNull(reclaimed);
+            Assert.Equal(TniReportDispatchStatus.Processing, reclaimed!.Status);
+            Assert.Equal(1, reclaimed.AttemptCount);
+        }
+    }
+
+    [Fact]
+    public async Task Requeue_RecoversStaleProcessingButLeavesFreshLeaseAlone()
+    {
+        var (connection, db, repo) = await CreateAsync();
+        await using (connection)
+        await using (db)
+        {
+            var assessmentId = Guid.NewGuid();
+            var appId = Guid.NewGuid();
+            var job = await repo.EnqueueAsync(assessmentId, appId);
+            Assert.NotNull(await repo.TryClaimNextAsync(5, TimeSpan.FromMinutes(10)));
+
+            var fresh = await repo.RequeueAsync(assessmentId, appId);
+            Assert.Equal(TniReportDispatchStatus.Processing, fresh.Status);
+            Assert.Equal(1, fresh.AttemptCount);
+
+            await db.TniReportDispatchJobs.Where(x => x.Id == job.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedAtUtc, DateTime.UtcNow.AddMinutes(-20)));
+            var recovered = await repo.RequeueAsync(assessmentId, appId);
+            Assert.Equal(TniReportDispatchStatus.Pending, recovered.Status);
+            Assert.Equal(0, recovered.AttemptCount);
+            Assert.True(recovered.NextAttemptAtUtc <= DateTime.UtcNow.AddSeconds(5));
+        }
+    }
+
+    [Fact]
+    public async Task Enqueue_ClearsCompletedAndErrorStateWhenRequeueing()
+    {
+        var (connection, db, repo) = await CreateAsync();
+        await using (connection)
+        await using (db)
+        {
+            var assessmentId = Guid.NewGuid();
+            var appId = Guid.NewGuid();
+            var job = await repo.EnqueueAsync(assessmentId, appId);
+            await db.TniReportDispatchJobs.Where(x => x.Id == job.Id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Status, TniReportDispatchStatus.Completed)
+                    .SetProperty(x => x.CompletedAtUtc, DateTime.UtcNow)
+                    .SetProperty(x => x.LastErrorCode, "SyntheticFailure"));
+            await repo.EnqueueAsync(assessmentId, appId);
+            var row = await db.TniReportDispatchJobs.AsNoTracking().SingleAsync(x => x.Id == job.Id);
+            Assert.Equal(TniReportDispatchStatus.Pending, row.Status);
+            Assert.Null(row.CompletedAtUtc);
+            Assert.Null(row.LastErrorCode);
+        }
+    }
 }
