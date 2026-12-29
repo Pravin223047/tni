@@ -154,7 +154,7 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
                 await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
                     applicationId, "DocumentReviewRequired", previousStatus.ToString(),
                     TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
-                    $"DocumentsAwaitingManualReview={manualReviewDocuments.Count};DocumentTypes={string.Join(",", manualReviewDocuments.Select(x => x.DocumentType))}"), cancellationToken);
+                    $"DocumentsAwaitingManualReview={manualReviewDocuments.Count};DocumentTypes={string.Join(",", manualReviewDocuments.Select(x => x.DocumentType))};DocumentIds={string.Join(",", manualReviewDocuments.Select(x => x.Id))}"), cancellationToken);
             }
             return ProcessingJobOutcome.Handled;
         }
