@@ -128,9 +128,7 @@
                     <div class="tni-claim-form-grid grid min-w-0 grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
                             <label for="CertificationName" class="form-label">Certification Name *</label>
-                            <InputText id="CertificationName"
-                                       @bind-Value="Application.CertificationName"
-                                       @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.CertificationName), value => Application.CertificationName = value, args)"
+                            <input id="CertificationName" value="@Application.CertificationName" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.CertificationName), value => Application.CertificationName = value, args)"
                                        autocomplete="off"
                                        class="form-input"
                                        placeholder="Enter certification name" />
@@ -138,27 +136,21 @@
                         </div>
                         <div>
                             <label for="Provider" class="form-label">Certification Provider *</label>
-                            <InputText id="Provider"
-                                       @bind-Value="Application.Provider"
-                                       @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.Provider), value => Application.Provider = value, args)"
+                            <input id="Provider" value="@Application.Provider" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.Provider), value => Application.Provider = value, args)"
                                        class="form-input"
                                        placeholder="e.g. Microsoft, AWS, Google" />
                             <ValidationMessage For="@(() => Application.Provider)" class="validation-message" />
                         </div>
                         <div>
                             <label for="ExamCode" class="form-label">Exam Name / Code *</label>
-                            <InputText id="ExamCode"
-                                       @bind-Value="Application.ExamCode"
-                                       @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.ExamCode), value => Application.ExamCode = value, args)"
+                            <input id="ExamCode" value="@Application.ExamCode" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.ExamCode), value => Application.ExamCode = value, args)"
                                        class="form-input"
                                        placeholder="e.g. AZ-204" />
                             <ValidationMessage For="@(() => Application.ExamCode)" class="validation-message" />
                         </div>
                         <div>
                             <label for="Category" class="form-label">Certification Category *</label>
-                            <InputSelect id="Category"
-                                         @bind-Value="Application.Category"
-                                         @oninput="args => OnClaimSelectInput(nameof(TniApplicationModel.Category), value => Application.Category = value, args)"
+                            <select id="Category" value="@Application.Category" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.Category), value => Application.Category = value, args)"
                                          class="form-input">
                                 <option value="">Select category</option>
                                 <option value="Cloud Computing">Cloud Computing</option>
@@ -167,7 +159,7 @@
                                 <option value="Data &amp; Analytics">Data &amp; Analytics</option>
                                 <option value="Cybersecurity">Cybersecurity</option>
                                 <option value="Other">Other</option>
-                            </InputSelect>
+                            </select>
                             <ValidationMessage For="@(() => Application.Category)" class="validation-message" />
                         </div>
                         <div>
@@ -178,14 +170,12 @@
                         </div>
                         <div>
                             <label for="Result" class="form-label">Certification Result *</label>
-                            <InputSelect id="Result"
-                                         @bind-Value="Application.Result"
-                                         @oninput="args => OnClaimSelectInput(nameof(TniApplicationModel.Result), value => Application.Result = value, args)"
+                            <select id="Result" value="@Application.Result" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.Result), value => Application.Result = value, args)"
                                          class="form-input">
                                 <option value="">Select result</option>
                                 <option value="Passed">Passed</option>
                                 <option value="Failed">Failed</option>
-                            </InputSelect>
+                            </select>
                             <ValidationMessage For="@(() => Application.Result)" class="validation-message" />
                         </div>
                     </div>
@@ -207,10 +197,7 @@
                     <div class="tni-claim-form-grid grid min-w-0 grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
                             <label for="ApprovedAmount" class="form-label">Approved Sponsorship Amount (₹) *</label>
-                            <InputNumber id="ApprovedAmount"
-                                         placeholder="0.00"
-                                         @bind-Value="Application.ApprovedAmount"
-                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.ApprovedAmount), value => Application.ApprovedAmount = value, args)"
+                            <input type="number" id="ApprovedAmount" placeholder="0.00" value="@FormatInputNumber(Application.ApprovedAmount)" @onchange="args => OnClaimNumberChanged(nameof(TniApplicationModel.ApprovedAmount), value => Application.ApprovedAmount = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -218,9 +205,7 @@
                         </div>
                         <div>
                             <label for="ApprovalReference" class="form-label">Approval Reference Number *</label>
-                            <InputText id="ApprovalReference"
-                                       @bind-Value="Application.ApprovalReference"
-                                       @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.ApprovalReference), value => Application.ApprovalReference = value, args)"
+                            <input id="ApprovalReference" value="@Application.ApprovalReference" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.ApprovalReference), value => Application.ApprovalReference = value, args)"
                                        class="form-input"
                                        placeholder="Enter approval reference" />
                             <ValidationMessage For="@(() => Application.ApprovalReference)" class="validation-message" />
@@ -233,11 +218,10 @@
                         </div>
                         <div>
                             <label for="SponsorshipNotes" class="form-label">Approval / Sponsorship Notes</label>
-                            <InputTextArea id="SponsorshipNotes"
-                                           @bind-Value="Application.SponsorshipNotes"
+                            <textarea id="SponsorshipNotes" value="@Application.SponsorshipNotes" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.SponsorshipNotes), value => Application.SponsorshipNotes = value, args)"
                                            class="form-input min-h-28 resize-y"
                                            maxlength="500"
-                                           placeholder="Add approval context or additional sponsorship notes (optional)." />
+                                           placeholder="Add approval context or additional sponsorship notes (optional)."></textarea>
                         </div>
                     </div>
                 </section>
@@ -258,10 +242,7 @@
                     <div class="tni-claim-form-grid grid min-w-0 grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
                             <label for="OriginalExamFee" class="form-label">Original Exam Fee (₹) *</label>
-                            <InputNumber id="OriginalExamFee"
-                                         placeholder="0.00"
-                                         @bind-Value="Application.OriginalExamFee"
-                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.OriginalExamFee), value => Application.OriginalExamFee = value, args)"
+                            <input type="number" id="OriginalExamFee" placeholder="0.00" value="@FormatInputNumber(Application.OriginalExamFee)" @onchange="args => OnClaimNumberChanged(nameof(TniApplicationModel.OriginalExamFee), value => Application.OriginalExamFee = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -269,10 +250,7 @@
                         </div>
                         <div>
                             <label for="DiscountAmount" class="form-label">Discount / Coupon Amount (₹)</label>
-                            <InputNumber id="DiscountAmount"
-                                         placeholder="0.00"
-                                         @bind-Value="Application.DiscountAmount"
-                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.DiscountAmount), value => Application.DiscountAmount = value, args)"
+                            <input type="number" id="DiscountAmount" placeholder="0.00" value="@FormatInputNumber(Application.DiscountAmount)" @onchange="args => OnClaimNumberChanged(nameof(TniApplicationModel.DiscountAmount), value => Application.DiscountAmount = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -280,10 +258,7 @@
                         </div>
                         <div>
                             <label for="TaxAmount" class="form-label">Tax Amount (₹)</label>
-                            <InputNumber id="TaxAmount"
-                                         placeholder="0.00"
-                                         @bind-Value="Application.TaxAmount"
-                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.TaxAmount), value => Application.TaxAmount = value, args)"
+                            <input type="number" id="TaxAmount" placeholder="0.00" value="@FormatInputNumber(Application.TaxAmount)" @onchange="args => OnClaimNumberChanged(nameof(TniApplicationModel.TaxAmount), value => Application.TaxAmount = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -291,10 +266,7 @@
                         </div>
                         <div>
                             <label for="ActualAmountPaid" class="form-label">Actual Amount Paid (₹) *</label>
-                            <InputNumber id="ActualAmountPaid"
-                                         placeholder="0.00"
-                                         @bind-Value="Application.ActualAmountPaid"
-                                         @oninput="args => OnClaimNumberInput(nameof(TniApplicationModel.ActualAmountPaid), value => Application.ActualAmountPaid = value, args)"
+                            <input type="number" id="ActualAmountPaid" placeholder="0.00" value="@FormatInputNumber(Application.ActualAmountPaid)" @onchange="args => OnClaimNumberChanged(nameof(TniApplicationModel.ActualAmountPaid), value => Application.ActualAmountPaid = value, args)"
                                          class="form-input"
                                          min="0"
                                          step="0.01" />
@@ -302,10 +274,9 @@
                         </div>
                         <div class="sm:col-span-2">
                             <label for="PaymentNotes" class="form-label">Payment / Discount Explanation</label>
-                            <InputTextArea id="PaymentNotes"
-                                           @bind-Value="Application.PaymentNotes"
+                            <textarea id="PaymentNotes" value="@Application.PaymentNotes" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.PaymentNotes), value => Application.PaymentNotes = value, args)"
                                            class="form-input min-h-24"
-                                           placeholder="Mention partner discounts, promotional offers or other payment details." />
+                                           placeholder="Mention partner discounts, promotional offers or other payment details."></textarea>
                         </div>
                         <div class="rounded-xl border border-blue-100 bg-blue-50/80 p-4 sm:col-span-2">
                             <p class="text-sm font-semibold text-blue-900">Important payment information</p>
@@ -348,10 +319,11 @@
                                     </div>
                                     <span class="text-lg font-semibold text-blue-600">01</span>
                                 </div>
+                                <label for="ApprovalLetter" class="mt-4 inline-flex cursor-pointer items-center rounded-lg bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">@(SelectedFiles[0] is null ? "Choose file" : "Change file")</label>
                                 <InputFile id="ApprovalLetter"
                                            OnChange="@(e => HandleFile(e, 0))"
                                            accept=".pdf,.jpg,.jpeg,.png"
-                                           class="mt-4 block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100" />
+                                           class="sr-only" />
                                 <p class="mt-3 text-xs @FileColor(0)">@FileStatus(0)</p>
                             </div>
 
@@ -363,10 +335,11 @@
                                     </div>
                                     <span class="text-lg font-semibold text-blue-600">02</span>
                                 </div>
+                                <label for="BankStatement" class="mt-4 inline-flex cursor-pointer items-center rounded-lg bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">@(SelectedFiles[1] is null ? "Choose file" : "Change file")</label>
                                 <InputFile id="BankStatement"
                                            OnChange="@(e => HandleFile(e, 1))"
                                            accept=".pdf,.jpg,.jpeg,.png"
-                                           class="mt-4 block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100" />
+                                           class="sr-only" />
                                 <p class="mt-3 text-xs @FileColor(1)">@FileStatus(1)</p>
                             </div>
 
@@ -378,10 +351,11 @@
                                     </div>
                                     <span class="text-lg font-semibold text-blue-600">03</span>
                                 </div>
+                                <label for="PaymentReceipt" class="mt-4 inline-flex cursor-pointer items-center rounded-lg bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">@(SelectedFiles[2] is null ? "Choose file" : "Change file")</label>
                                 <InputFile id="PaymentReceipt"
                                            OnChange="@(e => HandleFile(e, 2))"
                                            accept=".pdf,.jpg,.jpeg,.png"
-                                           class="mt-4 block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100" />
+                                           class="sr-only" />
                                 <p class="mt-3 text-xs @FileColor(2)">@FileStatus(2)</p>
                             </div>
 
@@ -393,10 +367,11 @@
                                     </div>
                                     <span class="text-lg font-semibold text-blue-600">04</span>
                                 </div>
+                                <label for="ExamCertificate" class="mt-4 inline-flex cursor-pointer items-center rounded-lg bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">@(SelectedFiles[3] is null ? "Choose file" : "Change file")</label>
                                 <InputFile id="ExamCertificate"
                                            OnChange="@(e => HandleFile(e, 3))"
                                            accept=".pdf,.jpg,.jpeg,.png"
-                                           class="mt-4 block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100" />
+                                           class="sr-only" />
                                 <p class="mt-3 text-xs @FileColor(3)">@FileStatus(3)</p>
                             </div>
                         </div>
@@ -949,55 +924,22 @@
         }
     }
 
-    // Commit claim fields on input, not only on blur/change. Otherwise the
-    // first Next click is spent committing the field (and any duplicate or
-    // validation banner shifts the button), so validation appears only on
-    // the second click. This is a plain ChangeEventArgs handler; the
-    // invalid component bind-event modifier must not be used.
-    private CancellationTokenSource? _typingValidationCts;
-
-    private void OnClaimTextInput(string fieldName, Action<string> setter, ChangeEventArgs args)
+    // Claim fields are uncontrolled while typing and commit on change
+    // (blur / Enter / selection). Controlled @bind-Value plus an oninput
+    // handler rerendered the page on every keystroke; with circuit
+    // latency an older server value overwrote newer DOM text and rapid
+    // typing corrupted Steps 1-3. Change fires before the Next click,
+    // so first-click validation still sees the committed model, and
+    // NotifyFieldChanged rebuilds point-wise problems immediately,
+    // clearing stale payment/cross-field validation as soon as fixed.
+    private void OnClaimTextChanged(string fieldName, Action<string> setter, ChangeEventArgs args)
     {
-        // Rapid typing must not rerender/validate on every keystroke: the
-        // server round-trip overwrote newer DOM text and dropped characters.
-        // Commit the value cheaply; validation refresh is debounced and the
-        // Next handler always validates the bound model on first click.
         setter(args.Value?.ToString() ?? string.Empty);
         _acknowledgedDuplicateClaimId = null;
-        ScheduleTypingValidationRefresh();
-    }
-
-    private void OnClaimSelectInput(string fieldName, Action<string> setter, ChangeEventArgs args)
-    {
-        setter(args.Value?.ToString() ?? string.Empty);
         ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, fieldName));
     }
 
-    private void ScheduleTypingValidationRefresh()
-    {
-        if (_validationProblems.Count == 0 && string.IsNullOrWhiteSpace(StepError)) return;
-        _typingValidationCts?.Cancel();
-        _typingValidationCts?.Dispose();
-        _typingValidationCts = new CancellationTokenSource();
-        var token = _typingValidationCts.Token;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(350, token);
-                await InvokeAsync(() =>
-                {
-                    if (token.IsCancellationRequested) return;
-                    _validationProblems = ValidateCurrentStep() ? [] : BuildValidationProblems();
-                    if (_validationProblems.Count == 0) StepError = null;
-                    StateHasChanged();
-                });
-            }
-            catch (OperationCanceledException) { }
-        }, token);
-    }
-
-    private void OnClaimNumberInput(string fieldName, Action<decimal?> setter, ChangeEventArgs args)
+    private void OnClaimNumberChanged(string fieldName, Action<decimal?> setter, ChangeEventArgs args)
     {
         var text = args.Value?.ToString();
         if (string.IsNullOrWhiteSpace(text))
@@ -1011,11 +953,15 @@
         }
         else
         {
+            // Keep the previous model value; validation on Next reports it.
             return;
         }
 
-        ScheduleTypingValidationRefresh();
+        ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, fieldName));
     }
+
+    private static string FormatInputNumber(decimal? value) =>
+        value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
     private void ValidateChangedField(object? sender, FieldChangedEventArgs args)
     {

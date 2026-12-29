@@ -17,12 +17,21 @@ public sealed class ClaimNextRegressionTests
         Assert.DoesNotContain("mb-24", page);
         Assert.Contains("Toasts.ValidationItems(_validationProblems)", page);
         Assert.Contains("Claim details accepted", page);
-        Assert.Contains("@bind-Value=\"Application.CertificationName\"", page);
-        Assert.Contains("@bind-Value=\"Application.Category\"", page);
-        // First-click validation: fields commit on input via a plain
-        // ChangeEventArgs handler, never the invalid bind-event modifier.
-        Assert.Contains("OnClaimTextInput(nameof(TniApplicationModel.CertificationName)", page);
-        Assert.Contains("OnClaimNumberInput(nameof(TniApplicationModel.ApprovedAmount)", page);
+        Assert.Contains("value=\"@Application.CertificationName\"", page);
+        Assert.Contains("value=\"@Application.Category\"", page);
+        // Rapid typing: fields are uncontrolled while typing and commit
+        // on change via a plain ChangeEventArgs handler; no oninput
+        // rerender can overwrite newer DOM text, and change fires before
+        // the Next click so first-click validation still works.
+        Assert.Contains("OnClaimTextChanged(nameof(TniApplicationModel.CertificationName)", page);
+        Assert.Contains("OnClaimNumberChanged(nameof(TniApplicationModel.ApprovedAmount)", page);
+        Assert.DoesNotContain("@oninput", page);
+        Assert.DoesNotContain("ScheduleTypingValidationRefresh", page);
+        // Step 4: native "No file chosen" label is hidden; custom
+        // Choose/Change file label plus selected-file status is shown.
+        Assert.Contains("Choose file", page);
+        Assert.Contains("Change file", page);
+        Assert.Contains("class=\"sr-only\"", page);
         Assert.DoesNotContain(":event=\"on", page);
         // Navigation to claim must not wait for dashboard/layout API init.
         var layout = File.ReadAllText(Path.Combine(root,
@@ -87,7 +96,7 @@ public sealed class ClaimNextRegressionTests
         var root = FindRepositoryRoot();
         var page = File.ReadAllText(Path.Combine(root,
             "src", "TNI.Blazor", "Components", "Pages", "NewApplication.razor"));
-        Assert.Contains("ScheduleTypingValidationRefresh", page);
+        Assert.Contains("OnClaimNumberChanged", page);
         Assert.Contains("RefreshDocumentValidation", page);
         var workspace = File.ReadAllText(Path.Combine(root,
             "src", "TNI.Blazor", "Components", "Pages", "ApplicationWorkspace.razor"));
