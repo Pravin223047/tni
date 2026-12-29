@@ -158,7 +158,7 @@
                             <label for="Category" class="form-label">Certification Category *</label>
                             <InputSelect id="Category"
                                          @bind-Value="Application.Category"
-                                         @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.Category), value => Application.Category = value, args)"
+                                         @oninput="args => OnClaimSelectInput(nameof(TniApplicationModel.Category), value => Application.Category = value, args)"
                                          class="form-input">
                                 <option value="">Select category</option>
                                 <option value="Cloud Computing">Cloud Computing</option>
@@ -180,7 +180,7 @@
                             <label for="Result" class="form-label">Certification Result *</label>
                             <InputSelect id="Result"
                                          @bind-Value="Application.Result"
-                                         @oninput="args => OnClaimTextInput(nameof(TniApplicationModel.Result), value => Application.Result = value, args)"
+                                         @oninput="args => OnClaimSelectInput(nameof(TniApplicationModel.Result), value => Application.Result = value, args)"
                                          class="form-input">
                                 <option value="">Select result</option>
                                 <option value="Passed">Passed</option>
@@ -954,10 +954,47 @@
     // validation banner shifts the button), so validation appears only on
     // the second click. This is a plain ChangeEventArgs handler; the
     // invalid component bind-event modifier must not be used.
+    private CancellationTokenSource? _typingValidationCts;
+
     private void OnClaimTextInput(string fieldName, Action<string> setter, ChangeEventArgs args)
+    {
+        // Rapid typing must not rerender/validate on every keystroke: the
+        // server round-trip overwrote newer DOM text and dropped characters.
+        // Commit the value cheaply; validation refresh is debounced and the
+        // Next handler always validates the bound model on first click.
+        setter(args.Value?.ToString() ?? string.Empty);
+        _acknowledgedDuplicateClaimId = null;
+        ScheduleTypingValidationRefresh();
+    }
+
+    private void OnClaimSelectInput(string fieldName, Action<string> setter, ChangeEventArgs args)
     {
         setter(args.Value?.ToString() ?? string.Empty);
         ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, fieldName));
+    }
+
+    private void ScheduleTypingValidationRefresh()
+    {
+        if (_validationProblems.Count == 0 && string.IsNullOrWhiteSpace(StepError)) return;
+        _typingValidationCts?.Cancel();
+        _typingValidationCts?.Dispose();
+        _typingValidationCts = new CancellationTokenSource();
+        var token = _typingValidationCts.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(350, token);
+                await InvokeAsync(() =>
+                {
+                    if (token.IsCancellationRequested) return;
+                    _validationProblems = ValidateCurrentStep() ? [] : BuildValidationProblems();
+                    if (_validationProblems.Count == 0) StepError = null;
+                    StateHasChanged();
+                });
+            }
+            catch (OperationCanceledException) { }
+        }, token);
     }
 
     private void OnClaimNumberInput(string fieldName, Action<decimal?> setter, ChangeEventArgs args)
@@ -977,7 +1014,7 @@
             return;
         }
 
-        ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, fieldName));
+        ScheduleTypingValidationRefresh();
     }
 
     private void ValidateChangedField(object? sender, FieldChangedEventArgs args)
@@ -1337,6 +1374,8 @@
         {
             SelectedFiles[index] = null;
             FileError = $"{DocumentNames[index]} must be a valid file up to 10 MB.";
+            _fileProcessing[index] = false;
+            RefreshDocumentValidation();
             return;
         }
 
@@ -1346,6 +1385,8 @@
         {
             SelectedFiles[index] = null;
             FileError = "Only PDF, JPG, JPEG and PNG files are accepted.";
+            _fileProcessing[index] = false;
+            RefreshDocumentValidation();
             return;
         }
 
@@ -1372,7 +1413,26 @@
         finally
         {
             _fileProcessing[index] = false;
+            RefreshDocumentValidation();
         }
+    }
+
+    private void RefreshDocumentValidation()
+    {
+        // Step 4 validation must reflect files immediately, not stay stale
+        // until the next Next click.
+        if (_validationProblems.Count > 0 || !string.IsNullOrWhiteSpace(StepError) || !string.IsNullOrWhiteSpace(FileError))
+        {
+            var valid = ValidateCurrentStep();
+            _validationProblems = valid ? [] : BuildValidationProblems();
+            if (valid)
+            {
+                StepError = null;
+                FileError = null;
+                _validationProblems = [];
+            }
+        }
+        StateHasChanged();
     }
 
 
