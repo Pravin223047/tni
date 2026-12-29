@@ -331,6 +331,10 @@ public sealed class ReportEmailDeliveryService(
         _ when ex.Message == "AttachmentStorageFailed" => "AttachmentStorageFailed",
         MailKit.Security.AuthenticationException => "SmtpAuthenticationFailed",
         MailKit.Net.Smtp.SmtpCommandException smtp when smtp.StatusCode is MailKit.Net.Smtp.SmtpStatusCode.AuthenticationRequired or MailKit.Net.Smtp.SmtpStatusCode.AuthenticationMechanismTooWeak => "SmtpAuthenticationFailed",
+        // Permanent recipient/provider rejection (e.g. Mailinator abuse
+        // block / 5xx) must surface as a delivery issue, not generic retry.
+        MailKit.Net.Smtp.SmtpCommandException smtp when (int)smtp.StatusCode >= 500 => "RecipientRejected",
+        MailKit.Net.Smtp.SmtpCommandException smtp when (int)smtp.StatusCode >= 400 => "SmtpTransientFailure",
         _ when ex.Message == "ReportAttachmentInvalid" => "AttachmentInvalid",
         _ when ex.Message == "ReportAttachmentIntegrityFailed" => "AttachmentIntegrityFailed",
         _ when ex.Message.Contains("NoAuthorizedHrRecipientsConfigured", StringComparison.Ordinal) => "HrRecipientUnavailable",

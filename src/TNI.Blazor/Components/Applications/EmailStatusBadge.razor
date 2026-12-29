@@ -19,7 +19,7 @@
 
     private string Label => Normalized switch
     {
-        "sent" => "Sent",
+        "sent" => "Sent to mail server",
 
         "queued" or "pending" or "processing" => "Queued",
 
@@ -39,7 +39,7 @@
             => "Email is queued/sending and retries automatically with backoff until sent.",
 
         "sent"
-            => "Email successfully sent.",
+            => "Accepted by the mail server. Inbox delivery is not confirmed; a later provider bounce/block cannot be detected without bounce handling.",
 
         "failed" or "delivery issue"
             => "Email delivery issue; it is automatically re-queued and retried.",

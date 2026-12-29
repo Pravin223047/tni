@@ -106,6 +106,8 @@ public sealed class ReportDispatchWorker(
                 ex.Message.Contains("SmtpAuthenticationFailed", StringComparison.Ordinal) ? "SmtpAuthenticationFailed" :
                 ex.Message.Contains("SmtpConfigurationMissing", StringComparison.Ordinal) ? "SmtpConfigurationMissing" :
                 ex.Message.Contains("RecipientUnavailable", StringComparison.Ordinal) ? "RecipientUnavailable" :
+                ex.Message.Contains("RecipientRejected", StringComparison.Ordinal) ? "RecipientRejected" :
+                ex.Message.Contains("SmtpTransientFailure", StringComparison.Ordinal) ? "SmtpTransientFailure" :
                 ex.Message == "ReportCompletionGateNotSatisfied" ? "ReportCompletionGateNotSatisfied" :
                 "ReportDispatchFailed";
             await SafeFailAsync(jobs, job.Id, code, job.AttemptCount, ct);

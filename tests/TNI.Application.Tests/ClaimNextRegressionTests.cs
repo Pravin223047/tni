@@ -81,6 +81,25 @@ public sealed class ClaimNextRegressionTests
         }
     }
 
+    [Fact]
+    public void ClaimRecoveryTypingAndTimelineRegressionsAreGuarded()
+    {
+        var root = FindRepositoryRoot();
+        var page = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Pages", "NewApplication.razor"));
+        Assert.Contains("ScheduleTypingValidationRefresh", page);
+        Assert.Contains("RefreshDocumentValidation", page);
+        var workspace = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Pages", "ApplicationWorkspace.razor"));
+        Assert.Contains("await RunAutomaticWorkflowAsync(CancellationToken.None)", workspace);
+        Assert.Contains("Retrying automatically", workspace);
+        Assert.Contains("[overflow-wrap:anywhere]", workspace);
+        Assert.Contains("Sent to mail server", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Applications", "EmailStatusBadge.razor")));
+        Assert.Contains("RecipientRejected", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Infrastructure", "Services", "Email", "ReportEmailDeliveryService.cs")));
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

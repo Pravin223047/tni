@@ -73,15 +73,19 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                 var reportDeliveries = await deliveries.GetByReportIdAsync(report.Id, ct);
                 foreach (var delivery in reportDeliveries)
                 {
+                    // Worst status wins: a later Sent row must never hide a
+                    // Failed/pending delivery for the same audience.
                     if (delivery.ReportType == TniReportType.Employee)
                     {
-                        employeeMailStatus = delivery.Status.ToString();
-                        if (delivery.SentAtUtc.HasValue) employeeSentAt = new DateTimeOffset(DateTime.SpecifyKind(delivery.SentAtUtc.Value, DateTimeKind.Utc));
+                        employeeMailStatus = WorstStatus(employeeMailStatus, delivery.Status.ToString(), employeeSentAt is not null);
+                        if (delivery.Status == TniReportEmailDeliveryStatus.Sent && delivery.SentAtUtc.HasValue) employeeSentAt = new DateTimeOffset(DateTime.SpecifyKind(delivery.SentAtUtc.Value, DateTimeKind.Utc));
+                        if (employeeMailStatus != "Sent") employeeSentAt = null;
                     }
                     else if (delivery.ReportType == TniReportType.HR)
                     {
-                        hrMailStatus = delivery.Status.ToString();
-                        if (delivery.SentAtUtc.HasValue) hrSentAt = new DateTimeOffset(DateTime.SpecifyKind(delivery.SentAtUtc.Value, DateTimeKind.Utc));
+                        hrMailStatus = WorstStatus(hrMailStatus, delivery.Status.ToString(), hrSentAt is not null);
+                        if (delivery.Status == TniReportEmailDeliveryStatus.Sent && delivery.SentAtUtc.HasValue) hrSentAt = new DateTimeOffset(DateTime.SpecifyKind(delivery.SentAtUtc.Value, DateTimeKind.Utc));
+                        if (hrMailStatus != "Sent") hrSentAt = null;
                     }
                 }
             }
@@ -97,6 +101,16 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             "DocumentsUploaded";
 
         var applicationStatusLabel = application.Status.GetEmployeeLabel();
+
+        static string WorstStatus(string current, string next, bool currentWasSent)
+        {
+            static int Rank(string value) => value switch
+            {
+                "Failed" => 4, "Processing" => 3, "Pending" => 2, "Sent" => 1, _ => 0
+            };
+            if (!currentWasSent && current == "Pending" && next == "Sent") return "Sent";
+            return Rank(next) >= Rank(current) ? next : current;
+        }
 
         return new EmployeeReviewStatus(request.ApplicationId, submissionStatus, documentStatuses,
             assessmentResult, reportStatus, dispatchStatus, employeeMailStatus, employeeSentAt,
