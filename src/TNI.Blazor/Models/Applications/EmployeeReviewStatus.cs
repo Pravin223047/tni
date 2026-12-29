@@ -34,3 +34,13 @@ public sealed class EmployeeDocumentStatus
     public string? Reason { get; set; }
     public bool ReplacementUnlocked { get; set; }
 }
+
+public sealed class EmployeeTimelineEvent
+{
+    public string EventType { get; set; } = string.Empty;
+    public string? FromStatus { get; set; }
+    public string? ToStatus { get; set; }
+    public string? ActorRole { get; set; }
+    public string? Remarks { get; set; }
+    public DateTime OccurredAtUtc { get; set; }
+}

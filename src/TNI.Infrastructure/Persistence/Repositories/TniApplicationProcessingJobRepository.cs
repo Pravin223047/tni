@@ -114,6 +114,24 @@ public sealed class TniApplicationProcessingJobRepository(TNIIntelligenceDbConte
                 .SetProperty(x => x.UpdatedAtUtc, DateTime.UtcNow), ct) == 1;
     }
 
+    public async Task<bool> UpdateProgressByApplicationAsync(Guid applicationId, int percent, string stage, string? message, CancellationToken ct = default)
+    {
+        var latestId = await db.TniApplicationProcessingJobs.AsNoTracking()
+            .Where(x => x.ApplicationId == applicationId)
+            .OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.UpdatedAtUtc)
+            .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+        if (latestId is null) return false;
+        var clamped = Math.Clamp(percent, 0, 100);
+        var safeStage = string.IsNullOrWhiteSpace(stage) ? "Processing" : stage[..Math.Min(stage.Length, 80)];
+        var safeMessage = string.IsNullOrWhiteSpace(message) ? null : message[..Math.Min(message.Length, 300)];
+        return await db.TniApplicationProcessingJobs.Where(x => x.Id == latestId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.ProgressPercent, x => x.ProgressPercent < clamped ? clamped : x.ProgressPercent)
+                .SetProperty(x => x.ProgressStage, safeStage)
+                .SetProperty(x => x.ProgressMessage, safeMessage)
+                .SetProperty(x => x.UpdatedAtUtc, DateTime.UtcNow), ct) == 1;
+    }
+
     public Task<TniApplicationProcessingJob?> GetLatestByApplicationIdAsync(Guid applicationId, CancellationToken ct = default) =>
         db.TniApplicationProcessingJobs.AsNoTracking()
             .Where(x => x.ApplicationId == applicationId)

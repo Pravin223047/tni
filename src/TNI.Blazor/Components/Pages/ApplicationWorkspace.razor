@@ -224,17 +224,24 @@
                 <h3 class="font-semibold text-slate-900">Activity timeline</h3>
                 <ol class="tni-timeline mt-4 min-w-0 space-y-1 text-sm">
                     <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Application created</p><p class="break-words text-xs leading-5 text-slate-500">@_application.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
-                    <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Current status: @ApplicationStatusText(_application.Status)</p><p class="break-words text-xs leading-5 text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
-                    @if (_reviewStatus?.EmployeeEmailSentAtUtc is not null)
+                    @foreach (var item in _timeline.Where(x => !x.EventType.Contains("Created", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">@TimelineLabel(item.EventType)</p><p class="break-words text-xs leading-5 text-slate-500">@DateTime.SpecifyKind(item.OccurredAtUtc, DateTimeKind.Utc).ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    }
+                    @if (_timeline.Count == 0)
+                    {
+                        <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Current status: @ApplicationStatusText(_application.Status)</p><p class="break-words text-xs leading-5 text-slate-500">Last updated @_application.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
+                    }
+                    @if (_reviewStatus?.EmployeeEmailSentAtUtc is not null && !_timeline.Any(x => x.EventType == "MailSent"))
                     {
                         <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">Employee report — Mail Sent</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.EmployeeEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     }
-                    @if (_reviewStatus?.HrEmailSentAtUtc is not null)
+                    @if (_reviewStatus?.HrEmailSentAtUtc is not null && !_timeline.Any(x => x.EventType == "MailSent"))
                     {
                         <li class="tni-timeline-item min-w-0"><p class="break-words font-semibold leading-6 text-slate-900 [overflow-wrap:anywhere]">HR notification — Mail Sent</p><p class="break-words text-xs leading-5 text-slate-500">@_reviewStatus.HrEmailSentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p></li>
                     }
                 </ol>
-                <p class="mt-2 text-xs text-slate-500">Only timestamps exposed by the current application and report-delivery APIs are shown. Full HR action history requires a backend audit-events endpoint.</p>
+                <p class="mt-2 text-xs text-slate-500">Times are shown in your local timezone and refresh automatically while processing continues.</p>
             </section>
         </section>
 
@@ -338,6 +345,7 @@
     private IReadOnlyList<ApplicationDocumentItem> _documents = [];
     private ApplicationAssessmentResult? _assessment;
     private EmployeeReviewStatus? _reviewStatus;
+    private IReadOnlyList<EmployeeTimelineEvent> _timeline = [];
     private bool _isLoading = true;
     private bool _isWorkflowRunning;
     private string? _error;
@@ -367,6 +375,21 @@
         _ when string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase) => "Approved — Closed",
         _ when string.Equals(status, "Rejected", StringComparison.OrdinalIgnoreCase) => "Rejected — Closed",
         _ => status
+    };
+
+    private static string TimelineLabel(string eventType) => eventType switch
+    {
+        "Submitted" or "ClaimSubmitted" or "ApplicationSubmitted" => "Claim submitted",
+        "ProcessingStarted" => "Document processing started",
+        "DocumentReviewRequired" => "Document review required",
+        "AssessmentCompleted" => "Assessment completed",
+        "UnderReview" => "Under HR review",
+        "ReportGenerated" => "PDF reports generated",
+        "MailSent" => "Mail Sent",
+        "Approve" => "Approved — Closed",
+        "Reject" => "Rejected — Closed",
+        "RequestInformation" => "Information requested",
+        _ => eventType
     };
 
     private string WorkflowHeadline => _reviewStatus?.EmployeeEmailStatus == "Sent"
@@ -618,6 +641,8 @@
         _reviewStatus = await ApplicationsService.GetReviewStatusAsync(ApplicationId, ct);
         _assessment = _reviewStatus.Assessment;
         _documents = await ApplicationsService.GetDocumentsAsync(ApplicationId, ct);
+        try { _timeline = await ApplicationsService.GetTimelineAsync(ApplicationId, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException and not SessionExpiredException) { /* Timeline is supplementary; status polling continues. */ }
     }
 
     private async Task DownloadAsync(ApplicationDocumentItem document)

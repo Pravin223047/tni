@@ -113,6 +113,18 @@ public sealed class ClaimNextRegressionTests
             "src", "TNI.Blazor", "Components", "Applications", "EmailStatusBadge.razor")));
         Assert.Contains("RecipientRejected", File.ReadAllText(Path.Combine(root,
             "src", "TNI.Infrastructure", "Services", "Email", "ReportEmailDeliveryService.cs")));
+        // DEMO3: dispatch must be enabled by default, progress must reach
+        // 100 only after mail, timeline must read workflow events, and HR
+        // resend must be visible before reports exist.
+        Assert.Contains("\"Enabled\": true", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.API", "appsettings.json")));
+        var worker = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Infrastructure", "Reports", "ReportDispatchWorker.cs"));
+        Assert.Contains("UpdateProgressByApplicationAsync(job.ApplicationId, 100", worker);
+        Assert.Contains("\"MailSent\"", worker);
+        Assert.Contains("GetTimelineAsync", workspace);
+        Assert.Contains("PDF report and mail are queued", File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor")));
     }
 
     private static string FindRepositoryRoot()

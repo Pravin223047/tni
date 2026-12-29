@@ -14,7 +14,7 @@ public sealed class TniReportDispatchJobRepository(TNIIntelligenceDbContext db) 
             .SingleOrDefaultAsync(x => x.AssessmentId == assessmentId, ct);
         if (current is not null)
         {
-            if (current.Status == TniReportDispatchStatus.Failed)
+            if (current.Status != TniReportDispatchStatus.Processing)
                 await db.TniReportDispatchJobs.Where(x => x.Id == current.Id)
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(x => x.Status, TniReportDispatchStatus.Pending)
@@ -52,7 +52,7 @@ public sealed class TniReportDispatchJobRepository(TNIIntelligenceDbContext db) 
         // so a transient SMTP/config outage cannot strand email forever.
         await db.TniReportDispatchJobs
             .Where(x => x.Status == TniReportDispatchStatus.Failed &&
-                x.NextAttemptAtUtc == DateTime.MaxValue && x.UpdatedAtUtc <= now.AddMinutes(-30))
+                x.NextAttemptAtUtc == DateTime.MaxValue && x.UpdatedAtUtc <= now.AddMinutes(-5))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.Status, TniReportDispatchStatus.Pending)
                 .SetProperty(x => x.AttemptCount, 0)

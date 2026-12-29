@@ -135,8 +135,15 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         if (employeeMailStatus == "Sent") percent = Math.Max(percent, 98);
         if (employeeMailStatus == "Sent" && hrMailStatus == "Sent" && reportStatus == "Completed") percent = 100;
         percent = Math.Clamp(percent, 0, 100);
-        var stage = percent == 100 ? "Complete" : processingJob?.ProgressStage ?? (latestAssessment is not null ? "ReportAndMail" : "AnalysingDocuments");
-        var message = percent == 100 ? "Processing complete. Mail Sent." : processingJob?.ProgressMessage ??
+        var stage = percent == 100 ? "Complete" :
+            latestAssessment is not null && percent >= 92 ? processingJob?.ProgressStage ?? "ReportAndMail" :
+            processingJob?.ProgressStage ?? (latestAssessment is not null ? "ReportAndMail" : "AnalysingDocuments");
+        var message = percent == 100 ? "Processing complete. Mail Sent." :
+            latestAssessment is not null && (employeeMailStatus != "Sent" || hrMailStatus != "Sent") ?
+                (dispatchStatus == "Failed"
+                    ? "Report or mail delivery will retry automatically in the background. HR can also resend email."
+                    : "Assessment complete. PDF report and mail processing continue in the background; you can leave or close this page.") :
+            processingJob?.ProgressMessage ??
             $"{analysedCount} of {documentStatuses.Count} documents analysed. Assessment waits until all documents are analysed. Processing continues on the server if you leave or close this page.";
         return new EmployeeReviewStatus(request.ApplicationId, submissionStatus, documentStatuses,
             assessmentResult, reportStatus, dispatchStatus, employeeMailStatus, employeeSentAt,
