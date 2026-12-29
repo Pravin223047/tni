@@ -693,8 +693,31 @@
     private string DuplicateClaimMessage => DuplicateClaim is null
         ? string.Empty
         : DuplicateClaimIsClosed
-            ? $"You already have a closed claim ({ClosedStatusLabel(DuplicateClaim.Status)}) for this sponsorship reference or exam/certification. Application ID: {DuplicateClaim.ApplicationNumber}. A duplicate claim cannot be created, so please do not continue with these details."
-            : $"You already have a claim ({DuplicateClaim.Status}) for this sponsorship reference or exam/certification. Application ID: {DuplicateClaim.ApplicationNumber}. Please check it before creating another claim for the same sponsorship.";
+            ? $"Duplicate claim: {DuplicateMatchedFields} already exists in a closed claim. Status: {ClosedStatusLabel(DuplicateClaim.Status)}. Application ID: {DuplicateClaim.ApplicationNumber}. A duplicate claim cannot be created with these details."
+            : $"Possible duplicate claim: {DuplicateMatchedFields} already exists in another claim. Status: {DuplicateClaim.Status}. Application ID: {DuplicateClaim.ApplicationNumber}. Please check that claim before creating another one.";
+
+    private string DuplicateMatchedFields
+    {
+        get
+        {
+            if (DuplicateClaim is null) return string.Empty;
+            var fields = new List<string>();
+            if (NormalizedEquals(DuplicateClaim.ApprovalReference, Application.ApprovalReference))
+                fields.Add($"Approval Reference \"{Application.ApprovalReference.Trim()}\"");
+            if (NormalizedEquals(DuplicateClaim.ExamCode, Application.ExamCode))
+                fields.Add($"Exam Name / Code \"{Application.ExamCode.Trim()}\"");
+            if (NormalizedEquals(DuplicateClaim.CertificationName, Application.CertificationName))
+                fields.Add($"Certification Name \"{Application.CertificationName.Trim()}\"");
+            return string.Join(" and ", fields);
+        }
+    }
+
+    private string DuplicateFocusFieldId =>
+        DuplicateClaim is not null && NormalizedEquals(DuplicateClaim.ApprovalReference, Application.ApprovalReference)
+            ? nameof(TniApplicationModel.ApprovalReference)
+            : DuplicateClaim is not null && NormalizedEquals(DuplicateClaim.ExamCode, Application.ExamCode)
+                ? nameof(TniApplicationModel.ExamCode)
+                : nameof(TniApplicationModel.CertificationName);
 
     // Warning match is deliberately broad: the same approval reference, exam
     // code or certification name as an existing claim is enough to warn, even
@@ -976,23 +999,20 @@
             {
                 var firstInvalid = CurrentStepFieldNames.FirstOrDefault(name =>
                     ApplicationEditContext.GetValidationMessages(new FieldIdentifier(Application, name)).Any());
-                StepError = FileError ?? "Please complete the highlighted fields on this step.";
+                StepError = BuildValidationSummary();
                 Toasts.Validation(StepError);
                 _pendingFocusElementId = firstInvalid;
                 return Task.CompletedTask;
             }
 
-            if (CurrentStep <= 1 && !_existingClaimsLoaded)
-            {
-                // Duplicate data loads in the background on first render.
-                // Never trap Next behind it; backend guard rechecks submit.
-                Toasts.Warning("Duplicate check will run again when you submit.", "Duplicate check");
-            }
-            else if (CurrentStep <= 1 && DuplicateClaimIsClosed)
+            // Duplicate feedback is shown only for an actual matched claim.
+            // If existing claims have not loaded yet, show nothing here;
+            // the backend duplicate guard still runs at submit.
+            if (CurrentStep <= 1 && DuplicateClaimIsClosed)
             {
                 StepError = DuplicateClaimMessage;
                 Toasts.Error(DuplicateClaimMessage, "Duplicate claim");
-                _pendingFocusElementId = CurrentStep == 1 ? "ApprovalReference" : "CertificationName";
+                _pendingFocusElementId = DuplicateFocusFieldId;
                 return Task.CompletedTask;
             }
             else if (CurrentStep <= 1 && DuplicateClaim is not null &&
@@ -1001,7 +1021,7 @@
                 _acknowledgedDuplicateClaimId = DuplicateClaim.Id;
                 StepError = $"{DuplicateClaimMessage} Click Next again only if this is a different claim.";
                 Toasts.Warning(StepError, "Possible duplicate claim");
-                _pendingFocusElementId = CurrentStep == 1 ? "ApprovalReference" : "CertificationName";
+                _pendingFocusElementId = DuplicateFocusFieldId;
                 return Task.CompletedTask;
             }
 
@@ -1026,6 +1046,47 @@
         }
         return Task.CompletedTask;
     }
+
+    private string BuildValidationSummary()
+    {
+        var problems = CurrentStepFieldNames
+            .Select(name => new
+            {
+                Label = FieldLabel(name),
+                Messages = ApplicationEditContext
+                    .GetValidationMessages(new FieldIdentifier(Application, name))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray()
+            })
+            .Where(problem => problem.Messages.Length > 0)
+            .Select(problem => $"{problem.Label}: {string.Join(" ", problem.Messages)}")
+            .ToList();
+        if (!string.IsNullOrWhiteSpace(FileError)) problems.Add(FileError);
+        return problems.Count == 0
+            ? "Please check the highlighted fields on this step."
+            : $"Please fix: {string.Join(" ", problems)}";
+    }
+
+    private static string FieldLabel(string propertyName) => propertyName switch
+    {
+        nameof(TniApplicationModel.CertificationName) => "Certification Name",
+        nameof(TniApplicationModel.Provider) => "Certification Provider",
+        nameof(TniApplicationModel.ExamCode) => "Exam Name / Code",
+        nameof(TniApplicationModel.Category) => "Certification Category",
+        nameof(TniApplicationModel.ExamDate) => "Exam Date",
+        nameof(TniApplicationModel.Result) => "Certification Result",
+        nameof(TniApplicationModel.ApprovedAmount) => "Approved Sponsorship Amount",
+        nameof(TniApplicationModel.ApprovalReference) => "Approval Reference Number",
+        nameof(TniApplicationModel.ApprovalDate) => "Approval Date",
+        nameof(TniApplicationModel.SponsorshipNotes) => "Approval / Sponsorship Notes",
+        nameof(TniApplicationModel.OriginalExamFee) => "Original Exam Fee",
+        nameof(TniApplicationModel.DiscountAmount) => "Discount Amount",
+        nameof(TniApplicationModel.TaxAmount) => "Tax Amount",
+        nameof(TniApplicationModel.ActualAmountPaid) => "Actual Amount Paid",
+        nameof(TniApplicationModel.PaymentNotes) => "Payment Notes",
+        nameof(TniApplicationModel.ConfirmDeclaration) => "Declaration",
+        _ => propertyName
+    };
 
     private bool ValidateCurrentStep()
     {

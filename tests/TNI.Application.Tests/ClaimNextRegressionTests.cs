@@ -22,6 +22,21 @@ public sealed class ClaimNextRegressionTests
     }
 
     [Fact]
+    public void DuplicateAndValidationMessagesNameActualFields()
+    {
+        var root = FindRepositoryRoot();
+        var page = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Pages", "NewApplication.razor"));
+        Assert.DoesNotContain("Duplicate check will run again", page);
+        Assert.Contains("DuplicateMatchedFields", page);
+        Assert.Contains("Application ID:", page);
+        Assert.Contains("Status:", page);
+        Assert.Contains("BuildValidationSummary", page);
+        Assert.Contains("Certification Name", page);
+        Assert.Contains("Exam Name / Code", page);
+    }
+
+    [Fact]
     public void NoComponentBindingUsesDomEventModifierThatCrashesCircuit()
     {
         // @bind-Value:event="oninput" on InputText generates an unmatched
