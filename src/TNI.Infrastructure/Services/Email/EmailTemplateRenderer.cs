@@ -41,7 +41,7 @@ public sealed class EmailTemplateRenderer(IConfiguration configuration) : IEmail
                   <td style="vertical-align:middle"><div style="font-size:22px;font-weight:800;color:#ffffff !important;-webkit-text-fill-color:#ffffff;line-height:1.2;letter-spacing:-.02em">TNI Intelligence</div><div class="tni-subtitle" style="font-size:13px;color:#bfdbfe !important;-webkit-text-fill-color:#bfdbfe;margin-top:2px">Employee Portal · Learning &amp; Development</div>{confidential}</td>
                 </tr></table>
               </td>
-              <td style="width:36%;text-align:right;vertical-align:middle"><span class="tni-logo" bgcolor="#ffffff" style="display:inline-block;background-color:#ffffff !important;border-radius:14px;padding:8px 10px;box-shadow:0 12px 28px rgba(3,7,18,.28)"><img src="cid:yash-logo" alt="YASH Technologies logo" width="104" style="display:block;width:104px;max-width:100%;height:auto" /></span></td>
+              <td align="right" style="width:36%;text-align:right;vertical-align:middle"><span class="tni-logo" bgcolor="#ffffff" style="display:inline-block;background-color:#ffffff !important;border-radius:14px;padding:8px 10px;box-shadow:0 12px 28px rgba(3,7,18,.28)"><img src="cid:yash-logo" alt="YASH Technologies logo" width="104" style="display:block;width:104px;max-width:100%;height:auto" /></span></td>
             </tr></table>
           </div>
           <div class="tni-content" bgcolor="#ffffff" style="background-color:#ffffff !important;color:#1e293b !important;padding:26px 22px;line-height:1.65;font-size:14px;overflow-wrap:anywhere;word-break:break-word">{bodyHtml}</div>

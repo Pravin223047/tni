@@ -37,7 +37,7 @@ public sealed class ReportEmailDeliveryServiceTests
         Assert.Equal(bytes, sent.AttachmentBytes);
         Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), sent.AttachmentSha256);
         Assert.Equal(TniReportType.Employee, sent.ReportType);
-        Assert.StartsWith("Passed - Application Review", sent.Subject);
+        Assert.Equal("Passed - Synthetic Certification (AZ-204)", sent.Subject);
         Assert.Contains("Learning &amp; Development team", sent.HtmlBody);
         Assert.Contains("Thanking you", sent.PlainTextBody);
         Assert.Contains("TNI Intelligence", sent.HtmlBody);
@@ -160,7 +160,7 @@ public sealed class ReportEmailDeliveryServiceTests
             Application = new ApplicationReportData
             {
                 EmployeeName = "Synthetic Employee", EmployeeId = "SYN-001",
-                ApplicationNumber = "SYN-APP-001", CertificationName = "Synthetic Certification",
+                ApplicationNumber = "SYN-APP-001", CertificationName = "Synthetic Certification", ExamCode = "AZ-204",
                 AssessedAt = DateTime.UtcNow
             },
             IsWithinPolicy = false, DocumentsAnalyzed = 1, DocumentsMissing = 1,
@@ -168,7 +168,7 @@ public sealed class ReportEmailDeliveryServiceTests
         };
         await fixture.Service.SendReportsAsync(fixture.AssessmentId);
         var message = Assert.Single(fixture.Sender.Messages);
-        Assert.StartsWith("Failed - Application Review", message.Subject);
+        Assert.Equal("Failed - Synthetic Certification (AZ-204)", message.Subject);
         Assert.Contains("within 2 days", message.HtmlBody);
         Assert.Contains("Please upload the required invoice.", message.HtmlBody);
         Assert.Contains("within 2 days", message.PlainTextBody);
@@ -393,7 +393,7 @@ public sealed class ReportEmailDeliveryServiceTests
             Application = new ApplicationReportData
             {
                 EmployeeName = "Synthetic Employee", EmployeeId = "SYN-001",
-                ApplicationNumber = "SYN-APP-001", CertificationName = "Synthetic Certification",
+                ApplicationNumber = "SYN-APP-001", CertificationName = "Synthetic Certification", ExamCode = "AZ-204",
                 AssessedAt = DateTime.UtcNow, ApprovedAmount = 1000m, ActualAmountPaid = 900m
             },
             IsWithinPolicy = true, DocumentsAnalyzed = 2, DocumentsMissing = 0
