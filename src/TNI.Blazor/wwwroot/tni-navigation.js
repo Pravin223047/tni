@@ -563,6 +563,45 @@ window.tniNavigation = (() => {
         requestAnimationFrame(() => { const end = element.value.length; element.setSelectionRange(end, end); });
     }
 
+    // Claim Reimbursement only: show loading synchronously on click, even
+    // before the interactive circuit/enhanced navigation responds, so the
+    // dashboard never sits visible with no feedback. Prefetch on hover or
+    // focus warms the server render so the click itself is faster.
+    let claimPrefetched = false;
+    function isClaimLink(element) {
+        const link = element?.closest?.('a[href="/new-application"], a[href="/claim-reimbursement"]');
+        return link || null;
+    }
+    function prefetchClaim() {
+        if (claimPrefetched) return;
+        claimPrefetched = true;
+        fetch('/new-application', { credentials: 'same-origin' }).catch(() => { claimPrefetched = false; });
+    }
+    function showClaimOpening() {
+        if (document.getElementById('tni-claim-opening')) return;
+        const overlay = document.createElement('div');
+        overlay.id = 'tni-claim-opening';
+        overlay.setAttribute('role', 'status');
+        overlay.setAttribute('aria-live', 'polite');
+        overlay.setAttribute('aria-label', 'Opening Claim Reimbursement');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:140;display:flex;align-items:center;justify-content:center;background:rgba(7,27,69,.45);backdrop-filter:blur(2px);padding:1rem';
+        overlay.innerHTML = '<div style="display:flex;align-items:center;gap:.75rem;border:1px solid #dbeafe;border-radius:1rem;background:#fff;padding:1rem 1.25rem;box-shadow:0 25px 50px -12px rgba(15,23,42,.35)"><span aria-hidden="true" style="width:1.5rem;height:1.5rem;border-radius:9999px;border:3px solid #dbeafe;border-top-color:#2563eb;animation:tni-claim-spin .7s linear infinite"></span><span style="font-size:.875rem;font-weight:700;color:#1e293b">Opening Claim Reimbursement…</span></div><style>@keyframes tni-claim-spin{to{transform:rotate(360deg)}}</style>';
+        document.body.appendChild(overlay);
+        const remove = () => overlay.remove();
+        const observer = new MutationObserver(() => {
+            if (document.getElementById('CertificationName')) { observer.disconnect(); remove(); }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        window.setTimeout(() => { observer.disconnect(); remove(); }, 12000);
+    }
+    document.addEventListener('pointerover', event => { if (isClaimLink(event.target)) prefetchClaim(); }, { passive: true });
+    document.addEventListener('focusin', event => { if (isClaimLink(event.target)) prefetchClaim(); });
+    document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (isClaimLink(event.target)) showClaimOpening();
+    }, true);
+
+
     return {
         goBack,
         syncHistory,

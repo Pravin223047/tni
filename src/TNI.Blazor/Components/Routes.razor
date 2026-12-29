@@ -4,7 +4,7 @@
 @inject NavigationManager Navigation
 
 <div class="min-h-svh w-full">
-<Router AppAssembly="@typeof(Program).Assembly">
+<Router AppAssembly="@typeof(Program).Assembly" OnNavigateAsync="HandleNavigateAsync">
 
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="@routeData"
@@ -58,6 +58,18 @@
         <FocusOnNavigate RouteData="@routeData" Selector="#page-content" />
     </Found>
 
+    <Navigating>
+        @if (_openingClaim)
+        {
+            <div class="fixed inset-0 z-[140] flex items-center justify-center bg-[#071b45]/45 px-4 backdrop-blur-[2px]" role="status" aria-live="polite" aria-label="Opening Claim Reimbursement">
+                <div class="flex items-center gap-3 rounded-2xl border border-blue-100 bg-white px-5 py-4 shadow-2xl">
+                    <span class="h-6 w-6 animate-spin rounded-full border-[3px] border-blue-100 border-t-blue-600" aria-hidden="true"></span>
+                    <span class="text-sm font-bold text-slate-800">Opening Claim Reimbursement…</span>
+                </div>
+            </div>
+        }
+    </Navigating>
+
     <NotFound>
         <LayoutView Layout="@typeof(MainLayout)">
             <PageTitle>Page Not Found | TNI Intelligence</PageTitle>
@@ -96,9 +108,21 @@
 </div>
 
 @code {
-    // Router renders its Navigating fragment only while OnNavigateAsync is running.
-    // Yield once so the loading shell and loading document title are painted before
-    // the destination component starts its own asynchronous data loading.
+    private bool _openingClaim;
+
+    // Router renders Navigating only while OnNavigateAsync runs. Yield so
+    // the claim loading state paints immediately instead of leaving the
+    // dashboard visible with no feedback while the form mounts.
+    private async Task HandleNavigateAsync(NavigationContext context)
+    {
+        var path = context.Path.Trim('/');
+        _openingClaim = path.Equals("new-application", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("claim-reimbursement", StringComparison.OrdinalIgnoreCase);
+        if (_openingClaim)
+        {
+            await Task.Yield();
+        }
+    }
 
     private string LoginUrl =>
         $"/login?returnUrl={Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri))}";

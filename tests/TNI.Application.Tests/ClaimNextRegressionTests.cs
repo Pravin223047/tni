@@ -32,6 +32,17 @@ public sealed class ClaimNextRegressionTests
         Assert.DoesNotContain("override async Task OnInitializedAsync", layout);
         Assert.DoesNotContain("override Task OnInitializedAsync", dashboard);
         Assert.Contains("LoadGlobalApplicationsAsync", layout);
+        // First Claim click must show loading immediately, never leave the
+        // dashboard visible with no feedback while the form mounts.
+        var routes = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "Components", "Routes.razor"));
+        Assert.Contains("OnNavigateAsync=\"HandleNavigateAsync\"", routes);
+        Assert.Contains("<Navigating>", routes);
+        Assert.Contains("Opening Claim Reimbursement", routes);
+        var navigationJs = File.ReadAllText(Path.Combine(root,
+            "src", "TNI.Blazor", "wwwroot", "tni-navigation.js"));
+        Assert.Contains("tni-claim-opening", navigationJs);
+        Assert.Contains("prefetchClaim", navigationJs);
     }
 
     [Fact]
