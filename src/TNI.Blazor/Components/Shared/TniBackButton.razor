@@ -10,7 +10,7 @@
                 @onclick="GoBackAsync">
             <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        <span class="min-w-0 truncate text-center text-sm font-semibold text-slate-800">TNI Intelligence - @PageName</span>
+        <span class="min-w-0 truncate whitespace-nowrap text-center text-sm font-semibold text-slate-800">@($"TNI Intelligence - {PageName}")</span>
         <button type="button" aria-label="Go forward to next page" title="@(_canForward ? "Next" : "No next page")"
                 disabled="@(!_canForward)"
                 class="grid size-9 shrink-0 place-items-center rounded-full text-blue-700 transition enabled:hover:translate-x-0.5 enabled:hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:opacity-50"
@@ -34,22 +34,24 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
         InvokeAsync(async () =>
         {
-            await RefreshHistoryStateAsync();
+            // Intercepted link clicks are new entries; history traversal
+            // (Back/Forward) is not, so the stack index can move both ways.
+            await RefreshHistoryStateAsync(args.IsNavigationIntercepted);
             StateHasChanged();
         });
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender || !string.Equals(_syncedUri, Navigation.Uri, StringComparison.Ordinal))
-            await RefreshHistoryStateAsync();
+            await RefreshHistoryStateAsync(false);
     }
 
-    private async Task RefreshHistoryStateAsync()
+    private async Task RefreshHistoryStateAsync(bool isNewNavigation)
     {
         try
         {
+            var state = await JS.InvokeAsync<HistoryState>("tniNavigation.syncHistory", Navigation.Uri, isNewNavigation);
             _syncedUri = Navigation.Uri;
-            var state = await JS.InvokeAsync<HistoryState>("tniNavigation.syncHistory", Navigation.Uri);
             _canBack = state.CanBack;
             _canForward = state.CanForward;
             StateHasChanged();

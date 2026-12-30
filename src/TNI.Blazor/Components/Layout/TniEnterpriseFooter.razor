@@ -8,7 +8,7 @@
     <div class="relative z-10 mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
         <section class="col-span-2 min-w-0 rounded-3xl border border-blue-100 bg-white/80 p-5 shadow-xl shadow-blue-900/10 lg:col-span-1" aria-labelledby="tni-footer-brand-heading">
             <p class="text-[11px] font-bold uppercase tracking-[0.28em] text-blue-600">@(IsAdmin ? "Admin Application" : "Enterprise Platform")</p>
-            <h2 id="tni-footer-brand-heading" class="mt-2 flex h-7 items-start text-2xl font-extrabold leading-7 tracking-tight bg-gradient-to-r from-blue-950 via-blue-700 to-violet-700 bg-clip-text text-transparent">TNI Intelligence</h2>
+            <h2 id="tni-footer-brand-heading" class="mt-2 whitespace-nowrap text-2xl font-extrabold leading-8 tracking-tight bg-gradient-to-r from-blue-950 via-blue-700 to-violet-700 bg-clip-text text-transparent">TNI Intelligence</h2>
             <div class="mt-3 h-1 w-16 rounded-full bg-gradient-to-r from-cyan-400 to-violet-500" aria-hidden="true"></div>
             <p class="mt-3 max-w-md text-sm leading-6 text-slate-700">
                 Enterprise intelligence for certification, documents and HR workflows.
@@ -28,7 +28,7 @@
         @foreach (var column in Columns)
         {
             <nav aria-label="@column.Title" class="min-w-0 rounded-3xl border border-blue-100/80 bg-white/60 p-5 shadow-lg shadow-blue-900/5">
-                <h3 class="flex h-6 items-start text-sm font-extrabold uppercase leading-6 tracking-[0.18em] text-blue-950">@column.Title</h3>
+                <h3 class="whitespace-nowrap text-xs font-extrabold uppercase leading-6 tracking-[0.12em] text-blue-950 sm:text-sm sm:tracking-[0.18em]">@column.Title</h3>
                 <div class="mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" aria-hidden="true"></div>
                 <ul class="mt-4 space-y-1">
                     @foreach (var link in column.Links)
@@ -36,7 +36,7 @@
                         <li>
                             <a href="@link.Href" title="@link.Label" class="group flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
                                 <span class="size-2 shrink-0 rounded-full @link.Dot shadow-sm transition group-hover:scale-125" aria-hidden="true"></span>
-                                <span class="min-w-0 break-words underline-offset-4 group-hover:underline">@link.Label</span>
+                                <span class="min-w-0 truncate whitespace-nowrap underline-offset-4 group-hover:underline">@link.Label</span>
                             </a>
                         </li>
                     }
@@ -48,7 +48,7 @@
     <div class="relative z-10 mx-auto mt-8 flex w-full max-w-[1600px] flex-row items-center justify-between gap-4 border-t border-blue-200/80 px-2 pt-4 text-center">
         <p class="hidden text-[11px] sm:block font-semibold uppercase tracking-[0.22em] text-blue-700">@(IsAdmin ? "Control · Audit · Enterprise Operations" : "Certification · Documents · HR Workflows")</p>
         <p id="tni-footer-copyright" class="min-w-0 flex-1 text-center text-[10px] leading-4 sm:max-w-none sm:text-center sm:text-xs font-medium text-slate-700">
-            © @DateTime.Now.Year TNI Intelligence@(IsAdmin ? " Admin" : ""). All rights reserved.
+            @($"© {DateTime.Now.Year} TNI Intelligence{(IsAdmin ? " Admin" : "")}. All rights reserved.")
         </p>
     </div>
 

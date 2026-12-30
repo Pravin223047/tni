@@ -7,6 +7,58 @@ window.tniNavigation = (() => {
 
     let footerDockController = null;
 
+    // Page scroll percentage is a shell feature (employee + Admin). It must
+    // not depend on the Saarthi footer dock: Admin has no Saarthi launcher,
+    // so binding it inside bindFooterDock left the Admin badge stuck at 0%.
+    function updateScrollPercent() {
+        const el = document.getElementById('tni-scroll-percent');
+        const doc = document.documentElement;
+        const max = Math.max(doc.scrollHeight, document.body?.scrollHeight || 0) - window.innerHeight;
+        const pct = max > 0 ? Math.min(100, Math.max(0, Math.round((window.scrollY || doc.scrollTop || 0) / max * 100))) : 0;
+        const value = document.getElementById('tni-scroll-percent-value');
+        if (value) value.textContent = pct + '%';
+        const border = document.getElementById('tni-header-gradient-border');
+        if (border) border.style.backgroundPosition = (pct * 2) + '% 0';
+        if (el) {
+            el.style.color = `hsl(${220 - pct * 1.4} 85% 45%)`;
+            el.style.background = `conic-gradient(hsl(${220 - pct * 1.4} 85% 50%) ${pct * 3.6}deg,#e2e8f0 0deg)`;
+            el.setAttribute('aria-label', `Page scroll percentage: ${pct}%`);
+        }
+        document.querySelectorAll('#tni-sidebar-scroll-fill,.tni-sidebar-scroll-fill')
+            .forEach(fill => fill.style.height = pct + '%');
+        return pct;
+    }
+    let scrollPercentFrame = 0;
+    function scheduleScrollPercent() {
+        if (scrollPercentFrame) return;
+        scrollPercentFrame = requestAnimationFrame(() => { scrollPercentFrame = 0; updateScrollPercent(); });
+    }
+    window.addEventListener('scroll', scheduleScrollPercent, { passive: true });
+    window.addEventListener('resize', scheduleScrollPercent, { passive: true });
+    // Blazor swaps the badge node on navigation; refresh when it appears.
+    let scrollPercentNode = null;
+    new MutationObserver(() => {
+        const node = document.getElementById('tni-scroll-percent');
+        if (node && node !== scrollPercentNode) { scrollPercentNode = node; scheduleScrollPercent(); }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+
+    function bindAdminSearchKeys() {
+        const input = document.getElementById('admin-claim-search');
+        if (!input || input.dataset.tniKeysBound === 'true') return;
+        input.dataset.tniKeysBound = 'true';
+        input.addEventListener('keydown', event => {
+            if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key))
+                event.preventDefault();
+        });
+    }
+    function scrollAdminNavActive() {
+        bindAdminSearchKeys();
+        document.querySelectorAll('[data-admin-nav] a[aria-current="page"]').forEach(link => {
+            link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
+        updateScrollPercent();
+    }
+
     function unbindFooterDock() {
         if (!footerDockController) return;
         footerDockController.cleanup();
@@ -275,8 +327,7 @@ window.tniNavigation = (() => {
             refreshDockVisibility();
             syncLauncherExpandedState();
         };
-        const updateScrollPercent=()=>{const el=document.getElementById('tni-scroll-percent');if(!el)return;const max=document.documentElement.scrollHeight-innerHeight;const pct=max>0?Math.round(scrollY/max*100):0;const v=document.getElementById('tni-scroll-percent-value');if(v)v.textContent=pct+'%';const b=document.getElementById('tni-header-gradient-border');if(b)b.style.backgroundPosition=(pct*2)+'% 0';el.style.color=`hsl(${220-pct*1.4} 85% 45%)`;el.style.background=`conic-gradient(hsl(${220-pct*1.4} 85% 50%) ${pct*3.6}deg,#e2e8f0 0deg)`;document.querySelectorAll('#tni-sidebar-scroll-fill,.tni-sidebar-scroll-fill').forEach(f=>f.style.height=pct+'%');};
-        window.addEventListener('scroll', () => { refreshDockVisibility(); updateScrollPercent(); }, { passive: true }); updateScrollPercent();
+        window.addEventListener('scroll', refreshDockVisibility, { passive: true });
         window.addEventListener('resize', handleResize, { passive: true });
         attachDock();
         syncLauncherExpandedState();
@@ -509,7 +560,7 @@ window.tniNavigation = (() => {
         if (input) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
         history.replaceState(null, '', location.pathname);
     }
-    function syncHistory(url) {
+    function syncHistory(url, isNewNavigation) {
         const key = 'tni-breadcrumb-history';
         let state;
         try { state = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { state = null; }
@@ -517,6 +568,13 @@ window.tniNavigation = (() => {
             state = { stack: [url], index: 0 };
         } else if (state.stack[state.index] === url) {
             // Same page re-render; keep position.
+        } else if (isNewNavigation) {
+            // Link/programmatic navigation is always a new entry, even when
+            // the target already exists earlier in the stack (sidebar click
+            // to a visited page must not look like browser Back).
+            state.stack = state.stack.slice(0, state.index + 1);
+            state.stack.push(url);
+            state.index = state.stack.length - 1;
         } else if (state.stack.lastIndexOf(url, state.index - 1) >= 0
                 && state.stack.indexOf(url, state.index + 1) < 0) {
             // Browser Back (possibly several steps) to an earlier entry.
@@ -633,6 +691,8 @@ window.tniNavigation = (() => {
         bindPanelFocusTrap,
         unbindPanelFocusTrap,
         bindFooterDock,
-        unbindFooterDock
+        unbindFooterDock,
+        updateScrollPercent,
+        scrollAdminNavActive
     };
 })();

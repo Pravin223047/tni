@@ -201,4 +201,29 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("AskResetPassword", section);
         Assert.Contains("title=\"Download Claims CSV\"", section);
     }
+
+    [Fact]
+    public void AdminLiveUi_ScrollSidebarTablesFooter_AreGuarded()
+    {
+        var js = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
+        // Scroll % must not depend on the Saarthi footer dock (absent in Admin).
+        Assert.Contains("function updateScrollPercent()", js);
+        Assert.Contains("scrollAdminNavActive", js);
+        Assert.Contains("isNewNavigation", js);
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("data-admin-nav", layout);
+        Assert.Contains("truncate whitespace-nowrap", layout);
+        Assert.Contains("-bottom-5", layout);
+        Assert.Contains("@key=\"current\"", layout);
+        Assert.DoesNotContain("Administrator only", layout);
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("HeadRowClass", section);
+        Assert.Contains("sticky right-0", section);
+        Assert.DoesNotContain(">Copy</button>", section);
+        Assert.Contains("matching claims", section);
+        var footer = RepoFile("src", "TNI.Blazor", "Components", "Layout", "TniEnterpriseFooter.razor");
+        Assert.DoesNotContain("flex h-6 items-start", footer);
+        var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
+        Assert.Contains("Showing {First}", pager);
+    }
 }
