@@ -1,0 +1,7 @@
+@page "/admin/branding"
+@layout TNI.Blazor.Components.Layout.AdminLayout
+@attribute [Authorize(Roles = "TniAdmin")]
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Branding & Logo | TNI Admin</PageTitle>
+<AdminSection Section="branding" Title="Branding & Logo" Description="Control application name, logo, primary colour and support email branding shown across TNI Intelligence." SettingPrefixesCsv="Branding." SettingsTitle="Branding settings" />

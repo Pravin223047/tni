@@ -1,12 +1,12 @@
 @page "/admin/identity/users"
-@layout TNI.Blazor.Components.Layout.DashboardLayout
+@layout TNI.Blazor.Components.Layout.AdminLayout
 @attribute [Authorize(Roles = "TniAdmin")]
 
 @using Microsoft.AspNetCore.Authorization
 @using TNI.Blazor.Services.Authentication
 @inject AuthenticatedApiClient Api
 
-<PageTitle>Identity administration | TNI Intelligence</PageTitle>
+<PageTitle>Identity & HR Access | TNI Admin</PageTitle>
 
 <div class="space-y-6">
     <section class="rounded-3xl bg-[#071b45] px-6 py-7 text-white shadow-xl sm:px-8">

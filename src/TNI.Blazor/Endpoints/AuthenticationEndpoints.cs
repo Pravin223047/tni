@@ -203,7 +203,9 @@ public static class AuthenticationEndpoints
 
                 properties);
 
-            return Results.Redirect(returnUrl);
+            var isAdmin = string.Equals(response.Email, "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase)
+                && response.Roles.Contains("TniAdmin", StringComparer.OrdinalIgnoreCase);
+            return Results.Redirect(isAdmin && returnUrl == "/dashboard" ? "/admin" : returnUrl);
 
         }
 

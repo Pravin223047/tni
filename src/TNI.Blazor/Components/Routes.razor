@@ -103,12 +103,35 @@
     </NotFound>
 </Router>
 
-<TniSaarthi />
+@if (!_isAdminPath)
+{
+    <TniSaarthi />
+}
 <TniToasts />
 </div>
 
 @code {
     private bool _openingClaim;
+    private bool _isAdminPath;
+
+    protected override void OnInitialized()
+    {
+        _isAdminPath = IsAdminPath(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        _isAdminPath = IsAdminPath(args.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    private bool IsAdminPath(string uri)
+    {
+        var path = Navigation.ToBaseRelativePath(uri).Split('?', '#')[0].Trim('/');
+        return path.Equals("admin", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("admin/", StringComparison.OrdinalIgnoreCase);
+    }
 
     // Router renders Navigating only while OnNavigateAsync runs. Yield so
     // the claim loading state paints immediately instead of leaving the

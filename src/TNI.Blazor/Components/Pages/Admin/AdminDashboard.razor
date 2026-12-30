@@ -1,0 +1,8 @@
+@page "/admin"
+@page "/admin/dashboard"
+@layout TNI.Blazor.Components.Layout.AdminLayout
+@attribute [Authorize(Roles = "TniAdmin")]
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Admin Dashboard | TNI Admin</PageTitle>
+<AdminSection Section="dashboard" Title="Admin Dashboard" Description="Enterprise overview: users, HR reviewers, claims by status, amounts, documents awaiting review, mail and job health, recent claims and recent admin audit." SettingPrefixesCsv="" SettingsTitle="" />

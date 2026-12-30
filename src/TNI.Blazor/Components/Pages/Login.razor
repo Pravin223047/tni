@@ -167,7 +167,11 @@ else
         var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         if (authenticationState.User.Identity?.IsAuthenticated == true)
         {
-            Navigation.NavigateTo(SafeReturnUrl, replace: true);
+            var user = authenticationState.User;
+            var isAdmin = user.IsInRole("TniAdmin") && string.Equals(
+                user.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value,
+                "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase);
+            Navigation.NavigateTo(isAdmin && SafeReturnUrl == "/dashboard" ? "/admin" : SafeReturnUrl, replace: true);
         }
     }
 

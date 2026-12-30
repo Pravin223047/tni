@@ -1,0 +1,7 @@
+@page "/admin/notifications"
+@layout TNI.Blazor.Components.Layout.AdminLayout
+@attribute [Authorize(Roles = "TniAdmin")]
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Notifications & Email | TNI Admin</PageTitle>
+<AdminSection Section="mail" Title="Notifications & Email" Description="Monitor report email deliveries, dispatch jobs and final-decision mail, and control notification recipients and enablement." SettingPrefixesCsv="Notifications." SettingsTitle="Notification settings" />

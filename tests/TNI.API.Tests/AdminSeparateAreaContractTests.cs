@@ -1,0 +1,49 @@
+namespace TNI.API.Tests;
+
+/// <summary>Guards the separate Admin application area: own layout/header/
+/// sidebar, one page file per route, employee layout untouched by admin pages.</summary>
+public sealed class AdminSeparateAreaContractTests
+{
+    private static string RepoFile(params string[] parts)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "TNI.Intelligence.sln")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        return File.ReadAllText(Path.Combine([dir!.FullName, .. parts]));
+    }
+
+    [Theory]
+    [InlineData("AdminDashboard.razor", "/admin")]
+    [InlineData("AdminUsers.razor", "/admin/users")]
+    [InlineData("AdminHr.razor", "/admin/hr")]
+    [InlineData("AdminClaims.razor", "/admin/claims")]
+    [InlineData("AdminDocuments.razor", "/admin/documents")]
+    [InlineData("AdminNotifications.razor", "/admin/notifications")]
+    [InlineData("AdminBranding.razor", "/admin/branding")]
+    [InlineData("AdminPolicy.razor", "/admin/policy")]
+    [InlineData("AdminAudit.razor", "/admin/audit")]
+    [InlineData("AdminHealth.razor", "/admin/health")]
+    [InlineData("AdminReports.razor", "/admin/reports")]
+    [InlineData("AdminSettings.razor", "/admin/settings")]
+    [InlineData("IdentityUsers.razor", "/admin/identity/users")]
+    public void AdminPage_UsesSeparateAdminLayout(string file, string route)
+    {
+        var page = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", file);
+        Assert.Contains($"@page \"{route}\"", page);
+        Assert.Contains("@layout TNI.Blazor.Components.Layout.AdminLayout", page);
+        Assert.DoesNotContain("DashboardLayout", page);
+    }
+
+    [Fact]
+    public void AdminLayout_HasOwnHeaderSidebarAndAdminGate()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("Admin Application", layout);
+        Assert.Contains("admin.tni@yash.com", layout);
+        Assert.Contains("TniAdmin", layout);
+        Assert.Contains("/admin/users", layout);
+        Assert.Contains("/admin/settings", layout);
+        Assert.DoesNotContain("Employee Portal", layout);
+    }
+}

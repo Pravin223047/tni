@@ -1,0 +1,7 @@
+@page "/admin/audit"
+@layout TNI.Blazor.Components.Layout.AdminLayout
+@attribute [Authorize(Roles = "TniAdmin")]
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Audit & Security | TNI Admin</PageTitle>
+<AdminSection Section="audit" Title="Audit & Security" Description="Review administrator audit actions, claim workflow events and the security controls protecting the Admin application." SettingPrefixesCsv="" SettingsTitle="" />

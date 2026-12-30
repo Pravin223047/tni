@@ -1,0 +1,7 @@
+@page "/admin/documents"
+@layout TNI.Blazor.Components.Layout.AdminLayout
+@attribute [Authorize(Roles = "TniAdmin")]
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Document Management | TNI Admin</PageTitle>
+<AdminSection Section="documents" Title="Document Management" Description="Oversee uploaded claim documents: type, version, current version, verification status and upload time across all claims." SettingPrefixesCsv="" SettingsTitle="" />

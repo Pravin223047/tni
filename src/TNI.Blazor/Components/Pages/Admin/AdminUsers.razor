@@ -1,0 +1,7 @@
+@page "/admin/users"
+@layout TNI.Blazor.Components.Layout.AdminLayout
+@attribute [Authorize(Roles = "TniAdmin")]
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>User Management | TNI Admin</PageTitle>
+<AdminSection Section="users" Title="User Management" Description="Manage every account: roles, company-email verification, HR access, account lock/unlock and password-reset trigger. The administrator account itself cannot be locked or changed here." SettingPrefixesCsv="" SettingsTitle="" />

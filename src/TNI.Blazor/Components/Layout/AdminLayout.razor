@@ -1,0 +1,158 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager Navigation
+
+@* Separate enterprise Admin application area: its own header, sidebar,
+   navigation, footer and page shell. Employee/HR pages keep DashboardLayout.
+   Same login for everyone; only admin.tni@yash.com (role + exact email,
+   also enforced server-side by the TniAdminOnly API policy) sees this shell. *@
+<AuthorizeView>
+    <Authorized Context="auth">
+        @{
+            var isAdmin = auth.User.IsInRole("TniAdmin")
+                && string.Equals(auth.User.FindFirst(ClaimTypes.Email)?.Value,
+                    "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase);
+            var displayName = auth.User.FindFirst(ClaimTypes.Name)?.Value;
+            var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+            var currentTitle = NavItems.FirstOrDefault(x => IsActive(x.Href, current))?.Label ?? "Admin";
+        }
+        @if (!isAdmin)
+        {
+            <main id="page-content" class="flex min-h-svh items-center justify-center bg-slate-100 px-4">
+                <section class="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl">
+                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-rose-700">HTTP 403</p>
+                    <h1 class="mt-2 text-2xl font-bold text-slate-900">Admin access denied</h1>
+                    <p class="mt-3 text-sm text-slate-600">The Admin application is restricted to the authorised administrator account.</p>
+                    <a href="/dashboard" class="mt-6 inline-flex min-h-11 items-center rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white">Go to employee dashboard</a>
+                </section>
+            </main>
+        }
+        else
+        {
+            <div class="flex min-h-svh w-full flex-col overflow-x-clip bg-[url('/background.webp')] bg-cover bg-center bg-fixed text-slate-900 lg:flex-row">
+                @* ---- Separate Admin sidebar (desktop) ---- *@
+                <aside class="sticky top-0 z-40 hidden h-svh w-60 shrink-0 flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:flex">
+                    <a href="/admin" class="flex items-center gap-3 px-2">
+                        <img width="192" height="192" decoding="async" src="/tni-intelligence-logo.webp" alt="" class="h-11 w-11 shrink-0 rounded-xl object-contain" />
+                        <span class="min-w-0">
+                            <span class="block truncate text-sm font-bold leading-tight">TNI Intelligence</span>
+                            <span class="block text-xs font-semibold uppercase tracking-widest text-blue-200">Admin Application</span>
+                        </span>
+                    </a>
+                    <nav aria-label="Admin navigation" class="mt-8 flex-1 space-y-1 overflow-y-auto pr-1">
+                        @foreach (var item in NavItems)
+                        {
+                            <a href="@item.Href" aria-current="@(IsActive(item.Href, current) ? "page" : null)"
+                               class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition @(IsActive(item.Href, current) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
+                                <span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-lg bg-white/10 text-[11px] font-bold">@item.Mark</span>
+                                @item.Label
+                            </a>
+                        }
+                    </nav>
+                    <div class="mt-6 border-t border-white/10 px-2 pt-4">
+                        <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName)</p>
+                        <p class="truncate text-xs text-slate-400">admin.tni@yash.com</p>
+                        <span class="mt-2 inline-flex rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-blue-100">System Administrator</span>
+                        <a href="/dashboard" class="mt-4 block rounded-lg border border-white/20 px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/10">Open employee application</a>
+                        <form method="post" action="/auth/session/logout" class="mt-2">
+                            <AntiforgeryToken />
+                            <button type="submit" class="w-full rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-rose-200 hover:bg-rose-500/10">Sign out</button>
+                        </form>
+                    </div>
+                </aside>
+
+                <div class="flex min-w-0 flex-1 flex-col">
+                    @* ---- Separate Admin header ---- *@
+                    <header class="sticky top-0 z-30 border-b border-blue-100 bg-white shadow-sm">
+                        <div class="mx-auto flex min-h-16 w-full max-w-[1600px] flex-wrap items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
+                            <img width="320" height="191" decoding="async" src="/yash-logo.webp" alt="YASH Technologies logo" class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
+                            <div class="min-w-0">
+                                <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-700">TNI Admin</p>
+                                <p class="truncate text-base font-bold leading-tight text-slate-900">@currentTitle</p>
+                            </div>
+                            <span class="hidden rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 sm:inline-flex">Administrator only</span>
+                            <div class="ml-auto flex items-center gap-2">
+                                <a href="/admin/notifications" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700">Notifications</a>
+                                <a href="/dashboard" class="hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700 sm:block">Employee app</a>
+                                <span class="grid size-9 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-700" aria-label="Administrator account">A</span>
+                                <form method="post" action="/auth/session/logout">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700">Sign out</button>
+                                </form>
+                            </div>
+                        </div>
+                        @* Separate Admin navigation (mobile / tablet) *@
+                        <nav aria-label="Admin navigation" class="flex gap-2 overflow-x-auto border-t border-slate-100 px-4 py-2 lg:hidden">
+                            @foreach (var item in NavItems)
+                            {
+                                <a href="@item.Href" aria-current="@(IsActive(item.Href, current) ? "page" : null)"
+                                   class="shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold @(IsActive(item.Href, current) ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700")">@item.Label</a>
+                            }
+                        </nav>
+                        <div aria-hidden="true" class="h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500"></div>
+                    </header>
+
+                    <main id="page-content" class="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+                        <TniBackButton FallbackUrl="/admin" />
+                        @Body
+                    </main>
+
+                    <footer class="mt-10 border-t border-slate-200 bg-white px-4 py-5 text-center text-xs text-slate-500 sm:px-6">
+                        TNI Intelligence Admin Application · Restricted to the authorised administrator · All admin actions are audited
+                    </footer>
+                </div>
+            </div>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <main id="page-content" class="flex min-h-svh items-center justify-center bg-slate-100 px-4">
+            <section class="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl">
+                <h1 class="text-2xl font-bold text-slate-900">Authentication required</h1>
+                <p class="mt-3 text-sm text-slate-600">Please sign in with the administrator account to open the Admin application.</p>
+                <a href="/login?returnUrl=%2Fadmin" class="mt-6 inline-flex min-h-11 items-center rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white">Go to Login</a>
+            </section>
+        </main>
+    </NotAuthorized>
+</AuthorizeView>
+
+<div id="blazor-error-ui" data-nosnippet role="alert">
+    <span>An unexpected error occurred.</span>
+    <a href="." class="reload">Reload application</a>
+    <button type="button" class="dismiss" aria-label="Dismiss error notification">Dismiss</button>
+</div>
+
+@code {
+    private sealed record NavItem(string Href, string Label, string Mark);
+
+    private static readonly NavItem[] NavItems =
+    [
+        new("/admin", "Dashboard", "DB"),
+        new("/admin/users", "Users", "US"),
+        new("/admin/hr", "HR Management", "HR"),
+        new("/admin/claims", "Claims", "CL"),
+        new("/admin/documents", "Documents", "DO"),
+        new("/admin/notifications", "Notifications & Email", "NO"),
+        new("/admin/branding", "Branding & Logo", "BR"),
+        new("/admin/policy", "Policy & Configuration", "PO"),
+        new("/admin/audit", "Audit & Security", "AU"),
+        new("/admin/health", "System Health & Jobs", "HE"),
+        new("/admin/reports", "Reports & Exports", "RE"),
+        new("/admin/settings", "Settings", "SE"),
+    ];
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
+        InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    private static bool IsActive(string href, string current) =>
+        href == "/admin"
+            ? current is "/admin" or "/admin/dashboard"
+            : current.Equals(href, StringComparison.OrdinalIgnoreCase)
+              || current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase)
+              || (href == "/admin/hr" && current.StartsWith("/admin/identity", StringComparison.OrdinalIgnoreCase));
+}
