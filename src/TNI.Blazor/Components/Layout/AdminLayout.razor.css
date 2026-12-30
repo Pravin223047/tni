@@ -9,28 +9,27 @@
     }
 
 /* Every Admin button (primary, secondary, pager, icon, sidebar, header,
-   dialog and button-styled links) uses one darker full gradient derived
-   from the saved branding primary colour, with white text that stays
-   readable even for light branding colours. Employee/HR pages are outside
-   .tni-admin-shell and keep their settled styling. */
+   dialog and button-styled links) uses the previous single colour scheme
+   as one darker full gradient with readable white text. Employee/HR pages
+   are outside .tni-admin-shell and keep their settled styling. */
 .tni-admin-shell ::deep button,
 .tni-admin-shell ::deep a.rounded-xl,
 .tni-admin-shell ::deep a.rounded-2xl,
 .tni-admin-shell ::deep a.rounded-full {
-    background-color: color-mix(in srgb, var(--tni-primary, #2563eb) 55%, #071b45) !important;
-    background-image: var(--tni-button-gradient, linear-gradient(135deg, #0a2a6b 0%, #123a8f 48%, #2e1065 100%)) !important;
+    background-color: #1843a0 !important;
+    background-image: linear-gradient(135deg, #0a2a6b 0%, #123a8f 48%, #2e1065 100%) !important;
     background-size: 160% 160% !important;
     background-position: 0% 50% !important;
-    border-color: color-mix(in srgb, var(--tni-primary, #2563eb) 45%, #ffffff) !important;
+    border-color: #9db9f6 !important;
     color: #ffffff !important;
-    box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--tni-primary, #2563eb) 70%, #020617) !important;
+    box-shadow: 0 12px 26px -14px #1a47ab !important;
 }
 
     .tni-admin-shell ::deep button:hover:not(:disabled),
     .tni-admin-shell ::deep a.rounded-xl:hover,
     .tni-admin-shell ::deep a.rounded-2xl:hover,
     .tni-admin-shell ::deep a.rounded-full:hover {
-        background-image: var(--tni-button-gradient-hover, linear-gradient(135deg, #0d3380 0%, #1747ad 48%, #3b1478 100%)) !important;
+        background-image: linear-gradient(135deg, #0d3380 0%, #1747ad 48%, #3b1478 100%) !important;
         background-position: 100% 50% !important;
         color: #ffffff !important;
     }
@@ -39,7 +38,7 @@
     .tni-admin-shell ::deep a.rounded-xl:focus-visible,
     .tni-admin-shell ::deep a.rounded-2xl:focus-visible,
     .tni-admin-shell ::deep a.rounded-full:focus-visible {
-        outline: 3px solid color-mix(in srgb, var(--tni-primary, #2563eb) 55%, #ffffff) !important;
+        outline: 3px solid #87a9f4 !important;
         outline-offset: 2px;
     }
 

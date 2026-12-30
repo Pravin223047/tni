@@ -23,8 +23,7 @@ public sealed class PublicSettingsService
 
     public async Task<IReadOnlyDictionary<string, string>> GetAsync(CancellationToken ct = default)
     {
-        // Branding/settings must reflect Admin saves without an app restart.
-        _cache = null;
+        if (_cache is not null) return _cache;
         try
         {
             var rows = await _httpClient.GetFromJsonAsync<List<AdminSettingRow>>("api/settings/public", ct) ?? [];

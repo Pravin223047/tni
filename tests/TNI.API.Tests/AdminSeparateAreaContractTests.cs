@@ -143,17 +143,19 @@ public sealed class AdminSeparateAreaContractTests
     }
 
     [Fact]
-    public void AdminButtons_UseDarkerBrandingGradient()
+    public void AdminButtons_UseDarkerPreviousGradient()
     {
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         Assert.Contains("tni-admin-shell", layout);
         var css = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor.css");
         Assert.Contains(".tni-admin-shell ::deep button", css);
-        Assert.Contains("var(--tni-button-gradient", css);
+        Assert.Contains("linear-gradient(135deg, #0a2a6b 0%, #123a8f 48%, #2e1065 100%)", css);
+        Assert.DoesNotContain("var(--tni", css);
         Assert.Contains("color: #ffffff", css);
         Assert.Contains("button[class*=\"rose\"]", css);
         var routes = RepoFile("src", "TNI.Blazor", "Components", "Routes.razor");
-        Assert.Contains("--tni-button-gradient:linear-gradient(135deg,color-mix(in srgb,{_primaryColor} 42%,#020617)", routes);
+        Assert.DoesNotContain("Branding.PrimaryColor", routes);
+        Assert.DoesNotContain("tni-branded", routes);
     }
 
     [Fact]
@@ -181,7 +183,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Saarthi.WelcomeMessage", section);
         Assert.Contains("xl:grid-cols-[minmax(0,1fr)_auto]", section);
         Assert.Contains("DisplaySettingLabel", section);
-        Assert.Contains("Primary colour hex value", section);
+        Assert.DoesNotContain("PrimaryColor", section);
         Assert.Contains("WebP application path", section);
         Assert.Contains("BarPercent", section);
         Assert.Contains("Matching admin actions", section);
@@ -269,7 +271,7 @@ public sealed class AdminSeparateAreaContractTests
     }
 
     [Fact]
-    public void AdminDirectSearchNotificationsBrandingReports_AreGuarded()
+    public void AdminDirectSearchNotificationsReports_AreGuarded()
     {
         var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
         Assert.Contains("ClearSearchOnlyAsync", section);
@@ -279,15 +281,17 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Claims line trend", section);
         Assert.Contains("Mail &amp; approval circles", section);
         Assert.Contains("overflow-x-auto overscroll-x-contain pb-2", section);
+        Assert.Contains("[&>*]:min-w-[11rem]", section);
+        Assert.Contains("[&>*]:min-w-[13rem]", section);
         Assert.DoesNotContain("title=\"Search\" aria-label=\"Search\"", section);
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         Assert.Contains("Admin notifications", layout);
         Assert.Contains("Employee notifications", layout);
         Assert.True(layout.IndexOf("Admin notifications", StringComparison.Ordinal) < layout.IndexOf("Employee notifications", StringComparison.Ordinal));
         var routes = RepoFile("src", "TNI.Blazor", "Components", "Routes.razor");
-        Assert.Contains("Branding.PrimaryColor", routes);
-        Assert.Contains("--tni-gradient", routes);
-        Assert.Contains("tni-branded", routes);
+        Assert.DoesNotContain("Branding.PrimaryColor", routes);
+        Assert.DoesNotContain("--tni-gradient", routes);
+        Assert.DoesNotContain("tni-branded", routes);
     }
 
 }

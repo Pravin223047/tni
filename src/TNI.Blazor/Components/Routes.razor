@@ -4,8 +4,7 @@
 @inject NavigationManager Navigation
 @inject TNI.Blazor.Services.Admin.PublicSettingsService PublicSettings
 
-<div class="tni-branded min-h-svh w-full" style="@BrandingStyle">
-@if (!string.IsNullOrWhiteSpace(_primaryColor)) { <style>@BrandingCss</style> }
+<div class="min-h-svh w-full">
 <Router AppAssembly="@typeof(Program).Assembly" OnNavigateAsync="HandleNavigateAsync">
 
     <Found Context="routeData">
@@ -116,18 +115,6 @@
     private bool _openingClaim;
     private bool _isAdminPath;
     private bool _saarthiEnabled = true;
-    private string _primaryColor = "#2563eb";
-    private string BrandingStyle => $"--tni-primary:{_primaryColor};--tni-primary-dark:color-mix(in srgb,{_primaryColor} 72%,#071b45);--tni-primary-soft:color-mix(in srgb,{_primaryColor} 12%,white);--tni-gradient:linear-gradient(90deg,{_primaryColor},color-mix(in srgb,{_primaryColor} 55%,#7c3aed),color-mix(in srgb,{_primaryColor} 55%,#06b6d4));--tni-button-gradient:linear-gradient(135deg,color-mix(in srgb,{_primaryColor} 42%,#020617) 0%,color-mix(in srgb,{_primaryColor} 62%,#071b45) 48%,color-mix(in srgb,{_primaryColor} 48%,#2e1065) 100%);--tni-button-gradient-hover:linear-gradient(135deg,color-mix(in srgb,{_primaryColor} 55%,#020617) 0%,color-mix(in srgb,{_primaryColor} 72%,#071b45) 48%,color-mix(in srgb,{_primaryColor} 58%,#2e1065) 100%)";
-    private string BrandingCss => ".tni-branded .bg-blue-600,.tni-branded .bg-blue-700{background-color:var(--tni-primary)!important;background-image:var(--tni-gradient)!important}"
-        + ".tni-branded .hover\\:bg-blue-700:hover,.tni-branded .hover\\:bg-blue-800:hover{background-color:var(--tni-primary-dark)!important;background-image:var(--tni-gradient)!important}"
-        + ".tni-branded .text-blue-600,.tni-branded .text-blue-700,.tni-branded .text-blue-800{color:var(--tni-primary-dark)!important}"
-        + ".tni-branded .border-blue-100,.tni-branded .border-blue-200,.tni-branded .border-blue-300{border-color:color-mix(in srgb,var(--tni-primary) 32%,white)!important}"
-        + ".tni-branded .bg-blue-50,.tni-branded .bg-blue-100{background-color:var(--tni-primary-soft)!important}"
-        + ".tni-branded aside{background-image:linear-gradient(180deg,color-mix(in srgb,var(--tni-primary) 38%,#071b45),#071b45)!important}"
-        + ".tni-branded header{border-bottom:3px solid transparent!important;border-image:var(--tni-gradient) 1!important}"
-        + ".tni-branded .from-blue-600,.tni-branded .from-blue-700{--tw-gradient-from:var(--tni-primary) var(--tw-gradient-from-position)!important}"
-        + ".tni-branded .to-blue-700,.tni-branded .to-blue-800{--tw-gradient-to:var(--tni-primary-dark) var(--tw-gradient-to-position)!important}";
-
     protected override void OnInitialized()
     {
         _isAdminPath = IsAdminPath(Navigation.Uri);
@@ -136,13 +123,12 @@
     }
     private async Task LoadSaarthiSettingAsync()
     {
-        try { var settings = await PublicSettings.GetAsync(); _saarthiEnabled = !settings.TryGetValue("Saarthi.Enabled", out var v) || !bool.TryParse(v, out var enabled) || enabled; if (settings.TryGetValue("Branding.PrimaryColor", out var color) && System.Text.RegularExpressions.Regex.IsMatch(color ?? "", "^#[0-9a-fA-F]{6}$")) _primaryColor = color!; await InvokeAsync(StateHasChanged); } catch { }
+        try { var settings = await PublicSettings.GetAsync(); _saarthiEnabled = !settings.TryGetValue("Saarthi.Enabled", out var v) || !bool.TryParse(v, out var enabled) || enabled; await InvokeAsync(StateHasChanged); } catch { }
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
         _isAdminPath = IsAdminPath(args.Location);
-        _ = LoadSaarthiSettingAsync();
         _ = InvokeAsync(StateHasChanged);
     }
 

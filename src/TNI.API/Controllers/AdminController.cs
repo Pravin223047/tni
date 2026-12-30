@@ -404,7 +404,6 @@ public sealed record SettingRequest(string Key, string Value);
     {
         "Branding.AppName" => "Branding application name",
         "Branding.LogoUrl" => "Branding logo URL",
-        "Branding.PrimaryColor" => "Branding primary colour",
         "Branding.SupportEmail" => "Branding support email",
         "Policy.ReimbursementCapInr" => "Policy reimbursement cap (INR)",
         "Policy.SubmissionWindowDays" => "Policy submission window days",
@@ -430,8 +429,6 @@ public sealed record SettingRequest(string Key, string Value);
             "Branding.LogoUrl" when !((value.StartsWith("/") || Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
                 && value.Split('?', '#')[0].EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
                 => "Logo must be a WebP application path or HTTPS WebP URL.",
-            "Branding.PrimaryColor" when !Regex.IsMatch(value, "^#[0-9a-fA-F]{6}$")
-                => "Primary colour must be a hex colour such as #2563eb.",
             "Branding.SupportEmail" or "Notifications.HrEmail" or "Notifications.FinanceEmail" or "Support.HrEscalationEmail"
                 when !Regex.IsMatch(value, "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
                 => $"{SettingLabel(key)} must be a valid email address.",

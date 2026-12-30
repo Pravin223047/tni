@@ -3,13 +3,12 @@ using TNI.Application.Admin;
 namespace TNI.Application.Tests;
 
 /// <summary>Regression: unsaved Admin settings must render application
-/// defaults, never blank values (blank colour picker showed #000000).</summary>
+/// defaults, never blank values.</summary>
 public sealed class AdminSettingCatalogTests
 {
     [Theory]
     [InlineData("Branding.AppName", "TNI Intelligence")]
     [InlineData("Branding.LogoUrl", "/tni-intelligence-logo.webp")]
-    [InlineData("Branding.PrimaryColor", "#2563eb")]
     [InlineData("Policy.SubmissionWindowDays", "90")]
     [InlineData("Policy.RetentionMonths", "6")]
     [InlineData("Notifications.Enabled", "true")]
@@ -31,7 +30,7 @@ public sealed class AdminSettingCatalogTests
     [Fact]
     public void Resolve_SavedValue_WinsOverDefault()
     {
-        Assert.Equal("#123456", AdminSettingCatalog.Resolve("Branding.PrimaryColor", "#123456"));
+        Assert.Equal("Custom TNI", AdminSettingCatalog.Resolve("Branding.AppName", "Custom TNI"));
         Assert.Equal("false", AdminSettingCatalog.Resolve("Saarthi.Enabled", "false"));
     }
 
@@ -42,5 +41,8 @@ public sealed class AdminSettingCatalogTests
             key => Assert.Contains(key, AdminSettingCatalog.Keys));
         Assert.All(AdminSettingCatalog.Keys,
             key => Assert.False(string.IsNullOrWhiteSpace(AdminSettingCatalog.DefaultValue(key))));
+        // Single previous colour scheme only: no dynamic primary colour.
+        Assert.DoesNotContain("Branding.PrimaryColor", AdminSettingCatalog.Keys);
+        Assert.DoesNotContain("Branding.PrimaryColor", AdminSettingCatalog.PublicKeys);
     }
 }
