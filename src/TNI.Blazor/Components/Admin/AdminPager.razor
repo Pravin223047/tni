@@ -1,14 +1,11 @@
-@if (Total > PageSize)
-{
     <nav aria-label="Pagination" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
-        <p class="text-xs text-slate-500">Showing @First–@Last of @Total</p>
-        <div class="flex gap-2">
+        <p class="text-xs text-slate-500">Showing @First–@Last of @Total · Page @Page of @Pages</p>
+        <div class="flex flex-wrap items-center gap-2"><label class="flex items-center gap-2 text-xs font-semibold text-slate-600">Rows <select class="h-10 rounded-xl border border-slate-300 bg-white px-2 text-sm" value="@PageSize" @onchange="OnSizeChanged" aria-label="Rows per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></label>
             <button type="button" class="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold disabled:opacity-50" disabled="@(Page <= 1 || Loading)" @onclick="() => OnPageChanged.InvokeAsync(Page - 1)">Previous</button>
             <span class="inline-flex min-h-10 items-center rounded-xl bg-blue-50 px-3 text-sm font-bold text-blue-700">@Page / @Pages</span>
             <button type="button" class="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold disabled:opacity-50" disabled="@(Page >= Pages || Loading)" @onclick="() => OnPageChanged.InvokeAsync(Page + 1)">Next</button>
         </div>
     </nav>
-}
 
 @code {
     [Parameter] public int Page { get; set; } = 1;
@@ -16,6 +13,8 @@
     [Parameter] public int Total { get; set; }
     [Parameter] public bool Loading { get; set; }
     [Parameter] public EventCallback<int> OnPageChanged { get; set; }
+    [Parameter] public EventCallback<int> OnPageSizeChanged { get; set; }
+    private Task OnSizeChanged(ChangeEventArgs e) => OnPageSizeChanged.InvokeAsync(int.TryParse(e.Value?.ToString(), out var size) ? size : 10);
     private int Pages => Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
     private int First => Total == 0 ? 0 : (Page - 1) * PageSize + 1;
     private int Last => Math.Min(Total, Page * PageSize);

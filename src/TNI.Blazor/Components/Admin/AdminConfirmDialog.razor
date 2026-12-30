@@ -1,7 +1,7 @@
 @if (Open)
 {
     <div class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="admin-confirm-title">
-        <section class="w-full max-w-md overflow-hidden rounded-3xl border border-blue-100 bg-white shadow-2xl">
+        <section @ref="_panel" tabindex="-1" @onkeydown="OnKeyDown" class="w-full outline-none max-w-md overflow-hidden rounded-3xl border border-blue-100 bg-white shadow-2xl">
             <div aria-hidden="true" class="h-1 bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500"></div>
             <div class="p-6">
                 <h2 id="admin-confirm-title" class="text-lg font-bold text-slate-900">@Title</h2>
@@ -16,6 +16,9 @@
 }
 
 @code {
+    private ElementReference _panel; private bool _wasOpen;
+    protected override async Task OnAfterRenderAsync(bool firstRender){ if(Open&&!_wasOpen){_wasOpen=true; try{await _panel.FocusAsync();}catch{}} if(!Open)_wasOpen=false; }
+    private async Task OnKeyDown(KeyboardEventArgs e){ if(e.Key=="Escape"&&!Busy) await OnCancel.InvokeAsync(); }
     [Parameter] public bool Open { get; set; }
     [Parameter] public bool Busy { get; set; }
     [Parameter] public bool Danger { get; set; }

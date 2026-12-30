@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Components.Routing
 @using TNI.Blazor.Components.Layout
 @inject NavigationManager Navigation
+@inject TNI.Blazor.Services.Admin.PublicSettingsService PublicSettings
 
 <div class="min-h-svh w-full">
 <Router AppAssembly="@typeof(Program).Assembly" OnNavigateAsync="HandleNavigateAsync">
@@ -103,7 +104,7 @@
     </NotFound>
 </Router>
 
-@if (!_isAdminPath)
+@if (!_isAdminPath && _saarthiEnabled)
 {
     <TniSaarthi />
 }
@@ -113,11 +114,17 @@
 @code {
     private bool _openingClaim;
     private bool _isAdminPath;
+    private bool _saarthiEnabled = true;
 
     protected override void OnInitialized()
     {
         _isAdminPath = IsAdminPath(Navigation.Uri);
         Navigation.LocationChanged += OnLocationChanged;
+        _ = LoadSaarthiSettingAsync();
+    }
+    private async Task LoadSaarthiSettingAsync()
+    {
+        try { var settings = await PublicSettings.GetAsync(); _saarthiEnabled = !settings.TryGetValue("Saarthi.Enabled", out var v) || !bool.TryParse(v, out var enabled) || enabled; await InvokeAsync(StateHasChanged); } catch { }
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)

@@ -184,6 +184,7 @@
     ];
 
     protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+    protected override void OnParametersSet() => _mobileOpen = false;
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {

@@ -6,7 +6,7 @@
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject NavigationManager Navigation
 
-<div class="space-y-6 pb-10">
+<div class="min-w-0 space-y-5 pb-10 sm:space-y-6">
     <AdminPageHero Title="@Title" Description="@Description" Loading="@_loading" OnRefresh="LoadAsync" />
     @if (!string.IsNullOrWhiteSpace(_message)) { <div class="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900" role="status">@_message</div> }
     @if (!string.IsNullOrWhiteSpace(_error)) { <div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">@_error</div> }
@@ -104,7 +104,7 @@
                 }
                 <label><span class="@LabelClass">Verification</span><select value="@_verified" @onchange="e => _verified = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All</option><option value="true">Verified</option><option value="false">Verification required</option></select></label>
                 <label><span class="@LabelClass">Account</span><select value="@_locked" @onchange="e => _locked = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All</option><option value="true">Locked</option><option value="false">Unlocked</option></select></label>
-                <div class="flex items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Search</button><a class="@SecondaryButton" href="/admin/identity/users">Identity access</a></div>
+                <div class="flex items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Search</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync">Clear</button><a class="@SecondaryButton" href="/admin/identity/users">Identity access</a></div>
             </div>
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
@@ -142,7 +142,7 @@
                     }
                 </div>
             }
-            <AdminPager Page="@_page" PageSize="@PageSize" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
         </section>
     }
     else if (Section == "claims")
@@ -153,7 +153,7 @@
                 <label><span class="@LabelClass">Status</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
                 <label><span class="@LabelClass">From</span><input type="date" value="@_from" @onchange="e => _from = e.Value?.ToString() ?? string.Empty" class="@InputClass" /></label>
                 <label><span class="@LabelClass">To</span><input type="date" value="@_to" @onchange="e => _to = e.Value?.ToString() ?? string.Empty" class="@InputClass" /></label>
-                <div class="flex items-end"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Search</button></div>
+                <div class="flex items-end"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Search</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync">Clear</button></div>
             </div>
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
@@ -161,26 +161,26 @@
             else if (_claims.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching claims found.</p> }
             else
             {
-                <div class="overflow-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+                <div class="max-w-full overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm">
                     <thead class="bg-slate-50"><tr>@foreach (var head in new[] { "Application ID", "Employee", "Certification", "Status", "Paid", "HR approved", "Created", "Actions" }) { <th scope="col" class="whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-wide text-slate-500">@head</th> }</tr></thead>
                     <tbody class="divide-y divide-slate-100">
                     @foreach (var claim in _claims)
                     {
                         <tr class="hover:bg-blue-50/50">
-                            <td class="whitespace-nowrap px-4 py-3 font-semibold text-slate-800">@claim.ApplicationNumber</td>
+                            <td class="whitespace-nowrap px-4 py-3 font-semibold text-slate-800"><span title="@claim.ApplicationNumber">@claim.ApplicationNumber</span> <button type="button" class="ml-1 rounded-lg px-2 py-1 text-xs font-bold text-blue-700 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Copy application ID @claim.ApplicationNumber" title="Copy application ID" @onclick="() => CopyAsync(claim.ApplicationNumber)">Copy</button></td>
                             <td class="px-4 py-3 text-slate-600">@claim.EmployeeId</td>
-                            <td class="max-w-72 px-4 py-3 text-slate-700"><span class="block truncate">@claim.CertificationName</span><span class="text-xs text-slate-500">@claim.ExamCode</span></td>
+                            <td class="max-w-72 px-4 py-3 text-slate-700"><span class="block truncate" title="@claim.CertificationName">@claim.CertificationName</span><span class="text-xs text-slate-500">@claim.ExamCode</span></td>
                             <td class="whitespace-nowrap px-4 py-3"><span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">@StatusLabel(claim.Status)</span></td>
                             <td class="whitespace-nowrap px-4 py-3">₹@claim.ActualAmountPaid.ToString("#,##0.00")</td>
                             <td class="whitespace-nowrap px-4 py-3">@(claim.HrApprovedAmount is null ? "—" : "₹" + claim.HrApprovedAmount.Value.ToString("#,##0.00"))</td>
                             <td class="whitespace-nowrap px-4 py-3 text-slate-600">@LocalDate(claim.CreatedAt)</td>
                             <td class="whitespace-nowrap px-4 py-3"><a class="font-semibold text-blue-700 hover:underline" href="/hr/claims/@claim.Id">Open</a>
-                                <button type="button" class="ml-3 font-semibold text-blue-700 hover:underline disabled:opacity-50" disabled="@(_busyId == claim.Id)" @onclick="() => AskRequeue(claim)">Requeue</button></td>
+                                @if (claim.Status is not ("Approved" or "Rejected" or "Draft")) { <button type="button" class="ml-3 font-semibold text-blue-700 hover:underline disabled:opacity-50" disabled="@(_busyId == claim.Id)" @onclick="() => AskRequeue(claim)">Requeue</button> }</td>
                         </tr>
                     }
                     </tbody></table></div>
             }
-            <AdminPager Page="@_page" PageSize="@PageSize" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
         </section>
     }
     else if (Section == "documents")
@@ -191,7 +191,7 @@
                 <label><span class="@LabelClass">Document type</span><select value="@_type" @onchange="e => _type = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All types</option>@foreach (var type in DocumentTypes) { <option value="@type">@Humanize(type)</option> }</select></label>
                 <label><span class="@LabelClass">Verification</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
                 <label><span class="@LabelClass">Version</span><select value="@_current" @onchange="e => _current = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All versions</option><option value="true">Current only</option><option value="false">Superseded only</option></select></label>
-                <div class="flex items-end"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Search</button></div>
+                <div class="flex items-end"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Search</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync">Clear</button></div>
             </div>
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
@@ -199,16 +199,16 @@
             else if (_documents.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching documents found.</p> }
             else
             {
-                <div class="overflow-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+                <div class="max-w-full overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm">
                     <thead class="bg-slate-50"><tr>@foreach (var head in new[] { "Document", "Claim", "Employee", "Version", "Verification", "Uploaded", "Action" }) { <th scope="col" class="whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-wide text-slate-500">@head</th> }</tr></thead>
                     <tbody class="divide-y divide-slate-100">
                     @foreach (var doc in _documents)
                     {
                         <tr class="hover:bg-blue-50/50">
-                            <td class="max-w-80 px-4 py-3"><span class="block truncate font-semibold text-slate-800">@doc.OriginalFileName</span><span class="text-xs text-slate-500">@Humanize(doc.Type)</span></td>
+                            <td class="max-w-80 px-4 py-3"><span class="block truncate font-semibold text-slate-800" title="@doc.OriginalFileName">@doc.OriginalFileName</span><span class="text-xs text-slate-500">@Humanize(doc.Type)</span></td>
                             <td class="max-w-64 px-4 py-3"><span class="block truncate font-medium">@doc.ApplicationNumber</span><span class="block truncate text-xs text-slate-500">@doc.CertificationName</span></td>
                             <td class="px-4 py-3">@doc.EmployeeId</td>
-                            <td class="whitespace-nowrap px-4 py-3">v@doc.VersionNumber @(doc.IsCurrent ? "· Current" : "· Superseded")</td>
+                            <td class="whitespace-nowrap px-4 py-3">@($"v{doc.VersionNumber}") @(doc.IsCurrent ? "· Current" : "· Superseded")</td>
                             <td class="whitespace-nowrap px-4 py-3"><span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">@Humanize(doc.Verification)</span></td>
                             <td class="whitespace-nowrap px-4 py-3 text-slate-600">@LocalDateTime(doc.UploadedAt)</td>
                             <td class="whitespace-nowrap px-4 py-3"><a class="font-semibold text-blue-700 hover:underline" href="/hr/claims/@doc.ApplicationId">Open claim</a></td>
@@ -216,7 +216,7 @@
                     }
                     </tbody></table></div>
             }
-            <AdminPager Page="@_page" PageSize="@PageSize" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
         </section>
     }
     else if (Section == "mail")
@@ -224,32 +224,32 @@
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5">
             <div class="grid gap-3 md:grid-cols-3">
                 <label><span class="@LabelClass">Delivery / job status</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All statuses</option><option>Pending</option><option>Processing</option><option>Sent</option><option>Completed</option><option>Failed</option></select></label>
-                <div class="flex items-end"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Apply filter</button></div>
+                <div class="flex items-end"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Apply filter</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync">Clear</button></div>
             </div>
         </section>
         @if (_loading && _mail is null) { <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading notifications…</div> }
         else if (_mail is not null)
         {
             <section class="grid gap-4 sm:grid-cols-3">
-                <AdminStatCard Label="Deliveries shown" Value="@_mail.Deliveries.Count.ToString()" Hint="@($"{_mail.TotalDeliveries} matching deliveries")" />
-                <AdminStatCard Label="Report dispatch jobs" Value="@_mail.DispatchJobs.Count.ToString()" Hint="Latest matching jobs" />
-                <AdminStatCard Label="Final-decision jobs" Value="@_mail.FinalDecisionJobs.Count.ToString()" Hint="Latest matching jobs" />
+                <AdminStatCard Label="Deliveries" Value="@_mail.TotalDeliveries.ToString()" Hint="@($"{_mail.Deliveries.Count} shown on this page")" />
+                <AdminStatCard Label="Report dispatch jobs" Value="@_mail.TotalDispatchJobs.ToString()" Hint="@($"{_mail.DispatchJobs.Count} latest shown")" />
+                <AdminStatCard Label="Final-decision jobs" Value="@_mail.TotalFinalDecisionJobs.ToString()" Hint="@($"{_mail.FinalDecisionJobs.Count} latest shown")" />
             </section>
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Report email deliveries</h2>
-                <div class="overflow-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm"><thead class="bg-slate-50"><tr><th class="@Th">Report</th><th class="@Th">Status</th><th class="@Th">Attempts</th><th class="@Th">Created</th><th class="@Th">Sent</th></tr></thead>
+                <div class="max-w-full overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm"><thead class="bg-slate-50"><tr><th class="@Th">Report</th><th class="@Th">Status</th><th class="@Th">Attempts</th><th class="@Th">Created</th><th class="@Th">Sent</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">@foreach (var row in _mail.Deliveries) { <tr><td class="@Td">@Humanize(row.ReportType)</td><td class="@Td"><span class="@Badge">@Humanize(row.Status)</span></td><td class="@Td">@row.AttemptCount</td><td class="@Td">@LocalDateTime(row.CreatedAtUtc)</td><td class="@Td">@(row.SentAtUtc is null ? "—" : LocalDateTime(row.SentAtUtc.Value))</td></tr> }</tbody></table></div>
                 @if (_mail.Deliveries.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching deliveries.</p> }
-                <AdminPager Page="@_page" PageSize="@PageSize" Total="@_mail.TotalDeliveries" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+                <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_mail.TotalDeliveries" Loading="@_loading" OnPageChanged="ChangePageAsync" />
             </section>
             <section class="grid gap-4 xl:grid-cols-2">
                 <article class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                     <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Report dispatch jobs</h2>
-                    <div class="divide-y divide-slate-100">@foreach (var job in _mail.DispatchJobs) { <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div><p class="text-sm font-semibold">@Humanize(job.Status) · attempt @job.AttemptCount</p><p class="text-xs text-slate-500">Next @LocalDateTime(job.NextAttemptAtUtc)</p></div><div class="flex gap-3"><a class="text-sm font-semibold text-blue-700 hover:underline" href="/hr/claims/@job.ApplicationId">Claim</a>@if (job.Status != "Processing") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryDispatchMessage, () => RetryDispatchAsync(job.Id), false)">Retry</button> }</div></div> }</div>
+                    <div class="divide-y divide-slate-100">@foreach (var job in _mail.DispatchJobs) { <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div><p class="text-sm font-semibold">@Humanize(job.Status) · attempt @job.AttemptCount</p><p class="text-xs text-slate-500">Next @LocalDateTime(job.NextAttemptAtUtc)</p></div><div class="flex gap-3"><a class="text-sm font-semibold text-blue-700 hover:underline" href="/hr/claims/@job.ApplicationId">Claim</a>@if (job.Status is "Failed" or "Pending") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryDispatchMessage, () => RetryDispatchAsync(job.Id), false)">Retry</button> }</div></div> }</div>
                 </article>
                 <article class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                     <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Final-decision mail jobs</h2>
-                    <div class="divide-y divide-slate-100">@foreach (var job in _mail.FinalDecisionJobs) { <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div><p class="text-sm font-semibold">@Humanize(job.DecisionType) · @Humanize(job.Status) · attempt @job.AttemptCount</p><p class="text-xs text-slate-500">@LocalDateTime(job.CreatedAtUtc)</p></div><div class="flex gap-3"><a class="text-sm font-semibold text-blue-700 hover:underline" href="/hr/claims/@job.ApplicationId">Claim</a>@if (job.Status != "Processing") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryFinalMessage, () => RetryFinalAsync(job.Id), false)">Retry</button> }</div></div> }</div>
+                    <div class="divide-y divide-slate-100">@foreach (var job in _mail.FinalDecisionJobs) { <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div><p class="text-sm font-semibold">@Humanize(job.DecisionType) · @Humanize(job.Status) · attempt @job.AttemptCount</p><p class="text-xs text-slate-500">@LocalDateTime(job.CreatedAtUtc)</p></div><div class="flex gap-3"><a class="text-sm font-semibold text-blue-700 hover:underline" href="/hr/claims/@job.ApplicationId">Claim</a>@if (job.Status is "Failed" or "Pending") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryFinalMessage, () => RetryFinalAsync(job.Id), false)">Retry</button> }</div></div> }</div>
                 </article>
             </section>
         }
@@ -260,7 +260,7 @@
             <div class="grid gap-3 md:grid-cols-3">
                 <label><span class="@LabelClass">Search audit</span><input type="search" value="@_search" @oninput="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" class="@InputClass" /></label>
                 <label><span class="@LabelClass">Action</span><select value="@_action" @onchange="e => _action = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All actions</option>@foreach (var action in _audit?.Actions ?? []) { <option value="@action">@Humanize(action)</option> }</select></label>
-                <div class="flex items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Search</button><button type="button" class="@SecondaryButton" disabled="@_busy" @onclick="DownloadAuditAsync">Export CSV</button></div>
+                <div class="flex items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Search</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync">Clear</button><button type="button" class="@SecondaryButton" disabled="@_busy" @onclick="DownloadAuditAsync">Export CSV</button></div>
             </div>
         </section>
         @if (_audit is not null)
@@ -272,10 +272,10 @@
             </section>
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Administrator audit</h2>
-                <div class="overflow-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm"><thead class="bg-slate-50"><tr><th class="@Th">When</th><th class="@Th">Actor</th><th class="@Th">Action</th><th class="@Th">Details</th></tr></thead>
+                <div class="max-w-full overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm"><thead class="bg-slate-50"><tr><th class="@Th">When</th><th class="@Th">Actor</th><th class="@Th">Action</th><th class="@Th">Details</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">@foreach (var row in _audit.AdminAudit) { <tr><td class="@Td">@LocalDateTime(row.OccurredAtUtc)</td><td class="@Td">@row.ActorEmail</td><td class="@Td"><span class="@Badge">@Humanize(row.Action)</span></td><td class="@Td"><span class="break-words">@row.Details</span></td></tr> }</tbody></table></div>
                 @if (_audit.AdminAudit.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching audit records.</p> }
-                <AdminPager Page="@_page" PageSize="@PageSize" Total="@_audit.Total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+                <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_audit.Total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
             </section>
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Recent claim workflow events</h2>
@@ -300,12 +300,12 @@
             }
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Recent claim processing jobs</h2>
-                <div class="overflow-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm"><thead class="bg-slate-50"><tr><th class="@Th">Status</th><th class="@Th">Progress</th><th class="@Th">Attempts</th><th class="@Th">Next attempt</th><th class="@Th">Updated</th><th class="@Th">Action</th></tr></thead>
-                <tbody class="divide-y divide-slate-100">@foreach (var job in _health.RecentProcessingJobs) { <tr><td class="@Td"><span class="@Badge">@Humanize(job.Status)</span></td><td class="@Td">@job.ProgressPercent% · @Humanize(job.ProgressStage)</td><td class="@Td">@job.AttemptCount / @job.MaxAttempts</td><td class="@Td">@LocalDateTime(job.NextAttemptAtUtc)</td><td class="@Td">@LocalDateTime(job.UpdatedAtUtc)</td><td class="@Td"><a class="font-semibold text-blue-700 hover:underline" href="/hr/claims/@job.ApplicationId">Claim</a>@if (job.Status != "Processing") { <button type="button" class="ml-3 font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RequeueTitle, RequeueMessage, () => RequeueApplicationAsync(job.ApplicationId), false)">Requeue</button> }</td></tr> }</tbody></table></div>
+                <div class="max-w-full overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm"><thead class="bg-slate-50"><tr><th class="@Th">Status</th><th class="@Th">Progress</th><th class="@Th">Attempts</th><th class="@Th">Next attempt</th><th class="@Th">Updated</th><th class="@Th">Action</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">@foreach (var job in _health.RecentProcessingJobs) { <tr><td class="@Td"><span class="@Badge">@Humanize(job.Status)</span></td><td class="@Td">@job.ProgressPercent% · @Humanize(job.ProgressStage)</td><td class="@Td">@job.AttemptCount / @job.MaxAttempts</td><td class="@Td">@LocalDateTime(job.NextAttemptAtUtc)</td><td class="@Td">@LocalDateTime(job.UpdatedAtUtc)</td><td class="@Td"><a class="font-semibold text-blue-700 hover:underline" href="/hr/claims/@job.ApplicationId">Claim</a>@if (job.Status is "Failed" or "Pending") { <button type="button" class="ml-3 font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RequeueTitle, RequeueMessage, () => RequeueApplicationAsync(job.ApplicationId), false)">Requeue</button> }</td></tr> }</tbody></table></div>
             </section>
             <section class="grid gap-4 xl:grid-cols-2">
-                <article class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><h2 class="border-b border-slate-100 px-5 py-4 font-bold">Report dispatch</h2><div class="divide-y divide-slate-100">@foreach (var job in _health.RecentDispatchJobs) { <div class="flex justify-between gap-3 px-5 py-3"><span class="text-sm">@Humanize(job.Status) · attempt @job.AttemptCount</span>@if (job.Status != "Processing") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryDispatchMessage, () => RetryDispatchAsync(job.Id), false)">Retry</button> }</div> }</div></article>
-                <article class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><h2 class="border-b border-slate-100 px-5 py-4 font-bold">Final-decision mail</h2><div class="divide-y divide-slate-100">@foreach (var job in _health.RecentFinalDecisionJobs) { <div class="flex justify-between gap-3 px-5 py-3"><span class="text-sm">@Humanize(job.DecisionType) · @Humanize(job.Status) · attempt @job.AttemptCount</span>@if (job.Status != "Processing") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryFinalMessage, () => RetryFinalAsync(job.Id), false)">Retry</button> }</div> }</div></article>
+                <article class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><h2 class="border-b border-slate-100 px-5 py-4 font-bold">Report dispatch</h2><div class="divide-y divide-slate-100">@foreach (var job in _health.RecentDispatchJobs) { <div class="flex justify-between gap-3 px-5 py-3"><span class="text-sm">@Humanize(job.Status) · attempt @job.AttemptCount</span>@if (job.Status is "Failed" or "Pending") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryDispatchMessage, () => RetryDispatchAsync(job.Id), false)">Retry</button> }</div> }</div></article>
+                <article class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><h2 class="border-b border-slate-100 px-5 py-4 font-bold">Final-decision mail</h2><div class="divide-y divide-slate-100">@foreach (var job in _health.RecentFinalDecisionJobs) { <div class="flex justify-between gap-3 px-5 py-3"><span class="text-sm">@Humanize(job.DecisionType) · @Humanize(job.Status) · attempt @job.AttemptCount</span>@if (job.Status is "Failed" or "Pending") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryFinalMessage, () => RetryFinalAsync(job.Id), false)">Retry</button> }</div> }</div></article>
             </section>
         }
     }
@@ -380,7 +380,7 @@
     [Parameter] public string SettingsTitle { get; set; } = "Settings";
     [Parameter] public bool HrOnly { get; set; }
 
-    private const int PageSize = 25;
+    private int PageSize = 10;
     private const string InputClass = "block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100";
     private const string LabelClass = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500";
     private const string PrimaryButton = "inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50";
@@ -424,8 +424,15 @@
     private string _confirmTitle = "", _confirmMessage = "";
     private Func<Task>? _confirmAction;
 
-    protected override async Task OnInitializedAsync()
+    private string? _loadedKey;
+    private string? _userTimeZoneId;
+    protected override async Task OnParametersSetAsync()
     {
+        var key = $"{Section}|{HrOnly}|{SettingPrefixesCsv}";
+        if (_loadedKey == key) return;
+        _loadedKey = key;
+        _page = 1; _total = 0; _search = ""; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = "";
+        _dashboard = null; _mail = null; _audit = null; _health = null; _settings = DefaultSettings(); _users = []; _claims = []; _documents = [];
         var uri = Navigation.Uri;
         if (uri.Contains("status=RequiresReview", StringComparison.OrdinalIgnoreCase)) _status = "RequiresReview";
         if (uri.Contains("status=Failed", StringComparison.OrdinalIgnoreCase)) _status = "Failed";
@@ -464,12 +471,18 @@
             }
             if (SettingPrefixes.Length > 0)
             {
-                var all = await Api.GetAsync<List<AdminSettingRow>>("/api/admin/settings") ?? [];
-                _settings = all.Where(s => SettingPrefixes.Any(p => p == "*" || s.Key.StartsWith(p, StringComparison.OrdinalIgnoreCase))).ToList();
+                try
+                {
+                    var all = await Api.GetAsync<List<AdminSettingRow>>("/api/admin/settings") ?? [];
+                    var saved = all.ToDictionary(x => x.Key, x => x.Value ?? "", StringComparer.OrdinalIgnoreCase);
+                    _settings = DefaultSettings().Select(x => new AdminSettingRow { Key = x.Key, Value = saved.GetValueOrDefault(x.Key, x.Value ?? "") }).ToList();
+                }
+                catch (SessionExpiredException) { throw; }
+                catch (Exception) { _settings = DefaultSettings(); _error ??= "Saved settings could not be loaded; application defaults are shown."; }
             }
         }
         catch (SessionExpiredException) { }
-        catch (Exception) { _error = "Admin data could not be loaded. Confirm you are signed in as admin.tni@yash.com, then refresh."; }
+        catch (Exception) { if (SettingPrefixes.Length == 0) _error = "Admin data could not be loaded. Confirm you are signed in as admin.tni@yash.com, then refresh."; }
         finally { _loading = false; }
     }
 
@@ -479,6 +492,8 @@
     private static string Esc(string value) => Uri.EscapeDataString(value.Trim());
 
     private async Task SearchAsync() { _page = 1; await LoadAsync(); }
+    private async Task ClearFiltersAsync() { _search=""; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _page=1; await LoadAsync(); }
+    private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; await LoadAsync(); }
     private async Task ChangePageAsync(int page) { _page = Math.Max(1, page); await LoadAsync(); }
     private async Task OnSearchKeyDown(KeyboardEventArgs args) { if (args.Key == "Enter") await SearchAsync(); }
 
@@ -617,6 +632,22 @@
         finally { _busyId = null; }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { _userTimeZoneId = await JS.InvokeAsync<string?>("tniNavigation.userTimeZone"); if (!string.IsNullOrWhiteSpace(_userTimeZoneId)) StateHasChanged(); } catch { }
+    }
+    private async Task CopyAsync(string value)
+    {
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", value); Notify("Application ID copied."); }
+        catch { _error = "Copy failed. Select the Application ID and copy it manually."; }
+    }
+    private List<AdminSettingRow> DefaultSettings()
+    {
+        string[] keys = ["Branding.AppName","Branding.LogoUrl","Branding.PrimaryColor","Branding.SupportEmail","Policy.ReimbursementCapInr","Policy.SubmissionWindowDays","Policy.RetentionMonths","Notifications.HrEmail","Notifications.FinanceEmail","Notifications.Enabled","Saarthi.Enabled","Saarthi.WelcomeMessage","Support.HrEscalationEmail","Support.ResponseSlaDays"];
+        return keys.Where(k => SettingPrefixes.Any(p => p == "*" || k.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+            .Select(k => new AdminSettingRow { Key = k, Value = k switch { "Branding.AppName" => "TNI Intelligence", "Branding.LogoUrl" => "/tni-intelligence-logo.webp", "Branding.PrimaryColor" => "#2563eb", "Policy.SubmissionWindowDays" => "90", "Policy.RetentionMonths" => "6", "Notifications.Enabled" or "Saarthi.Enabled" => "true", "Support.ResponseSlaDays" => "1", _ => "" } }).ToList();
+    }
     private void Notify(string message) { _message = message; Toasts.Success(message); }
     private string SettingValue(string key) => _settings.FirstOrDefault(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
     private static bool IsBooleanSetting(string key) => key.EndsWith(".Enabled", StringComparison.OrdinalIgnoreCase);
@@ -631,8 +662,14 @@
     private static string SettingLabel(string key) => Humanize(key.Replace(".", " "));
     private static int Percent(int value, int total) => total <= 0 ? 0 : Math.Clamp((int)Math.Round(value * 100d / total), 0, 100);
     private static string JobSummary(List<AdminStatusCount> rows) => rows.Count == 0 ? "No jobs" : string.Join(" · ", rows.Select(x => $"{Humanize(x.Status)} {x.Count}"));
-    private static string LocalDate(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc).ToLocalTime().ToString("dd MMM yyyy");
-    private static string LocalDateTime(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc).ToLocalTime().ToString("dd MMM yyyy, hh:mm tt");
+    private DateTime ToUserLocal(DateTime value)
+    {
+        var utc = DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        try { return string.IsNullOrWhiteSpace(_userTimeZoneId) ? utc.ToLocalTime() : TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.FindSystemTimeZoneById(_userTimeZoneId)); }
+        catch { return utc.ToLocalTime(); }
+    }
+    private string LocalDate(DateTime value) => ToUserLocal(value).ToString("dd MMM yyyy");
+    private string LocalDateTime(DateTime value) => ToUserLocal(value).ToString("dd MMM yyyy, hh:mm tt");
     private static string StatusLabel(string status) => status switch
     {
         "Approved" => "Approved — Closed",

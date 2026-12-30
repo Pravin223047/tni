@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TNI.Infrastructure.Persistence.Context;
+using TNI.Application.Admin;
 
 namespace TNI.API.Controllers;
 
@@ -12,13 +13,7 @@ namespace TNI.API.Controllers;
 [AllowAnonymous]
 public sealed class PublicSettingsController(TNIIntelligenceDbContext db) : ControllerBase
 {
-    private static readonly string[] PublicKeys =
-    [
-        "Branding.AppName", "Branding.LogoUrl", "Branding.PrimaryColor", "Branding.SupportEmail",
-        "Policy.ReimbursementCapInr", "Policy.SubmissionWindowDays", "Policy.RetentionMonths",
-        "Saarthi.Enabled", "Saarthi.WelcomeMessage",
-        "Support.HrEscalationEmail", "Support.ResponseSlaDays"
-    ];
+    private static string[] PublicKeys => AdminSettingCatalog.PublicKeys;
 
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)

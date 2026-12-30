@@ -66,6 +66,21 @@ public sealed class AdminSeparateAreaContractTests
     }
 
     [Fact]
+    public void AdminLiveFailRegressions_AreGuarded()
+    {
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("OnParametersSetAsync", section);
+        Assert.Contains("DefaultSettings", section);
+        Assert.Contains("ClearFiltersAsync", section);
+        Assert.DoesNotContain("v@doc.VersionNumber", section);
+        var admin = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
+        Assert.Contains("Closed or draft claims cannot be requeued", admin);
+        Assert.Contains("Completed mail jobs cannot be retried", admin);
+        Assert.Contains("AuthenticationEmailKind.PasswordReset", admin);
+        Assert.Contains(".webp", admin);
+    }
+
+    [Fact]
     public void AdminLayout_HasOwnHeaderSidebarAndAdminGate()
     {
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");

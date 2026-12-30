@@ -10,6 +10,9 @@ using TNI.Domain.Entities;
 using TNI.Domain.Policies;
 using TNI.Infrastructure.Identity;
 using TNI.Infrastructure.Persistence.Context;
+using TNI.API.Infrastructure;
+using TNI.Application.Abstractions.Email;
+using TNI.Application.Admin;
 
 namespace TNI.API.Controllers;
 
@@ -23,18 +26,22 @@ public sealed class AdminController : ControllerBase
     private readonly TNIIntelligenceDbContext _db;
     private readonly UserManager<ApplicationUser> _users;
     private readonly ILogger<AdminController> _logger;
+    private readonly IAuthenticationEmailQueue _emailQueue;
+    private readonly IConfiguration _configuration;
 
-    public AdminController(TNIIntelligenceDbContext db, UserManager<ApplicationUser> users, ILogger<AdminController> logger)
-    { _db = db; _users = users; _logger = logger; }
+    public AdminController(TNIIntelligenceDbContext db, UserManager<ApplicationUser> users, ILogger<AdminController> logger,
+        IAuthenticationEmailQueue emailQueue, IConfiguration configuration)
+    { _db = db; _users = users; _logger = logger; _emailQueue = emailQueue; _configuration = configuration; }
 
     private string Actor => User.FindFirstValue(ClaimTypes.Email) ?? TniAdminPolicy.AdminEmail;
 
-    private async Task AuditAsync(string action, string details, CancellationToken ct)
+    private void AddAudit(string action, string details)
     {
         _db.TniAdminAuditLogs.Add(TniAdminAuditLog.Create(action, details, Actor));
-        await _db.SaveChangesAsync(ct);
         _logger.LogWarning("Admin action {Action} by {Actor}: {Details}", action, Actor, details);
     }
+    private async Task AuditAsync(string action, string details, CancellationToken ct)
+    { AddAudit(action, details); await _db.SaveChangesAsync(ct); }
 
     // ---------- Dashboard / analytics ----------
     [HttpGet("dashboard")]
@@ -59,7 +66,7 @@ public sealed class AdminController : ControllerBase
         var failedJobs = await _db.TniApplicationProcessingJobs.CountAsync(x => x.Status.ToString() == "Failed", ct)
             + await _db.TniReportDispatchJobs.CountAsync(x => x.Status.ToString() == "Failed", ct)
             + await _db.TniFinalDecisionJobs.CountAsync(x => x.Status == "Failed", ct);
-        var pendingClaims = byStatus.Where(x => x.status is not ("Approved" or "Rejected")).Sum(x => x.count);
+        var pendingClaims = byStatus.Where(x => x.status is not ("Approved" or "Rejected" or "Draft")).Sum(x => x.count);
         return Ok(new
         {
             users = await _users.Users.CountAsync(ct),
@@ -74,7 +81,7 @@ public sealed class AdminController : ControllerBase
                 x => x.IsCurrent && x.VerificationStatus.ToString() == "RequiresReview", ct),
             mailSent = await _db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Sent", ct),
             mailFailed = await _db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Failed", ct),
-            jobsPending = await _db.TniApplicationProcessingJobs.CountAsync(x => x.Status.ToString() != "Completed", ct),
+            jobsPending = await _db.TniApplicationProcessingJobs.CountAsync(x => x.Status.ToString() == "Pending" || x.Status.ToString() == "Processing", ct),
             pendingClaims,
             failedJobs,
             monthlyTrend,
@@ -110,19 +117,28 @@ public sealed class AdminController : ControllerBase
         var now = DateTimeOffset.UtcNow;
         if (locked == true) query = query.Where(u => u.LockoutEnd != null && u.LockoutEnd > now);
         if (locked == false) query = query.Where(u => u.LockoutEnd == null || u.LockoutEnd <= now);
-        var list = await query.OrderBy(u => u.FullName).ToListAsync(ct);
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            var roleName = role.Trim();
+            query = from u in query
+                    join ur in _db.UserRoles on u.Id equals ur.UserId
+                    join r in _db.Roles on ur.RoleId equals r.Id
+                    where r.Name == roleName
+                    select u;
+        }
+        var total = await query.CountAsync(ct);
+        var list = await query.OrderBy(u => u.FullName).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         var rows = new List<dynamic>();
         foreach (var u in list)
         {
             var roles = await _users.GetRolesAsync(u);
-            if (!string.IsNullOrWhiteSpace(role) && !roles.Contains(role, StringComparer.OrdinalIgnoreCase)) continue;
             rows.Add(new
             {
                 u.Id, u.FullName, u.Email, u.EmployeeId, u.EmailConfirmed, u.IsCompanyEmailVerified,
                 u.LockoutEnd, roles, isAdmin = TniAdminPolicy.IsAdminEmail(u.Email)
             });
         }
-        return Ok(new { items = rows.Skip((page - 1) * pageSize).Take(pageSize), total = rows.Count, page, pageSize });
+        return Ok(new { items = rows, total, page, pageSize });
     }
 
         public sealed record RoleRequest(bool Enabled);
@@ -133,15 +149,18 @@ public sealed class AdminController : ControllerBase
     {
         var user = await _users.FindByIdAsync(userId.ToString());
         if (user is null) return NotFound();
+        if (TniAdminPolicy.IsAdminEmail(user.Email)) return Conflict(new ProblemDetails { Title = "The administrator account cannot be changed here.", Status = 409 });
         if (request.Enabled && (!user.EmailConfirmed || !user.IsCompanyEmailVerified))
             return Conflict(new ProblemDetails { Title = "Verified company email is required before HR access.", Status = 409 });
         var has = await _users.IsInRoleAsync(user, "HRReviewer");
         if (has != request.Enabled)
         {
+            await using var tx = await _db.Database.BeginTransactionAsync(ct);
             var result = request.Enabled ? await _users.AddToRoleAsync(user, "HRReviewer")
                                          : await _users.RemoveFromRoleAsync(user, "HRReviewer");
             if (!result.Succeeded) return Problem("Role change failed.", statusCode: 500);
-            await AuditAsync(request.Enabled ? "GrantHrReviewer" : "RevokeHrReviewer", user.Email ?? userId.ToString(), ct);
+            AddAudit(request.Enabled ? "GrantHrReviewer" : "RevokeHrReviewer", user.Email ?? userId.ToString());
+            await _db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         }
         return Ok(new { userId, hrReviewer = request.Enabled });
     }
@@ -153,10 +172,12 @@ public sealed class AdminController : ControllerBase
         if (user is null) return NotFound();
         if (TniAdminPolicy.IsAdminEmail(user.Email))
             return Conflict(new ProblemDetails { Title = "The administrator account cannot be locked.", Status = 409 });
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         await _users.SetLockoutEnabledAsync(user, true);
         await _users.SetLockoutEndDateAsync(user, request.Locked ? DateTimeOffset.UtcNow.AddYears(100) : null);
         if (!request.Locked) await _users.ResetAccessFailedCountAsync(user);
-        await AuditAsync(request.Locked ? "LockUser" : "UnlockUser", user.Email ?? userId.ToString(), ct);
+        AddAudit(request.Locked ? "LockUser" : "UnlockUser", user.Email ?? userId.ToString());
+        await _db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         return Ok(new { userId, locked = request.Locked });
     }
 
@@ -165,11 +186,15 @@ public sealed class AdminController : ControllerBase
     {
         var user = await _users.FindByIdAsync(userId.ToString());
         if (user is null) return NotFound();
-        // Token is generated but never returned to the browser; the user uses the
-        // normal forgot-password email flow. This only audits the admin trigger.
-        _ = await _users.GeneratePasswordResetTokenAsync(user);
-        await AuditAsync("TriggerPasswordReset", user.Email ?? userId.ToString(), ct);
-        return Ok(new { message = "Ask the user to use Forgot password; a secure reset email will be sent to their company mailbox." });
+        if (TniAdminPolicy.IsAdminEmail(user.Email) || string.IsNullOrWhiteSpace(user.Email) || !user.EmailConfirmed)
+            return Conflict(new ProblemDetails { Title = "Password reset email is available only for verified non-admin accounts.", Status = 409 });
+        var token = await _users.GeneratePasswordResetTokenAsync(user);
+        var origin = AuthenticationFrontendOriginResolver.Resolve(Request, _configuration);
+        var link = AuthenticationLinkBuilder.Build(origin, "/reset-password", user.Id, token);
+        if (!_emailQueue.TryEnqueue(new AuthenticationEmailMessage(AuthenticationEmailKind.PasswordReset, user.Email, link, Guid.NewGuid().ToString("N"))))
+            return Problem("Password reset email could not be queued. Try again.", statusCode: 503);
+        await AuditAsync("TriggerPasswordReset", user.Email, ct);
+        return Ok(new { message = "Secure password reset email queued to the user company mailbox." });
     }
 
     // ---------- Claims / documents ----------
@@ -226,10 +251,14 @@ public sealed class AdminController : ControllerBase
         [HttpPost("claims/{id:guid}/requeue-processing")]
     public async Task<IActionResult> Requeue(Guid id, CancellationToken ct)
     {
-        if (!await _db.TniApplications.AnyAsync(x => x.Id == id, ct)) return NotFound();
+        var application = await _db.TniApplications.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (application is null) return NotFound();
+        if (application.Status.ToString() is "Approved" or "Rejected" or "Draft")
+            return Conflict(new ProblemDetails { Title = "Closed or draft claims cannot be requeued.", Status = 409 });
+        if (await _db.TniApplicationProcessingJobs.AnyAsync(x => x.ApplicationId == id && (x.Status.ToString() == "Pending" || x.Status.ToString() == "Processing"), ct))
+            return Conflict(new ProblemDetails { Title = "Claim processing is already queued or running.", Status = 409 });
         _db.TniApplicationProcessingJobs.Add(TniApplicationProcessingJob.Create(id, $"admin-requeue-{Guid.NewGuid():N}"));
-        await _db.SaveChangesAsync(ct);
-        await AuditAsync("RequeueClaimProcessing", id.ToString(), ct);
+        AddAudit("RequeueClaimProcessing", id.ToString()); await _db.SaveChangesAsync(ct);
         return Ok(new { message = "Claim processing requeued." });
     }
 
@@ -256,7 +285,7 @@ public sealed class AdminController : ControllerBase
                 .Select(x => new { x.Id, x.ApplicationId, status = x.Status.ToString(), x.AttemptCount, x.NextAttemptAtUtc, x.CreatedAtUtc }).ToListAsync(ct),
             finalDecisionJobs = await final.OrderByDescending(x => x.CreatedAtUtc).Take(pageSize)
                 .Select(x => new { x.Id, x.ApplicationId, x.DecisionType, status = x.Status, x.AttemptCount, x.NextAttemptAtUtc, x.CreatedAtUtc }).ToListAsync(ct),
-            totalDeliveries = await deliveries.CountAsync(ct), page, pageSize
+            totalDeliveries = await deliveries.CountAsync(ct), totalDispatchJobs = await dispatch.CountAsync(ct), totalFinalDecisionJobs = await final.CountAsync(ct), page, pageSize
         });
     }
 
@@ -265,10 +294,10 @@ public sealed class AdminController : ControllerBase
     {
         var job = await _db.TniReportDispatchJobs.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (job is null) return NotFound();
+        if (job.Status.ToString() is "Completed" or "Sent") return Conflict(new ProblemDetails { Title = "Completed mail jobs cannot be retried.", Status = 409 });
         try { job.Requeue(DateTime.UtcNow); }
         catch (InvalidOperationException ex) { return Conflict(new ProblemDetails { Title = ex.Message, Status = 409 }); }
-        await _db.SaveChangesAsync(ct);
-        await AuditAsync("RetryReportDispatch", id.ToString(), ct);
+        AddAudit("RetryReportDispatch", id.ToString()); await _db.SaveChangesAsync(ct);
         return Ok(new { message = "Report mail dispatch requeued." });
     }
 
@@ -277,21 +306,15 @@ public sealed class AdminController : ControllerBase
     {
         var job = await _db.TniFinalDecisionJobs.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (job is null) return NotFound();
+        if (job.Status is "Completed" or "Sent") return Conflict(new ProblemDetails { Title = "Completed mail jobs cannot be retried.", Status = 409 });
         try { job.Requeue(DateTime.UtcNow); }
         catch (InvalidOperationException ex) { return Conflict(new ProblemDetails { Title = ex.Message, Status = 409 }); }
-        await _db.SaveChangesAsync(ct);
-        await AuditAsync("RetryFinalDecisionMail", id.ToString(), ct);
+        AddAudit("RetryFinalDecisionMail", id.ToString()); await _db.SaveChangesAsync(ct);
         return Ok(new { message = "Final-decision mail requeued." });
     }
 
         // ---------- Settings: branding/logo, policy/config, notifications, Saarthi/support ----------
-    private static readonly string[] SettingKeys =
-    [
-        "Branding.AppName", "Branding.LogoUrl", "Branding.PrimaryColor", "Branding.SupportEmail",
-        "Policy.ReimbursementCapInr", "Policy.SubmissionWindowDays", "Policy.RetentionMonths",
-        "Notifications.HrEmail", "Notifications.FinanceEmail", "Notifications.Enabled",
-        "Saarthi.Enabled", "Saarthi.WelcomeMessage", "Support.HrEscalationEmail", "Support.ResponseSlaDays"
-    ];
+    private static string[] SettingKeys => AdminSettingCatalog.Keys;
 
     [HttpGet("settings")]
     public async Task<IActionResult> Settings(CancellationToken ct)
@@ -309,7 +332,7 @@ public sealed record SettingRequest(string Key, string Value);
         var error = ValidateSetting(request.Key, request.Value);
         if (error is not null) return BadRequest(new ProblemDetails { Title = error, Status = 400 });
         await SaveSettingCoreAsync(request, ct);
-        await AuditAsync("UpdateSetting", $"{request.Key} = {request.Value}", ct);
+        AddAudit("UpdateSetting", $"{request.Key} = {request.Value}"); await _db.SaveChangesAsync(ct);
         return Ok(new { request.Key, request.Value });
     }
 
@@ -324,7 +347,7 @@ public sealed record SettingRequest(string Key, string Value);
             if (error is not null) return BadRequest(new ProblemDetails { Title = error, Status = 400 });
         }
         foreach (var setting in request.Settings) await SaveSettingCoreAsync(setting, ct);
-        await AuditAsync("UpdateSettings", string.Join(", ", request.Settings.Select(x => x.Key)), ct);
+        AddAudit("UpdateSettings", string.Join(", ", request.Settings.Select(x => x.Key))); await _db.SaveChangesAsync(ct);
         return Ok(new { message = "Settings saved.", count = request.Settings.Count });
     }
 
@@ -335,8 +358,7 @@ public sealed record SettingRequest(string Key, string Value);
         if (keys.Length == 0) return BadRequest(new ProblemDetails { Title = "Unknown settings group.", Status = 400 });
         var rows = await _db.TniAdminSettings.Where(x => keys.Contains(x.Key)).ToListAsync(ct);
         _db.TniAdminSettings.RemoveRange(rows);
-        await _db.SaveChangesAsync(ct);
-        await AuditAsync("ResetSettings", prefix, ct);
+        AddAudit("ResetSettings", prefix); await _db.SaveChangesAsync(ct);
         return Ok(new { message = "Settings reset to application defaults.", count = rows.Count });
     }
 
@@ -345,7 +367,6 @@ public sealed record SettingRequest(string Key, string Value);
         var existing = await _db.TniAdminSettings.FirstOrDefaultAsync(x => x.Key == request.Key, ct);
         if (existing is null) _db.TniAdminSettings.Add(TniAdminSetting.Create(request.Key, request.Value ?? "", Actor));
         else existing.Update(request.Value ?? "", Actor);
-        await _db.SaveChangesAsync(ct);
     }
 
     private static string? ValidateSetting(string key, string? value)
@@ -356,8 +377,9 @@ public sealed record SettingRequest(string Key, string Value);
         if (value.Length == 0) return null;
         return key switch
         {
-            "Branding.LogoUrl" when !(value.StartsWith("/") || Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
-                => "Logo URL must be an application path or HTTPS URL.",
+            "Branding.LogoUrl" when !((value.StartsWith("/") || Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+                && value.Split('?', '#')[0].EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
+                => "Logo must be a WebP application path or HTTPS WebP URL.",
             "Branding.PrimaryColor" when !Regex.IsMatch(value, "^#[0-9a-fA-F]{6}$")
                 => "Primary colour must be a hex colour such as #2563eb.",
             "Branding.SupportEmail" or "Notifications.HrEmail" or "Notifications.FinanceEmail" or "Support.HrEscalationEmail"

@@ -91,10 +91,11 @@
                             </div>
                         </div>
                         <div class="flex min-w-0 flex-col gap-1.5 sm:items-end">
+                            @if (string.Equals(user.Email, "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase)) { <span class="rounded-full bg-[#071b45] px-3 py-1.5 text-xs font-bold text-white">Administrator — protected</span> } else {
                             <button class="min-h-10 max-w-full rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 @(user.HrReviewer ? "border border-rose-200 text-rose-700 hover:bg-rose-50" : "bg-blue-700 text-white hover:bg-blue-800")"
                                     disabled="@(_busyUserId == user.Id || !canGrantHrAccess)"
                                     aria-describedby="@(!user.HrReviewer && !isCompanyEmailVerified ? $"hr-access-requirement-{user.Id:N}" : null)"
-                                    @onclick="() => SetHrRoleAsync(user)">
+                                    @onclick="() => AskSetHrRole(user)">
                                 @(_busyUserId == user.Id ? "Updating…" : user.HrReviewer ? "Remove HR access" : "Grant HR access")
                             </button>
                             @if (!user.HrReviewer && !isCompanyEmailVerified)
@@ -103,6 +104,7 @@
                                     Verify the company email before granting HR access.
                                 </p>
                             }
+                            }
                         </div>
                     </article>
                 }
@@ -110,6 +112,7 @@
         }
     </section>
 </div>
+<AdminConfirmDialog Open="@(_confirmUser is not null)" Busy="@(_busyUserId is not null)" Danger="@(_confirmUser?.HrReviewer == true)" Title="@(_confirmUser?.HrReviewer == true ? "Remove HR access" : "Grant HR access")" Message="@(_confirmUser is null ? "" : $"{(_confirmUser.HrReviewer ? "Remove HR access from" : "Grant HR access to")} {_confirmUser.Email}?")" ConfirmText="Confirm" OnConfirm="ConfirmSetHrRoleAsync" OnCancel="() => _confirmUser = null" />
 
 @code {
     private string _search = string.Empty;
@@ -119,6 +122,9 @@
     private Guid? _busyUserId;
     private string? _message;
     private string? _error;
+    private IdentityUserRow? _confirmUser;
+    private void AskSetHrRole(IdentityUserRow user) => _confirmUser = user;
+    private async Task ConfirmSetHrRoleAsync() { if (_confirmUser is null) return; var user=_confirmUser; _confirmUser=null; await SetHrRoleAsync(user); }
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

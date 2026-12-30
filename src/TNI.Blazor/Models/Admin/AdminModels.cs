@@ -69,7 +69,7 @@ public sealed class AdminMailModel
     public List<AdminDeliveryRow> Deliveries { get; set; } = [];
     public List<AdminDispatchJobRow> DispatchJobs { get; set; } = [];
     public List<AdminFinalJobRow> FinalDecisionJobs { get; set; } = [];
-    public int TotalDeliveries { get; set; } public int Page { get; set; } public int PageSize { get; set; }
+    public int TotalDeliveries { get; set; } public int TotalDispatchJobs { get; set; } public int TotalFinalDecisionJobs { get; set; } public int Page { get; set; } public int PageSize { get; set; }
 }
 public sealed class AdminDeliveryRow
 {
