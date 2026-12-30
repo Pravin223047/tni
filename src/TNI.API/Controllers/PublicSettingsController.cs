@@ -21,6 +21,6 @@ public sealed class PublicSettingsController(TNIIntelligenceDbContext db) : Cont
         var saved = await db.TniAdminSettings.AsNoTracking()
             .Where(x => PublicKeys.Contains(x.Key))
             .ToDictionaryAsync(x => x.Key, x => x.Value, ct);
-        return Ok(PublicKeys.Select(key => new { key, value = saved.GetValueOrDefault(key, "") }));
+        return Ok(PublicKeys.Select(key => new { key, value = AdminSettingCatalog.Resolve(key, saved.GetValueOrDefault(key)) }));
     }
 }

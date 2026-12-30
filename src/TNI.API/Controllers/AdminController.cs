@@ -45,8 +45,11 @@ public sealed class AdminController : ControllerBase
 
     // ---------- Dashboard / analytics ----------
     [HttpGet("dashboard")]
-    public async Task<IActionResult> Dashboard(CancellationToken ct)
+    public async Task<IActionResult> Dashboard([FromQuery] int claimsPage = 1,
+        [FromQuery] int auditPage = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default)
     {
+        claimsPage = Math.Max(1, claimsPage); auditPage = Math.Max(1, auditPage);
+        pageSize = Math.Clamp(pageSize, 10, 50);
         var claims = _db.TniApplications.AsNoTracking();
         var byStatus = await claims.GroupBy(x => x.Status)
             .Select(g => new { status = g.Key.ToString(), count = g.Count() }).ToListAsync(ct);
@@ -92,9 +95,11 @@ public sealed class AdminController : ControllerBase
                 new { label = "Failed report emails", count = await _db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Failed", ct), href = "/admin/notifications?status=Failed" },
                 new { label = "Claims awaiting decision", count = pendingClaims, href = "/admin/claims" }
             },
-            recentClaims = await claims.OrderByDescending(x => x.CreatedAt).Take(10)
+            recentClaimsTotal = await claims.CountAsync(ct),
+            recentAuditTotal = await _db.TniAdminAuditLogs.CountAsync(ct),
+            recentClaims = await claims.OrderByDescending(x => x.CreatedAt).Skip((claimsPage - 1) * pageSize).Take(pageSize)
                 .Select(x => new { x.Id, x.ApplicationNumber, x.CertificationName, x.ExamCode, status = x.Status.ToString(), x.ActualAmountPaid, x.CreatedAt }).ToListAsync(ct),
-            recentAudit = await _db.TniAdminAuditLogs.AsNoTracking().OrderByDescending(x => x.OccurredAtUtc).Take(10)
+            recentAudit = await _db.TniAdminAuditLogs.AsNoTracking().OrderByDescending(x => x.OccurredAtUtc).Skip((auditPage - 1) * pageSize).Take(pageSize)
                 .Select(x => new { x.Action, x.Details, x.ActorEmail, x.OccurredAtUtc }).ToListAsync(ct)
         });
     }
@@ -265,9 +270,11 @@ public sealed class AdminController : ControllerBase
     // ---------- Notifications / email ----------
 [HttpGet("mail")]
     public async Task<IActionResult> Mail([FromQuery] string? search, [FromQuery] string? status,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default)
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 25,
+        [FromQuery] int dispatchPage = 1, [FromQuery] int finalPage = 1, CancellationToken ct = default)
     {
-        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 100);
+        page = Math.Max(1, page); dispatchPage = Math.Max(1, dispatchPage); finalPage = Math.Max(1, finalPage);
+        pageSize = Math.Clamp(pageSize, 10, 100);
         var deliveries = _db.TniReportEmailDeliveries.AsNoTracking().AsQueryable();
         var dispatch = _db.TniReportDispatchJobs.AsNoTracking().AsQueryable();
         var final = _db.TniFinalDecisionJobs.AsNoTracking().AsQueryable();
@@ -281,10 +288,20 @@ public sealed class AdminController : ControllerBase
         {
             deliveries = await deliveries.OrderByDescending(x => x.CreatedAtUtc).Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(x => new { x.Id, x.ReportId, reportType = x.ReportType.ToString(), status = x.Status.ToString(), x.AttemptCount, x.SentAtUtc, x.CreatedAtUtc }).ToListAsync(ct),
-            dispatchJobs = await dispatch.OrderByDescending(x => x.CreatedAtUtc).Take(pageSize)
-                .Select(x => new { x.Id, x.ApplicationId, status = x.Status.ToString(), x.AttemptCount, x.NextAttemptAtUtc, x.CreatedAtUtc }).ToListAsync(ct),
-            finalDecisionJobs = await final.OrderByDescending(x => x.CreatedAtUtc).Take(pageSize)
-                .Select(x => new { x.Id, x.ApplicationId, x.DecisionType, status = x.Status, x.AttemptCount, x.NextAttemptAtUtc, x.CreatedAtUtc }).ToListAsync(ct),
+            dispatchJobs = await (from j in dispatch
+                join a in _db.TniApplications.AsNoTracking() on j.ApplicationId equals a.Id into apps
+                from a in apps.DefaultIfEmpty()
+                orderby j.CreatedAtUtc descending
+                select new { j.Id, j.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
+                    status = j.Status.ToString(), j.AttemptCount, j.NextAttemptAtUtc, j.CreatedAtUtc })
+                .Skip((dispatchPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
+            finalDecisionJobs = await (from j in final
+                join a in _db.TniApplications.AsNoTracking() on j.ApplicationId equals a.Id into apps
+                from a in apps.DefaultIfEmpty()
+                orderby j.CreatedAtUtc descending
+                select new { j.Id, j.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
+                    j.DecisionType, status = j.Status, j.AttemptCount, j.NextAttemptAtUtc, j.CreatedAtUtc })
+                .Skip((finalPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
             totalDeliveries = await deliveries.CountAsync(ct), totalDispatchJobs = await dispatch.CountAsync(ct), totalFinalDecisionJobs = await final.CountAsync(ct), page, pageSize
         });
     }
@@ -320,7 +337,7 @@ public sealed class AdminController : ControllerBase
     public async Task<IActionResult> Settings(CancellationToken ct)
     {
         var saved = await _db.TniAdminSettings.AsNoTracking().ToDictionaryAsync(x => x.Key, x => x.Value, ct);
-        return Ok(SettingKeys.Select(k => new { key = k, value = saved.GetValueOrDefault(k, "") }));
+        return Ok(SettingKeys.Select(k => new { key = k, value = AdminSettingCatalog.Resolve(k, saved.GetValueOrDefault(k)) }));
     }
 
 public sealed record SettingRequest(string Key, string Value);
@@ -399,9 +416,11 @@ public sealed record SettingRequest(string Key, string Value);
         // ---------- Audit / security ----------
 [HttpGet("audit")]
     public async Task<IActionResult> Audit([FromQuery] string? search, [FromQuery] string? action,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default)
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 25,
+        [FromQuery] int workflowPage = 1, CancellationToken ct = default)
     {
-        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 100);
+        page = Math.Max(1, page); workflowPage = Math.Max(1, workflowPage);
+        pageSize = Math.Clamp(pageSize, 10, 100);
         var query = _db.TniAdminAuditLogs.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -415,8 +434,14 @@ public sealed record SettingRequest(string Key, string Value);
             adminAudit = await query.OrderByDescending(x => x.OccurredAtUtc).Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(x => new { x.Id, x.Action, x.Details, x.ActorEmail, x.OccurredAtUtc }).ToListAsync(ct),
             actions = await _db.TniAdminAuditLogs.AsNoTracking().Select(x => x.Action).Distinct().OrderBy(x => x).ToListAsync(ct),
-            workflowEvents = await _db.TniApplicationWorkflowEvents.AsNoTracking().OrderByDescending(x => x.OccurredAtUtc).Take(50)
-                .Select(x => new { x.ApplicationId, x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, x.OccurredAtUtc }).ToListAsync(ct),
+            workflowTotal = await _db.TniApplicationWorkflowEvents.CountAsync(ct),
+            workflowEvents = await (from e in _db.TniApplicationWorkflowEvents.AsNoTracking()
+                join a in _db.TniApplications.AsNoTracking() on e.ApplicationId equals a.Id into apps
+                from a in apps.DefaultIfEmpty()
+                orderby e.OccurredAtUtc descending
+                select new { e.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
+                    e.EventType, e.FromStatus, e.ToStatus, e.ActorRole, e.OccurredAtUtc })
+                .Skip((workflowPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
             total, page, pageSize,
             adminIdentity = TniAdminPolicy.AdminEmail,
             security = new
@@ -430,8 +455,12 @@ public sealed record SettingRequest(string Key, string Value);
 
         // ---------- System health / jobs ----------
     [HttpGet("health")]
-    public async Task<IActionResult> Health(CancellationToken ct)
+    public async Task<IActionResult> Health([FromQuery] int processingPage = 1,
+        [FromQuery] int dispatchPage = 1, [FromQuery] int finalPage = 1,
+        [FromQuery] int pageSize = 10, CancellationToken ct = default)
     {
+        processingPage = Math.Max(1, processingPage); dispatchPage = Math.Max(1, dispatchPage);
+        finalPage = Math.Max(1, finalPage); pageSize = Math.Clamp(pageSize, 10, 50);
         var canConnect = await _db.Database.CanConnectAsync(ct);
         var pending = canConnect ? (await _db.Database.GetPendingMigrationsAsync(ct)).ToArray() : [];
         return Ok(new
@@ -445,16 +474,63 @@ public sealed record SettingRequest(string Key, string Value);
                 .GroupBy(x => x.Status).Select(g => new { status = g.Key.ToString(), count = g.Count() }).ToListAsync(ct),
             finalDecisionJobs = await _db.TniFinalDecisionJobs.AsNoTracking()
                 .GroupBy(x => x.Status).Select(g => new { status = g.Key.ToString(), count = g.Count() }).ToListAsync(ct),
-            recentProcessingJobs = await _db.TniApplicationProcessingJobs.AsNoTracking().OrderByDescending(x => x.UpdatedAtUtc).Take(25)
-                .Select(x => new { x.Id, x.ApplicationId, status = x.Status.ToString(), x.AttemptCount, x.MaxAttempts, x.ProgressPercent, x.ProgressStage, x.NextAttemptAtUtc, x.UpdatedAtUtc }).ToListAsync(ct),
-            recentDispatchJobs = await _db.TniReportDispatchJobs.AsNoTracking().OrderByDescending(x => x.UpdatedAtUtc).Take(25)
-                .Select(x => new { x.Id, x.ApplicationId, status = x.Status.ToString(), x.AttemptCount, x.NextAttemptAtUtc, x.UpdatedAtUtc }).ToListAsync(ct),
-            recentFinalDecisionJobs = await _db.TniFinalDecisionJobs.AsNoTracking().OrderByDescending(x => x.CreatedAtUtc).Take(25)
-                .Select(x => new { x.Id, x.ApplicationId, x.DecisionType, x.Status, x.AttemptCount, x.NextAttemptAtUtc, x.CreatedAtUtc }).ToListAsync(ct)
+            processingTotal = await _db.TniApplicationProcessingJobs.CountAsync(ct),
+            dispatchTotal = await _db.TniReportDispatchJobs.CountAsync(ct),
+            finalTotal = await _db.TniFinalDecisionJobs.CountAsync(ct),
+            recentProcessingJobs = await (from j in _db.TniApplicationProcessingJobs.AsNoTracking()
+                join a in _db.TniApplications.AsNoTracking() on j.ApplicationId equals a.Id into apps
+                from a in apps.DefaultIfEmpty()
+                orderby j.UpdatedAtUtc descending
+                select new { j.Id, j.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
+                    status = j.Status.ToString(), j.AttemptCount, j.MaxAttempts, j.ProgressPercent,
+                    j.ProgressStage, j.NextAttemptAtUtc, j.UpdatedAtUtc })
+                .Skip((processingPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
+            recentDispatchJobs = await (from j in _db.TniReportDispatchJobs.AsNoTracking()
+                join a in _db.TniApplications.AsNoTracking() on j.ApplicationId equals a.Id into apps
+                from a in apps.DefaultIfEmpty()
+                orderby j.UpdatedAtUtc descending
+                select new { j.Id, j.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
+                    status = j.Status.ToString(), j.AttemptCount, j.NextAttemptAtUtc, j.UpdatedAtUtc })
+                .Skip((dispatchPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
+            recentFinalDecisionJobs = await (from j in _db.TniFinalDecisionJobs.AsNoTracking()
+                join a in _db.TniApplications.AsNoTracking() on j.ApplicationId equals a.Id into apps
+                from a in apps.DefaultIfEmpty()
+                orderby j.CreatedAtUtc descending
+                select new { j.Id, j.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
+                    j.DecisionType, j.Status, j.AttemptCount, j.NextAttemptAtUtc, j.CreatedAtUtc })
+                .Skip((finalPage - 1) * pageSize).Take(pageSize).ToListAsync(ct)
         });
     }
 
     // ---------- Reports / exports ----------
+    [HttpGet("exports/counts")]
+    public async Task<IActionResult> ExportCounts([FromQuery] string? status,
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? role,
+        CancellationToken ct = default)
+    {
+        var claimQuery = _db.TniApplications.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status)) claimQuery = claimQuery.Where(x => x.Status.ToString() == status);
+        if (from is not null) claimQuery = claimQuery.Where(x => x.CreatedAt >= from.Value.Date);
+        if (to is not null) claimQuery = claimQuery.Where(x => x.CreatedAt < to.Value.Date.AddDays(1));
+        var userQuery = _users.Users.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            var roleName = role.Trim();
+            userQuery = from u in userQuery
+                        join ur in _db.UserRoles on u.Id equals ur.UserId
+                        join r in _db.Roles on ur.RoleId equals r.Id
+                        where r.Name == roleName
+                        select u;
+        }
+        return Ok(new
+        {
+            claims = await claimQuery.CountAsync(ct),
+            users = await userQuery.CountAsync(ct),
+            documents = await _db.TniApplicationDocuments.CountAsync(ct),
+            audit = await _db.TniAdminAuditLogs.CountAsync(ct)
+        });
+    }
+
     [HttpGet("exports/claims.csv")]
     public async Task<IActionResult> ExportClaims([FromQuery] string? status,
         [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct = default)

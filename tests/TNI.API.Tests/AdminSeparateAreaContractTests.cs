@@ -81,6 +81,30 @@ public sealed class AdminSeparateAreaContractTests
     }
 
     [Fact]
+    public void AdminLiveResiduals_AreGuarded()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        // Error UI must start hidden in Admin shell (scoped MainLayout CSS
+        // does not apply here, so it showed on every Admin page).
+        Assert.Contains("blazor-error-ui", layout);
+        Assert.Contains("hidden border-t", layout);
+        Assert.Contains("/admin/identity/users", layout);
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("IsNullOrWhiteSpace(value)", section);
+        Assert.Contains("ChangeWorkflowPageAsync", section);
+        Assert.Contains("ChangeProcessingPageAsync", section);
+        Assert.Contains("ChangeClaimsPageAsync", section);
+        Assert.Contains("AdminExportCounts", section);
+        Assert.Contains("ApplicationNumber", section);
+        Assert.DoesNotContain("@_total users", section);
+        var admin = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
+        Assert.Contains("AdminSettingCatalog.Resolve", admin);
+        Assert.Contains("exports/counts", admin);
+        Assert.Contains("workflowTotal", admin);
+        Assert.Contains("processingTotal", admin);
+    }
+
+    [Fact]
     public void AdminLayout_HasOwnHeaderSidebarAndAdminGate()
     {
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");

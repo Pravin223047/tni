@@ -28,6 +28,8 @@ public sealed class AdminDashboardModel
     public List<AdminAlert> Alerts { get; set; } = [];
     public List<AdminRecentClaim> RecentClaims { get; set; } = [];
     public List<AdminAuditRow> RecentAudit { get; set; } = [];
+    public int RecentClaimsTotal { get; set; }
+    public int RecentAuditTotal { get; set; }
 }
 
 public sealed class AdminStatusCount { public string Status { get; set; } = ""; public int Count { get; set; } }
@@ -79,12 +81,12 @@ public sealed class AdminDeliveryRow
 }
 public sealed class AdminDispatchJobRow
 {
-    public Guid Id { get; set; } public Guid ApplicationId { get; set; } public string Status { get; set; } = "";
+    public Guid Id { get; set; } public Guid ApplicationId { get; set; } public string ApplicationNumber { get; set; } = ""; public string Status { get; set; } = "";
     public int AttemptCount { get; set; } public DateTime NextAttemptAtUtc { get; set; } public DateTime CreatedAtUtc { get; set; }
 }
 public sealed class AdminFinalJobRow
 {
-    public Guid Id { get; set; } public Guid ApplicationId { get; set; } public string DecisionType { get; set; } = "";
+    public Guid Id { get; set; } public Guid ApplicationId { get; set; } public string ApplicationNumber { get; set; } = ""; public string DecisionType { get; set; } = "";
     public string Status { get; set; } = ""; public int AttemptCount { get; set; }
     public DateTime? NextAttemptAtUtc { get; set; } public DateTime CreatedAtUtc { get; set; }
 }
@@ -94,6 +96,7 @@ public sealed class AdminAuditModel
     public List<AdminAuditRow> AdminAudit { get; set; } = [];
     public List<string> Actions { get; set; } = [];
     public List<AdminWorkflowRow> WorkflowEvents { get; set; } = [];
+    public int WorkflowTotal { get; set; }
     public int Total { get; set; } public int Page { get; set; } public int PageSize { get; set; }
     public string AdminIdentity { get; set; } = "";
 }
@@ -104,7 +107,7 @@ public sealed class AdminAuditRow
 }
 public sealed class AdminWorkflowRow
 {
-    public Guid ApplicationId { get; set; } public string EventType { get; set; } = "";
+    public Guid ApplicationId { get; set; } public string ApplicationNumber { get; set; } = ""; public string EventType { get; set; } = "";
     public string FromStatus { get; set; } = ""; public string ToStatus { get; set; } = "";
     public string ActorRole { get; set; } = ""; public DateTime OccurredAtUtc { get; set; }
 }
@@ -119,12 +122,23 @@ public sealed class AdminHealthModel
     public List<AdminProcessingJobRow> RecentProcessingJobs { get; set; } = [];
     public List<AdminDispatchJobRow> RecentDispatchJobs { get; set; } = [];
     public List<AdminFinalJobRow> RecentFinalDecisionJobs { get; set; } = [];
+    public int ProcessingTotal { get; set; }
+    public int DispatchTotal { get; set; }
+    public int FinalTotal { get; set; }
 }
 public sealed class AdminProcessingJobRow
 {
-    public Guid Id { get; set; } public Guid ApplicationId { get; set; } public string Status { get; set; } = "";
+    public Guid Id { get; set; } public Guid ApplicationId { get; set; } public string ApplicationNumber { get; set; } = ""; public string Status { get; set; } = "";
     public int AttemptCount { get; set; } public int MaxAttempts { get; set; } public int ProgressPercent { get; set; }
     public string ProgressStage { get; set; } = ""; public DateTime NextAttemptAtUtc { get; set; } public DateTime UpdatedAtUtc { get; set; }
 }
 
 public sealed class AdminSettingRow { public string Key { get; set; } = ""; public string? Value { get; set; } }
+
+public sealed class AdminExportCounts
+{
+    public int Claims { get; set; }
+    public int Users { get; set; }
+    public int Documents { get; set; }
+    public int Audit { get; set; }
+}

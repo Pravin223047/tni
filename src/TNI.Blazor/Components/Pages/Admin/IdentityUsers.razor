@@ -52,7 +52,7 @@
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
             <h2 class="font-semibold text-slate-900">Existing accounts</h2>
-            <span class="text-xs text-slate-500">@_users.Count @(_users.Count == 1 ? "user" : "users")</span>
+            <span class="text-xs text-slate-500">@($"{_users.Count} {(_users.Count == 1 ? "user" : "users")}")</span>
         </div>
         @if (_loading)
         {
@@ -81,7 +81,7 @@
                             </span>
                             <p class="mt-1 text-xs text-slate-500">Employee ID: @(string.IsNullOrWhiteSpace(user.EmployeeId) ? "—" : user.EmployeeId)</p>
                             <div class="mt-2 flex flex-wrap gap-2">
-                                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Employee</span>
+                                @if (string.Equals(user.Email, "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase)) { <span class="rounded-full bg-[#071b45] px-2.5 py-1 text-xs font-bold text-white">Administrator</span> } else { <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Employee</span> }
                                 @if (isCompanyEmailVerified)
                                 { <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">Company email verified</span> }
                                 else
