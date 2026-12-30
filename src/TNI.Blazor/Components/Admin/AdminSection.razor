@@ -45,7 +45,7 @@
                         {
                             <div>
                                 <div class="flex justify-between text-sm"><span class="font-medium text-slate-700">@StatusLabel(row.Status)</span><strong>@row.Count</strong></div>
-                                <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500" style="width:@Percent(row.Count, _dashboard.ClaimsTotal)%"></div></div>
+                                <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500" style="@($"width:{Percent(row.Count, _dashboard.ClaimsTotal)}%")"></div></div>
                             </div>
                         }
                     </div>
@@ -58,7 +58,7 @@
                     @foreach (var month in _dashboard.MonthlyTrend)
                     {
                         <div class="rounded-2xl bg-slate-50 p-4 text-center">
-                            <div class="mx-auto flex h-28 w-10 items-end overflow-hidden rounded-full bg-slate-200"><div class="w-full bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="height:@Percent(month.Claims, Math.Max(1, _dashboard.MonthlyTrend.Max(x => x.Claims)))%"></div></div>
+                            <div class="mx-auto flex h-28 w-10 items-end overflow-hidden rounded-full bg-slate-200"><div class="w-full bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="@($"height:{Percent(month.Claims, Math.Max(1, _dashboard.MonthlyTrend.Max(x => x.Claims)))}%")"></div></div>
                             <p class="mt-3 text-xs font-bold text-slate-700">@month.Month</p>
                             <p class="text-xs text-slate-500">@month.Claims claims · ₹@month.Claimed.ToString("#,##0")</p>
                         </div>
@@ -97,7 +97,7 @@
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="User filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
                 <label class="xl:col-span-2"><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">@(HrOnly ? "Search HR reviewers" : "Search users")</span>
-                    <input type="search" autocomplete="off" value="@_search" @oninput="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Name, company email or employee ID" class="@InputClass" /></label>
+                    <input type="search" autocomplete="off" value="@_search" @onchange="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Name, company email or employee ID" class="@InputClass" /></label>
                 @if (!HrOnly)
                 {
                     <label><span class="@LabelClass">Role</span><select value="@_role" @onchange="e => _role = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All roles</option><option>Employee</option><option>HRReviewer</option><option>TniAdmin</option></select></label>
@@ -149,7 +149,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Claim filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                <label class="xl:col-span-2"><span class="@LabelClass">Search claims</span><input type="search" autocomplete="off" value="@_search" @oninput="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Application ID, certification, exam code or employee ID" class="@InputClass" /></label>
+                <label class="xl:col-span-2"><span class="@LabelClass">Search claims</span><input type="search" autocomplete="off" value="@_search" @onchange="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Application ID, certification, exam code or employee ID" class="@InputClass" /></label>
                 <label><span class="@LabelClass">Status</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
                 <label><span class="@LabelClass">From</span><input type="date" value="@_from" @onchange="e => _from = e.Value?.ToString() ?? string.Empty" class="@InputClass" /></label>
                 <label><span class="@LabelClass">To</span><input type="date" value="@_to" @onchange="e => _to = e.Value?.ToString() ?? string.Empty" class="@InputClass" /></label>
@@ -187,7 +187,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Document filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                <label class="xl:col-span-2"><span class="@LabelClass">Search documents</span><input type="search" value="@_search" @oninput="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="File, Application ID, employee or certification" class="@InputClass" /></label>
+                <label class="xl:col-span-2"><span class="@LabelClass">Search documents</span><input type="search" value="@_search" @onchange="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="File, Application ID, employee or certification" class="@InputClass" /></label>
                 <label><span class="@LabelClass">Document type</span><select value="@_type" @onchange="e => _type = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All types</option>@foreach (var type in DocumentTypes) { <option value="@type">@Humanize(type)</option> }</select></label>
                 <label><span class="@LabelClass">Verification</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
                 <label><span class="@LabelClass">Version</span><select value="@_current" @onchange="e => _current = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All versions</option><option value="true">Current only</option><option value="false">Superseded only</option></select></label>
@@ -258,7 +258,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5">
             <div class="grid gap-3 md:grid-cols-3">
-                <label><span class="@LabelClass">Search audit</span><input type="search" value="@_search" @oninput="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" class="@InputClass" /></label>
+                <label><span class="@LabelClass">Search audit</span><input type="search" value="@_search" @onchange="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" class="@InputClass" /></label>
                 <label><span class="@LabelClass">Action</span><select value="@_action" @onchange="e => _action = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All actions</option>@foreach (var action in _audit?.Actions ?? []) { <option value="@action">@Humanize(action)</option> }</select></label>
                 <div class="flex items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Search</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync">Clear</button><button type="button" class="@SecondaryButton" disabled="@_busy" @onclick="DownloadAuditAsync">Export CSV</button></div>
             </div>
@@ -313,7 +313,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
             <h2 class="text-lg font-bold text-slate-900">Report filters</h2>
-            <p class="mt-1 text-sm text-slate-600">Filters apply where relevant. Every download is generated by the Admin API and recorded in the audit log.</p>
+            <p class="mt-1 text-sm text-slate-600">Filters apply where relevant. Every download is generated by the Admin API and recorded in the audit log. Export row count is shown after download and in Audit.</p>
             <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                 <label><span class="@LabelClass">Claim status</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
                 <label><span class="@LabelClass">From</span><input type="date" value="@_from" @onchange="e => _from = e.Value?.ToString() ?? string.Empty" class="@InputClass" /></label>
@@ -352,7 +352,7 @@
                     @foreach (var setting in _settings)
                     {
                         <label class="block text-sm font-medium text-slate-700">@SettingLabel(setting.Key)
-                            <span class="block text-xs font-normal text-slate-400">@setting.Key</span>
+                            
                             @if (IsBooleanSetting(setting.Key))
                             {
                                 <select class="mt-1 @InputClass" value="@setting.Value" @onchange="e => setting.Value = e.Value?.ToString() ?? string.Empty"><option value="">Application default</option><option value="true">Enabled</option><option value="false">Disabled</option></select>

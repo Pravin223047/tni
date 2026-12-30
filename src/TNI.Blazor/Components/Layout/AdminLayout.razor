@@ -97,11 +97,11 @@
                             </div>
                             <span class="hidden rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 sm:inline-flex">Administrator only</span>
                             <div class="order-3 flex w-full min-w-0 items-center gap-2 xl:order-none xl:ml-auto xl:w-auto">
-                                <label class="min-w-0 flex-1 xl:w-72"><span class="sr-only">Search claims</span><input type="search" value="@_adminSearch" @oninput="e => _adminSearch = e.Value?.ToString() ?? string.Empty" @onkeydown="OnAdminSearchKeyDown" placeholder="Search Application ID, certification or employee" class="block h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" /></label>
+                                <label class="min-w-0 flex-1 xl:w-72"><span class="sr-only">Search claims</span><input type="search" value="@_adminSearch" @onchange="e => _adminSearch = e.Value?.ToString() ?? string.Empty" @onkeydown="OnAdminSearchKeyDown" placeholder="Search Application ID, certification or employee" class="block h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" /></label>
                                 <button type="button" class="h-10 shrink-0 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800" @onclick="SearchAdmin">Search</button>
                             </div>
                             <div class="ml-auto flex items-center gap-2 xl:ml-0">
-                                <a href="/admin/notifications" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700">Notifications</a>
+                                <a href="/admin/notifications" class="hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700 sm:block">Notifications</a>
                                 <a href="/dashboard" class="hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700 sm:block">Employee app</a>
                                 <span class="grid size-9 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-700" aria-label="Administrator account">A</span>
                                 <form method="post" action="/auth/session/logout">
@@ -113,7 +113,7 @@
                         <div aria-hidden="true" class="h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500"></div>
                     </header>
 
-                    <main id="page-content" class="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+                    <main id="page-content" class="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 pt-4 sm:px-6 sm:pt-7 lg:px-8">
                         <TniBackButton FallbackUrl="/admin" />
                         @Body
                     </main>
