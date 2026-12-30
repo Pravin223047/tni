@@ -115,4 +115,30 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("/admin/settings", layout);
         Assert.DoesNotContain("Employee Portal", layout);
     }
+
+    [Fact]
+    public void AdminSidebar_ScrollsNavAndKeepsProfileSignOutPinned()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        // Nav must be able to shrink and scroll inside the fixed-height
+        // sidebar (desktop + mobile drawer) so bottom pages are reachable,
+        // while logo/profile/Open employee/Sign out stay pinned.
+        Assert.Equal(2, layout.Split("min-h-0 flex-1").Length - 1);
+        Assert.Equal(2, layout.Split("overflow-y-auto overscroll-contain").Length - 1);
+        Assert.Contains("h-dvh", layout);
+        Assert.Contains("shrink-0 border-t", layout);
+        Assert.Contains("Open employee application", layout);
+        Assert.Contains("Sign out", layout);
+    }
+
+    [Fact]
+    public void AdminErrorUi_StartsHidden()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("id=\"blazor-error-ui\"", layout);
+        Assert.Contains("hidden", layout);
+        var css = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor.css");
+        Assert.Contains("#blazor-error-ui", css);
+        Assert.Contains("display: none", css);
+    }
 }

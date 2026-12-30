@@ -1,0 +1,9 @@
+/* Blazor shows #blazor-error-ui (inline display:block) only on a real
+   circuit error; it must start hidden like MainLayout's error UI. */
+#blazor-error-ui {
+    display: none;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+    }
