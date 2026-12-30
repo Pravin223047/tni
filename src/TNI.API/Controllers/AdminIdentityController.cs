@@ -25,17 +25,32 @@ public sealed class AdminIdentityController : ControllerBase
 
 
     [HttpGet("users")]
-    public async Task<IActionResult> SearchUsers([FromQuery] string? search = null, [FromQuery] int take = 50, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> SearchUsers([FromQuery] string? search = null,
+        [FromQuery] string? role = null, [FromQuery] bool? verified = null,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
     {
-        take = Math.Clamp(take, 1, 100);
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 50);
         var query = _users.Users.AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
             query = query.Where(user => user.Email!.Contains(term) || user.FullName.Contains(term) || user.EmployeeId!.Contains(term));
         }
-
-        var users = await query.OrderBy(user => user.FullName).Take(take).ToListAsync(cancellationToken);
+        if (verified is not null)
+            query = query.Where(user => user.EmailConfirmed == verified && user.IsCompanyEmailVerified == verified);
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            var roleName = role.Trim();
+            query = from user in query
+                    join ur in _db.UserRoles on user.Id equals ur.UserId
+                    join r in _db.Roles on ur.RoleId equals r.Id
+                    where r.Name == roleName
+                    select user;
+        }
+        var total = await query.CountAsync(cancellationToken);
+        var users = await query.OrderBy(user => user.FullName)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
         var results = new List<object>(users.Count);
         foreach (var user in users)
         {
@@ -50,7 +65,7 @@ public sealed class AdminIdentityController : ControllerBase
                 hrReviewer = await _users.IsInRoleAsync(user, "HRReviewer")
             });
         }
-        return Ok(results);
+        return Ok(new { items = results, total, page, pageSize });
     }
 
     [HttpPut("users/{userId:guid}/hr-reviewer")]

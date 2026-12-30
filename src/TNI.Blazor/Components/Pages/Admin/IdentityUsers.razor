@@ -40,6 +40,16 @@
         </label>
     </section>
 
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Identity filters">
+        <div class="grid gap-3 md:grid-cols-3">
+            <label><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Role</span>
+                <select value="@_role" @onchange="e => _role = e.Value?.ToString() ?? string.Empty" class="block h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
+            <label><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Verification</span>
+                <select value="@_verified" @onchange="e => _verified = e.Value?.ToString() ?? string.Empty" class="block h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"><option value="">All</option><option value="true">Verified</option><option value="false">Verification required</option></select></label>
+            <div class="flex items-end gap-2"><button type="button" class="min-h-11 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" disabled="@_loading" @onclick="SearchAsync">Apply filters</button><button type="button" class="min-h-11 rounded-xl border border-blue-200 bg-white px-5 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50" disabled="@_loading" @onclick="ClearFiltersAsync">Clear</button></div>
+        </div>
+    </section>
+
     @if (!string.IsNullOrWhiteSpace(_message))
     {
         <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900" role="status">@_message</div>
@@ -52,7 +62,7 @@
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
             <h2 class="font-semibold text-slate-900">Existing accounts</h2>
-            <span class="text-xs text-slate-500">@($"{_users.Count} {(_users.Count == 1 ? "user" : "users")}")</span>
+            <span class="text-xs text-slate-500">@($"{_total} {(_total == 1 ? "user" : "users")}")</span>
         </div>
         @if (_loading)
         {
@@ -110,12 +120,18 @@
                 }
             </div>
         }
+        <AdminPager Page="@_page" PageSize="@_pageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
     </section>
 </div>
 <AdminConfirmDialog Open="@(_confirmUser is not null)" Busy="@(_busyUserId is not null)" Danger="@(_confirmUser?.HrReviewer == true)" Title="@(_confirmUser?.HrReviewer == true ? "Remove HR access" : "Grant HR access")" Message="@(_confirmUser is null ? "" : $"{(_confirmUser.HrReviewer ? "Remove HR access from" : "Grant HR access to")} {_confirmUser.Email}?")" ConfirmText="Confirm" OnConfirm="ConfirmSetHrRoleAsync" OnCancel="() => _confirmUser = null" />
 
 @code {
     private string _search = string.Empty;
+    private string _role = string.Empty;
+    private string _verified = string.Empty;
+    private int _page = 1;
+    private int _pageSize = 10;
+    private int _total;
     private ElementReference _searchInput;
     private List<IdentityUserRow> _users = [];
     private bool _loading;
@@ -133,8 +149,9 @@
         _loading = true; _error = null; _message = null;
         try
         {
-            var uri = "/api/admin/identity/users?take=100&search=" + Uri.EscapeDataString(_search.Trim());
-            _users = await Api.GetAsync<List<IdentityUserRow>>(uri) ?? [];
+            var uri = $"/api/admin/identity/users?search={Uri.EscapeDataString(_search.Trim())}&role={Uri.EscapeDataString(_role)}&verified={Uri.EscapeDataString(_verified)}&page={_page}&pageSize={_pageSize}";
+            var result = await Api.GetAsync<IdentityPagedResult>(uri);
+            _users = result?.Items ?? []; _total = result?.Total ?? 0;
         }
         catch (SessionExpiredException)
         {
@@ -163,10 +180,14 @@
 
     private async Task ClearSearchAsync()
     {
-        _search = string.Empty;
+        _search = string.Empty; _page = 1;
         await LoadAsync();
         await _searchInput.FocusAsync();
     }
+    private async Task SearchAsync() { _page = 1; await LoadAsync(); }
+    private async Task ClearFiltersAsync() { _search = ""; _role = ""; _verified = ""; _page = 1; await LoadAsync(); }
+    private async Task ChangePageAsync(int page) { _page = Math.Max(1, page); await LoadAsync(); }
+    private async Task ChangePageSizeAsync(int size) { _pageSize = Math.Clamp(size, 10, 50); _page = 1; await LoadAsync(); }
 
     private void OnSearchInput(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
 
@@ -175,6 +196,13 @@
         if (args.Key == "Enter") await LoadAsync();
     }
 
+    private sealed class IdentityPagedResult
+    {
+        public List<IdentityUserRow> Items { get; set; } = [];
+        public int Total { get; set; }
+        public int Page { get; set; } = 1;
+        public int PageSize { get; set; } = 10;
+    }
     private sealed class IdentityUserRow
     {
         public Guid Id { get; set; }

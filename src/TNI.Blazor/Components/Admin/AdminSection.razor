@@ -293,6 +293,12 @@
     }
     else if (Section == "health")
     {
+        <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Job filters">
+            <div class="grid gap-3 md:grid-cols-3">
+                <label><span class="@LabelClass">Job status</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All statuses</option><option>Pending</option><option>Processing</option><option>Completed</option><option>Sent</option><option>Failed</option></select></label>
+                <div class="flex items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync">Apply filter</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync">Clear</button></div>
+            </div>
+        </section>
         @if (_loading && _health is null) { <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading system health…</div> }
         else if (_health is not null)
         {
@@ -485,7 +491,7 @@
                         _documents = docs?.Items ?? []; _total = docs?.Total ?? 0; break;
                     case "mail": _mail = await Api.GetAsync<AdminMailModel>($"/api/admin/mail?status={Esc(_status)}&page={_page}&pageSize={PageSize}&dispatchPage={_dispatchPage}&finalPage={_finalPage}"); break;
                     case "audit": _audit = await Api.GetAsync<AdminAuditModel>($"/api/admin/audit?search={Esc(_search)}&action={Esc(_action)}&page={_page}&pageSize={PageSize}&workflowPage={_workflowPage}"); break;
-                    case "health": _health = await Api.GetAsync<AdminHealthModel>($"/api/admin/health?processingPage={_processingPage}&dispatchPage={_dispatchPage}&finalPage={_finalPage}&pageSize={PageSize}"); break;
+                    case "health": _health = await Api.GetAsync<AdminHealthModel>($"/api/admin/health?status={Esc(_status)}&processingPage={_processingPage}&dispatchPage={_dispatchPage}&finalPage={_finalPage}&pageSize={PageSize}"); break;
                     case "exports": _exportCounts = await Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}"); break;
                 }
             }
@@ -519,7 +525,7 @@
     private string DocumentsUrl() => $"/api/admin/documents?search={Esc(_search)}&type={Esc(_type)}&status={Esc(_status)}&current={Esc(_current)}&page={_page}&pageSize={PageSize}";
     private static string Esc(string value) => Uri.EscapeDataString(value.Trim());
 
-    private async Task SearchAsync() { _page = 1; _workflowPage = 1; _dispatchPage = 1; _finalPage = 1; await LoadAsync(); }
+    private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await LoadAsync(); }
     private async Task ClearFiltersAsync() { _search=""; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _page=1; await LoadAsync(); }
     private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; _claimsPage = 1; _auditPage = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await LoadAsync(); }
     private async Task ChangePageAsync(int page) { _page = Math.Max(1, page); await LoadAsync(); }

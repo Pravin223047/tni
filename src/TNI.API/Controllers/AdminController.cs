@@ -433,7 +433,10 @@ public sealed record SettingRequest(string Key, string Value);
         {
             adminAudit = await query.OrderByDescending(x => x.OccurredAtUtc).Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(x => new { x.Id, x.Action, x.Details, x.ActorEmail, x.OccurredAtUtc }).ToListAsync(ct),
-            actions = await _db.TniAdminAuditLogs.AsNoTracking().Select(x => x.Action).Distinct().OrderBy(x => x).ToListAsync(ct),
+            actions = (await _db.TniAdminAuditLogs.AsNoTracking().Select(x => x.Action).Distinct().ToListAsync(ct))
+                .Union(["GrantHrReviewer", "RevokeHrReviewer", "LockUser", "UnlockUser",
+                    "AdministratorBootstrap", "UpdateSettings", "ResetSettings"])
+                .OrderBy(x => x).ToList(),
             workflowTotal = await _db.TniApplicationWorkflowEvents.CountAsync(ct),
             workflowEvents = await (from e in _db.TniApplicationWorkflowEvents.AsNoTracking()
                 join a in _db.TniApplications.AsNoTracking() on e.ApplicationId equals a.Id into apps
@@ -455,7 +458,8 @@ public sealed record SettingRequest(string Key, string Value);
 
         // ---------- System health / jobs ----------
     [HttpGet("health")]
-    public async Task<IActionResult> Health([FromQuery] int processingPage = 1,
+    public async Task<IActionResult> Health([FromQuery] string? status = null,
+        [FromQuery] int processingPage = 1,
         [FromQuery] int dispatchPage = 1, [FromQuery] int finalPage = 1,
         [FromQuery] int pageSize = 10, CancellationToken ct = default)
     {
@@ -463,6 +467,15 @@ public sealed record SettingRequest(string Key, string Value);
         finalPage = Math.Max(1, finalPage); pageSize = Math.Clamp(pageSize, 10, 50);
         var canConnect = await _db.Database.CanConnectAsync(ct);
         var pending = canConnect ? (await _db.Database.GetPendingMigrationsAsync(ct)).ToArray() : [];
+        var processing = _db.TniApplicationProcessingJobs.AsNoTracking().AsQueryable();
+        var dispatch = _db.TniReportDispatchJobs.AsNoTracking().AsQueryable();
+        var final = _db.TniFinalDecisionJobs.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            processing = processing.Where(x => x.Status.ToString() == status);
+            dispatch = dispatch.Where(x => x.Status.ToString() == status);
+            final = final.Where(x => x.Status == status);
+        }
         return Ok(new
         {
             database = canConnect ? "Connected" : "Unavailable",
@@ -474,10 +487,10 @@ public sealed record SettingRequest(string Key, string Value);
                 .GroupBy(x => x.Status).Select(g => new { status = g.Key.ToString(), count = g.Count() }).ToListAsync(ct),
             finalDecisionJobs = await _db.TniFinalDecisionJobs.AsNoTracking()
                 .GroupBy(x => x.Status).Select(g => new { status = g.Key.ToString(), count = g.Count() }).ToListAsync(ct),
-            processingTotal = await _db.TniApplicationProcessingJobs.CountAsync(ct),
-            dispatchTotal = await _db.TniReportDispatchJobs.CountAsync(ct),
-            finalTotal = await _db.TniFinalDecisionJobs.CountAsync(ct),
-            recentProcessingJobs = await (from j in _db.TniApplicationProcessingJobs.AsNoTracking()
+            processingTotal = await processing.CountAsync(ct),
+            dispatchTotal = await dispatch.CountAsync(ct),
+            finalTotal = await final.CountAsync(ct),
+            recentProcessingJobs = await (from j in processing
                 join a in _db.TniApplications.AsNoTracking() on j.ApplicationId equals a.Id into apps
                 from a in apps.DefaultIfEmpty()
                 orderby j.UpdatedAtUtc descending
@@ -485,14 +498,14 @@ public sealed record SettingRequest(string Key, string Value);
                     status = j.Status.ToString(), j.AttemptCount, j.MaxAttempts, j.ProgressPercent,
                     j.ProgressStage, j.NextAttemptAtUtc, j.UpdatedAtUtc })
                 .Skip((processingPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
-            recentDispatchJobs = await (from j in _db.TniReportDispatchJobs.AsNoTracking()
+            recentDispatchJobs = await (from j in dispatch
                 join a in _db.TniApplications.AsNoTracking() on j.ApplicationId equals a.Id into apps
                 from a in apps.DefaultIfEmpty()
                 orderby j.UpdatedAtUtc descending
                 select new { j.Id, j.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
                     status = j.Status.ToString(), j.AttemptCount, j.NextAttemptAtUtc, j.UpdatedAtUtc })
                 .Skip((dispatchPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
-            recentFinalDecisionJobs = await (from j in _db.TniFinalDecisionJobs.AsNoTracking()
+            recentFinalDecisionJobs = await (from j in final
                 join a in _db.TniApplications.AsNoTracking() on j.ApplicationId equals a.Id into apps
                 from a in apps.DefaultIfEmpty()
                 orderby j.CreatedAtUtc descending
