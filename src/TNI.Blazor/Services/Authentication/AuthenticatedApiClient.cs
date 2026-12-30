@@ -323,7 +323,7 @@ public sealed class AuthenticatedApiClient
                 traceId = trace.GetString() ?? traceId;
             if ((int)response.StatusCode < 500 && root.TryGetProperty("detail", out var detail) &&
                 detail.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(detail.GetString()))
-                message = detail.GetString()!;
+                message = SafeUserMessage(detail.GetString()!, message);
             if ((int)response.StatusCode < 500 && root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
             {
                 var fieldMessages = errors.EnumerateObject()
@@ -333,13 +333,24 @@ public sealed class AuthenticatedApiClient
                         : Enumerable.Empty<string>())
                     .Take(8)
                     .ToArray();
-                if (fieldMessages.Length > 0) message = string.Join(" ", fieldMessages);
+                if (fieldMessages.Length > 0) message = SafeUserMessage(string.Join(" ", fieldMessages), message);
             }
         }
         catch (JsonException) { }
         catch (IOException) { }
 
         return new ApiRequestException(response.StatusCode, message, traceId);
+    }
+
+    // Never surface raw exception text, identifiers or internal workflow
+    // wording to the user; fall back to the friendly status message.
+    private static string SafeUserMessage(string candidate, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(candidate) || candidate.Length > 500) return fallback;
+        return System.Text.RegularExpressions.Regex.IsMatch(candidate,
+            @"(?i)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|exception|stack trace|idempotency|NotStarted|NotQueued|DbUpdate|SqlException|\bat TNI\.|\bat System\.)")
+            ? fallback
+            : candidate;
     }
 
 }

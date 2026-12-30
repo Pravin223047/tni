@@ -25,8 +25,12 @@ public sealed class ApplicationProcessingEnqueuer : IApplicationProcessingEnqueu
     public async Task<bool> EnqueueWhenReadyAsync(TniApplication application, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(application);
-        if (application.Status is not (TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired)) return false;
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected) return false;
         var documents = await _documents.GetByApplicationIdAsync(application.Id, cancellationToken);
+        // UnderReview/InformationRequested claims queue only to activate a
+        // pending replacement and refresh assessment; decision is untouched.
+        if (application.Status is not (TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired) &&
+            !documents.Any(document => document.IsPendingReplacement)) return false;
         var currentTypes = documents.Where(document => document.IsCurrent || document.IsPendingReplacement).Select(document => document.DocumentType).ToHashSet();
         if (!RequiredTypes.All(currentTypes.Contains)) return false;
         await _jobs.EnqueueAsync(application.Id, ApplicationProcessingJobKeys.ForApplicationState(application), ct: cancellationToken);

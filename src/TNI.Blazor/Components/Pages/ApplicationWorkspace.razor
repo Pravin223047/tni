@@ -229,15 +229,15 @@
                 </div>
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <StatusTile Label="Assessment" Value="@(_reviewStatus.HrVerificationRequired ? "Waiting for HR verification" : AssessmentDisplayLabel)" />
-                    <StatusTile Label="PDF reports" Value="@(_reviewStatus.HrVerificationRequired ? "After assessment" : _reviewStatus.ReportGenerationStatus)" />
+                    <StatusTile Label="PDF reports" Value="@(_reviewStatus.HrVerificationRequired ? "After assessment" : ReportStatusLabel(_reviewStatus.ReportGenerationStatus))" />
                     <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">@(_reviewStatus.HrVerificationRequired ? "HR verification email" : "Employee email")</p><div class="mt-2"><EmailStatusBadge Status="@(_reviewStatus.HrVerificationRequired ? _reviewStatus.HrVerificationEmailStatus : _reviewStatus.EmployeeEmailStatus)" /></div></div>
                     <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-xs font-medium text-slate-500">HR notification</p><div class="mt-2">@if (_reviewStatus.HrVerificationRequired) { <span class="text-sm font-semibold text-slate-700">In HR queue</span> } else { <EmailStatusBadge Status="@_reviewStatus.HrEmailStatus" /> }</div></div>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(_reviewStatus.MailDiagnostic) && !IsMailComplete)
                 {
                     <p class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700" role="status">
-                        <strong>Mail debug:</strong> @_reviewStatus.MailDiagnostic
-                        <span class="block">Dispatch: @_reviewStatus.DispatchStatus · Attempt @_reviewStatus.DispatchAttemptCount · Worker @(_reviewStatus.DispatchWorkerEnabled ? "enabled" : "disabled")@(string.IsNullOrWhiteSpace(_reviewStatus.DispatchLastErrorCode) ? string.Empty : $" · Error {_reviewStatus.DispatchLastErrorCode}")@(_reviewStatus.DispatchNextAttemptAtUtc is null ? string.Empty : $" · Next attempt {_reviewStatus.DispatchNextAttemptAtUtc.Value.ToLocalTime():dd MMM yyyy, HH:mm}")</span>
+                        <strong>Mail status:</strong> @_reviewStatus.MailDiagnostic
+                        <span class="block">Mail delivery: @ReportStatusLabel(_reviewStatus.DispatchStatus) · Attempt @_reviewStatus.DispatchAttemptCount · Worker @(_reviewStatus.DispatchWorkerEnabled ? "enabled" : "disabled")@(string.IsNullOrWhiteSpace(_reviewStatus.DispatchLastErrorCode) ? string.Empty : " · Delivery issue recorded; automatic retry is scheduled")@(_reviewStatus.DispatchNextAttemptAtUtc is null ? string.Empty : $" · Next attempt {_reviewStatus.DispatchNextAttemptAtUtc.Value.ToLocalTime():dd MMM yyyy, HH:mm}")</span>
                     </p>
                 }
                 @if (!_reviewStatus.DispatchWorkerEnabled && !IsMailComplete)
@@ -805,7 +805,24 @@
     };
 
     private static string FormatDate(DateTime value) => value.ToLocalTime().ToString("dd MMM yyyy");
-    private static string FormatAmount(decimal value) => value.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-IN"));
+    private static string FormatAmount(decimal value) =>
+        Math.Round(value, 2, MidpointRounding.AwayFromZero)
+            .ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-IN"));
+
+    // Human wording only: never show raw internal status names.
+    private static string ReportStatusLabel(string? status) => status switch
+    {
+        "NotStarted" => "Not started yet",
+        "NotQueued" => "Waiting to be queued",
+        "AssessmentPending" => "Waiting for assessment",
+        "Pending" => "Queued",
+        "Processing" => "In progress",
+        "RetryScheduled" => "Retrying automatically",
+        "Failed" => "Retrying automatically",
+        "Completed" => "Completed",
+        "Sent" => "Mail Sent",
+        _ => string.IsNullOrWhiteSpace(status) ? "Not started yet" : status
+    };
 
     public void Dispose()
     {

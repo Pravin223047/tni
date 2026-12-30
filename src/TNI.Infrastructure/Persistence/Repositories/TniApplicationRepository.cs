@@ -125,6 +125,14 @@ public sealed class TniApplicationRepository : ITniApplicationRepository
         if (batchSize <= 0) throw new ArgumentOutOfRangeException(nameof(batchSize));
         var query = _context.TniApplications.AsNoTracking()
             .Where(application => application.Status == TNI.Domain.Enums.TniApplicationStatus.Submitted
+                // Existing verified pending replacement (e.g. sponsorship v2)
+                // on an undecided claim must auto-activate and reassess on
+                // startup/backfill; approved/rejected claims never reopen.
+                || ((application.Status == TNI.Domain.Enums.TniApplicationStatus.UnderReview ||
+                     application.Status == TNI.Domain.Enums.TniApplicationStatus.InformationRequested) &&
+                    _context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
+                        document.IsPendingReplacement &&
+                        document.VerificationStatus == DocumentVerificationStatus.Verified))
                 || (application.Status == TNI.Domain.Enums.TniApplicationStatus.DocumentReviewRequired &&
                     // Waiting-for-HR/replacement is a stable state, not stuck
                     // processing: do not requeue it every scan. It resumes when

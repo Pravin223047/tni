@@ -216,12 +216,15 @@ public sealed class HrClaimsController : ControllerBase
             .OrderByDescending(x => x.CreatedAtUtc).Select(x => new { x.DecisionType, x.Status, x.AttemptCount, x.CompletedAtUtc, x.LastErrorCode, x.NextAttemptAtUtc }).FirstOrDefaultAsync(ct);
         var financeMail = new
         {
-            status = finalJob is null ? "NotStarted" : finalJob.Status == "Sent" ? "Mail Sent" : finalJob.Status,
+            status = finalJob is null ? "Not started yet" : finalJob.Status == "Sent" ? "Mail Sent" :
+                finalJob.Status == "Pending" ? "Queued" :
+                finalJob.Status == "Processing" ? "Sending" :
+                finalJob.Status == "Failed" ? "Retrying automatically" : "In progress",
             finalJob?.DecisionType, attemptCount = finalJob?.AttemptCount ?? 0,
             sentAtUtc = finalJob?.CompletedAtUtc, finalJob?.LastErrorCode, nextAttemptAtUtc = finalJob is null || finalJob.Status == "Sent" ? (DateTime?)null : finalJob.NextAttemptAtUtc,
             diagnostic = finalJob is null ? "Finance-forwardable HR mail starts after final HR decision." :
                 finalJob.Status == "Sent" ? "Employee final mail and HR Finance-forwardable mail: Mail Sent." :
-                $"Final/Finance mail {finalJob.Status}, attempt {finalJob.AttemptCount}. It retries automatically in background."
+                $"Final/Finance mail is being sent (attempt {finalJob.AttemptCount}). It retries automatically in the background."
         };
         var findingOverrides = timeline.Where(x => x.EventType == "AssessmentFindingOverridden")
             .Select(x => x.Remarks).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();

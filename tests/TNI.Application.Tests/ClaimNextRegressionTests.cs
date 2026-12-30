@@ -215,6 +215,38 @@ public sealed class ClaimNextRegressionTests
     }
 
     [Fact]
+    public void LiveResidualPayablePendingReplacementAndWordingAreGuarded()
+    {
+        var root = FindRepositoryRoot();
+        var hrDetails = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor"));
+        // Info-only older snapshot: payable falls back to individual cost.
+        Assert.Contains("JsonDecimal(json, \"individualCost\")", hrDetails);
+        Assert.Contains("Math.Round(amount.Value, 2", hrDetails);
+        Assert.DoesNotContain("idempotency key", hrDetails);
+        Assert.DoesNotContain("Mail debug:", hrDetails);
+        Assert.DoesNotContain("Error {_details", hrDetails);
+        var workspace = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Pages", "ApplicationWorkspace.razor"));
+        Assert.DoesNotContain("Mail debug:", workspace);
+        Assert.Contains("ReportStatusLabel(_reviewStatus.ReportGenerationStatus)", workspace);
+        var hr = File.ReadAllText(Path.Combine(root, "src", "TNI.API", "Controllers", "HrClaimsController.cs"));
+        Assert.Contains("\"Not started yet\"", hr);
+        Assert.DoesNotContain("\"NotStarted\"", hr);
+        // Verified pending replacement on undecided claim recovers via
+        // backfill/startup and enqueue; decided claims never reopen.
+        var repository = File.ReadAllText(Path.Combine(root, "src", "TNI.Infrastructure",
+            "Persistence", "Repositories", "TniApplicationRepository.cs"));
+        Assert.Contains("TniApplicationStatus.UnderReview", repository);
+        Assert.Contains("document.IsPendingReplacement &&", repository);
+        var enqueuer = File.ReadAllText(Path.Combine(root, "src", "TNI.Infrastructure",
+            "Services", "Submissions", "ApplicationProcessingEnqueuer.cs"));
+        Assert.Contains("TniApplicationStatus.Approved or TniApplicationStatus.Rejected", enqueuer);
+        Assert.Contains("documents.Any(document => document.IsPendingReplacement)", enqueuer);
+        var apiClient = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor",
+            "Services", "Authentication", "AuthenticatedApiClient.cs"));
+        Assert.Contains("SafeUserMessage", apiClient);
+    }
+
+    [Fact]
     public void EveryMigrationIsDiscoverableByEntityFramework()
     {
         // A migration without [DbContext]/[Migration] attributes (in the
