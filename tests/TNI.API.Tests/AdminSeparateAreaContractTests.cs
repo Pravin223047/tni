@@ -143,16 +143,20 @@ public sealed class AdminSeparateAreaContractTests
     }
 
     [Fact]
-    public void AdminButtons_UseDarkerPreviousGradient()
+    public void AdminCardsAndButtons_UseWhiteGradientBorderBlueText()
     {
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         Assert.Contains("tni-admin-shell", layout);
         var css = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor.css");
         Assert.Contains(".tni-admin-shell ::deep button", css);
-        Assert.Contains("linear-gradient(135deg, #0a2a6b 0%, #123a8f 48%, #2e1065 100%)", css);
+        Assert.Contains("--admin-gradient: linear-gradient(135deg, #0a2a6b 0%, #2563eb 48%, #7c3aed 100%)", css);
+        Assert.Contains("background-image: linear-gradient(#ffffff, #ffffff), var(--admin-gradient)", css);
+        Assert.Contains("background-clip: padding-box, border-box", css);
+        Assert.Contains("border: 2px solid transparent", css);
+        Assert.Contains("--admin-blue: #123a8f", css);
+        Assert.Contains("section.rounded-3xl:not([class*=\"bg-[#031d51]\"])", css);
+        Assert.Contains("article.rounded-2xl", css);
         Assert.DoesNotContain("var(--tni", css);
-        Assert.Contains("color: #ffffff", css);
-        Assert.Contains("button[class*=\"rose\"]", css);
         var routes = RepoFile("src", "TNI.Blazor", "Components", "Routes.razor");
         Assert.DoesNotContain("Branding.PrimaryColor", routes);
         Assert.DoesNotContain("tni-branded", routes);

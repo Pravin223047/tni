@@ -8,37 +8,63 @@
         cursor: pointer;
     }
 
-/* Every Admin button (primary, secondary, pager, icon, sidebar, header,
-   dialog and button-styled links) uses the previous single colour scheme
-   as one darker full gradient with readable white text. Employee/HR pages
-   are outside .tni-admin-shell and keep their settled styling. */
+/* Admin visual system (Beyond, 2026-12-30): every Admin card and button
+   has a white background, a gradient border and blue text, using the
+   previous single colour scheme only. Employee/HR pages are outside
+   .tni-admin-shell and keep their settled styling. The navy sidebar and
+   page hero banner stay as the application frame; the buttons and cards
+   inside them follow the same white / gradient-border / blue-text rule. */
+.tni-admin-shell {
+    --admin-blue: #123a8f;
+    --admin-blue-deep: #0a2a6b;
+    --admin-blue-soft: #2c4a8a;
+    --admin-gradient: linear-gradient(135deg, #0a2a6b 0%, #2563eb 48%, #7c3aed 100%);
+    --admin-card-shadow: 0 10px 28px -18px rgb(18 58 143 / 0.45);
+    --admin-card-shadow-hover: 0 18px 36px -18px rgb(18 58 143 / 0.55);
+}
+
+/* ---- Buttons: white background, gradient border, blue text ---- */
 .tni-admin-shell ::deep button,
 .tni-admin-shell ::deep a.rounded-xl,
 .tni-admin-shell ::deep a.rounded-2xl,
-.tni-admin-shell ::deep a.rounded-full {
-    background-color: #1843a0 !important;
-    background-image: linear-gradient(135deg, #0a2a6b 0%, #123a8f 48%, #2e1065 100%) !important;
-    background-size: 160% 160% !important;
-    background-position: 0% 50% !important;
-    border-color: #9db9f6 !important;
-    color: #ffffff !important;
-    box-shadow: 0 12px 26px -14px #1a47ab !important;
+.tni-admin-shell ::deep a.rounded-full,
+.tni-admin-shell ::deep a.rounded-lg[class*="bg-blue-50"] {
+    background-color: #ffffff !important;
+    background-image: linear-gradient(#ffffff, #ffffff), var(--admin-gradient) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+    border: 2px solid transparent !important;
+    color: var(--admin-blue) !important;
+    box-shadow: 0 8px 20px -14px rgb(18 58 143 / 0.55) !important;
+    line-height: 1.25;
+    letter-spacing: 0.01em;
+    transition: box-shadow 0.18s ease, transform 0.18s ease, background-image 0.18s ease;
 }
 
     .tni-admin-shell ::deep button:hover:not(:disabled),
     .tni-admin-shell ::deep a.rounded-xl:hover,
     .tni-admin-shell ::deep a.rounded-2xl:hover,
-    .tni-admin-shell ::deep a.rounded-full:hover {
-        background-image: linear-gradient(135deg, #0d3380 0%, #1747ad 48%, #3b1478 100%) !important;
-        background-position: 100% 50% !important;
-        color: #ffffff !important;
+    .tni-admin-shell ::deep a.rounded-full:hover,
+    .tni-admin-shell ::deep a.rounded-lg[class*="bg-blue-50"]:hover {
+        background-image: linear-gradient(180deg, #ffffff, #eff6ff), var(--admin-gradient) !important;
+        color: var(--admin-blue-deep) !important;
+        box-shadow: var(--admin-card-shadow-hover) !important;
+        transform: translateY(-1px);
+    }
+
+    .tni-admin-shell ::deep button:active:not(:disabled),
+    .tni-admin-shell ::deep a.rounded-xl:active,
+    .tni-admin-shell ::deep a.rounded-2xl:active,
+    .tni-admin-shell ::deep a.rounded-full:active {
+        transform: translateY(0);
     }
 
     .tni-admin-shell ::deep button:focus-visible,
     .tni-admin-shell ::deep a.rounded-xl:focus-visible,
     .tni-admin-shell ::deep a.rounded-2xl:focus-visible,
-    .tni-admin-shell ::deep a.rounded-full:focus-visible {
-        outline: 3px solid #87a9f4 !important;
+    .tni-admin-shell ::deep a.rounded-full:focus-visible,
+    .tni-admin-shell ::deep a.rounded-lg[class*="bg-blue-50"]:focus-visible {
+        outline: 3px solid rgb(37 99 235 / 0.45) !important;
         outline-offset: 2px;
     }
 
@@ -46,31 +72,137 @@
         opacity: 0.55 !important;
         filter: saturate(0.55);
         cursor: not-allowed;
+        transform: none;
     }
 
-/* Labels/icons inside Admin buttons inherit the readable white text even
-   where a span carries its own slate/blue utility colour. */
+/* Labels/icons inside Admin buttons are blue even where a span carries
+   its own slate/white utility colour. */
 .tni-admin-shell ::deep button *,
 .tni-admin-shell ::deep a.rounded-xl *,
 .tni-admin-shell ::deep a.rounded-2xl *,
-.tni-admin-shell ::deep a.rounded-full * {
+.tni-admin-shell ::deep a.rounded-full *,
+.tni-admin-shell ::deep a.rounded-lg[class*="bg-blue-50"] * {
+    color: var(--admin-blue) !important;
+}
+
+/* Icon chips inside white buttons/cards get a soft blue tile so the icon
+   stays visible (they were designed for dark/blue surfaces). */
+.tni-admin-shell ::deep button span[class*="bg-white/10"],
+.tni-admin-shell ::deep a span[class*="bg-white/10"],
+.tni-admin-shell ::deep a span[class*="bg-blue-50"],
+.tni-admin-shell ::deep article span[class*="bg-blue-50"] {
+    background-color: #eaf1fe !important;
+    background-image: none !important;
+    box-shadow: inset 0 0 0 1px #c7dbfc;
+    color: var(--admin-blue) !important;
+}
+
+/* The notification count badge keeps white text on its rose pill. */
+.tni-admin-shell ::deep button span[class*="bg-rose-600"] {
     color: #ffffff !important;
 }
 
-/* Destructive actions keep a darker red full gradient so they stay
-   recognisable, with the same readable white text. */
-.tni-admin-shell ::deep button[class*="rose"] {
-    background-color: #7f1d1d !important;
-    background-image: linear-gradient(135deg, #450a0a 0%, #991b1b 52%, #4c0519 100%) !important;
+/* Active sidebar item: same white card, clearly marked with a cyan inset
+   ring and stronger shadow. */
+.tni-admin-shell ::deep a[aria-current="page"] {
+    box-shadow: inset 0 0 0 2px rgb(34 211 238 / 0.9), var(--admin-card-shadow-hover) !important;
 }
 
-    .tni-admin-shell ::deep button[class*="rose"]:hover:not(:disabled) {
-        background-image: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 52%, #881337 100%) !important;
+/* ---- Cards: white background, gradient border, blue text ----
+   Content sections, stat/command cards, dialogs, notification panel,
+   footer cards and bordered panels. The navy hero banner section is the
+   page frame, not a card, so it is excluded. */
+.tni-admin-shell ::deep section.rounded-3xl:not([class*="bg-[#031d51]"]),
+.tni-admin-shell ::deep article.rounded-2xl,
+.tni-admin-shell ::deep div.rounded-3xl.border,
+.tni-admin-shell ::deep div.rounded-2xl.border,
+.tni-admin-shell ::deep div.rounded-2xl[class*="bg-slate-50"],
+.tni-admin-shell ::deep nav.rounded-3xl {
+    background-color: #ffffff !important;
+    background-image: linear-gradient(#ffffff, #ffffff), var(--admin-gradient) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+    border: 2px solid transparent !important;
+    color: var(--admin-blue) !important;
+    box-shadow: var(--admin-card-shadow) !important;
+}
+
+/* Card headings and body copy in blue shades; semantic status colours
+   (badges, table header, alerts) keep their own colours. */
+.tni-admin-shell ::deep section.rounded-3xl:not([class*="bg-[#031d51]"]) :is(h2, h3, h4),
+.tni-admin-shell ::deep article.rounded-2xl :is(h2, h3, h4),
+.tni-admin-shell ::deep div.rounded-3xl.border :is(h2, h3, h4),
+.tni-admin-shell ::deep div.rounded-2xl.border :is(h2, h3, h4),
+.tni-admin-shell ::deep nav.rounded-3xl :is(h2, h3, h4) {
+    color: var(--admin-blue-deep) !important;
+    letter-spacing: -0.01em;
+}
+
+.tni-admin-shell ::deep article.rounded-2xl p,
+.tni-admin-shell ::deep div.rounded-2xl[class*="bg-slate-50"] p {
+    color: var(--admin-blue) !important;
+}
+
+.tni-admin-shell ::deep section.rounded-3xl:not([class*="bg-[#031d51]"]) label,
+.tni-admin-shell ::deep div.rounded-2xl.border label {
+    color: var(--admin-blue-soft) !important;
+}
+
+/* Footer card links: blue text, aligned rows. */
+.tni-admin-shell ::deep nav.rounded-3xl a {
+    color: var(--admin-blue-soft) !important;
+}
+
+    .tni-admin-shell ::deep nav.rounded-3xl a:hover {
+        color: var(--admin-blue-deep) !important;
     }
 
-/* Active sidebar item stays clearly distinct from the other gradient
-   navigation buttons. */
-.tni-admin-shell ::deep a[aria-current="page"] {
-    filter: brightness(1.22) saturate(1.12);
-    box-shadow: inset 0 0 0 2px rgb(103 232 249 / 0.85), 0 14px 30px -14px rgb(2 6 23 / 0.8) !important;
+/* ---- Polish: alignment, spacing, inputs, tables, scrollbars ---- */
+.tni-admin-shell ::deep input,
+.tni-admin-shell ::deep select,
+.tni-admin-shell ::deep textarea {
+    border-color: #b9cdf5;
+    color: #16305e;
+    box-shadow: inset 0 1px 2px rgb(18 58 143 / 0.06);
+}
+
+    .tni-admin-shell ::deep input:focus,
+    .tni-admin-shell ::deep select:focus,
+    .tni-admin-shell ::deep textarea:focus {
+        border-color: #2563eb;
+    }
+
+.tni-admin-shell ::deep table th,
+.tni-admin-shell ::deep table td {
+    vertical-align: middle;
+}
+
+.tni-admin-shell ::deep nav[data-admin-nav] {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(147 197 253 / 0.55) transparent;
+}
+
+    .tni-admin-shell ::deep nav[data-admin-nav]::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .tni-admin-shell ::deep nav[data-admin-nav]::-webkit-scrollbar-thumb {
+        background: rgb(147 197 253 / 0.55);
+        border-radius: 999px;
+    }
+
+@media (prefers-reduced-motion: reduce) {
+    .tni-admin-shell ::deep button,
+    .tni-admin-shell ::deep a.rounded-xl,
+    .tni-admin-shell ::deep a.rounded-2xl,
+    .tni-admin-shell ::deep a.rounded-full {
+        transition: none;
+    }
+
+        .tni-admin-shell ::deep button:hover:not(:disabled),
+        .tni-admin-shell ::deep a.rounded-xl:hover,
+        .tni-admin-shell ::deep a.rounded-2xl:hover,
+        .tni-admin-shell ::deep a.rounded-full:hover {
+            transform: none;
+        }
 }
