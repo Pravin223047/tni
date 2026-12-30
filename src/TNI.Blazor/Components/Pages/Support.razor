@@ -15,6 +15,7 @@
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IHttpClientFactory HttpClientFactory
 @inject IWebHostEnvironment Environment
+@inject TNI.Blazor.Services.Admin.PublicSettingsService PublicSettings
 
 <PageTitle>Help &amp; Support | TNI Intelligence</PageTitle>
 
@@ -203,12 +204,13 @@
 @code {
     private string _question = string.Empty;
     private string? _signedInEmail;
+    private IReadOnlyDictionary<string, string> _adminSettings = new Dictionary<string, string>();
 
     private string? HrSupportEmail
     {
         get
         {
-            var configuredEmail = Configuration["ReportEmail:HrEmail"]?.Trim();
+            var configuredEmail = (_adminSettings.TryGetValue("Support.HrEscalationEmail", out var adminEmail) && !string.IsNullOrWhiteSpace(adminEmail) ? adminEmail : Configuration["ReportEmail:HrEmail"])?.Trim();
             if (!MailAddress.TryCreate(configuredEmail, out var parsedEmail) ||
                 (!string.IsNullOrWhiteSpace(_signedInEmail) &&
                  string.Equals(
@@ -242,6 +244,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _adminSettings = await PublicSettings.GetAsync();
         var authenticationState =
             await AuthenticationStateProvider.GetAuthenticationStateAsync();
         var user = authenticationState.User;

@@ -1,0 +1,20 @@
+<section class="relative isolate overflow-hidden rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl shadow-blue-950/10 sm:px-8 sm:py-9">
+    <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-r from-[#031d51]/95 via-[#052b67]/85 to-blue-700/55"></div>
+    <div class="relative">
+        <p class="text-xs font-semibold uppercase tracking-widest text-blue-200">TNI Admin Application</p>
+        <h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">@Title</h1>
+        <p class="mt-2 max-w-3xl text-sm text-blue-100">@Description</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <span class="inline-flex items-center rounded-full border border-blue-200/30 bg-white/10 px-3 py-1 text-xs font-semibold">admin.tni@yash.com</span>
+            <span class="inline-flex items-center rounded-full border border-blue-200/30 bg-white/10 px-3 py-1 text-xs font-semibold">All actions audited</span>
+            <button type="button" class="inline-flex min-h-8 items-center rounded-full bg-white px-3 py-1 text-xs font-bold text-blue-800 disabled:opacity-50" disabled="@Loading" @onclick="OnRefresh">@(Loading ? "Refreshing…" : "Refresh")</button>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string Description { get; set; } = "";
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public EventCallback OnRefresh { get; set; }
+}

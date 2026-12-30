@@ -33,7 +33,7 @@
         {
             <div class="flex min-h-svh w-full flex-col overflow-x-clip bg-[url('/background.webp')] bg-cover bg-center bg-fixed text-slate-900 lg:flex-row">
                 @* ---- Separate Admin sidebar (desktop) ---- *@
-                <aside class="sticky top-0 z-40 hidden h-svh w-60 shrink-0 flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:flex">
+                <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:flex"><div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600"></div>
                     <a href="/admin" class="flex items-center gap-3 px-2">
                         <img width="192" height="192" decoding="async" src="/tni-intelligence-logo.webp" alt="" class="h-11 w-11 shrink-0 rounded-xl object-contain" />
                         <span class="min-w-0">
@@ -46,7 +46,7 @@
                         {
                             <a href="@item.Href" aria-current="@(IsActive(item.Href, current) ? "page" : null)"
                                class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition @(IsActive(item.Href, current) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
-                                <span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-lg bg-white/10 text-[11px] font-bold">@item.Mark</span>
+                                <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg>
                                 @item.Label
                             </a>
                         }
@@ -63,17 +63,44 @@
                     </div>
                 </aside>
 
-                <div class="flex min-w-0 flex-1 flex-col">
+                <div class="flex min-w-0 flex-1 flex-col lg:pl-60">
+                    @if (_mobileOpen)
+                    {
+                        <button type="button" class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[2px] lg:hidden" aria-label="Close Admin navigation" @onclick="() => _mobileOpen = false"></button>
+                        <aside class="fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation">
+                            <div class="mb-7 flex items-center justify-between gap-3 px-2">
+                                <a href="/admin" class="flex min-w-0 items-center gap-3" @onclick="() => _mobileOpen = false">
+                                    <img width="192" height="192" decoding="async" src="/tni-intelligence-logo.webp" alt="" class="h-10 w-10 shrink-0 rounded-xl object-contain shadow-lg shadow-blue-950/30" />
+                                    <span><span class="block text-sm font-bold">TNI Intelligence</span><span class="block text-xs text-blue-200">Admin Application</span></span>
+                                </a>
+                                <button type="button" class="rounded-lg p-2 hover:bg-white/10" aria-label="Close navigation" @onclick="() => _mobileOpen = false">×</button>
+                            </div>
+                            <nav aria-label="Admin navigation" class="flex-1 space-y-1 overflow-y-auto">
+                                @foreach (var item in NavItems)
+                                {
+                                    <a href="@item.Href" @onclick="() => _mobileOpen = false" aria-current="@(IsActive(item.Href, current) ? "page" : null)" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition @(IsActive(item.Href, current) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
+                                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg>@item.Label
+                                    </a>
+                                }
+                            </nav>
+                            <div class="mt-5 border-t border-white/10 px-2 pt-4"><p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName)</p><p class="truncate text-xs text-slate-400">admin.tni@yash.com</p></div>
+                        </aside>
+                    }
                     @* ---- Separate Admin header ---- *@
                     <header class="sticky top-0 z-30 border-b border-blue-100 bg-white shadow-sm">
                         <div class="mx-auto flex min-h-16 w-full max-w-[1600px] flex-wrap items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
+                            <button type="button" class="rounded-xl p-2 text-slate-700 hover:bg-blue-50 lg:hidden" aria-label="Open Admin navigation" @onclick="() => _mobileOpen = true"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16" /></svg></button>
                             <img width="320" height="191" decoding="async" src="/yash-logo.webp" alt="YASH Technologies logo" class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
                             <div class="min-w-0">
                                 <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-700">TNI Admin</p>
                                 <p class="truncate text-base font-bold leading-tight text-slate-900">@currentTitle</p>
                             </div>
                             <span class="hidden rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 sm:inline-flex">Administrator only</span>
-                            <div class="ml-auto flex items-center gap-2">
+                            <div class="order-3 flex w-full min-w-0 items-center gap-2 xl:order-none xl:ml-auto xl:w-auto">
+                                <label class="min-w-0 flex-1 xl:w-72"><span class="sr-only">Search claims</span><input type="search" value="@_adminSearch" @oninput="e => _adminSearch = e.Value?.ToString() ?? string.Empty" @onkeydown="OnAdminSearchKeyDown" placeholder="Search Application ID, certification or employee" class="block h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" /></label>
+                                <button type="button" class="h-10 shrink-0 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800" @onclick="SearchAdmin">Search</button>
+                            </div>
+                            <div class="ml-auto flex items-center gap-2 xl:ml-0">
                                 <a href="/admin/notifications" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700">Notifications</a>
                                 <a href="/dashboard" class="hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700 sm:block">Employee app</a>
                                 <span class="grid size-9 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-700" aria-label="Administrator account">A</span>
@@ -83,14 +110,6 @@
                                 </form>
                             </div>
                         </div>
-                        @* Separate Admin navigation (mobile / tablet) *@
-                        <nav aria-label="Admin navigation" class="flex gap-2 overflow-x-auto border-t border-slate-100 px-4 py-2 lg:hidden">
-                            @foreach (var item in NavItems)
-                            {
-                                <a href="@item.Href" aria-current="@(IsActive(item.Href, current) ? "page" : null)"
-                                   class="shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold @(IsActive(item.Href, current) ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700")">@item.Label</a>
-                            }
-                        </nav>
                         <div aria-hidden="true" class="h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500"></div>
                     </header>
 
@@ -99,8 +118,28 @@
                         @Body
                     </main>
 
-                    <footer class="mt-10 border-t border-slate-200 bg-white px-4 py-5 text-center text-xs text-slate-500 sm:px-6">
-                        TNI Intelligence Admin Application · Restricted to the authorised administrator · All admin actions are audited
+                    <footer class="relative isolate mt-10 overflow-hidden bg-gradient-to-br from-white via-blue-50 to-indigo-100 px-4 py-8 text-slate-900 shadow-[0_-18px_50px_-24px_rgba(30,64,175,0.35)] sm:px-6 lg:px-10">
+                        <div class="mx-auto grid max-w-[1600px] gap-4 md:grid-cols-3">
+                            <section class="rounded-3xl border border-blue-100 bg-white/80 p-5 shadow-xl shadow-blue-900/10">
+                                <h2 class="bg-gradient-to-r from-blue-950 via-blue-700 to-violet-700 bg-clip-text text-xl font-extrabold text-transparent">TNI Intelligence</h2>
+                                <p class="mt-2 text-sm text-slate-600">Enterprise intelligence for certification, documents and HR workflows.</p>
+                                <p class="mt-3 text-xs font-semibold text-slate-500">Admin Application · Restricted to the authorised administrator</p>
+                            </section>
+                            <nav aria-label="Admin footer" class="rounded-3xl border border-blue-100/80 bg-white/60 p-5 shadow-lg shadow-blue-900/5">
+                                <h2 class="font-bold">Admin</h2>
+                                <div class="mt-3 grid grid-cols-2 gap-2 text-sm font-semibold text-slate-700">
+                                    <a class="hover:text-blue-700" href="/admin/users">Users</a><a class="hover:text-blue-700" href="/admin/hr">HR Management</a>
+                                    <a class="hover:text-blue-700" href="/admin/claims">Claims</a><a class="hover:text-blue-700" href="/admin/documents">Documents</a>
+                                    <a class="hover:text-blue-700" href="/admin/audit">Audit</a><a class="hover:text-blue-700" href="/admin/health">System Health</a>
+                                </div>
+                            </nav>
+                            <section class="rounded-3xl border border-blue-100/80 bg-white/60 p-5 shadow-lg shadow-blue-900/5">
+                                <h2 class="font-bold">Control &amp; safety</h2>
+                                <p class="mt-2 text-sm text-slate-600">All admin actions are audited. Employee and HR workflows keep their existing approval safeguards.</p>
+                                <a class="mt-3 inline-flex text-sm font-semibold text-blue-700 hover:underline" href="/dashboard">Open employee application</a>
+                            </section>
+                        </div>
+                        <p class="mx-auto mt-5 max-w-[1600px] text-center text-xs text-slate-500">© @DateTime.UtcNow.Year YASH Technologies · TNI Intelligence Admin</p>
                     </footer>
                 </div>
             </div>
@@ -124,28 +163,44 @@
 </div>
 
 @code {
-    private sealed record NavItem(string Href, string Label, string Mark);
+    private sealed record NavItem(string Href, string Label, string Icon);
+    private bool _mobileOpen;
+    private string _adminSearch = "";
 
     private static readonly NavItem[] NavItems =
     [
-        new("/admin", "Dashboard", "DB"),
-        new("/admin/users", "Users", "US"),
-        new("/admin/hr", "HR Management", "HR"),
-        new("/admin/claims", "Claims", "CL"),
-        new("/admin/documents", "Documents", "DO"),
-        new("/admin/notifications", "Notifications & Email", "NO"),
-        new("/admin/branding", "Branding & Logo", "BR"),
-        new("/admin/policy", "Policy & Configuration", "PO"),
-        new("/admin/audit", "Audit & Security", "AU"),
-        new("/admin/health", "System Health & Jobs", "HE"),
-        new("/admin/reports", "Reports & Exports", "RE"),
-        new("/admin/settings", "Settings", "SE"),
+        new("/admin", "Dashboard", "m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"),
+        new("/admin/users", "Users", "M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"),
+        new("/admin/hr", "HR Management", "M12 3 5 6v5c0 5 2.9 8.7 7 10 4.1-1.3 7-5 7-10V6l-7-3Zm-3 9 2 2 4-4"),
+        new("/admin/claims", "Claims", "M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6M9 17h6"),
+        new("/admin/documents", "Documents", "M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"),
+        new("/admin/notifications", "Notifications & Email", "M4 6h16v12H4zM4 7l8 6 8-6"),
+        new("/admin/branding", "Branding & Logo", "M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5L12 3Z"),
+        new("/admin/policy", "Policy & Configuration", "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"),
+        new("/admin/audit", "Audit & Security", "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"),
+        new("/admin/health", "System Health & Jobs", "M4 12h4l2-5 4 10 2-5h4"),
+        new("/admin/reports", "Reports & Exports", "M5 20V10M12 20V4M19 20v-7"),
+        new("/admin/settings", "Settings", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12c0-.4 0-.8.1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.1.4.1.8.1 1.2Z"),
     ];
 
     protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
 
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        _mobileOpen = false;
         InvokeAsync(StateHasChanged);
+    }
+
+    private void SearchAdmin()
+    {
+        if (string.IsNullOrWhiteSpace(_adminSearch)) return;
+        Navigation.NavigateTo("/admin/claims?search=" + Uri.EscapeDataString(_adminSearch.Trim()));
+    }
+
+    private void OnAdminSearchKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") SearchAdmin();
+    }
 
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 

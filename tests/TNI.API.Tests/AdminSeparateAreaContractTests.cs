@@ -36,6 +36,36 @@ public sealed class AdminSeparateAreaContractTests
     }
 
     [Fact]
+    public void AdminPages_UseTypedDedicatedPanelsNotGenericJson()
+    {
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("AdminDashboardModel", section);
+        Assert.Contains("AdminDocumentRow", section);
+        Assert.Contains("AdminMailModel", section);
+        Assert.Contains("AdminAuditModel", section);
+        Assert.Contains("AdminHealthModel", section);
+        Assert.Contains("AdminConfirmDialog", section);
+        Assert.Contains("AdminPager", section);
+        Assert.DoesNotContain("AdminJsonValue", section);
+        Assert.DoesNotContain("JsonElement", section);
+    }
+
+    [Fact]
+    public void AdminApi_HasEnterpriseControlsAndSafePublicSettings()
+    {
+        var admin = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
+        Assert.Contains("settings/bulk", admin);
+        Assert.Contains("mail/dispatch/{id:guid}/retry", admin);
+        Assert.Contains("exports/documents.csv", admin);
+        Assert.Contains("exports/audit.csv", admin);
+        Assert.Contains("monthlyTrend", admin);
+        var pub = RepoFile("src", "TNI.API", "Controllers", "PublicSettingsController.cs");
+        Assert.Contains("AllowAnonymous", pub);
+        Assert.DoesNotContain("Notifications.HrEmail", pub);
+        Assert.DoesNotContain("Notifications.FinanceEmail", pub);
+    }
+
+    [Fact]
     public void AdminLayout_HasOwnHeaderSidebarAndAdminGate()
     {
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");

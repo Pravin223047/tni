@@ -18,6 +18,18 @@ public sealed class TniReportDispatchJob
 
     private TniReportDispatchJob() { }
 
+    public void Requeue(DateTime nowUtc)
+    {
+        if (Status == TniReportDispatchStatus.Processing)
+            throw new InvalidOperationException("A processing dispatch job cannot be requeued.");
+        Status = TniReportDispatchStatus.Pending;
+        AttemptCount = 0;
+        NextAttemptAtUtc = nowUtc;
+        CompletedAtUtc = null;
+        LastErrorCode = null;
+        UpdatedAtUtc = nowUtc;
+    }
+
     public static TniReportDispatchJob Create(Guid assessmentId, Guid applicationId)
     {
         if (assessmentId == Guid.Empty) throw new ArgumentException("Assessment ID is required.", nameof(assessmentId));

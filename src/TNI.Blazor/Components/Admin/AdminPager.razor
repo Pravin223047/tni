@@ -1,0 +1,22 @@
+@if (Total > PageSize)
+{
+    <nav aria-label="Pagination" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
+        <p class="text-xs text-slate-500">Showing @First–@Last of @Total</p>
+        <div class="flex gap-2">
+            <button type="button" class="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold disabled:opacity-50" disabled="@(Page <= 1 || Loading)" @onclick="() => OnPageChanged.InvokeAsync(Page - 1)">Previous</button>
+            <span class="inline-flex min-h-10 items-center rounded-xl bg-blue-50 px-3 text-sm font-bold text-blue-700">@Page / @Pages</span>
+            <button type="button" class="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold disabled:opacity-50" disabled="@(Page >= Pages || Loading)" @onclick="() => OnPageChanged.InvokeAsync(Page + 1)">Next</button>
+        </div>
+    </nav>
+}
+
+@code {
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int PageSize { get; set; } = 25;
+    [Parameter] public int Total { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public EventCallback<int> OnPageChanged { get; set; }
+    private int Pages => Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
+    private int First => Total == 0 ? 0 : (Page - 1) * PageSize + 1;
+    private int Last => Math.Min(Total, Page * PageSize);
+}

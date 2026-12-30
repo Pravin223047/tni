@@ -1,0 +1,27 @@
+@if (Open)
+{
+    <div class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="admin-confirm-title">
+        <section class="w-full max-w-md overflow-hidden rounded-3xl border border-blue-100 bg-white shadow-2xl">
+            <div aria-hidden="true" class="h-1 bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500"></div>
+            <div class="p-6">
+                <h2 id="admin-confirm-title" class="text-lg font-bold text-slate-900">@Title</h2>
+                <p class="mt-2 text-sm text-slate-600">@Message</p>
+                <div class="mt-6 flex flex-wrap justify-end gap-2">
+                    <button type="button" class="min-h-11 rounded-xl border border-slate-300 px-5 text-sm font-semibold" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+                    <button type="button" class="min-h-11 rounded-xl @(Danger ? "bg-rose-600 hover:bg-rose-700" : "bg-blue-700 hover:bg-blue-800") px-5 text-sm font-semibold text-white disabled:opacity-50" disabled="@Busy" @onclick="OnConfirm">@(Busy ? "Working…" : ConfirmText)</button>
+                </div>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool Danger { get; set; }
+    [Parameter] public string Title { get; set; } = "Confirm action";
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public string ConfirmText { get; set; } = "Confirm";
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

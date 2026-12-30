@@ -62,6 +62,7 @@ builder.Services.AddScoped<SessionTokenAccessor>();
 builder.Services.AddScoped<MyApplicationsService>();
 builder.Services.AddScoped<HrClaimsService>();
 builder.Services.AddScoped<ToastService>();
+builder.Services.AddScoped<TNI.Blazor.Services.Admin.PublicSettingsService>();
 
 builder.Services.AddMemoryCache();
 

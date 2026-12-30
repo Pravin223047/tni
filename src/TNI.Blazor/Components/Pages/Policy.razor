@@ -5,6 +5,7 @@
 @attribute [Authorize]
 
 @using Microsoft.AspNetCore.Authorization
+@inject TNI.Blazor.Services.Admin.PublicSettingsService PublicSettings
 
 <PageTitle>TNI Policy | TNI Intelligence</PageTitle>
 
@@ -32,6 +33,15 @@
         </article>
     </section>
 
+    @if (_settings.Count > 0)
+    {
+        <section class="grid grid-cols-1 gap-5 md:grid-cols-3" aria-label="Configured policy values">
+            <article class="rounded-3xl border border-blue-100 bg-white/90 p-5 shadow-sm"><p class="text-xs font-bold uppercase tracking-wide text-blue-700">Reimbursement cap</p><p class="mt-2 text-lg font-bold text-slate-900">@SettingOrDefault("Policy.ReimbursementCapInr", "As per approved sponsorship")</p></article>
+            <article class="rounded-3xl border border-blue-100 bg-white/90 p-5 shadow-sm"><p class="text-xs font-bold uppercase tracking-wide text-blue-700">Submission window</p><p class="mt-2 text-lg font-bold text-slate-900">@SettingOrDefault("Policy.SubmissionWindowDays", "90") days</p></article>
+            <article class="rounded-3xl border border-blue-100 bg-white/90 p-5 shadow-sm"><p class="text-xs font-bold uppercase tracking-wide text-blue-700">Retention</p><p class="mt-2 text-lg font-bold text-slate-900">@SettingOrDefault("Policy.RetentionMonths", "Calculated by policy") months</p></article>
+        </section>
+    }
+
     <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
         <h2 class="text-lg font-bold text-slate-900">Required supporting documents</h2>
         <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -42,3 +52,11 @@
         </div>
     </section>
 </div>
+
+
+@code {
+    private IReadOnlyDictionary<string, string> _settings = new Dictionary<string, string>();
+    protected override async Task OnInitializedAsync() => _settings = await PublicSettings.GetAsync();
+    private string SettingOrDefault(string key, string fallback) =>
+        _settings.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : fallback;
+}

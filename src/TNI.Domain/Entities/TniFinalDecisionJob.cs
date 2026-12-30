@@ -32,6 +32,18 @@ public sealed class TniFinalDecisionJob
         };
     }
 
+    public void Requeue(DateTime nowUtc)
+    {
+        if (Status == "Processing")
+            throw new InvalidOperationException("A processing final-decision job cannot be requeued.");
+        Status = "Pending";
+        AttemptCount = 0;
+        StartedAtUtc = null;
+        NextAttemptAtUtc = nowUtc;
+        CompletedAtUtc = null;
+        LastErrorCode = null;
+    }
+
     public void MarkProcessing(DateTime nowUtc)
     {
         if (Status is "Sent" or "Processing") throw new InvalidOperationException("Job is not claimable.");
