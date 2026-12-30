@@ -143,6 +143,20 @@ public sealed class AdminSeparateAreaContractTests
     }
 
     [Fact]
+    public void AdminButtons_UseDarkerBrandingGradient()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("tni-admin-shell", layout);
+        var css = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor.css");
+        Assert.Contains(".tni-admin-shell ::deep button", css);
+        Assert.Contains("var(--tni-button-gradient", css);
+        Assert.Contains("color: #ffffff", css);
+        Assert.Contains("button[class*=\"rose\"]", css);
+        var routes = RepoFile("src", "TNI.Blazor", "Components", "Routes.razor");
+        Assert.Contains("--tni-button-gradient:linear-gradient(135deg,color-mix(in srgb,{_primaryColor} 42%,#020617)", routes);
+    }
+
+    [Fact]
     public void AdminQaResiduals_SearchNavAuditCounts_AreGuarded()
     {
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
@@ -194,7 +208,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("tni-header-gradient-border", layout);
         Assert.Contains("TniEnterpriseFooter IsAdmin", layout);
         Assert.Contains("min-h-11 w-full items-center", layout);
-        Assert.Contains("aria-label=\"Search claims\"", layout);
+        Assert.Contains("aria-label=\"Search claims by Application ID, certification or employee\"", layout);
         var footer = RepoFile("src", "TNI.Blazor", "Components", "Layout", "TniEnterpriseFooter.razor");
         foreach (var href in new[] { "/admin", "/admin/users", "/admin/hr", "/admin/identity/users", "/admin/claims", "/admin/documents", "/admin/notifications", "/admin/branding", "/admin/policy", "/admin/audit", "/admin/health", "/admin/reports", "/admin/settings" })
             Assert.Contains(href, footer);
@@ -250,7 +264,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("overflow-x-auto", pager);
         var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
         Assert.Contains("_audit.Total == 0", section);
-        Assert.Contains("@oninput=\"e => _search", section);
+        Assert.Contains("@oninput=\"OnSearchInputAsync\"", section);
         Assert.Contains("employee or email", section);
     }
 
