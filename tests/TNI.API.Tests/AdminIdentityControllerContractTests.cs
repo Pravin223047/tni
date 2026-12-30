@@ -12,7 +12,7 @@ public sealed class AdminIdentityControllerContractTests
     {
         var authorization = typeof(AdminIdentityController).GetCustomAttribute<AuthorizeAttribute>();
         Assert.NotNull(authorization);
-        Assert.Equal("TniAdmin", authorization!.Roles);
+        Assert.Equal("TniAdminOnly", authorization!.Policy);
         Assert.DoesNotContain(typeof(AdminIdentityController).GetMethods(BindingFlags.Public | BindingFlags.Instance),
             method => method.Name.Contains("Register", StringComparison.OrdinalIgnoreCase));
     }

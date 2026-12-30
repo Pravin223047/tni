@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using TNI.Application.Abstractions.Authentication;
 using TNI.Infrastructure.Identity;
+using TNI.Domain.Policies;
 
 namespace TNI.Infrastructure.Services.Authentication;
 
@@ -49,6 +50,12 @@ public sealed class EmployeeLoginService : IEmployeeLoginService
         if (!signInResult.Succeeded)
             return new EmployeeLoginResult(EmployeeLoginStatus.InvalidCredentials);
 
+        // Bootstrap/refresh the single hardcoded administrator on verified login;
+        // no hardcoded password exists anywhere.
+        var isAdmin = TniAdminPolicy.IsAdminEmail(user.Email);
+        var hasAdminRole = await _userManager.IsInRoleAsync(user, TniAdminPolicy.AdminRole);
+        if (isAdmin && !hasAdminRole) await _userManager.AddToRoleAsync(user, TniAdminPolicy.AdminRole);
+        if (!isAdmin && hasAdminRole) await _userManager.RemoveFromRoleAsync(user, TniAdminPolicy.AdminRole);
         var roles = await _userManager.GetRolesAsync(user);
         var employee = new AuthenticatedEmployee(user.Id, user.EmployeeId, user.FullName, user.Email ?? string.Empty, roles.ToArray());
         return new EmployeeLoginResult(EmployeeLoginStatus.Succeeded, employee);

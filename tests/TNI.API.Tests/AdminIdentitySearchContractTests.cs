@@ -11,7 +11,7 @@ public sealed class AdminIdentitySearchContractTests
     public void SearchUsers_RequiresTniAdmin()
     {
         var authorization = typeof(AdminIdentityController).GetCustomAttribute<AuthorizeAttribute>();
-        Assert.Equal("TniAdmin", authorization?.Roles);
+        Assert.Equal("TniAdminOnly", authorization?.Policy);
         Assert.NotNull(typeof(AdminIdentityController).GetMethod(nameof(AdminIdentityController.SearchUsers)));
     }
 }

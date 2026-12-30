@@ -8,7 +8,7 @@ namespace TNI.API.Controllers;
 
 [ApiController]
 [Route("api/admin/identity")]
-[Authorize(Roles = "TniAdmin")]
+[Authorize(Policy = TNI.Domain.Policies.TniAdminPolicy.AuthorizationPolicy)]
 public sealed class AdminIdentityController : ControllerBase
 {
     private readonly UserManager<ApplicationUser> _users;

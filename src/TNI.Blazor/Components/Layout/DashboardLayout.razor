@@ -39,8 +39,8 @@
             var isHrClaimsPage = currentPage.Equals("hr/claims", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("hr/claims/", StringComparison.OrdinalIgnoreCase);
             var isIdentityAdministrationPage = currentPage.Equals("admin/identity/users", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("admin/identity/users/", StringComparison.OrdinalIgnoreCase);
             var isHrReviewer = auth.User.IsInRole("HRReviewer");
-            var isTniAdmin = auth.User.IsInRole("TniAdmin") || auth.User.IsInRole("SystemAdmin");
-            var isSystemAdmin = auth.User.IsInRole("SystemAdmin") || auth.User.IsInRole("TniAdmin");
+            var isTniAdmin = auth.User.IsInRole("TniAdmin") && string.Equals(auth.User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value, "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase);
+            var isSystemAdmin = isTniAdmin;
         }
 
         <div class="flex min-h-svh max-w-full flex-col overflow-x-clip bg-[url('/background.webp')] bg-cover bg-center bg-fixed">
@@ -87,12 +87,12 @@
                         }
                         @if (isTniAdmin)
                         {
-                            <a href="/admin/identity/users"
+                            <a href="/admin"
                                aria-current="@(isIdentityAdministrationPage ? "page" : null)"
                                @onclick="CloseMobileNavigationAsync"
                                class="tni-sidebar-link flex items-center gap-3 @(isIdentityAdministrationPage ? "tni-sidebar-link-active" : "")">
                                 <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20"/><circle cx="10" cy="7.5" r="3.5" stroke-width="1.8"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m17 4 4 1.5v3c0 2.6-1.7 4.8-4 5.8-2.3-1-4-3.2-4-5.8v-3L17 4Z"/></svg>
-                                Identity Administration
+                                Admin Console
                             </a>
                         }
                     </nav>
@@ -209,7 +209,7 @@
                     }
                     @if (isTniAdmin)
                     {
-                        <a href="/admin/identity/users"
+                        <a href="/admin"
                            aria-current="@(isIdentityAdministrationPage ? "page" : null)"
                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isIdentityAdministrationPage ? "bg-blue-600 text-white shadow-lg shadow-blue-950/20" : "text-slate-200 hover:bg-white/10 hover:text-white")">
                             <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">

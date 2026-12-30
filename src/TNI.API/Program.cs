@@ -13,6 +13,9 @@ using TNI.API.Endpoints;
 using TNI.Application.Abstractions.Email;
 using Microsoft.AspNetCore.HttpOverrides;
 using TNI.API.Infrastructure;
+using TNI.API.Authorization;
+using Microsoft.AspNetCore.Authorization;
+using TNI.Domain.Policies;
 using Microsoft.EntityFrameworkCore;
 using TNI.Infrastructure.Persistence.Context;
 using Serilog;
@@ -189,11 +192,16 @@ builder.Services
         };
     });
 
+builder.Services.AddSingleton<IAuthorizationHandler, TniAdminAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(TniAdminPolicy.AuthorizationPolicy, policy =>
+        policy.RequireAuthenticatedUser().AddRequirements(new TniAdminRequirement()));
     // Default-deny: every endpoint requires authentication unless it
     // explicitly opts out with AllowAnonymous (auth + support ask/chat).
     options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser().Build());
+        .RequireAuthenticatedUser().Build();
+});
 
 var app = builder.Build();
 

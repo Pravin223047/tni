@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using TNI.Infrastructure.Identity;
+using TNI.Domain.Policies;
 
 namespace TNI.Infrastructure.Identity;
 
@@ -42,27 +43,31 @@ public sealed class IdentityRoleProvisioningService : IHostedService
             }
         }
 
-        var initialAdminEmail = _configuration["Identity:InitialAdminEmail"]?.Trim();
-        if (string.IsNullOrWhiteSpace(initialAdminEmail))
+        // Only the single hardcoded administrator may hold TniAdmin. Any other
+        // account (including a previously configured initial admin) is demoted.
+        foreach (var holder in await users.GetUsersInRoleAsync(TniAdminPolicy.AdminRole))
         {
-            _logger.LogInformation("Identity roles provisioned. No initial administrator configured.");
-            return;
+            if (TniAdminPolicy.IsAdminEmail(holder.Email)) continue;
+            var remove = await users.RemoveFromRoleAsync(holder, TniAdminPolicy.AdminRole);
+            if (!remove.Succeeded) throw new InvalidOperationException("Could not remove administrator role from a non-admin account.");
+            _logger.LogWarning("Administrator role removed from a non-admin account.");
         }
-
-        var admin = await users.FindByEmailAsync(initialAdminEmail);
+        var admin = await users.FindByEmailAsync(TniAdminPolicy.AdminEmail);
         if (admin is null)
         {
-            _logger.LogWarning("Configured initial administrator account was not found; no admin role was assigned.");
+            _logger.LogInformation("Administrator account not registered yet; it must register and verify through the normal sign-up flow.");
             return;
         }
         if (!admin.EmailConfirmed || !admin.IsCompanyEmailVerified)
-            throw new InvalidOperationException("Initial administrator must be an existing verified company account.");
-        if (!await users.IsInRoleAsync(admin, "TniAdmin"))
         {
-            var result = await users.AddToRoleAsync(admin, "TniAdmin");
-            if (!result.Succeeded)
-                throw new InvalidOperationException("Could not assign the initial administrator role.");
-            _logger.LogWarning("Initial administrator role assigned to the configured existing account.");
+            _logger.LogWarning("Administrator account exists but company email is not verified; admin role not assigned yet.");
+            return;
+        }
+        if (!await users.IsInRoleAsync(admin, TniAdminPolicy.AdminRole))
+        {
+            var result = await users.AddToRoleAsync(admin, TniAdminPolicy.AdminRole);
+            if (!result.Succeeded) throw new InvalidOperationException("Could not assign the administrator role.");
+            _logger.LogWarning("Administrator role assigned to the hardcoded administrator account.");
         }
     }
 

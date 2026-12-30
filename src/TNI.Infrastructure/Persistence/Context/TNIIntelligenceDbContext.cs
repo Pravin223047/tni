@@ -45,6 +45,8 @@ public class TNIIntelligenceDbContext
     public DbSet<TniDecisionIdempotency> TniDecisionIdempotencies => Set<TniDecisionIdempotency>();
     public DbSet<TniFinalDecisionJob> TniFinalDecisionJobs => Set<TniFinalDecisionJob>();
     public DbSet<TniApplicationProcessingJob> TniApplicationProcessingJobs => Set<TniApplicationProcessingJob>();
+    public DbSet<TniAdminSetting> TniAdminSettings => Set<TniAdminSetting>();
+    public DbSet<TniAdminAuditLog> TniAdminAuditLogs => Set<TniAdminAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
