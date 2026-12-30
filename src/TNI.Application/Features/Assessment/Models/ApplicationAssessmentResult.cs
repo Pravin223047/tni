@@ -6,6 +6,7 @@ public sealed class ApplicationAssessmentResult
 
 {
 
+    public Guid AssessmentId { get; set; }
     public Guid ApplicationId { get; init; }
 
     public string ApplicationNumber { get; init; } = string.Empty;

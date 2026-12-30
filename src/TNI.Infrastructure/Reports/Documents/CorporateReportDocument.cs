@@ -344,7 +344,7 @@ internal sealed class CorporateReportDocument : IDocument
             AddSummaryRow(
                 summary,
                 "Policy version",
-                data.PolicyVersion,
+                "Current assessment policy",
                 "Policy evaluation",
                 data.IsWithinPolicy ? "Within assessed criteria" : "Outside assessed criteria");
             AddSummaryRow(
@@ -366,7 +366,7 @@ internal sealed class CorporateReportDocument : IDocument
                     ? $"{data.RetentionPeriodMonths} months"
                     : "Not specified",
                 "Retention assessment",
-                data.RetentionDecision);
+                HumanText(data.RetentionDecision));
         });
 
         SectionHeading(col.Item(), "Assessment findings");
@@ -393,17 +393,11 @@ internal sealed class CorporateReportDocument : IDocument
                 });
                 foreach (var finding in data.Findings)
                 {
-                    table.Cell().Element(Cell).Text(finding.Category);
-                    table.Cell().Element(Cell).Text(finding.Severity.ToString());
+                    table.Cell().Element(Cell).Text(HumanText(finding.Category));
+                    table.Cell().Element(Cell).Text(HumanText(finding.Severity.ToString()));
                     table.Cell().Element(Cell).Column(details =>
                     {
                         details.Item().Text(finding.Message);
-                        if (finding.DocumentId is Guid documentId)
-                        {
-                            details.Item().PaddingTop(3)
-                                .Text($"Document reference: {documentId.ToString("D").ToUpperInvariant()}")
-                                .FontSize(7).FontColor(Colors.Grey.Darken1);
-                        }
                     });
                 }
             });
@@ -435,9 +429,9 @@ internal sealed class CorporateReportDocument : IDocument
                 });
                 foreach (var finding in data.PolicyFindings)
                 {
-                    table.Cell().Element(Cell).Text(finding.Rule);
-                    table.Cell().Element(Cell).Text(finding.Code);
-                    table.Cell().Element(Cell).Text(finding.Severity.ToString());
+                    table.Cell().Element(Cell).Text(HumanText(finding.Rule));
+                    table.Cell().Element(Cell).Text(HumanText(finding.Code));
+                    table.Cell().Element(Cell).Text(HumanText(finding.Severity.ToString()));
                     table.Cell().Element(Cell).Text(finding.Message);
                 }
             });
@@ -534,4 +528,12 @@ internal sealed class CorporateReportDocument : IDocument
     private static string Money(decimal? value) => value.HasValue
         ? $"INR {value.Value.ToString("N2", CultureInfo.GetCultureInfo("en-IN"))}"
         : "Not provided";
+
+    private static string HumanText(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "Not recorded";
+        var text = value.Replace("_", " ").Trim();
+        text = System.Text.RegularExpressions.Regex.Replace(text, "(?<=[a-z])(?=[A-Z])", " ");
+        return char.ToUpperInvariant(text[0]) + text[1..].ToLowerInvariant();
+    }
 }

@@ -183,11 +183,11 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             $"{analysedCount} of {documentStatuses.Count} documents analysed. Assessment waits until all documents are analysed. Processing continues on the server if you leave or close this page.";
         var mailDiagnostic = percent == 100 || (employeeMailStatus == "Sent" && hrMailStatus == "Sent") ? null :
             latestAssessment is null ? "Assessment pending; report mail is not queued yet." :
-            dispatchStatus == "NotQueued" ? "Assessment complete but report/mail dispatch is not queued. Use Refresh status or ask HR to resend email." :
-            dispatchStatus == "Failed" ? $"Mail dispatch failed ({dispatchLastErrorCode ?? "unknown error"}), attempt {dispatchAttemptCount}. It retries automatically; Refresh status/HR Resend requeues it now." :
-            dispatchStatus == "Processing" ? $"Mail dispatch is processing, attempt {dispatchAttemptCount}. If it stays here, Refresh status/HR Resend safely recovers a stale worker lease." :
-            dispatchStatus == "Pending" ? $"Mail dispatch is queued, attempt {dispatchAttemptCount}, next attempt {dispatchNextAttemptAtUtc:yyyy-MM-dd HH:mm} UTC. Refresh status/HR Resend requeues it now." :
-            $"Mail dispatch status: {dispatchStatus}, attempt {dispatchAttemptCount}.";
+            dispatchStatus == "NotQueued" ? "Assessment complete. Report and mail will be queued automatically; Refresh status can retry now." :
+            dispatchStatus == "Failed" ? $"Mail delivery needs another attempt (attempt {dispatchAttemptCount}). It retries automatically; Refresh status can retry now." :
+            dispatchStatus == "Processing" ? $"Mail is being sent in the background (attempt {dispatchAttemptCount})." :
+            dispatchStatus == "Pending" ? $"Mail is queued for delivery (attempt {dispatchAttemptCount})." :
+            $"Mail delivery is in progress (attempt {dispatchAttemptCount}).";
         if (latestAssessment is not null && percent < 100 && dispatchStatus == "Failed")
             message = mailDiagnostic;
 

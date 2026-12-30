@@ -255,9 +255,10 @@ public class TniApplicationDocument
     // Resolve a document that the automated verifier explicitly routed to HR.
     public void ResolveManualReview(bool verified, string notes)
     {
-        if (VerificationStatus is not (DocumentVerificationStatus.RequiresReview
-            or DocumentVerificationStatus.Rejected or DocumentVerificationStatus.Failed))
-            throw new InvalidOperationException("Only documents requiring manual review, invalid, or failed can be resolved by HR.");
+        if (VerificationStatus == DocumentVerificationStatus.Verified && verified)
+            throw new InvalidOperationException("This document is already verified.");
+        if (VerificationStatus == DocumentVerificationStatus.Rejected && !verified)
+            throw new InvalidOperationException("This document is already rejected.");
         Required(notes, nameof(notes));
         if (notes.Trim().Length > 2000)
             throw new ArgumentException("Manual review notes cannot exceed 2000 characters.", nameof(notes));
@@ -278,6 +279,8 @@ public class TniApplicationDocument
         if (!IsCurrent) throw new InvalidOperationException("Only the current document can be unlocked for replacement.");
         if (VerificationStatus != DocumentVerificationStatus.Verified)
             throw new InvalidOperationException("Only a verified document needs HR unlock; invalid or failed documents are already unlocked.");
+        if (ReplacementUnlockedAtUtc is not null)
+            throw new InvalidOperationException("This document is already unlocked for replacement.");
         ReplacementUnlockedAtUtc = DateTime.UtcNow;
         ReplacementUnlockedByUserId = actorUserId;
         ReplacementUnlockReason = reason.Trim()[..Math.Min(reason.Trim().Length, 1000)];

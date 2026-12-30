@@ -98,6 +98,21 @@ public sealed class TniFinalDecisionWorker(
 
             if (details is null || string.IsNullOrWhiteSpace(details.EmployeeEmail))
                 throw new InvalidOperationException("FinalDecisionRecipientUnavailable");
+            var expectedStatus = job.DecisionType switch
+            {
+                "Approve" => "Approved",
+                "Reject" => "Rejected",
+                "RequestInformation" => "InformationRequested",
+                _ => null
+            };
+            if (expectedStatus is null || !string.Equals(details.Status.ToString(), expectedStatus, StringComparison.OrdinalIgnoreCase))
+            {
+                job.MarkSent(DateTime.UtcNow);
+                await db.SaveChangesAsync(ct);
+                logger.LogInformation("Superseded final decision mail skipped. JobId={JobId} ApplicationId={ApplicationId} DecisionType={DecisionType} CurrentStatus={CurrentStatus}",
+                    job.Id, job.ApplicationId, job.DecisionType, details.Status);
+                return true;
+            }
 
             var timeline = await db.TniApplicationWorkflowEvents.AsNoTracking()
                 .Where(x => x.ApplicationId == job.ApplicationId)
@@ -113,8 +128,8 @@ public sealed class TniFinalDecisionWorker(
             var pdfData = new FinalDecisionPdfData
             {
                 DecisionType = job.DecisionType,
-                DecisionStatus = details.Status.ToString(),
-                RejectionDisposition = details.RejectionDisposition?.ToString(),
+                DecisionStatus = HumanStatus(details.Status.ToString()),
+                RejectionDisposition = details.RejectionDisposition?.ToString() == "Closed" ? "Closed" : details.RejectionDisposition?.ToString() == "Resubmittable" ? "Resubmittable" : null,
                 ApplicationNumber = details.ApplicationNumber,
                 EmployeeId = details.EmployeeId,
                 EmployeeName = details.EmployeeName ?? "Employee",
@@ -167,7 +182,7 @@ public sealed class TniFinalDecisionWorker(
                       <tr><td>Provider</td><td>{e(details.Provider)}</td></tr>
                       <tr><td>Exam code</td><td>{e(details.ExamCode)}</td></tr>
                       <tr><td>Exam date</td><td>{details.ExamDate:dd MMM yyyy}</td></tr>
-                      <tr><td>Decision status</td><td><strong>{e(details.Status.ToString())}</strong></td></tr>
+                      <tr><td>Decision status</td><td><strong>{e(HumanStatus(details.Status.ToString()))}</strong></td></tr>
                       <tr><td>HR-approved reimbursement</td><td><strong>{e(amount)}</strong></td></tr>
                       <tr><td>Actual amount paid</td><td>{templates.Money(details.ActualAmountPaid)}</td></tr>
                       <tr><td>Sponsorship reference number</td><td>{e(details.ApprovalReference)}</td></tr>
@@ -183,12 +198,14 @@ public sealed class TniFinalDecisionWorker(
                 </div>
                 """;
             html = templates.Wrap(subject, html);
-            var plain = $"TNI Intelligence - {heading}\nApplication: {details.ApplicationNumber}\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nCertification: {details.CertificationName}\nStatus: {details.Status}\nHR-approved amount: {amount}\nActual amount paid: {templates.Money(details.ActualAmountPaid)}\nSponsorship reference number: {details.ApprovalReference}\nHR remarks: {details.ReviewerComments ?? "None"}\nFinal decision PDF attached.\n\n{summary}\n\nTimeline:\n" +
+            var plain = $"TNI Intelligence - {heading}\nApplication: {details.ApplicationNumber}\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nCertification: {details.CertificationName}\nStatus: {HumanStatus(details.Status.ToString())}\nHR-approved amount: {amount}\nActual amount paid: {templates.Money(details.ActualAmountPaid)}\nSponsorship reference number: {details.ApprovalReference}\nHR remarks: {details.ReviewerComments ?? "None"}\nFinal decision PDF attached.\n\n{summary}\n\nTimeline:\n" +
                 string.Join("\n", safeTimeline.Select(x => $"{ToIndiaTime(x.OccurredAtUtc):dd MMM yyyy HH:mm} IST - {x.Label}"));
             var sender = scope.ServiceProvider.GetRequiredService<IFinalDecisionEmailSender>();
             var safeApplicationNumber = string.Concat(details.ApplicationNumber.Select(character =>
                 char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-'));
-            // HR copy designed to forward directly to Finance for actual reimbursement.
+            // HR copy designed to forward directly to Finance only for approved reimbursement.
+            if (job.DecisionType == "Approve")
+            {
             var configuration = scope.ServiceProvider.GetService<IConfiguration>();
             var configuredHr = configuration?["ReportEmail:HrEmail"]?.Trim();
             string? hrEmail = MailAddress.TryCreate(configuredHr, out var parsedHr) &&
@@ -210,7 +227,7 @@ public sealed class TniFinalDecisionWorker(
                 details.EmployeeEmail, subject, html, plain, job.MessageId,
                 $"TNI-Claim-Decision-{safeApplicationNumber}.pdf", "application/pdf", pdfBytes, pdfHash), ct);
 
-            var financeSubject = $"For Finance — Reimbursement {details.Status} — {details.CertificationName} ({details.ExamCode}) — {amount}";
+            var financeSubject = $"For Finance — Reimbursement {HumanStatus(details.Status.ToString())} — {details.CertificationName} ({details.ExamCode}) — {amount}";
             var paymentSummary = string.IsNullOrWhiteSpace(details.PaymentNotes)
                 ? "Bank statement and payment receipt verified in TNI; use employee payroll bank details on record. No full bank account number is included in this email."
                 : details.PaymentNotes;
@@ -231,7 +248,7 @@ public sealed class TniFinalDecisionWorker(
                       <tr><td>Sponsorship approved amount</td><td>{templates.Money(details.ApprovedAmount)}</td></tr>
                       <tr><td>Actual amount paid</td><td>{templates.Money(details.ActualAmountPaid)}</td></tr>
                       <tr><td>HR-approved payable amount</td><td><strong>{e(amount)}</strong></td></tr>
-                      <tr><td>Decision</td><td><strong>{e(details.Status.ToString())}</strong> on {decisionDate}</td></tr>
+                      <tr><td>Decision</td><td><strong>{e(HumanStatus(details.Status.ToString()))}</strong> on {decisionDate}</td></tr>
                       <tr><td>Payment / bank summary</td><td>{e(paymentSummary)}</td></tr>
                       <tr><td>HR remarks</td><td>{e(details.ReviewerComments ?? "None")}</td></tr>
                     </table>
@@ -241,18 +258,22 @@ public sealed class TniFinalDecisionWorker(
                 </div>
                 """;
             hrHtml = templates.Wrap(financeSubject, hrHtml, "Confidential HR / Finance communication");
-            var hrPlain = $"For Finance - Reimbursement {details.Status} - {details.CertificationName} ({details.ExamCode}) - {amount}\n\nHR action: Forward this email with attached PDF to Finance for actual reimbursement.\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nEmployee email: {details.EmployeeEmail}\nApplication ID: {details.ApplicationNumber}\nCertification: {details.CertificationName} ({details.ExamCode})\nProvider: {details.Provider}\nSponsorship reference: {details.ApprovalReference}\nSponsorship approved: {templates.Money(details.ApprovedAmount)}\nActual paid: {templates.Money(details.ActualAmountPaid)}\nHR-approved payable: {amount}\nDecision: {details.Status} on {decisionDate}\nPayment/bank summary: {paymentSummary}\nHR remarks: {details.ReviewerComments ?? "None"}\nFinal decision PDF attached.";
+            var hrPlain = $"For Finance - Reimbursement {HumanStatus(details.Status.ToString())} - {details.CertificationName} ({details.ExamCode}) - {amount}\n\nHR action: Forward this email with attached PDF to Finance for actual reimbursement.\nEmployee: {details.EmployeeName} ({details.EmployeeId})\nEmployee email: {details.EmployeeEmail}\nApplication ID: {details.ApplicationNumber}\nCertification: {details.CertificationName} ({details.ExamCode})\nProvider: {details.Provider}\nSponsorship reference: {details.ApprovalReference}\nSponsorship approved: {templates.Money(details.ApprovedAmount)}\nActual paid: {templates.Money(details.ActualAmountPaid)}\nHR-approved payable: {amount}\nDecision: {HumanStatus(details.Status.ToString())} on {decisionDate}\nPayment/bank summary: {paymentSummary}\nHR remarks: {details.ReviewerComments ?? "None"}\nFinal decision PDF attached.";
             await sender.SendAsync(new FinalDecisionEmailMessage(
                 hrEmail, financeSubject, hrHtml, hrPlain, job.MessageId.Replace("@", "-hr-finance@"),
                 $"TNI-Claim-Decision-{safeApplicationNumber}.pdf", "application/pdf", pdfBytes, pdfHash), ct);
+            }
 
             job.MarkSent(DateTime.UtcNow);
             db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
                 job.ApplicationId, "FinalDecisionEmailSent", details.Status.ToString(), details.Status.ToString(),
-                job.Id.ToString("N"), $"Employee final mail and HR Finance-forwardable mail sent; job {job.Id:N}."));
-            db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
-                job.ApplicationId, "FinanceMailSent", details.Status.ToString(), details.Status.ToString(),
-                job.Id.ToString("N"), "HR Finance-forwardable mail sent with final decision PDF."));
+                job.Id.ToString("N"), job.DecisionType == "Approve"
+                    ? "Employee final mail and HR Finance-forwardable mail sent."
+                    : "Employee final decision mail sent."));
+            if (job.DecisionType == "Approve")
+                db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                    job.ApplicationId, "FinanceMailSent", details.Status.ToString(), details.Status.ToString(),
+                    job.Id.ToString("N"), "HR Finance-forwardable mail sent with final decision PDF."));
             await db.SaveChangesAsync(ct);
             logger.LogInformation("Final decision and HR Finance mail delivered. JobId={JobId} ApplicationId={ApplicationId} DecisionType={DecisionType} Attempt={Attempt}",
                 job.Id, job.ApplicationId, job.DecisionType, job.AttemptCount);
@@ -272,8 +293,8 @@ public sealed class TniFinalDecisionWorker(
                 ? "FinalDecisionRecipientUnavailable" : "FinalDecisionEmailDeliveryFailed";
             job.MarkFailed(code, DateTime.UtcNow, Math.Max(1, _options.MaxAttempts), TimeSpan.FromSeconds(delay));
             db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
-                job.ApplicationId, "FinalDecisionEmailFailed", "Processing", job.Status,
-                job.Id.ToString("N"), code));
+                job.ApplicationId, "FinalDecisionEmailFailed", "Submitted", "Submitted", job.Id.ToString("N"),
+                "Final decision email needs another attempt and will retry automatically."));
             await db.SaveChangesAsync(ct);
             logger.LogError(ex, "Final decision email failed. JobId={JobId} ApplicationId={ApplicationId} ErrorCode={ErrorCode} Attempt={Attempt}",
                 job.Id, job.ApplicationId, code, job.AttemptCount);
@@ -300,19 +321,38 @@ public sealed class TniFinalDecisionWorker(
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc),
             TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"));
 
+    private static string HumanStatus(string status) => status switch
+    {
+        "Approved" => "Approved — Closed",
+        "Rejected" => "Rejected — Closed",
+        "InformationRequested" => "Information Requested",
+        "DocumentReviewRequired" => "Document Review Required",
+        "UnderReview" => "Under Review",
+        _ => status
+    };
+
     private static string? SafeTimelineLabel(string eventType, string? toStatus) => eventType switch
     {
-        "ApplicationSubmitted" or "Submitted" => "Claim submitted",
-        "DocumentReviewRequired" => "Documents sent for HR review",
+        "ApplicationSubmitted" or "Submitted" or "ClaimSubmitted" => "Claim submitted",
+        "ProcessingStarted" => "Document processing started",
+        "DocumentReviewRequired" => "HR verification required",
+        "HrVerificationEmailSent" => "HR verification required — Mail Sent",
+        "HrVerificationEmailFailed" => "HR verification email retrying",
+        "HrDocumentManualReview" => "HR document manually reviewed",
+        "DocumentReplacementActivated" => "Latest document version activated",
         "AssessmentCompleted" => "Assessment completed",
-        "InformationRequested" => "HR requested additional information",
+        "UnderReview" => "Claim under HR review",
+        "ReportGenerated" => "PDF reports generated",
+        "MailSent" => "Mail Sent",
+        "Approve" or "Approved" or "ClaimApproved" => "Claim approved by HR",
+        "Reject" or "Rejected" or "ClaimRejected" => "Claim rejected by HR",
+        "RequestInformation" or "InformationRequested" => "HR requested additional information",
         "ApplicationResubmitted" or "Resubmitted" => "Claim resubmitted",
-        "Approved" or "ClaimApproved" => "Claim approved by HR",
-        "Rejected" or "ClaimRejected" => "Claim rejected by HR",
-        _ when toStatus is "Approved" => "Claim approved by HR",
-        _ when toStatus is "Rejected" => "Claim rejected by HR",
-        _ when toStatus is "InformationRequested" => "HR requested additional information",
-        _ when toStatus is "UnderReview" => "Claim under HR review",
+        "EmployeeComment" => "Employee comment added",
+        "AssessmentFindingOverridden" => "Assessment finding overridden",
+        "HrDocumentReplacementUnlocked" => "Document replacement unlocked",
+        "FinalDecisionEmailSent" => "Final decision — Mail Sent",
+        "FinanceMailSent" => "Finance mail — Mail Sent",
         _ => null
     };
 

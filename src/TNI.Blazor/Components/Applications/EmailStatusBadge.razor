@@ -26,29 +26,28 @@
         "failed" or "delivery issue" => "Delivery issue",
 
         "notqueued" => "Not queued",
-
-        _ => string.IsNullOrWhiteSpace(Status)
-             || Normalized is "notavailable" or "unknown"
-                ? "Not available"
-                : Status.Trim()
+        "notrequired" => "Not required",
+        _ => "Not available"
     };
 
     private string Detail => Normalized switch
     {
         "queued" or "pending" or "processing"
-            => "Email is queued/sending and retries automatically with backoff until sent.",
+            => "Email is queued or sending and will retry automatically until sent.",
 
         "sent"
-            => "Accepted by the mail server. Inbox delivery is not confirmed; a later provider bounce/block cannot be detected without bounce handling.",
+            => "Mail Sent. Inbox delivery is not separately confirmed.",
 
         "failed" or "delivery issue"
             => "Email delivery issue; it is automatically re-queued and retried.",
 
         "notqueued"
-            => "No email dispatch job has been queued.",
+            => "Email has not been queued yet.",
+        "notrequired"
+            => "Email is not required at this stage.",
 
         "notavailable" or "unknown" or ""
-            => "Delivery status has not been provided by the API.",
+            => "Delivery status is not available yet.",
 
         _ => Label
     };

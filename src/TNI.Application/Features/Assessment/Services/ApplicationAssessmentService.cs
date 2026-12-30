@@ -34,7 +34,7 @@ public sealed class ApplicationAssessmentService
 
     private const string PolicyVersion =
 
-        "YASH-INDIA-2025-REV2.1-POC-2";
+        "YASH-INDIA-2025-REV2.1-POC-3";
 
     private static readonly JsonSerializerOptions JsonOptions = AssessmentJsonSerializerOptions.Create();
 
@@ -138,6 +138,9 @@ public sealed class ApplicationAssessmentService
         TniApplication application, string employeeId, string actorRole, string correlationId, CancellationToken cancellationToken)
     {
         var applicationId = application.Id;
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected
+            or TniApplicationStatus.Draft)
+            throw new InvalidOperationException("Closed or draft claims cannot be reassessed.");
 
         var findings = new List<AssessmentFinding>();
 
@@ -147,10 +150,20 @@ public sealed class ApplicationAssessmentService
 
             cancellationToken);
 
+        // Effective evidence per type: a verified pending replacement is the
+        // latest evidence even before activation finishes; otherwise current.
+        // Legacy duplicate current rows resolve deterministically to the
+        // verified highest version instead of dictionary last-write-wins.
         var currentDocuments = documents
-
-            .Where(x => x.IsCurrent)
-
+            .Where(x => x.IsCurrent || (x.IsPendingReplacement &&
+                x.VerificationStatus == DocumentVerificationStatus.Verified))
+            .GroupBy(x => x.DocumentType)
+            .Select(group => group
+                .OrderByDescending(x => x.IsPendingReplacement)
+                .ThenByDescending(x => x.VerificationStatus == DocumentVerificationStatus.Verified)
+                .ThenByDescending(x => x.VersionNumber)
+                .ThenByDescending(x => x.UpdatedAt)
+                .First())
             .ToList();
 
         var normalizedDocuments =
@@ -189,113 +202,56 @@ public sealed class ApplicationAssessmentService
 
             extractionReferences.Add(reference);
 
-            var extraction = await _extractionRepository
-
-                .GetLatestByDocumentIdAsync(
-
-                    document.Id,
-
-                    cancellationToken);
-
-            if (extraction is null)
-
+            // Preserve the best evidence ever extracted for this exact
+            // document version. A later poorer reanalysis must not erase a
+            // previously matched bank debit or other verified evidence.
+            var extractions = await _extractionRepository.GetByDocumentIdAsync(
+                document.Id, cancellationToken);
+            if (extractions.Count == 0)
             {
-
-                AddFinding(
-
-                    findings,
-
-                    "DOCUMENT_NOT_ANALYZED",
-
-                    "Document analysis",
-
-                    $"{document.DocumentType} has not been analyzed.",
-
-                    AssessmentFindingSeverity.RequiresReview,
-
-                    document.Id);
-
+                AddFinding(findings, "DOCUMENT_NOT_ANALYZED", "Document analysis",
+                    $"{DocumentTypeName(document.DocumentType)} has not been analysed yet.",
+                    AssessmentFindingSeverity.RequiresReview, document.Id);
                 continue;
-
             }
-
-            reference = reference with
-
+            var candidates = new List<(TniDocumentExtraction Extraction,
+                TniNormalizedDocumentExtraction Normalized, NormalizedDocumentData Data, int Score)>();
+            foreach (var candidateExtraction in extractions)
             {
-
-                ExtractionId = extraction.Id
-
-            };
-
-            extractionReferences[^1] = reference;
-
-            var normalized = await _normalizedRepository
-
-                .GetByExtractionIdAsync(
-
-                    extraction.Id,
-
-                    cancellationToken);
-
-            if (normalized is null)
-
+                var candidateNormalized = await _normalizedRepository.GetByExtractionIdAsync(
+                    candidateExtraction.Id, cancellationToken);
+                if (candidateNormalized is null) continue;
+                NormalizedDocumentData? candidateData;
+                try
+                {
+                    candidateData = JsonSerializer.Deserialize<NormalizedDocumentData>(
+                        candidateNormalized.NormalizedDataJson, JsonOptions);
+                }
+                catch (JsonException) { continue; }
+                if (candidateData is null) continue;
+                candidates.Add((candidateExtraction, candidateNormalized, candidateData,
+                    EvidenceScore(candidateData, candidateNormalized.OverallConfidence)));
+            }
+            if (candidates.Count == 0)
             {
-
-                AddFinding(
-
-                    findings,
-
-                    "NORMALIZED_DATA_MISSING",
-
-                    "Document analysis",
-
-                    $"{document.DocumentType} has no normalized extraction.",
-
-                    AssessmentFindingSeverity.RequiresReview,
-
-                    document.Id);
-
+                AddFinding(findings, "NORMALIZED_DATA_MISSING", "Document analysis",
+                    $"{DocumentTypeName(document.DocumentType)} could not be read clearly enough for assessment.",
+                    AssessmentFindingSeverity.RequiresReview, document.Id);
                 continue;
-
             }
-
+            var best = candidates
+                .OrderByDescending(x => x.Score)
+                .ThenByDescending(x => x.Extraction.AnalyzedAt)
+                .First();
+            var extraction = best.Extraction;
+            var normalized = best.Normalized;
+            var data = best.Data;
             reference = reference with
-
             {
-
+                ExtractionId = extraction.Id,
                 NormalizedExtractionId = normalized.Id
-
             };
-
             extractionReferences[^1] = reference;
-
-            var data = JsonSerializer.Deserialize<NormalizedDocumentData>(
-
-                normalized.NormalizedDataJson,
-
-                JsonOptions);
-
-            if (data is null)
-
-            {
-
-                AddFinding(
-
-                    findings,
-
-                    "NORMALIZED_DATA_INVALID",
-
-                    "Document analysis",
-
-                    $"{document.DocumentType} contains invalid normalized data.",
-
-                    AssessmentFindingSeverity.RequiresReview,
-
-                    document.Id);
-
-                continue;
-
-            }
 
             normalizedDocuments[document.DocumentType] = data;
 
@@ -313,9 +269,11 @@ public sealed class ApplicationAssessmentService
 
                     "Extraction confidence",
 
-                    $"{document.DocumentType} has low extraction confidence.",
+                    $"Some details in the {DocumentTypeName(document.DocumentType).ToLowerInvariant()} could not be read clearly.",
 
-                    AssessmentFindingSeverity.RequiresReview,
+                    document.VerificationStatus == DocumentVerificationStatus.Verified
+                        ? AssessmentFindingSeverity.Information
+                        : AssessmentFindingSeverity.RequiresReview,
 
                     document.Id);
 
@@ -331,11 +289,13 @@ public sealed class ApplicationAssessmentService
 
                     "DOCUMENT_FIELD_MISSING",
 
-                    document.DocumentType.ToString(),
+                    DocumentTypeName(document.DocumentType),
 
-                    $"The field '{missingField}' could not be extracted.",
+                    $"The {missingField} detail could not be read from the {DocumentTypeName(document.DocumentType).ToLowerInvariant()}.",
 
-                    AssessmentFindingSeverity.Warning,
+                    document.VerificationStatus == DocumentVerificationStatus.Verified
+                        ? AssessmentFindingSeverity.Information
+                        : AssessmentFindingSeverity.Warning,
 
                     document.Id);
 
@@ -377,7 +337,9 @@ public sealed class ApplicationAssessmentService
                 new AssessmentCompletedNotification(existingSnapshot.Id, applicationId, actorRole, correlationId),
                 cancellationToken);
 
-            return DeserializeAssessment(existingSnapshot.AssessmentJson);
+            var reused = DeserializeAssessment(existingSnapshot.AssessmentJson);
+            reused.AssessmentId = existingSnapshot.Id;
+            return reused;
 
         }
 
@@ -411,7 +373,7 @@ public sealed class ApplicationAssessmentService
 
                     "Document completeness",
 
-                    $"Required document missing or not successfully analyzed: {requiredType}.",
+                    $"Required document missing or not successfully analysed: {DocumentTypeName(requiredType)}.",
 
                     AssessmentFindingSeverity.RequiresReview);
 
@@ -419,24 +381,12 @@ public sealed class ApplicationAssessmentService
 
         }
 
-        // Bank statement is supporting payment evidence.
-
+        // Bank statement is required payment evidence for every claim.
         if (!normalizedDocuments.ContainsKey(TniDocumentType.BankStatement))
-
         {
-
-            AddFinding(
-
-                findings,
-
-                "BANK_STATEMENT_NOT_AVAILABLE",
-
-                "Payment evidence",
-
-                "No analyzed bank statement is available for additional payment verification.",
-
-                AssessmentFindingSeverity.Information);
-
+            AddFinding(findings, "BANK_STATEMENT_NOT_AVAILABLE", "Payment evidence",
+                "No analysed bank statement is available for payment verification.",
+                AssessmentFindingSeverity.RequiresReview);
         }
 
         var sponsorship = GetDocument(
@@ -501,7 +451,11 @@ public sealed class ApplicationAssessmentService
 
             bankStatement,
 
-            findings);
+            findings,
+            currentDocuments.Any(x => x.DocumentType == TniDocumentType.BankStatement &&
+                x.VerificationStatus == DocumentVerificationStatus.Verified),
+            currentDocuments.Any(x => x.DocumentType == TniDocumentType.ExamPaymentReceipt &&
+                x.VerificationStatus == DocumentVerificationStatus.Verified));
 
         // Successful completion evidence.
 
@@ -517,7 +471,9 @@ public sealed class ApplicationAssessmentService
 
             certificate is not null &&
 
-            IsSuccessfulResult(certificate.Result);
+            IsSuccessfulResult(certificate.Result) &&
+
+            IsSuccessfulResult(application.Result);
 
         if (certificate is not null && !successfulCompletion)
 
@@ -718,7 +674,9 @@ public sealed class ApplicationAssessmentService
             new AssessmentCompletedNotification(savedSnapshot.Id, applicationId, actorRole, correlationId),
             cancellationToken);
 
-        return DeserializeAssessment(savedSnapshot.AssessmentJson);
+        var saved = DeserializeAssessment(savedSnapshot.AssessmentJson);
+        saved.AssessmentId = savedSnapshot.Id;
+        return saved;
 
     }
 
@@ -840,6 +798,25 @@ public sealed class ApplicationAssessmentService
 
             : null;
 
+    }
+
+
+    private static int EvidenceScore(NormalizedDocumentData data, double? confidence)
+    {
+        var score = (int)Math.Round((confidence ?? 0) * 100);
+        score += data.BankTransactions.Count(x => x.TransactionAmount.HasValue) * 25;
+        score += data.BankTransactions.Count(x => x.TransactionDate.HasValue) * 10;
+        if (data.TransactionAmount.HasValue) score += 25;
+        if (data.TransactionDate.HasValue) score += 10;
+        if (data.ApprovedAmount.HasValue) score += 20;
+        if (!string.IsNullOrWhiteSpace(data.EmployeeId)) score += 10;
+        if (!string.IsNullOrWhiteSpace(data.CandidateName)) score += 10;
+        if (!string.IsNullOrWhiteSpace(data.AccountHolderName)) score += 10;
+        if (!string.IsNullOrWhiteSpace(data.CertificationName)) score += 10;
+        if (!string.IsNullOrWhiteSpace(data.ExamCode)) score += 10;
+        if (!string.IsNullOrWhiteSpace(data.Result)) score += 10;
+        score -= data.MissingFields.Count * 5;
+        return score;
     }
 
     private static void ValidateEmployeeIdentity(
@@ -1170,7 +1147,9 @@ public sealed class ApplicationAssessmentService
 
         NormalizedDocumentData? bankStatement,
 
-        List<AssessmentFinding> findings)
+        List<AssessmentFinding> findings,
+        bool bankManuallyVerified = false,
+        bool receiptManuallyVerified = false)
 
     {
 
@@ -1280,7 +1259,7 @@ public sealed class ApplicationAssessmentService
 
                 "No debit transaction could be identified in the bank statement.",
 
-                AssessmentFindingSeverity.RequiresReview);
+                bankManuallyVerified && receiptManuallyVerified ? AssessmentFindingSeverity.Information : AssessmentFindingSeverity.RequiresReview);
 
             return;
 
@@ -1310,7 +1289,7 @@ public sealed class ApplicationAssessmentService
 
                 "No debit transaction matching the receipt amount was found in the bank statement.",
 
-                AssessmentFindingSeverity.RequiresReview);
+                bankManuallyVerified && receiptManuallyVerified ? AssessmentFindingSeverity.Information : AssessmentFindingSeverity.RequiresReview);
 
             return;
 
@@ -1332,7 +1311,7 @@ public sealed class ApplicationAssessmentService
 
                 "The receipt does not contain a transaction date for reliable bank reconciliation.",
 
-                AssessmentFindingSeverity.RequiresReview);
+                bankManuallyVerified && receiptManuallyVerified ? AssessmentFindingSeverity.Information : AssessmentFindingSeverity.RequiresReview);
 
             return;
 
@@ -1364,7 +1343,7 @@ public sealed class ApplicationAssessmentService
 
                 "A debit matching the receipt amount exists, but its transaction date differs by more than one day. The statement generation date is not used for this comparison.",
 
-                AssessmentFindingSeverity.RequiresReview);
+                bankManuallyVerified && receiptManuallyVerified ? AssessmentFindingSeverity.Information : AssessmentFindingSeverity.RequiresReview);
 
             return;
 
@@ -1384,7 +1363,7 @@ public sealed class ApplicationAssessmentService
 
                 "Multiple bank debit transactions match the receipt amount and date range. Manual identification is required.",
 
-                AssessmentFindingSeverity.RequiresReview);
+                bankManuallyVerified && receiptManuallyVerified ? AssessmentFindingSeverity.Information : AssessmentFindingSeverity.RequiresReview);
 
             return;
 
@@ -1466,25 +1445,24 @@ public sealed class ApplicationAssessmentService
 
         }
 
-        return result.Contains(
-
-                   "pass",
-
-                   StringComparison.OrdinalIgnoreCase) ||
-
-               result.Contains(
-
-                   "success",
-
-                   StringComparison.OrdinalIgnoreCase) ||
-
-               result.Contains(
-
-                   "completed",
-
-                   StringComparison.OrdinalIgnoreCase);
+        var normalized = result.Trim().ToLowerInvariant();
+        if (normalized.Contains("not pass") || normalized.Contains("fail") ||
+            normalized.Contains("unsuccess") || normalized.Contains("not completed") ||
+            normalized.Contains("incomplete"))
+            return false;
+        return normalized.Contains("pass") || normalized.Contains("success") ||
+               normalized.Contains("completed");
 
     }
+
+    private static string DocumentTypeName(TniDocumentType type) => type switch
+    {
+        TniDocumentType.SponsorshipApprovalLetter => "Sponsorship approval letter",
+        TniDocumentType.BankStatement => "Bank statement",
+        TniDocumentType.ExamPaymentReceipt => "Exam payment receipt",
+        TniDocumentType.ExamCertificate => "Exam certificate",
+        _ => "Document"
+    };
 
     private static void AddFinding(
 

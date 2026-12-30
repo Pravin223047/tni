@@ -10,4 +10,12 @@ public interface ISystemDocumentAnalysisService
         Guid documentId,
         string correlationId,
         CancellationToken cancellationToken = default);
+
+    Task<AnalyzeApplicationDocumentResult?> AnalyzeAsSystemAsync(
+        Guid applicationId,
+        Guid documentId,
+        string correlationId,
+        CancellationToken cancellationToken,
+        bool forceRefresh) =>
+        AnalyzeAsSystemAsync(applicationId, documentId, correlationId, cancellationToken);
 }

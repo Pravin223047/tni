@@ -124,31 +124,42 @@ public sealed class TniApplicationRepository : ITniApplicationRepository
     {
         if (batchSize <= 0) throw new ArgumentOutOfRangeException(nameof(batchSize));
         var query = _context.TniApplications.AsNoTracking()
-            .Where(application => application.Status == TNI.Domain.Enums.TniApplicationStatus.Submitted
-                // Existing verified pending replacement (e.g. sponsorship v2)
-                // on an undecided claim must auto-activate and reassess on
-                // startup/backfill; approved/rejected claims never reopen.
-                || ((application.Status == TNI.Domain.Enums.TniApplicationStatus.UnderReview ||
-                     application.Status == TNI.Domain.Enums.TniApplicationStatus.InformationRequested) &&
-                    _context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
-                        document.IsPendingReplacement &&
-                        document.VerificationStatus == DocumentVerificationStatus.Verified))
+            .Where(application =>
+                // Any open claim with a pending replacement that can progress
+                // automatically recovers, not only already-Verified v2 on
+                // UnderReview. Stable RequiresReview/Rejected waiting states
+                // are excluded to avoid two-minute requeue loops.
+                ((application.Status == TNI.Domain.Enums.TniApplicationStatus.Submitted ||
+                  application.Status == TNI.Domain.Enums.TniApplicationStatus.DocumentReviewRequired ||
+                  application.Status == TNI.Domain.Enums.TniApplicationStatus.UnderReview ||
+                  application.Status == TNI.Domain.Enums.TniApplicationStatus.InformationRequested) &&
+                 _context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
+                    document.IsPendingReplacement &&
+                    (document.VerificationStatus == DocumentVerificationStatus.Verified ||
+                     document.VerificationStatus == DocumentVerificationStatus.Pending ||
+                     document.VerificationStatus == DocumentVerificationStatus.Processing ||
+                     document.VerificationStatus == DocumentVerificationStatus.Failed)))
+                || application.Status == TNI.Domain.Enums.TniApplicationStatus.Submitted
                 || (application.Status == TNI.Domain.Enums.TniApplicationStatus.DocumentReviewRequired &&
-                    // Waiting-for-HR/replacement is a stable state, not stuck
-                    // processing: do not requeue it every scan. It resumes when
-                    // HR verifies/replaces (explicit enqueue) or Refresh is used.
-                    (!_context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
-                        document.IsCurrent &&
+                    !_context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
+                        (document.IsCurrent || document.IsPendingReplacement) &&
                         (document.VerificationStatus == DocumentVerificationStatus.RequiresReview ||
-                         document.VerificationStatus == DocumentVerificationStatus.Rejected)) ||
-                     _context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
-                        document.IsPendingReplacement))))
-            .Where(application => _context.TniApplicationDocuments.Count(document =>
-                document.ApplicationId == application.Id && document.IsCurrent &&
-                (document.DocumentType == TniDocumentType.SponsorshipApprovalLetter ||
-                 document.DocumentType == TniDocumentType.BankStatement ||
-                 document.DocumentType == TniDocumentType.ExamPaymentReceipt ||
-                 document.DocumentType == TniDocumentType.ExamCertificate)) == 4)
+                         document.VerificationStatus == DocumentVerificationStatus.Rejected))))
+            // Required types may be current or pending replacement; legacy
+            // duplicate/missing-current rows must not strand recovery.
+            .Where(application =>
+                _context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
+                    (document.IsCurrent || document.IsPendingReplacement) &&
+                    document.DocumentType == TniDocumentType.SponsorshipApprovalLetter) &&
+                _context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
+                    (document.IsCurrent || document.IsPendingReplacement) &&
+                    document.DocumentType == TniDocumentType.BankStatement) &&
+                _context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
+                    (document.IsCurrent || document.IsPendingReplacement) &&
+                    document.DocumentType == TniDocumentType.ExamPaymentReceipt) &&
+                _context.TniApplicationDocuments.Any(document => document.ApplicationId == application.Id &&
+                    (document.IsCurrent || document.IsPendingReplacement) &&
+                    document.DocumentType == TniDocumentType.ExamCertificate))
             .Where(application => !_context.TniApplicationProcessingJobs.Any(job =>
                 job.ApplicationId == application.Id &&
                 (job.Status == TniProcessingJobStatus.Pending || job.Status == TniProcessingJobStatus.Processing || job.Status == TniProcessingJobStatus.RetryScheduled)));

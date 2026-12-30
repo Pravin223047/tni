@@ -129,13 +129,21 @@ public sealed class AnalyzeApplicationDocumentCommandHandler
         if (!IsEligibleDocument(document, request.ApplicationId))
             return null;
 
-        return await AnalyzeCoreAsync(application, document!, "Employee", $"employee:{employee.UserId:N}", cancellationToken);
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected
+            or TniApplicationStatus.Draft)
+            throw new InvalidOperationException("Closed or draft claims cannot re-run document analysis.");
+        return await AnalyzeCoreAsync(application, document!, "Employee", $"employee:{employee.UserId:N}", cancellationToken, true);
     }
 
     // Trusted application-layer entry point. It deliberately does not resolve or impersonate a current employee.
+    public Task<AnalyzeApplicationDocumentResult?> AnalyzeAsSystemAsync(
+        Guid applicationId, Guid documentId, string correlationId,
+        CancellationToken cancellationToken = default) =>
+        AnalyzeAsSystemAsync(applicationId, documentId, correlationId, cancellationToken, false);
+
     public async Task<AnalyzeApplicationDocumentResult?> AnalyzeAsSystemAsync(
         Guid applicationId, Guid documentId, string correlationId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken, bool forceRefresh)
     {
         if (applicationId == Guid.Empty || documentId == Guid.Empty)
             throw new ArgumentException("Valid application and document IDs are required.");
@@ -147,7 +155,7 @@ public sealed class AnalyzeApplicationDocumentCommandHandler
         var document = await _documentRepository.GetByIdAsync(documentId, cancellationToken);
         if (!IsEligibleDocument(document, applicationId)) return null;
 
-        return await AnalyzeCoreAsync(application, document!, "System", correlationId, cancellationToken);
+        return await AnalyzeCoreAsync(application, document!, "System", correlationId, cancellationToken, forceRefresh);
     }
 
     private static bool IsEligibleDocument(TniApplicationDocument? document, Guid applicationId) =>
@@ -156,8 +164,24 @@ public sealed class AnalyzeApplicationDocumentCommandHandler
 
     private async Task<AnalyzeApplicationDocumentResult?> AnalyzeCoreAsync(
         TniApplication application, TniApplicationDocument document,
-        string actorRole, string correlationId, CancellationToken cancellationToken)
+        string actorRole, string correlationId, CancellationToken cancellationToken,
+        bool forceRefresh = false)
     {
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected
+            or TniApplicationStatus.Draft)
+            throw new InvalidOperationException("Closed or draft claims cannot re-run document analysis.");
+        // Automatic processing must not replace verified/manual evidence with
+        // a poorer extraction. Explicit HR/employee re-run forces refresh;
+        // assessment also selects the best historical extraction.
+        if (!forceRefresh && document.VerificationStatus == DocumentVerificationStatus.Verified)
+        {
+            var preserved = await _extractionRepository.GetLatestByDocumentIdAsync(document.Id, cancellationToken);
+            if (preserved is not null &&
+                await _normalizedExtractionRepository.GetByExtractionIdAsync(preserved.Id, cancellationToken) is not null)
+                return new AnalyzeApplicationDocumentResult(preserved.Id, document.Id,
+                    preserved.ModelId, 0, 0, 0, preserved.AnalyzedAt);
+        }
+
         _logger.LogInformation(
             "Starting document analysis. ApplicationId={ApplicationId}, DocumentId={DocumentId}, EmployeeId={EmployeeId}, ActorRole={ActorRole}, CorrelationId={CorrelationId}",
             application.Id, document.Id, application.EmployeeId, actorRole, correlationId);

@@ -67,8 +67,16 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
 
         var allDocuments = await _documents.GetByApplicationIdAsync(applicationId, cancellationToken);
         var hasPendingReplacement = allDocuments.Any(document => document.IsPendingReplacement);
+        // Closed/draft claims are terminal for background processing, even if
+        // a job was queued before the decision. Never activate replacements,
+        // reassess, or send mail for them.
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected
+            or TniApplicationStatus.Draft)
+            return ProcessingJobOutcome.Handled;
         // A prior attempt may have completed assessment and status persistence but lost the job-completion acknowledgement.
         if (application.Status == TniApplicationStatus.UnderReview && !hasPendingReplacement)
+            return ProcessingJobOutcome.Handled;
+        if (application.Status == TniApplicationStatus.InformationRequested && !hasPendingReplacement)
             return ProcessingJobOutcome.Handled;
         if (hasPendingReplacement && application.Status is TniApplicationStatus.UnderReview or TniApplicationStatus.InformationRequested)
         {
@@ -151,15 +159,19 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
 
                 if (document.IsPendingReplacement && document.VerificationStatus == DocumentVerificationStatus.Verified)
                 {
-                    var previous = allDocuments.SingleOrDefault(x =>
-                        x.DocumentType == document.DocumentType && x.IsCurrent && x.Id != document.Id);
-                    if (previous is not null)
-                    {
+                    // Supersede every legacy duplicate current row and activate
+                    // the replacement in one save: a crash must never leave
+                    // three-current + verified-pending stranded.
+                    foreach (var previous in allDocuments.Where(x =>
+                        x.DocumentType == document.DocumentType && x.IsCurrent && x.Id != document.Id))
                         previous.MarkAsSuperseded(document.Id);
-                        await _unitOfWork.SaveChangesAsync(cancellationToken);
-                    }
                     document.ActivateReplacement();
                     await _unitOfWork.SaveChangesAsync(cancellationToken);
+                    await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                        applicationId, "DocumentReplacementActivated", application.Status.ToString(),
+                        application.Status.ToString(), correlationId,
+                        $"{document.DocumentType} version {document.VersionNumber} is now the current document."),
+                        cancellationToken);
                 }
             }
             catch (OperationCanceledException) { throw; }
@@ -201,8 +213,8 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
             {
                 throw new InvalidOperationException($"Cannot route document review from application status {application.Status}.");
             }
-            var reasons = manualReviewDocuments.Select(x => $"{x.DocumentType}: HR manual verification is required. {(x.VerificationNotes ?? string.Empty)}".Trim())
-                .Concat(invalidDocuments.Select(x => $"{x.Document.DocumentType}: {x.Reason} Only this document is unlocked for replacement."))
+            var reasons = manualReviewDocuments.Select(x => $"{DocumentTypeName(x.DocumentType)}: HR manual verification is required.")
+                .Concat(invalidDocuments.Select(x => $"{DocumentTypeName(x.Document.DocumentType)}: {x.Reason} Only this document is unlocked for replacement."))
                 .ToArray();
             var waitingStage = manualReviewDocuments.Count > 0 ? "WaitingForHrVerification" : "WaitingForReplacement";
             var waitingMessage = manualReviewDocuments.Count > 0
@@ -217,7 +229,7 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
                 await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
                     applicationId, "DocumentReviewRequired", previousStatus.ToString(),
                     TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
-                    $"NotificationKey={notificationKey};DocumentsAwaitingManualReview={manualReviewDocuments.Count};InvalidDocuments={invalidDocuments.Count};DocumentIds={string.Join(",", manualReviewDocuments.Select(x => x.Id).Concat(invalidDocuments.Select(x => x.Document.Id)))};Reasons={string.Join(" | ", reasons)}"), cancellationToken);
+                    $"NotificationKey={notificationKey}; {string.Join(" ", reasons)}"), cancellationToken);
             }
             _logger.LogInformation(
                 "Claim workflow stage. Stage={Stage} ApplicationId={ApplicationId} ApplicationNumber={ApplicationNumber} ManualReviewCount={ManualReviewCount} InvalidCount={InvalidCount} AnalysedCount={AnalysedCount} CorrelationId={CorrelationId}",
@@ -240,9 +252,11 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         if (assessment.DocumentsMissing > 0)
             throw new InvalidOperationException($"Assessment is incomplete: {assessment.DocumentsMissing} required document(s) are missing or not normalized.");
 
-        await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
-            applicationId, "AssessmentCompleted", application.Status.ToString(), application.Status.ToString(),
-            correlationId, $"DocumentsAnalyzed={assessment.DocumentsAnalyzed};RequiresManualReview={assessment.RequiresManualReview}"), cancellationToken);
+        var assessmentEventKey = $"AssessmentKey={assessment.AssessmentId}";
+        if (!await _events.ExistsAsync(applicationId, "AssessmentCompleted", assessmentEventKey, cancellationToken))
+            await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
+                applicationId, "AssessmentCompleted", application.Status.ToString(), application.Status.ToString(),
+                correlationId, $"{assessmentEventKey}; Assessment completed for {assessment.DocumentsAnalyzed} document(s)."), cancellationToken);
 
         await ReportProgressAsync(jobId, leaseToken, 90, "AssessmentComplete",
             "Documents and assessment complete. Report and mail processing continue in the background.", cancellationToken);
@@ -273,6 +287,15 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         return ProcessingJobOutcome.Handled;
     }
 
+
+    private static string DocumentTypeName(TniDocumentType type) => type switch
+    {
+        TniDocumentType.SponsorshipApprovalLetter => "Sponsorship approval letter",
+        TniDocumentType.BankStatement => "Bank statement",
+        TniDocumentType.ExamPaymentReceipt => "Exam payment receipt",
+        TniDocumentType.ExamCertificate => "Exam certificate",
+        _ => "Document"
+    };
 
     private async Task SendHrVerificationEmailOnceAsync(TniApplication application,
         IReadOnlyList<TniApplicationDocument> manual, IReadOnlyList<(TniApplicationDocument Document, string Reason)> invalid,

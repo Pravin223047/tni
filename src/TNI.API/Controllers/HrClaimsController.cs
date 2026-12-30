@@ -79,7 +79,8 @@ public sealed class HrClaimsController : ControllerBase
         else
             query = query.Where(x => x.a.Status == TniApplicationStatus.Submitted
                 || x.a.Status == TniApplicationStatus.UnderReview
-                || x.a.Status == TniApplicationStatus.DocumentReviewRequired);
+                || x.a.Status == TniApplicationStatus.DocumentReviewRequired
+                || x.a.Status == TniApplicationStatus.InformationRequested);
         query = sort?.ToLowerInvariant() switch
         {
             "employee" => direction == "asc" ? query.OrderBy(x => x.u.FullName) : query.OrderByDescending(x => x.u.FullName),
@@ -94,9 +95,11 @@ public sealed class HrClaimsController : ControllerBase
         var ids = rows.Select(x => x.a.Id).ToArray();
         var docs = await _db.TniApplicationDocuments.AsNoTracking().Where(x => ids.Contains(x.ApplicationId) && x.IsCurrent)
             .GroupBy(x => x.ApplicationId).Select(g => new { Id = g.Key, Count = g.Select(x => x.DocumentType).Distinct().Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
-        var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => ids.Contains(x.ApplicationId))
-            .GroupBy(x => x.ApplicationId).Select(g => new { Id = g.Key, At = g.Max(x => x.AssessedAt) }).ToListAsync(ct);
-        var assessmentDates = assessment.ToDictionary(x => x.Id, x => x.At);
+        var assessmentRows = await _db.TniApplicationAssessments.AsNoTracking().Where(x => ids.Contains(x.ApplicationId))
+            .OrderByDescending(x => x.AssessedAt).ThenByDescending(x => x.Id)
+            .Select(x => new { x.ApplicationId, x.AssessedAt, x.AssessmentJson }).ToListAsync(ct);
+        var latestAssessments = assessmentRows.GroupBy(x => x.ApplicationId).ToDictionary(g => g.Key, g => g.First());
+        var assessmentDates = latestAssessments.ToDictionary(x => x.Key, x => x.Value.AssessedAt);
         var reportIds = await _db.TniApplicationReports.AsNoTracking()
             .Where(report => ids.Contains(report.ApplicationId))
             .Select(report => new { report.ApplicationId, report.Id })
@@ -113,9 +116,11 @@ public sealed class HrClaimsController : ControllerBase
             .ToDictionary(group => group.Key, group => group.SelectMany(x => x.Statuses).ToArray());
 
         var items = rows.Select(x => new QueueItem(x.a.Id, x.a.ApplicationNumber, x.u.FullName, x.a.EmployeeId,
-            x.a.CertificationName, x.a.Provider, x.a.ExamCode, x.a.ActualAmountPaid, null, x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
+            x.a.CertificationName, x.a.Provider, x.a.ExamCode, x.a.ActualAmountPaid,
+            latestAssessments.TryGetValue(x.a.Id, out var latest) ? RecommendedPayable(latest.AssessmentJson, x.a.ApprovedAmount, x.a.ActualAmountPaid) : null,
+            x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
             docs.GetValueOrDefault(x.a.Id), 4,
-            assessmentDates.ContainsKey(x.a.Id) ? $"Assessed {assessmentDates[x.a.Id]:O}" : "Assessment pending",
+            latestAssessments.TryGetValue(x.a.Id, out var assessed) ? AssessmentSummary(assessed.AssessmentJson, assessed.AssessedAt) : "Assessment pending",
             EmailDeliverySummary(deliveryByApplication.GetValueOrDefault(x.a.Id)), Convert.ToBase64String(x.a.RowVersion))).ToArray();
         return Ok(new PageResult<QueueItem>(items, page, pageSize, total));
     }
@@ -163,11 +168,12 @@ public sealed class HrClaimsController : ControllerBase
             };
         }).ToArray();
         var assessment = await _db.TniApplicationAssessments.AsNoTracking().Where(x => x.ApplicationId == applicationId)
-            .OrderByDescending(x => x.AssessedAt).Select(x => new { x.Id, x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
-        var timeline = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
-            .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorUserId, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
-        var reportRows = await _db.TniApplicationReports.AsNoTracking()
-            .Where(report => report.ApplicationId == applicationId)
+            .OrderByDescending(x => x.AssessedAt).ThenByDescending(x => x.Id).Select(x => new { x.Id, x.AssessmentJson, x.PolicyVersion, x.AssessedAt }).FirstOrDefaultAsync(ct);
+        var timelineRows = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
+            .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
+        var timeline = timelineRows.Select(x => new { x.EventType, x.FromStatus, x.ToStatus, ActorUserId = (Guid?)null, x.ActorRole, Remarks = SanitizeTimelineRemarks(x.Remarks), x.OccurredAtUtc }).ToList();
+        var reportRows = assessment is null ? [] : await _db.TniApplicationReports.AsNoTracking()
+            .Where(report => report.ApplicationId == applicationId && report.AssessmentId == assessment.Id)
             .Select(report => new { report.Id, report.ReportType, report.FileSizeBytes, report.GeneratedAt })
             .ToListAsync(ct);
         var reportIdsForDetails = reportRows.Select(report => report.Id).ToArray();
@@ -201,16 +207,16 @@ public sealed class HrClaimsController : ControllerBase
             diagnostic = mailComplete ? null : assessment is null
                 ? "Assessment pending; report mail is not queued yet."
                 : !workerEnabled
-                    ? "Mail dispatch worker is disabled. Set ReportDispatch:Enabled=true in Azure App Configuration and restart the API; Resend only requeues."
+                    ? "Mail delivery is temporarily unavailable and will retry when the service is restored."
                     : mailJob is null
                         ? "Assessment complete but mail dispatch is not queued. Use Resend email."
                         : mailJob.Status == TniReportDispatchStatus.Failed
-                            ? $"Mail dispatch failed ({mailJob.LastErrorCode ?? "unknown error"}), attempt {mailJob.AttemptCount}. Resend requeues it now."
+                            ? $"Mail delivery needs another attempt (attempt {mailJob.AttemptCount}). It retries automatically; HR can also resend."
                             : mailJob.Status == TniReportDispatchStatus.Processing
-                                ? $"Mail dispatch is processing, attempt {mailJob.AttemptCount}. Resend safely recovers only a stale worker lease."
+                                ? $"Mail is being sent in the background (attempt {mailJob.AttemptCount})."
                                 : mailJob.Status == TniReportDispatchStatus.Pending
-                                    ? $"Mail dispatch is queued, attempt {mailJob.AttemptCount}. Resend requeues it now."
-                                    : $"Mail dispatch status: {mailJob.Status}, attempt {mailJob.AttemptCount}."
+                                    ? $"Mail is queued for delivery (attempt {mailJob.AttemptCount})."
+                                    : $"Mail delivery is in progress (attempt {mailJob.AttemptCount})."
         };
         var finalJob = await _db.TniFinalDecisionJobs.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderByDescending(x => x.CreatedAtUtc).Select(x => new { x.DecisionType, x.Status, x.AttemptCount, x.CompletedAtUtc, x.LastErrorCode, x.NextAttemptAtUtc }).FirstOrDefaultAsync(ct);
@@ -226,14 +232,16 @@ public sealed class HrClaimsController : ControllerBase
                 finalJob.Status == "Sent" ? "Employee final mail and HR Finance-forwardable mail: Mail Sent." :
                 $"Final/Finance mail is being sent (attempt {finalJob.AttemptCount}). It retries automatically in the background."
         };
-        var findingOverrides = timeline.Where(x => x.EventType == "AssessmentFindingOverridden")
+        var findingOverridePrefix = assessment is null ? null : $"AssessmentKey={assessment.Id};";
+        var findingOverrides = timeline.Where(x => x.EventType == "AssessmentFindingOverridden" &&
+                findingOverridePrefix != null && x.Remarks != null && x.Remarks.StartsWith(findingOverridePrefix))
             .Select(x => x.Remarks).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
         return Ok(new { application = new { app.Id, app.ApplicationNumber, app.Status, statusLabel = HrStatusLabel(app.Status), app.EmployeeId, employee.FullName,
             employee.Email, app.CertificationName, app.Provider, app.ExamCode, app.ExamDate, app.Result,
             app.ApprovedAmount, app.ApprovalReference, app.ApprovalDate, app.OriginalExamFee, app.DiscountAmount,
             app.TaxAmount, app.ActualAmountPaid, app.HrApprovedAmount, app.ReviewerComments, app.CreatedAt, app.ReviewedAt,
             rowVersion = Convert.ToBase64String(app.RowVersion), canCurrentUserDecide =
-                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId && app.Status is not (TniApplicationStatus.Approved or TniApplicationStatus.Rejected) }, documents = docs, assessment, timeline, reports, mailDispatch, financeMail, findingOverrides });
+                Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var reviewerId) && reviewerId != app.EmployeeUserId && app.Status is not (TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft) }, documents = docs, assessment, timeline, reports, mailDispatch, financeMail, findingOverrides });
     }
 
 
@@ -282,12 +290,16 @@ public sealed class HrClaimsController : ControllerBase
         var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (application is null) return NotFound();
         if (application.EmployeeUserId == actorId) return Forbid();
-        if (application.Status is not (TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired or TniApplicationStatus.UnderReview))
+        if (application.Status is not (TniApplicationStatus.Submitted or TniApplicationStatus.DocumentReviewRequired or TniApplicationStatus.UnderReview or TniApplicationStatus.InformationRequested))
             return Conflict(new ProblemDetails { Title = "Assessment recovery is only available for active claims.", Status = 409 });
 
-        var currentDocuments = await _db.TniApplicationDocuments.AsNoTracking()
-            .Where(x => x.ApplicationId == applicationId && x.IsCurrent)
+        var allEffectiveDocuments = await _db.TniApplicationDocuments.AsNoTracking()
+            .Where(x => x.ApplicationId == applicationId && (x.IsCurrent || x.IsPendingReplacement))
             .ToListAsync(ct);
+        var currentDocuments = allEffectiveDocuments.GroupBy(x => x.DocumentType)
+            .Select(g => g.OrderByDescending(x => x.IsPendingReplacement)
+                .ThenByDescending(x => x.VerificationStatus == DocumentVerificationStatus.Verified)
+                .ThenByDescending(x => x.VersionNumber).First()).ToList();
         var requiredTypes = new[] { TniDocumentType.SponsorshipApprovalLetter, TniDocumentType.BankStatement,
             TniDocumentType.ExamPaymentReceipt, TniDocumentType.ExamCertificate };
         var missingTypes = requiredTypes.Where(type => !currentDocuments.Any(x => x.DocumentType == type)).ToArray();
@@ -302,7 +314,7 @@ public sealed class HrClaimsController : ControllerBase
         if (unverified.Length > 0)
             return Conflict(new ProblemDetails { Title = "All current documents must be verified before assessment recovery.", Detail = $"{unverified.Length} document(s) are not verified.", Status = 409 });
 
-        if (application.Status == TniApplicationStatus.UnderReview)
+        if (application.Status is TniApplicationStatus.UnderReview or TniApplicationStatus.InformationRequested)
         {
             application.ReopenForDocumentProcessing();
             await _db.SaveChangesAsync(ct);
@@ -313,6 +325,8 @@ public sealed class HrClaimsController : ControllerBase
         try
         {
             var queued = await _processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
+            if (!queued)
+                return Conflict(new ProblemDetails { Title = "Claim is not ready for mail processing yet. Complete all required documents first.", Status = 409 });
             if (!queued)
                 return Conflict(new ProblemDetails { Title = "Assessment recovery could not be queued for the current claim state.", Status = 409 });
             _logger.LogInformation("Assessment recovery queued. ApplicationId={ApplicationId} CorrelationId={CorrelationId}", applicationId, correlationId);
@@ -335,7 +349,7 @@ public sealed class HrClaimsController : ControllerBase
         var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (application is null) return NotFound();
         if (application.EmployeeUserId == actorId.Value) return Forbid();
-        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
             return Conflict(new ProblemDetails { Title = "Closed claims cannot change document verification.", Status = 409 });
         try
         {
@@ -360,12 +374,12 @@ public sealed class HrClaimsController : ControllerBase
         var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (application is null) return NotFound();
         if (application.EmployeeUserId == actorId.Value) return Forbid();
-        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
             return Conflict(new ProblemDetails { Title = "Closed claims cannot re-run document analysis.", Status = 409 });
         try
         {
             var result = await _analysis.AnalyzeAsSystemAsync(applicationId, documentId,
-                $"hr:{actorId.Value:N}:{HttpContext.TraceIdentifier}", ct);
+                $"hr:{actorId.Value:N}:{HttpContext.TraceIdentifier}", ct, forceRefresh: true);
             if (result is null) return NotFound();
             var processingQueued = await QueueProcessingAfterDocumentChangeAsync(application, ct);
             return Ok(new { documentId, status = "Analyzed", result, processingQueued });
@@ -388,7 +402,7 @@ public sealed class HrClaimsController : ControllerBase
             .SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (existingApplication is null) return NotFound();
         if (existingApplication.EmployeeUserId == actorId.Value) return Forbid();
-        if (existingApplication.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+        if (existingApplication.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
             return Conflict(new ProblemDetails { Title = "Closed claims cannot change document verification.", Status = 409 });
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var document = await _db.TniApplicationDocuments.SingleOrDefaultAsync(x =>
@@ -429,11 +443,14 @@ public sealed class HrClaimsController : ControllerBase
         var actorId = GetReviewerId(); if (actorId is null) return Unauthorized();
         var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (app is null) return NotFound(); if (app.EmployeeUserId == actorId) return Forbid();
-        if (app.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+        if (app.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
             return Conflict(new ProblemDetails { Title = "Closed claims cannot unlock documents.", Status = 409 });
         var document = await _db.TniApplicationDocuments.SingleOrDefaultAsync(x =>
             x.ApplicationId == applicationId && x.Id == documentId && x.IsCurrent, ct);
         if (document is null) return NotFound();
+        if (await _db.TniApplicationDocuments.AnyAsync(x => x.ApplicationId == applicationId &&
+            x.DocumentType == document.DocumentType && x.IsPendingReplacement, ct))
+            return Conflict(new ProblemDetails { Title = "A replacement is already pending for this document.", Status = 409 });
         try
         {
             document.UnlockReplacement(actorId.Value, request.Reason);
@@ -458,19 +475,20 @@ public sealed class HrClaimsController : ControllerBase
         var actorId = GetReviewerId(); if (actorId is null) return Unauthorized();
         var app = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (app is null) return NotFound(); if (app.EmployeeUserId == actorId) return Forbid();
-        if (app.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+        if (app.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
             return Conflict(new ProblemDetails { Title = "Closed claims cannot override assessment findings.", Status = 409 });
-        var latestAssessmentJson = await _db.TniApplicationAssessments.AsNoTracking()
-            .Where(x => x.ApplicationId == applicationId).OrderByDescending(x => x.AssessedAt)
-            .Select(x => x.AssessmentJson).FirstOrDefaultAsync(ct);
-        if (latestAssessmentJson is null)
+        var latestAssessment = await _db.TniApplicationAssessments.AsNoTracking()
+            .Where(x => x.ApplicationId == applicationId).OrderByDescending(x => x.AssessedAt).ThenByDescending(x => x.Id)
+            .Select(x => new { x.Id, x.AssessmentJson }).FirstOrDefaultAsync(ct);
+        if (latestAssessment is null)
             return Conflict(new ProblemDetails { Title = "Assessment must exist before overriding a finding.", Status = 409 });
+        var latestAssessmentJson = latestAssessment.AssessmentJson;
         var findingSeverity = FindFindingSeverity(latestAssessmentJson, request.FindingKey, request.Label);
         if (findingSeverity is null)
             return Conflict(new ProblemDetails { Title = "Assessment finding was not found in the latest assessment.", Status = 409 });
         if (findingSeverity == "Information")
             return Conflict(new ProblemDetails { Title = "Information findings do not require an HR override.", Status = 409 });
-        var key = request.FindingKey.Trim()[..Math.Min(request.FindingKey.Trim().Length, 300)];
+        var key = $"AssessmentKey={latestAssessment.Id};{request.FindingKey.Trim()}";
         var already = await _db.TniApplicationWorkflowEvents.AnyAsync(x => x.ApplicationId == applicationId &&
             x.EventType == "AssessmentFindingOverridden" && x.Remarks != null && x.Remarks.StartsWith(key + " |"), ct);
         if (already) return Conflict(new ProblemDetails { Title = "Finding already overridden.", Status = 409 });
@@ -492,8 +510,10 @@ public sealed class HrClaimsController : ControllerBase
         var application = await _db.TniApplications.AsNoTracking().SingleOrDefaultAsync(x => x.Id == applicationId, ct);
         if (application is null) return NotFound();
         if (application.EmployeeUserId == actorId) return Forbid();
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
+            return Conflict(new ProblemDetails { Title = "Closed or draft claims cannot resend report mail.", Status = 409 });
         var assessment = await _db.TniApplicationAssessments.AsNoTracking()
-            .Where(x => x.ApplicationId == applicationId).OrderByDescending(x => x.AssessedAt)
+            .Where(x => x.ApplicationId == applicationId).OrderByDescending(x => x.AssessedAt).ThenByDescending(x => x.Id)
             .Select(x => new { x.Id }).FirstOrDefaultAsync(ct);
         if (assessment is null)
         {
@@ -541,63 +561,143 @@ public sealed class HrClaimsController : ControllerBase
             dispatchLastErrorCode = job.LastErrorCode,
             workerEnabled,
             message = !workerEnabled
-                ? "Mail requeued, but the dispatch worker is disabled. Set ReportDispatch:Enabled=true and restart the API."
+                ? "Mail is queued and will retry automatically when mail delivery is restored."
                 : job.Status == TniReportDispatchStatus.Processing
                     ? "Mail is already processing in the background."
-                    : "Mail resend requeued and will be picked up by the background worker."
+                    : "Mail resend queued and will be sent in the background."
         });
     }
 
-    private static string[] UnresolvedAdverseFindings(string assessmentJson, IEnumerable<string?> overrideRemarks)
+    private sealed record ParsedFinding(string Code, string Title, string Message, string Severity)
     {
-        var overrides = overrideRemarks.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).ToArray();
-        var findings = new List<(string Code, string Title, string Message, string Severity)>();
+        public string Key => $"{Code}|{Title}|{Message}";
+    }
+
+    private static bool TryGetPropertyIgnoreCase(JsonElement element, string name, out JsonElement value)
+    {
+        foreach (var property in element.EnumerateObject())
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            { value = property.Value; return true; }
+        value = default; return false;
+    }
+
+    private static string? JsonString(JsonElement element, params string[] names)
+    {
+        foreach (var name in names)
+            if (TryGetPropertyIgnoreCase(element, name, out var value) && value.ValueKind == JsonValueKind.String)
+                return value.GetString();
+        return null;
+    }
+
+    private static string ParseSeverity(JsonElement finding)
+    {
+        if (!TryGetPropertyIgnoreCase(finding, "severity", out var severity)) return "RequiresReview";
+        if (severity.ValueKind == JsonValueKind.Number && severity.TryGetInt32(out var numeric))
+            return numeric switch { 1 => "Information", 2 => "Warning", 3 => "RequiresReview", 4 => "NonCompliance", _ => "RequiresReview" };
+        var text = severity.GetString();
+        return text is "Information" or "Warning" or "RequiresReview" or "NonCompliance" ? text : "RequiresReview";
+    }
+
+    private static List<ParsedFinding> ParseFindings(string assessmentJson)
+    {
+        var findings = new List<ParsedFinding>();
         void Collect(JsonElement element)
         {
             if (element.ValueKind == JsonValueKind.Object)
             {
-                if (element.TryGetProperty("findings", out var array) && array.ValueKind == JsonValueKind.Array)
+                if (TryGetPropertyIgnoreCase(element, "findings", out var array) && array.ValueKind == JsonValueKind.Array)
                     foreach (var finding in array.EnumerateArray())
                     {
                         if (finding.ValueKind != JsonValueKind.Object) continue;
-                        var code = finding.TryGetProperty("code", out var c) ? c.GetString() ?? string.Empty : string.Empty;
-                        var title = finding.TryGetProperty("category", out var cat) ? cat.GetString() :
-                            finding.TryGetProperty("rule", out var rule) ? rule.GetString() :
-                            finding.TryGetProperty("title", out var t) ? t.GetString() : code;
-                        var message = finding.TryGetProperty("message", out var m) ? m.GetString() :
-                            finding.TryGetProperty("description", out var d) ? d.GetString() : string.Empty;
-                        var severity = "Information";
-                        if (finding.TryGetProperty("severity", out var sev))
-                            severity = sev.ValueKind == JsonValueKind.Number && sev.TryGetInt32(out var numeric)
-                                ? numeric switch { 2 => "Warning", 3 => "RequiresReview", 4 => "NonCompliance", _ => "Information" }
-                                : sev.GetString() ?? "Information";
-                        findings.Add((code, title ?? code, message ?? string.Empty, severity));
+                        var code = JsonString(finding, "code") ?? string.Empty;
+                        var title = JsonString(finding, "category", "rule", "title") ?? code;
+                        var message = JsonString(finding, "message", "description") ?? string.Empty;
+                        findings.Add(new ParsedFinding(code, title, message, ParseSeverity(finding)));
                     }
                 foreach (var property in element.EnumerateObject()) Collect(property.Value);
             }
             else if (element.ValueKind == JsonValueKind.Array)
                 foreach (var item in element.EnumerateArray()) Collect(item);
         }
-        try { using var document = JsonDocument.Parse(assessmentJson); Collect(document.RootElement); }
+        using var document = JsonDocument.Parse(assessmentJson);
+        Collect(document.RootElement);
+        return findings.GroupBy(f => f.Key, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+    }
+
+    private static string[] UnresolvedAdverseFindings(string assessmentJson, IEnumerable<string?> overrideRemarks)
+    {
+        var overrides = overrideRemarks.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).ToArray();
+        List<ParsedFinding> findings;
+        try { findings = ParseFindings(assessmentJson); }
         catch (JsonException) { return ["Assessment findings could not be read."]; }
         return findings
             .Where(f => !f.Severity.Equals("Information", StringComparison.OrdinalIgnoreCase))
-            .GroupBy(f => $"{f.Code}|{f.Title}|{f.Message}", StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
             .Where(f => !overrides.Any(o =>
-                (!string.IsNullOrWhiteSpace(f.Code) && o.Contains(f.Code, StringComparison.OrdinalIgnoreCase)) ||
-                o.Contains(f.Title, StringComparison.OrdinalIgnoreCase)))
+            {
+                var separator = o.IndexOf(';');
+                var exact = separator >= 0 ? o[(separator + 1)..] : o;
+                return exact.StartsWith(f.Key + " |", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(exact.Trim(), f.Key, StringComparison.OrdinalIgnoreCase);
+            }))
             .Select(f => $"{f.Title}: {f.Message}")
             .ToArray();
     }
 
+    private static decimal? RecommendedPayable(string assessmentJson, decimal? approvedAmount, decimal actualAmountPaid)
+    {
+        try
+        {
+            var findings = ParseFindings(assessmentJson);
+            if (findings.Any(f => !f.Severity.Equals("Information", StringComparison.OrdinalIgnoreCase))) return null;
+            using var document = JsonDocument.Parse(assessmentJson);
+            decimal? amount = null;
+            if (TryGetPropertyIgnoreCase(document.RootElement, "recommendedPayableAmount", out var recommended) &&
+                recommended.ValueKind == JsonValueKind.Number && recommended.TryGetDecimal(out var value)) amount = value;
+            else if (TryGetPropertyIgnoreCase(document.RootElement, "policyEvaluation", out var policy) &&
+                     TryGetPropertyIgnoreCase(policy, "individualCost", out var individual) &&
+                     individual.ValueKind == JsonValueKind.Number && individual.TryGetDecimal(out var cost)) amount = cost;
+            if (amount is null or <= 0) return null;
+            var capped = Math.Min(amount.Value, Math.Min(approvedAmount ?? actualAmountPaid, actualAmountPaid));
+            return capped > 0 ? decimal.Round(capped, 2, MidpointRounding.AwayFromZero) : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private static string AssessmentSummary(string assessmentJson, DateTime assessedAt)
+    {
+        try
+        {
+            var findings = ParseFindings(assessmentJson);
+            var adverse = findings.Count(f => !f.Severity.Equals("Information", StringComparison.OrdinalIgnoreCase));
+            return adverse == 0
+                ? $"Assessed {assessedAt:dd MMM yyyy} · No adverse findings"
+                : $"Assessed {assessedAt:dd MMM yyyy} · {adverse} adverse finding{(adverse == 1 ? string.Empty : "s")} — HR review required";
+        }
+        catch (JsonException) { return $"Assessed {assessedAt:dd MMM yyyy} · Assessment needs refresh"; }
+    }
+
     private async Task<bool> QueueProcessingAfterDocumentChangeAsync(TniApplication application, CancellationToken ct)
     {
-        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
             return false;
+        var requiredTypes = new[] { TniDocumentType.SponsorshipApprovalLetter, TniDocumentType.BankStatement,
+            TniDocumentType.ExamPaymentReceipt, TniDocumentType.ExamCertificate };
+        var presentTypes = await _db.TniApplicationDocuments.AsNoTracking()
+            .Where(x => x.ApplicationId == application.Id && (x.IsCurrent || x.IsPendingReplacement))
+            .Select(x => x.DocumentType).Distinct().ToListAsync(ct);
+        if (!requiredTypes.All(presentTypes.Contains)) return false;
         if (application.Status is TniApplicationStatus.UnderReview or TniApplicationStatus.InformationRequested)
         {
+            var previousStatus = application.Status;
+            var previousComments = application.ReviewerComments;
             application.ReopenForDocumentProcessing();
+            _db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.Create(application.Id,
+                "DocumentChangeReprocessing", previousStatus.ToString(), application.Status.ToString(), null,
+                "System", previousStatus == TniApplicationStatus.InformationRequested &&
+                    !string.IsNullOrWhiteSpace(previousComments)
+                    ? $"Document changed after information was requested: {previousComments}"
+                    : "Document changed; verification, analysis and assessment will refresh.",
+                HttpContext.TraceIdentifier));
             await _db.SaveChangesAsync(ct);
         }
         var queued = await _processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
@@ -611,50 +711,26 @@ public sealed class HrClaimsController : ControllerBase
     {
         try
         {
-            using var document = JsonDocument.Parse(assessmentJson);
-            return ContainsFindingSeverity(document.RootElement, findingKey, label);
+            var finding = ParseFindings(assessmentJson).FirstOrDefault(f =>
+                string.Equals(f.Key, findingKey.Trim(), StringComparison.OrdinalIgnoreCase));
+            return finding?.Severity;
         }
         catch (JsonException) { return null; }
     }
 
-    private static string? ContainsFindingSeverity(JsonElement element, string findingKey, string label)
+    private static string? SanitizeTimelineRemarks(string? remarks)
     {
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            if (element.TryGetProperty("findings", out var findings) && findings.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var finding in findings.EnumerateArray())
-                {
-                    if (finding.ValueKind != JsonValueKind.Object) continue;
-                    var code = finding.TryGetProperty("code", out var codeValue) ? codeValue.GetString() : null;
-                    var title = finding.TryGetProperty("title", out var titleValue) ? titleValue.GetString() :
-                        finding.TryGetProperty("category", out var categoryValue) ? categoryValue.GetString() :
-                        finding.TryGetProperty("rule", out var ruleValue) ? ruleValue.GetString() : null;
-                    var matches = (!string.IsNullOrWhiteSpace(code) &&
-                                   findingKey.Contains(code, StringComparison.OrdinalIgnoreCase)) ||
-                                  (!string.IsNullOrWhiteSpace(title) &&
-                                   string.Equals(title.Trim(), label.Trim(), StringComparison.OrdinalIgnoreCase));
-                    if (!matches) continue;
-                    if (!finding.TryGetProperty("severity", out var severity)) return "Information";
-                    if (severity.ValueKind == JsonValueKind.Number && severity.TryGetInt32(out var numeric))
-                        return numeric switch { 1 => "Information", 2 => "Warning", 3 => "RequiresReview", 4 => "NonCompliance", _ => "Information" };
-                    return severity.GetString();
-                }
-            }
-            foreach (var property in element.EnumerateObject())
-            {
-                var found = ContainsFindingSeverity(property.Value, findingKey, label);
-                if (found is not null) return found;
-            }
-            return null;
-        }
-        if (element.ValueKind == JsonValueKind.Array)
-            foreach (var item in element.EnumerateArray())
-            {
-                var found = ContainsFindingSeverity(item, findingKey, label);
-                if (found is not null) return found;
-            }
-        return null;
+        if (string.IsNullOrWhiteSpace(remarks)) return remarks;
+        var safe = System.Text.RegularExpressions.Regex.Replace(remarks,
+            @"(?i)^\s*(?:AssessmentKey|NotificationKey)\s*=\s*[^;]+;\s*", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe,
+            @"(?i)\b(?:JobId|DocumentId|ApplicationId|CorrelationId|TraceId|AssessmentKey|NotificationKey)\s*[:=]\s*[^,;\s]+", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe,
+            @"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe,
+            @"(?i)\b[A-Za-z]+Exception\b", "processing issue");
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\s{2,}", " ").Trim(' ', ';', ',');
+        return string.IsNullOrWhiteSpace(safe) ? "Claim updated." : safe;
     }
 
     private static string EmailDeliverySummary(TNI.Domain.Enums.TniReportEmailDeliveryStatus[]? statuses)
@@ -676,9 +752,9 @@ public sealed class HrClaimsController : ControllerBase
     public async Task<IActionResult> Timeline(Guid applicationId, CancellationToken ct)
     {
         if (!await _db.TniApplications.AnyAsync(x => x.Id == applicationId, ct)) return NotFound();
-        var events = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
-            .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorUserId, x.ActorRole, x.Remarks, x.CorrelationId, x.OccurredAtUtc }).ToListAsync(ct);
-        return Ok(events);
+        var rows = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
+            .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
+        return Ok(rows.Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, Remarks = SanitizeTimelineRemarks(x.Remarks), x.OccurredAtUtc }));
     }
 
     [HttpGet("~/api/applications/{applicationId:guid}/timeline")]
@@ -688,9 +764,9 @@ public sealed class HrClaimsController : ControllerBase
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userId, out var employeeId)) return Unauthorized();
         if (!await _db.TniApplications.AnyAsync(x => x.Id == applicationId && x.EmployeeUserId == employeeId, ct)) return NotFound();
-        var events = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
+        var rows = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
             .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
-        return Ok(events);
+        return Ok(rows.Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, Remarks = SanitizeTimelineRemarks(x.Remarks), x.OccurredAtUtc }));
     }
 
     [HttpPost("{applicationId:guid}/approve")]
@@ -736,20 +812,39 @@ public sealed class HrClaimsController : ControllerBase
         {
             if (app.Status != TniApplicationStatus.UnderReview)
                 return Conflict(new ProblemDetails { Title = "Claim is not ready for HR decision. Complete document verification and assessment first.", Status = 409 });
+            if (await _db.TniApplicationDocuments.AnyAsync(x => x.ApplicationId == applicationId && x.IsPendingReplacement, ct))
+                return Conflict(new ProblemDetails { Title = "A document replacement is still pending. Complete its verification, analysis and assessment before deciding.", Status = 409 });
             if (action == "Approve")
             {
                 var currentDocuments = await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.ApplicationId == applicationId && x.IsCurrent).ToListAsync(ct);
-                if (currentDocuments.Count < 4 || currentDocuments.Any(x => x.VerificationStatus != DocumentVerificationStatus.Verified))
+                var requiredTypes = new[] { TniDocumentType.SponsorshipApprovalLetter, TniDocumentType.BankStatement,
+                    TniDocumentType.ExamPaymentReceipt, TniDocumentType.ExamCertificate };
+                var effectiveDocuments = currentDocuments.GroupBy(x => x.DocumentType)
+                    .Select(g => g.OrderByDescending(x => x.VerificationStatus == DocumentVerificationStatus.Verified)
+                        .ThenByDescending(x => x.VersionNumber).First()).ToList();
+                if (effectiveDocuments.Any(x => x.ReplacementUnlockedAtUtc != null))
+                    return Conflict(new ProblemDetails { Title = "A document is unlocked for replacement. Complete replacement, verification, analysis and assessment before approval.", Status = 409 });
+                if (!requiredTypes.All(type => effectiveDocuments.Any(x => x.DocumentType == type &&
+                        x.VerificationStatus == DocumentVerificationStatus.Verified)))
                     return Conflict(new ProblemDetails { Title = "All required documents must be verified before approval.", Status = 409 });
-                var latestAssessmentJson = await _db.TniApplicationAssessments.AsNoTracking()
-                    .Where(x => x.ApplicationId == applicationId).OrderByDescending(x => x.AssessedAt)
-                    .Select(x => x.AssessmentJson).FirstOrDefaultAsync(ct);
-                if (latestAssessmentJson is null)
+                var analyzedIds = await _db.TniDocumentExtractions.AsNoTracking()
+                    .Where(x => effectiveDocuments.Select(d => d.Id).Contains(x.DocumentId))
+                    .Select(x => x.DocumentId).Distinct().ToListAsync(ct);
+                if (!requiredTypes.All(type => effectiveDocuments.Any(x => x.DocumentType == type && analyzedIds.Contains(x.Id))))
+                    return Conflict(new ProblemDetails { Title = "All required documents must be analysed before approval.", Status = 409 });
+                var latestAssessment = await _db.TniApplicationAssessments.AsNoTracking()
+                    .Where(x => x.ApplicationId == applicationId).OrderByDescending(x => x.AssessedAt).ThenByDescending(x => x.Id)
+                    .Select(x => new { x.Id, x.AssessmentJson, x.PolicyVersion }).FirstOrDefaultAsync(ct);
+                if (latestAssessment is null)
                     return Conflict(new ProblemDetails { Title = "Assessment must be completed before approval.", Status = 409 });
+                if (!latestAssessment.PolicyVersion.EndsWith("POC-3", StringComparison.OrdinalIgnoreCase))
+                    return Conflict(new ProblemDetails { Title = "Assessment must be refreshed before approval.", Detail = "Re-run assessment so the latest verified evidence and current policy checks are used.", Status = 409 });
+                var overridePrefix = $"AssessmentKey={latestAssessment.Id};";
                 var overrideRemarks = await _db.TniApplicationWorkflowEvents.AsNoTracking()
-                    .Where(x => x.ApplicationId == applicationId && x.EventType == "AssessmentFindingOverridden")
+                    .Where(x => x.ApplicationId == applicationId && x.EventType == "AssessmentFindingOverridden" &&
+                        x.Remarks != null && x.Remarks.StartsWith(overridePrefix))
                     .Select(x => x.Remarks).ToArrayAsync(ct);
-                var unresolved = UnresolvedAdverseFindings(latestAssessmentJson, overrideRemarks);
+                var unresolved = UnresolvedAdverseFindings(latestAssessment.AssessmentJson, overrideRemarks);
                 if (unresolved.Length > 0)
                     return Conflict(new ProblemDetails
                     {

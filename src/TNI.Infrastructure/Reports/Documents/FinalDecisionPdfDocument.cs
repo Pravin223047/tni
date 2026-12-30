@@ -131,7 +131,7 @@ internal sealed class FinalDecisionPdfDocument(
             Heading(column, "APPLICATION TIMELINE");
             if (data.Timeline.Count == 0)
             {
-                column.Item().Text("No workflow events were recorded.").Italic();
+                column.Item().Text("No timeline events were recorded.").Italic();
                 return;
             }
             foreach (var item in data.Timeline)
@@ -142,7 +142,8 @@ internal sealed class FinalDecisionPdfDocument(
                     row.RelativeItem().Column(details =>
                     {
                         details.Item().Text(item.EventType).Bold();
-                        details.Item().Text($"{item.FromStatus ?? "—"} → {item.ToStatus ?? "—"}");
+                        if (!string.IsNullOrWhiteSpace(item.FromStatus) && !string.IsNullOrWhiteSpace(item.ToStatus))
+                            details.Item().Text($"{item.FromStatus} → {item.ToStatus}");
                         if (!string.IsNullOrWhiteSpace(item.Remarks)) details.Item().Text(item.Remarks).FontSize(8);
                     });
                 });
@@ -171,5 +172,5 @@ internal sealed class FinalDecisionPdfDocument(
         });
 
     private static string Date(DateTime value) => value.ToUniversalTime().ToString("dd MMM yyyy HH:mm 'UTC'", CultureInfo.InvariantCulture);
-    private static string Money(decimal value) => value.ToString("N2", CultureInfo.InvariantCulture);
+    private static string Money(decimal value) => "₹" + value.ToString("N2", CultureInfo.InvariantCulture) + " (INR)";
 }

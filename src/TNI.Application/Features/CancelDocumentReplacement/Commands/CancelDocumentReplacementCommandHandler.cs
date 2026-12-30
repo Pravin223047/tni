@@ -2,6 +2,7 @@ using MediatR;
 using TNI.Application.Abstractions.Identity;
 using TNI.Application.Abstractions.Persistence;
 using TNI.Domain.Enums;
+using TNI.Application.Abstractions.Processing;
 namespace TNI.Application.Features.CancelDocumentReplacement.Commands;
 public sealed class CancelDocumentReplacementCommandHandler
    : IRequestHandler<CancelDocumentReplacementCommand, bool>
@@ -10,16 +11,19 @@ public sealed class CancelDocumentReplacementCommandHandler
    private readonly ITniApplicationDocumentRepository _documentRepository;
    private readonly ICurrentEmployeeService _currentEmployeeService;
    private readonly IUnitOfWork _unitOfWork;
+   private readonly IApplicationProcessingEnqueuer? _processingEnqueuer;
    public CancelDocumentReplacementCommandHandler(
        ITniApplicationRepository applicationRepository,
        ITniApplicationDocumentRepository documentRepository,
        ICurrentEmployeeService currentEmployeeService,
-       IUnitOfWork unitOfWork)
+       IUnitOfWork unitOfWork,
+       IApplicationProcessingEnqueuer? processingEnqueuer = null)
    {
        _applicationRepository = applicationRepository;
        _documentRepository = documentRepository;
        _currentEmployeeService = currentEmployeeService;
        _unitOfWork = unitOfWork;
+       _processingEnqueuer = processingEnqueuer;
    }
    public async Task<bool> Handle(
        CancelDocumentReplacementCommand request,
@@ -88,6 +92,8 @@ public sealed class CancelDocumentReplacementCommandHandler
        // 8. Cancel replacement.
        replacement.CancelReplacement();
        await _unitOfWork.SaveChangesAsync(cancellationToken);
+       if (_processingEnqueuer is not null)
+           await _processingEnqueuer.EnqueueWhenReadyAsync(application, cancellationToken);
        return true;
    }
 }

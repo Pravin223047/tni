@@ -296,10 +296,12 @@ public class TniApplication
         EnsureReviewer(reviewerId);
         if (Status != TniApplicationStatus.UnderReview)
             throw new InvalidOperationException("Only applications under review can be approved.");
-        if (approvedReimbursementAmount <= 0 || approvedReimbursementAmount > ActualAmountPaid)
+        var roundedAmount = decimal.Round(approvedReimbursementAmount, 2, MidpointRounding.AwayFromZero);
+        var payableCap = Math.Min(ActualAmountPaid, ApprovedAmount);
+        if (roundedAmount <= 0 || roundedAmount > payableCap)
             throw new ArgumentOutOfRangeException(nameof(approvedReimbursementAmount),
-                "HR-approved reimbursement must be greater than zero and cannot exceed the amount paid.");
-        HrApprovedAmount = decimal.Round(approvedReimbursementAmount, 2, MidpointRounding.AwayFromZero);
+                "HR-approved reimbursement must be at least 0.01 and cannot exceed the sponsorship approved amount or amount paid.");
+        HrApprovedAmount = roundedAmount;
         RejectionDisposition = null;
         Status = TniApplicationStatus.Approved;
         ReviewerComments = NormalizeOptional(comments);

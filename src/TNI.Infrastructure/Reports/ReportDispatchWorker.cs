@@ -130,6 +130,20 @@ public sealed class ReportDispatchWorker(
 
         try
         {
+            var dbCheck = scope.ServiceProvider.GetRequiredService<TNIIntelligenceDbContext>();
+            var latestAssessmentId = await dbCheck.TniApplicationAssessments.AsNoTracking()
+                .Where(x => x.ApplicationId == job.ApplicationId)
+                .OrderByDescending(x => x.AssessedAt).ThenByDescending(x => x.Id)
+                .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+            var claimStatus = await dbCheck.TniApplications.AsNoTracking()
+                .Where(x => x.Id == job.ApplicationId).Select(x => x.Status).FirstOrDefaultAsync(ct);
+            if (latestAssessmentId != job.AssessmentId || claimStatus is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
+            {
+                await jobs.MarkCompletedAsync(job.Id, ct);
+                logger.LogInformation("Superseded or closed claim report/mail dispatch skipped. DispatchJobId={DispatchJobId} ApplicationId={ApplicationId} AssessmentId={AssessmentId} LatestAssessmentId={LatestAssessmentId} ClaimStatus={ClaimStatus}",
+                    job.Id, job.ApplicationId, job.AssessmentId, latestAssessmentId, claimStatus);
+                return true;
+            }
             var processingJobs = scope.ServiceProvider.GetRequiredService<ITniApplicationProcessingJobRepository>();
             await processingJobs.UpdateProgressByApplicationAsync(job.ApplicationId, 92, "GeneratingReports",
                 "Assessment complete. PDF reports are being generated in the background.", ct);
@@ -159,7 +173,8 @@ public sealed class ReportDispatchWorker(
 
             await processingJobs.UpdateProgressByApplicationAsync(job.ApplicationId, 95, "SendingMail",
                 "PDF reports are ready. Employee and HR mail is being sent in the background.", ct);
-            await AddTimelineEventOnceAsync(db, job.ApplicationId, "ReportGenerated", "Assessment reports generated.", ct);
+            await AddTimelineEventOnceAsync(db, job.ApplicationId, "ReportGenerated",
+                $"AssessmentKey={job.AssessmentId}; Assessment reports generated.", ct);
             var email = scope.ServiceProvider.GetRequiredService<IReportEmailDeliveryService>();
             await email.SendReportsAsync(job.AssessmentId, ct);
             await processingJobs.UpdateProgressByApplicationAsync(job.ApplicationId, 98, "ConfirmingMail",
@@ -187,7 +202,8 @@ public sealed class ReportDispatchWorker(
             await jobs.MarkCompletedAsync(job.Id, ct);
             await processingJobs.UpdateProgressByApplicationAsync(job.ApplicationId, 100, "Complete",
                 "Processing complete. Mail Sent.", ct);
-            await AddTimelineEventOnceAsync(db, job.ApplicationId, "MailSent", "Employee and HR report mail sent.", ct);
+            await AddTimelineEventOnceAsync(db, job.ApplicationId, "MailSent",
+                $"AssessmentKey={job.AssessmentId}; Employee and HR report mail sent.", ct);
             logger.LogInformation(
                 "Claim report/mail dispatch completed. DispatchJobId={DispatchJobId} ApplicationId={ApplicationId} AssessmentId={AssessmentId} Attempts={AttemptCount} ProgressPercent={ProgressPercent} MailStatus={MailStatus}",
                 job.Id, job.ApplicationId, job.AssessmentId, job.AttemptCount, 100, "Mail Sent");
@@ -231,8 +247,10 @@ public sealed class ReportDispatchWorker(
     private static async Task AddTimelineEventOnceAsync(
         TNIIntelligenceDbContext db, Guid applicationId, string eventType, string remarks, CancellationToken ct)
     {
+        var eventKey = remarks.Split(';', 2)[0];
         if (await db.TniApplicationWorkflowEvents.AsNoTracking()
-            .AnyAsync(x => x.ApplicationId == applicationId && x.EventType == eventType, ct)) return;
+            .AnyAsync(x => x.ApplicationId == applicationId && x.EventType == eventType &&
+                x.Remarks != null && x.Remarks.StartsWith(eventKey), ct)) return;
         var status = await db.TniApplications.AsNoTracking()
             .Where(x => x.Id == applicationId).Select(x => x.Status.ToString()).SingleOrDefaultAsync(ct) ?? "UnderReview";
         db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(

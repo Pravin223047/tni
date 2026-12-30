@@ -78,7 +78,8 @@ public sealed class TniApplicationProcessingWorker : BackgroundService
         try
         {
             await events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(job.ApplicationId,
-                "ProcessingStarted", "Submitted", "Processing", correlationId, $"JobId={job.Id}"), cancellationToken);
+                "ProcessingStarted", "Submitted", "Submitted", correlationId,
+                "Claim processing started in the background."), cancellationToken);
             var outcome = await processor.ProcessAsync(job.ApplicationId, job.Id, job.LeaseToken.Value, correlationId, leaseLost.Token);
             if (Volatile.Read(ref leaseOwned) == 0) return true;
 
@@ -108,7 +109,8 @@ public sealed class TniApplicationProcessingWorker : BackgroundService
                 try
                 {
                     await events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(job.ApplicationId,
-                        "ProcessingFailed", "Processing", "ProcessingFailed", correlationId, ex.GetType().Name), cancellationToken);
+                        "ProcessingFailed", "Submitted", "Submitted", correlationId,
+                        "Claim processing needs another attempt and will retry automatically."), cancellationToken);
                     var failed = await repository.MarkFailedAsync(job.Id, job.LeaseToken.Value,
                         "ProcessingFailed", _retryDelay, cancellationToken);
                     if (!failed) _logger.LogWarning("Could not mark job {JobId} failed because its lease is no longer owned.", job.Id);

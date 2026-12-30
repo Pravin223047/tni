@@ -58,7 +58,7 @@ public sealed class EmployeeReviewStatusController(
              (x.IsCurrent && x.VerificationStatus == DocumentVerificationStatus.RequiresReview) ||
              (x.IsCurrent && x.VerificationStatus == DocumentVerificationStatus.Rejected)), ct);
         if (hasStaleDocumentState &&
-            application.Status is not (TniApplicationStatus.Approved or TniApplicationStatus.Rejected))
+            application.Status is not (TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft))
         {
             if (application.Status is TniApplicationStatus.UnderReview or TniApplicationStatus.InformationRequested)
             {
@@ -66,6 +66,8 @@ public sealed class EmployeeReviewStatusController(
                 await db.SaveChangesAsync(ct);
             }
             var queuedStale = await processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
+            if (!queuedStale)
+                return Conflict(new ProblemDetails { Title = "Claim is not ready for processing yet. Complete all required documents first.", Status = 409 });
             logger.LogInformation(
                 "Claim status refresh requeued processing for stale document state. ApplicationId={ApplicationId} ApplicationStatus={ApplicationStatus} ProcessingQueued={ProcessingQueued} ActorUserId={ActorUserId}",
                 applicationId, application.Status, queuedStale, actorId);
@@ -89,6 +91,8 @@ public sealed class EmployeeReviewStatusController(
             // (including existing HR-verification-waiting claims): requeue
             // durable processing so analysis/HR-verification email retries.
             var queued = await processingEnqueuer.EnqueueWhenReadyAsync(application, ct);
+            if (!queued)
+                return Conflict(new ProblemDetails { Title = "Claim is not ready for processing yet. Complete all required documents first.", Status = 409 });
             logger.LogInformation(
                 "Claim status refresh before assessment. ApplicationId={ApplicationId} ApplicationStatus={ApplicationStatus} ProcessingQueued={ProcessingQueued} ActorUserId={ActorUserId}",
                 applicationId, application.Status, queued, actorId);
@@ -126,6 +130,8 @@ public sealed class EmployeeReviewStatusController(
             });
         }
 
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
+            return Conflict(new ProblemDetails { Title = "Closed or draft claims cannot resend report mail.", Status = 409 });
         var before = await dispatchJobs.GetByAssessmentIdAsync(assessmentId.Value, ct);
         var job = await dispatchJobs.RequeueAsync(assessmentId.Value, applicationId, ct);
         var workerEnabled = WorkerEnabled();
@@ -156,7 +162,7 @@ public sealed class EmployeeReviewStatusController(
             dispatchLastErrorCode = job.LastErrorCode,
             workerEnabled,
             message = !workerEnabled
-                ? "Mail is queued, but the dispatch worker is disabled. Set ReportDispatch:Enabled=true and restart the API."
+                ? "Mail is queued and will retry when delivery service is restored."
                 : job.Status == TniReportDispatchStatus.Processing
                     ? "Mail is already processing in the background."
                     : "Mail dispatch requeued and will be picked up by the background worker."

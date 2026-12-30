@@ -693,7 +693,7 @@
         ? string.Empty
         : DuplicateClaimIsClosed
             ? $"Duplicate claim: {DuplicateMatchedFields} already exists in a closed claim. Status: {ClosedStatusLabel(DuplicateClaim.Status)}. Application ID: {DuplicateClaim.ApplicationNumber}. A duplicate claim cannot be created with these details."
-            : $"Possible duplicate claim: {DuplicateMatchedFields} already exists in another claim. Status: {DuplicateClaim.Status}. Application ID: {DuplicateClaim.ApplicationNumber}. Please check that claim before creating another one.";
+            : $"Possible duplicate claim: {DuplicateMatchedFields} already exists in another claim. Status: {DuplicateStatusLabel(DuplicateClaim.Status)}. Application ID: {DuplicateClaim.ApplicationNumber}. Please check that claim before creating another one.";
 
     private string DuplicateMatchedFields
     {
@@ -744,6 +744,18 @@
             ? string.Empty
             : string.Join(' ', value.Trim().ToUpperInvariant()
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    private static string DuplicateStatusLabel(string? status) => status switch
+    {
+        "Draft" => "Draft",
+        "Submitted" => "Submitted",
+        "UnderReview" => "Under Review",
+        "InformationRequested" => "Information Requested",
+        "DocumentReviewRequired" => "Document Review Required",
+        "Approved" => "Approved — Closed",
+        "Rejected" => "Rejected — Closed",
+        _ => "In progress"
+    };
 
     private static string ClosedStatusLabel(string? status) =>
         string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase) ? "Approved — Closed"

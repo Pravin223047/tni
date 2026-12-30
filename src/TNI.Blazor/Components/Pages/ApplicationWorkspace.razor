@@ -172,7 +172,7 @@
                     }
                     else if (_reviewStatus?.EmployeeEmailStatus is "Pending" or "Queued" || _reviewStatus?.HrEmailStatus is "Pending" or "Queued")
                     {
-                        <p class="mt-2 text-xs text-slate-500">Pending means the durable email dispatch queue has not yet confirmed delivery. Status refreshes automatically; sent timestamps appear in the activity timeline.</p>
+                        <p class="mt-2 text-xs text-slate-500">Pending means email delivery has not been confirmed yet. Status refreshes automatically; sent timestamps appear in the activity timeline.</p>
                     }
                 </div>
                 <button type="button" class="min-h-10 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -237,12 +237,12 @@
                 {
                     <p class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700" role="status">
                         <strong>Mail status:</strong> @_reviewStatus.MailDiagnostic
-                        <span class="block">Mail delivery: @ReportStatusLabel(_reviewStatus.DispatchStatus) · Attempt @_reviewStatus.DispatchAttemptCount · Worker @(_reviewStatus.DispatchWorkerEnabled ? "enabled" : "disabled")@(string.IsNullOrWhiteSpace(_reviewStatus.DispatchLastErrorCode) ? string.Empty : " · Delivery issue recorded; automatic retry is scheduled")@(_reviewStatus.DispatchNextAttemptAtUtc is null ? string.Empty : $" · Next attempt {_reviewStatus.DispatchNextAttemptAtUtc.Value.ToLocalTime():dd MMM yyyy, HH:mm}")</span>
+                        <span class="block">Mail delivery: @ReportStatusLabel(_reviewStatus.DispatchStatus) · Attempt @_reviewStatus.DispatchAttemptCount@(string.IsNullOrWhiteSpace(_reviewStatus.DispatchLastErrorCode) ? string.Empty : " · Delivery issue recorded; automatic retry is scheduled")@(_reviewStatus.DispatchNextAttemptAtUtc is null ? string.Empty : $" · Next attempt {_reviewStatus.DispatchNextAttemptAtUtc.Value.ToLocalTime():dd MMM yyyy, HH:mm}")</span>
                     </p>
                 }
                 @if (!_reviewStatus.DispatchWorkerEnabled && !IsMailComplete)
                 {
-                    <p class="mt-4 rounded-xl border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900" role="alert">Mail dispatch worker is disabled, so queued mail cannot be sent. Set <strong>ReportDispatch:Enabled=true</strong> in Azure App Configuration (it overrides appsettings.json) and restart the API. Refresh/HR Resend only requeues; do not resubmit the application.</p>
+                    <p class="mt-4 rounded-xl border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900" role="alert">Mail delivery is temporarily unavailable. Your claim is safe and mail will retry automatically when the service is restored. Please do not resubmit the application.</p>
                 }
                 @if (!_reviewStatus.HrVerificationRequired && _reviewStatus.EmployeeEmailStatus == "Sent")
                 {
@@ -475,7 +475,11 @@
         "FinalDecisionEmailSent" => "Final decision — Mail Sent",
         "FinalDecisionEmailFailed" => "Final decision email retrying",
         "Resubmitted" or "ApplicationResubmitted" => "Claim resubmitted",
-        _ => eventType
+        "DocumentReplacementActivated" => "Latest document version activated",
+        "DocumentChangeReprocessing" => "Document changed — processing refreshed",
+        "HrDocumentAnalysisRerun" => "HR re-ran document analysis",
+        "HrAssessmentRecoveryQueued" => "HR queued assessment refresh",
+        _ => "Claim updated"
     };
 
     private string ProcessingStageLabel => _reviewStatus?.ProcessingStage switch
@@ -485,9 +489,14 @@
         "AnalysingDocuments" or "VerifyingDocuments" => "Analysing documents",
         "Assessment" => "Assessment running",
         "AssessmentComplete" => "Assessment complete",
+        "GeneratingReports" => "Generating PDF reports",
+        "SendingMail" => "Sending mail",
+        "ConfirmingMail" => "Confirming mail delivery",
+        "ReportAndMail" => "Preparing reports and mail",
+        "ReportAndMailRetry" => "Report or mail retrying automatically",
         "AutoRetryScheduled" => "Retrying automatically",
         "Complete" => "Complete",
-        var stage => stage ?? "Processing"
+        _ => "Processing"
     };
 
     private string WorkflowHeadline => _reviewStatus?.HrVerificationRequired == true

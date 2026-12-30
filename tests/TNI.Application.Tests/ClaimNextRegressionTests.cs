@@ -221,7 +221,7 @@ public sealed class ClaimNextRegressionTests
         var hrDetails = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor"));
         // Info-only older snapshot: payable falls back to individual cost.
         Assert.Contains("JsonDecimal(json, \"individualCost\")", hrDetails);
-        Assert.Contains("Math.Round(amount.Value, 2", hrDetails);
+        Assert.Contains("Math.Round(capped, 2", hrDetails);
         Assert.DoesNotContain("idempotency key", hrDetails);
         Assert.DoesNotContain("Mail debug:", hrDetails);
         Assert.DoesNotContain("Error {_details", hrDetails);
@@ -272,6 +272,36 @@ public sealed class ClaimNextRegressionTests
         var program = File.ReadAllText(Path.Combine(root, "src", "TNI.API", "Program.cs"));
         Assert.Contains("GetPendingMigrationsAsync", program);
         Assert.Contains("Database migration pending", program);
+    }
+
+    [Fact]
+    public void GeneralisedClaimEvidenceTimelineAndMailGuardsArePresent()
+    {
+        var root = FindRepositoryRoot();
+        string Read(params string[] parts) => File.ReadAllText(Path.Combine([root, .. parts]));
+        var assessment = Read("src", "TNI.Application", "Features", "Assessment", "Services", "ApplicationAssessmentService.cs");
+        Assert.Contains("POC-3", assessment);
+        Assert.Contains("EvidenceScore", assessment);
+        Assert.Contains("GetByDocumentIdAsync", assessment);
+        Assert.Contains("Closed or draft claims cannot be reassessed.", assessment);
+        Assert.Contains("not pass", assessment);
+        var hr = Read("src", "TNI.API", "Controllers", "HrClaimsController.cs");
+        Assert.Contains("A document replacement is still pending.", hr);
+        Assert.Contains("AssessmentKey={latestAssessment.Id};", hr);
+        Assert.Contains("SanitizeTimelineRemarks", hr);
+        Assert.Contains("RecommendedPayable(latest.AssessmentJson", hr);
+        var processor = Read("src", "TNI.Infrastructure", "Services", "Processing", "ApplicationProcessingJobProcessor.cs");
+        Assert.Contains("DocumentReplacementActivated", processor);
+        Assert.Contains("Bank statement: HR manual verification is required.", processor.Replace("DocumentTypeName(x.DocumentType)", "Bank statement"));
+        var dispatch = Read("src", "TNI.Infrastructure", "Reports", "ReportDispatchWorker.cs");
+        Assert.Contains("Superseded or closed claim report/mail dispatch skipped.", dispatch);
+        Assert.Contains("AssessmentKey={job.AssessmentId}; Employee and HR report mail sent.", dispatch);
+        var final = Read("src", "TNI.Infrastructure", "Services", "Processing", "TniFinalDecisionWorker.cs");
+        Assert.Contains("Superseded final decision mail skipped.", final);
+        Assert.Contains("Approved — Closed", final);
+        var workspace = Read("src", "TNI.Blazor", "Components", "Pages", "ApplicationWorkspace.razor");
+        Assert.DoesNotContain("ReportDispatch:Enabled=true", workspace);
+        Assert.DoesNotContain("Worker @", workspace);
     }
 
     private static string FindRepositoryRoot()
