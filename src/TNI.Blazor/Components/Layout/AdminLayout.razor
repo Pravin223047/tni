@@ -3,6 +3,7 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @inject NavigationManager Navigation
+@inject TNI.Blazor.Services.Authentication.AuthenticatedApiClient Api
 
 @* Separate enterprise Admin application area: its own header, sidebar,
    navigation, footer and page shell. Employee/HR pages keep DashboardLayout.
@@ -97,7 +98,7 @@
                             </div>
                             <span class="hidden rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 sm:inline-flex">Administrator only</span>
                             <div class="order-3 flex w-full min-w-0 items-center gap-2 xl:order-none xl:ml-auto xl:w-auto">
-                                <label class="min-w-0 flex-1 xl:w-72"><span class="sr-only">Search claims</span><input type="search" value="@_adminSearch" @onchange="e => _adminSearch = e.Value?.ToString() ?? string.Empty" @onkeydown="OnAdminSearchKeyDown" placeholder="Search Application ID, certification or employee" class="block h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" /></label>
+                                <label class="min-w-0 flex-1 xl:w-72"><span class="sr-only">Search claims</span><input type="search" value="@_adminSearch" @onchange="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown" placeholder="Search Application ID, certification or employee" list="admin-claim-suggestions" class="block h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" /></label><datalist id="admin-claim-suggestions">@foreach (var suggestion in _suggestions) { <option value="@suggestion"></option> }</datalist>
                                 <button type="button" class="h-10 shrink-0 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800" @onclick="SearchAdmin">Search</button>
                             </div>
                             <div class="ml-auto flex items-center gap-2 xl:ml-0">
@@ -166,6 +167,7 @@
     private sealed record NavItem(string Href, string Label, string Icon);
     private bool _mobileOpen;
     private string _adminSearch = "";
+    private List<string> _suggestions = [];
 
     private static readonly NavItem[] NavItems =
     [
@@ -192,12 +194,21 @@
         InvokeAsync(StateHasChanged);
     }
 
+    private async Task LoadSuggestionsAsync()
+    {
+        if (_adminSearch.Trim().Length < 2) { _suggestions = []; return; }
+        try {
+            var result = await Api.GetAsync<System.Text.Json.JsonElement>("/api/admin/claims?search=" + Uri.EscapeDataString(_adminSearch.Trim()) + "&page=1&pageSize=10");
+            _suggestions = result.TryGetProperty("items", out var items) ? items.EnumerateArray().Select(x => x.TryGetProperty("applicationNumber", out var n) ? n.GetString() ?? "" : "").Where(x => x.Length > 0).ToList() : [];
+        } catch { _suggestions = []; }
+    }
     private void SearchAdmin()
     {
         if (string.IsNullOrWhiteSpace(_adminSearch)) return;
         Navigation.NavigateTo("/admin/claims?search=" + Uri.EscapeDataString(_adminSearch.Trim()));
     }
 
+    private async Task OnAdminSearchChanged(ChangeEventArgs e) { _adminSearch = e.Value?.ToString() ?? string.Empty; await LoadSuggestionsAsync(); }
     private void OnAdminSearchKeyDown(KeyboardEventArgs args)
     {
         if (args.Key == "Enter") SearchAdmin();

@@ -273,7 +273,7 @@
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Administrator audit</h2>
                 <div class="max-w-full overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm"><thead class="bg-slate-50"><tr><th class="@Th">When</th><th class="@Th">Actor</th><th class="@Th">Action</th><th class="@Th">Details</th></tr></thead>
-                <tbody class="divide-y divide-slate-100">@foreach (var row in _audit.AdminAudit) { <tr><td class="@Td">@LocalDateTime(row.OccurredAtUtc)</td><td class="@Td">@row.ActorEmail</td><td class="@Td"><span class="@Badge">@Humanize(row.Action)</span></td><td class="@Td"><span class="break-words">@row.Details</span></td></tr> }</tbody></table></div>
+                <tbody class="divide-y divide-slate-100">@foreach (var row in _audit.AdminAudit) { <tr><td class="@Td">@LocalDateTime(row.OccurredAtUtc)</td><td class="@Td">@row.ActorEmail</td><td class="@Td"><span class="@Badge">@Humanize(row.Action)</span></td><td class="min-w-64 max-w-xl whitespace-normal break-words px-4 py-3 text-slate-700" title="@row.Details">@row.Details</td></tr> }</tbody></table></div>
                 @if (_audit.AdminAudit.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching audit records.</p> }
                 <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_audit.Total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
             </section>
