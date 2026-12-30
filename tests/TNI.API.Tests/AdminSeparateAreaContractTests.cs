@@ -272,6 +272,15 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("_audit.Total == 0", section);
         Assert.Contains("@oninput=\"OnSearchInputAsync\"", section);
         Assert.Contains("employee or email", section);
+        // Search residuals: uncontrolled list inputs with in-input clear,
+        // body never unmounts while navigating, bell counts refresh.
+        Assert.Contains("data-admin-list-search", section);
+        Assert.Contains("value=\"@_searchInitial\"", section);
+        Assert.Contains("aria-label=\"Clear search\"", section);
+        Assert.DoesNotContain("@if (!_navigating)", layout);
+        Assert.Contains("_ = LoadNotificationsAsync();", layout);
+        var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
+        Assert.Contains("[data-admin-list-search]", navJs);
     }
 
     [Fact]

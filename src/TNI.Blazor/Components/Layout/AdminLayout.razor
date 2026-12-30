@@ -106,8 +106,8 @@
                                 <p class="truncate text-base font-bold leading-tight text-slate-900">@currentTitle</p>
                             </div>
                             <div class="relative order-3 flex w-full min-w-0 flex-nowrap items-center gap-2 xl:order-none xl:ml-auto xl:w-auto">
-                                <label class="relative min-w-0 flex-1 xl:w-80"><span class="sr-only">Search claims</span>
-                                    <input id="admin-claim-search" @key="_searchResetKey" type="search" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results"
+                                <div class="relative min-w-0 flex-1 xl:w-80"><span class="sr-only">Search claims</span>
+                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="search" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results"
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
                                            placeholder="Search claims…"
@@ -117,7 +117,7 @@
                                     {
                                         <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearAdminSearch" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button>
                                     }
-                                </label>
+                                </div>
                                 @if (_searchOpen)
                                 {
                                     <div id="admin-claim-results" role="listbox" aria-label="Matching claims"
@@ -191,12 +191,9 @@
                                 Loading @currentTitle…
                             </div>
                         }
-                        @if (!_navigating)
-                        {
-                            <div @key="current" class="min-w-0">
-                                @Body
-                            </div>
-                        }
+                        <div @key="current" class="min-w-0">
+                            @Body
+                        </div>
                     </main>
 
                     <TniEnterpriseFooter IsAdmin="true" />
@@ -234,10 +231,12 @@
     private int _selectedSuggestion = -1;
     private int _searchSequence;
     private int _searchResetKey;
+    private ElementReference _searchInput;
+    private bool _focusSearch;
+    private string? _currentPath;
     private IDisposable? _locationChangingRegistration;
     private bool _notificationsOpen;
-    private bool _notificationsLoaded;
-    private int _notificationCount;
+        private int _notificationCount;
     private List<AdminNotification> _adminNotifications = [];
     private List<EmployeeNotification> _employeeNotifications = [];
     private sealed record AdminNotification(string Label, int Count, string Href);
@@ -264,6 +263,8 @@
     {
         Navigation.LocationChanged += OnLocationChanged;
         _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
+        _currentPath = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        _ = LoadNotificationsAsync();
     }
 
     private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
@@ -290,13 +291,14 @@
             _targetPath = null;
             StateHasChanged();
         }
+        _currentPath = current;
+        if (_focusSearch)
+        {
+            _focusSearch = false;
+            try { await _searchInput.FocusAsync(); } catch { }
+        }
         // Keep the active sidebar item (e.g. Settings at the bottom)
         // visible and refresh the scroll badge after every navigation.
-        if (!_notificationsLoaded)
-        {
-            _notificationsLoaded = true;
-            await LoadNotificationsAsync();
-        }
         if (!string.Equals(_navScrolledFor, current, StringComparison.OrdinalIgnoreCase))
         {
             _navScrolledFor = current;
@@ -331,8 +333,17 @@
         _mobileOpen = false;
         _searchOpen = false;
         _notificationsOpen = false;
-        _targetPath = "/" + Navigation.ToBaseRelativePath(args.Location).Split('?', '#')[0].Trim('/');
-        _navigating = true;
+        var target = "/" + Navigation.ToBaseRelativePath(args.Location).Split('?', '#')[0].Trim('/');
+        // Query-only changes (e.g. claims search) and navigations already
+        // announced by the location-changing handler must not hide or
+        // remount the body; only a fresh path change shows the banner.
+        if (!string.Equals(target, _currentPath, StringComparison.OrdinalIgnoreCase)
+            && !(_navigating && string.Equals(target, _targetPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            _targetPath = target;
+            _navigating = true;
+        }
+        _ = LoadNotificationsAsync();
         _ = InvokeAsync(StateHasChanged);
     }
 
@@ -383,6 +394,7 @@
     {
         _adminSearch = ""; _suggestions = []; _searchOpen = false; _searchResetKey++;
         _searchLoading = false; _selectedSuggestion = -1; _searchSequence++;
+        _focusSearch = true;
     }
     private async Task OnAdminSearchChanged(ChangeEventArgs e)
     {

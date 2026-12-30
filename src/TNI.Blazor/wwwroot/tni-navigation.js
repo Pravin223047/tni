@@ -42,15 +42,16 @@ window.tniNavigation = (() => {
         if (node && node !== scrollPercentNode) { scrollPercentNode = node; scheduleScrollPercent(); }
     }).observe(document.documentElement, { childList: true, subtree: true });
 
-    function bindAdminSearchKeys() {
-        const input = document.getElementById('admin-claim-search');
-        if (!input || input.dataset.tniKeysBound === 'true') return;
-        input.dataset.tniKeysBound = 'true';
-        input.addEventListener('keydown', event => {
-            if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key))
-                event.preventDefault();
-        });
-    }
+    // Document-level so it survives Blazor recreating the search input
+    // after a clear/reset (per-node binding was lost on the new node,
+    // letting native search-input Escape/Enter behaviour fight Blazor).
+    document.addEventListener('keydown', event => {
+        const target = event.target;
+        if (target && target.matches && target.matches('#admin-claim-search,[data-admin-list-search]')
+            && ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key))
+            event.preventDefault();
+    }, true);
+    function bindAdminSearchKeys() { /* handled by the document listener above */ }
     function scrollAdminNavActive() {
         bindAdminSearchKeys();
         document.querySelectorAll('[data-admin-nav] a[aria-current="page"]').forEach(link => {

@@ -206,3 +206,35 @@
             transform: none;
         }
 }
+
+/* Search clear (x) stays a plain icon inside the input, not a pill. */
+.tni-admin-shell ::deep button[aria-label*="Clear"] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+    .tni-admin-shell ::deep button[aria-label*="Clear"]:hover:not(:disabled) {
+        background: #eff6ff !important;
+        box-shadow: none !important;
+        transform: none !important;
+    }
+
+/* Global-search suggestions are list rows; the keyboard-selected row is
+   clearly highlighted so ArrowUp/ArrowDown movement is visible. */
+.tni-admin-shell ::deep button[role="option"] {
+    background: #ffffff !important;
+    border: none !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+    .tni-admin-shell ::deep button[role="option"]:hover,
+    .tni-admin-shell ::deep button[role="option"][aria-selected="true"] {
+        background-image: linear-gradient(90deg, #dbeafe, #eff6ff) !important;
+        box-shadow: inset 4px 0 0 #2563eb, inset 0 0 0 1px #93c5fd !important;
+        transform: none !important;
+    }

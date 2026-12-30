@@ -113,7 +113,7 @@
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="User filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
                 <label class="xl:col-span-2"><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">@(HrOnly ? "Search HR reviewers" : "Search users")</span>
-                    <input type="search" autocomplete="off" value="@_search" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Name, company email or employee ID" class="@InputClass" /></label>
+                    <span class="relative block"><input @ref="_searchInput" @key="_searchResetKey" type="search" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Name, company email or employee ID" aria-label="Search" class="@InputClass pr-11 [&amp;::-webkit-search-cancel-button]:hidden" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 @if (!HrOnly)
                 {
                     <label><span class="@LabelClass">Role</span><select value="@_role" @onchange="OnRoleFilterChangedAsync" class="@InputClass"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
@@ -166,7 +166,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Claim filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                <label class="xl:col-span-2"><span class="@LabelClass">Search claims</span><input type="search" autocomplete="off" value="@_search" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Application ID, certification, exam code, employee or email" class="@InputClass" /></label>
+                <label class="xl:col-span-2"><span class="@LabelClass">Search claims</span><span class="relative block"><input @ref="_searchInput" @key="_searchResetKey" type="search" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Application ID, certification, exam code, employee or email" aria-label="Search" class="@InputClass pr-11 [&amp;::-webkit-search-cancel-button]:hidden" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 <label><span class="@LabelClass">Status</span><select value="@_status" @onchange="OnStatusFilterChangedAsync" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
                 <label><span class="@LabelClass">From</span><input type="date" value="@_from" @onchange="OnFromFilterChangedAsync" class="@InputClass" /></label>
                 <label><span class="@LabelClass">To</span><input type="date" value="@_to" @onchange="OnToFilterChangedAsync" class="@InputClass" /></label>
@@ -205,7 +205,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Document filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                <label class="xl:col-span-2"><span class="@LabelClass">Search documents</span><input type="search" value="@_search" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="File, Application ID, employee or certification" class="@InputClass" /></label>
+                <label class="xl:col-span-2"><span class="@LabelClass">Search documents</span><span class="relative block"><input @ref="_searchInput" @key="_searchResetKey" type="search" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="File, Application ID, employee or certification" aria-label="Search" class="@InputClass pr-11 [&amp;::-webkit-search-cancel-button]:hidden" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 <label><span class="@LabelClass">Document type</span><select value="@_type" @onchange="OnTypeFilterChangedAsync" class="@InputClass"><option value="">All types</option>@foreach (var type in DocumentTypes) { <option value="@type">@Humanize(type)</option> }</select></label>
                 <label><span class="@LabelClass">Verification</span><select value="@_status" @onchange="OnStatusFilterChangedAsync" class="@InputClass"><option value="">All</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
                 <label><span class="@LabelClass">Version</span><select value="@_current" @onchange="OnCurrentFilterChangedAsync" class="@InputClass"><option value="">All versions</option><option value="true">Current only</option><option value="false">Superseded only</option></select></label>
@@ -279,7 +279,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5">
             <div class="grid gap-3 md:grid-cols-3">
-                <label><span class="@LabelClass">Search audit</span><input type="search" value="@_search" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" class="@InputClass" /></label>
+                <label><span class="@LabelClass">Search audit</span><span class="relative block"><input @ref="_searchInput" @key="_searchResetKey" type="search" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" aria-label="Search" class="@InputClass pr-11 [&amp;::-webkit-search-cancel-button]:hidden" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 <label><span class="@LabelClass">Action</span><select value="@_action" @onchange="OnActionFilterChangedAsync" class="@InputClass"><option value="">All actions</option>@foreach (var action in _audit?.Actions ?? []) { <option value="@action">@Humanize(action)</option> }</select></label>
                 <div class="flex flex-wrap items-end gap-2"><button type="button" class="@SecondaryButton" disabled="@(_busy || _loading || _audit is null || _audit.Total == 0)" title="@(_audit is not null && _audit.Total == 0 ? "No matching audit records to export" : "Export CSV")" aria-label="Export CSV">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Export CSV ({_audit?.Total.ToString() ?? "…"})")</button></div>
             </div>
@@ -518,6 +518,10 @@
     private AdminExportCounts? _exportCounts;
     private AdminDashboardModel? _reportDashboard;
     private int _searchDebounce;
+    private int _searchResetKey;
+    private string _searchInitial = "";
+    private ElementReference _searchInput;
+    private bool _focusSearch;
     private List<AdminSettingRow> _settings = [];
     private List<AdminUserRow> _users = [];
     private List<AdminClaimRow> _claims = [];
@@ -543,7 +547,7 @@
         _loadedKey = key;
         _page = 1; _total = 0;
         _claimsPage = 1; _auditPage = 1; _workflowPage = 1;
-        _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _exportCounts = null; _search = ""; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
+        _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _exportCounts = null; _search = ""; _searchInitial = ""; _searchResetKey++; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
         _loading = true; _error = null; _message = null;
         _dashboard = null; _mail = null; _audit = null; _health = null; _settings = DefaultSettings(); _users = []; _claims = []; _documents = [];
         var uri = Navigation.Uri;
@@ -554,7 +558,7 @@
         {
             var parts = pair.Split('=', 2);
             if (parts.Length == 2 && parts[0].Equals("search", StringComparison.OrdinalIgnoreCase))
-                _search = Uri.UnescapeDataString(parts[1].Replace("+", " "));
+                _search = _searchInitial = Uri.UnescapeDataString(parts[1].Replace("+", " "));
         }
         StateHasChanged();
         await LoadAsync();
@@ -619,7 +623,7 @@
     private static string Esc(string value) => Uri.EscapeDataString(value.Trim());
 
     private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await LoadAsync(); }
-    private async Task ClearFiltersAsync() { _search=""; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _exportDocumentStatus=""; _exportAction=""; _page=1; await LoadAsync(); }
+    private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _exportDocumentStatus=""; _exportAction=""; _page=1; await LoadAsync(); }
     private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; _claimsPage = 1; _auditPage = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await LoadAsync(); }
     private async Task ChangePageAsync(int page) { _page = Math.Max(1, page); await LoadAsync(); }
     private async Task ChangeClaimsPageAsync(int page) { _claimsPage = Math.Max(1, page); await LoadAsync(); }
@@ -628,7 +632,7 @@
     private async Task ChangeProcessingPageAsync(int page) { _processingPage = Math.Max(1, page); await LoadAsync(); }
     private async Task ChangeDispatchPageAsync(int page) { _dispatchPage = Math.Max(1, page); await LoadAsync(); }
     private async Task ChangeFinalPageAsync(int page) { _finalPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task OnSearchKeyDown(KeyboardEventArgs args) { if (args.Key == "Enter") await SearchAsync(); else if (args.Key == "Escape") await ClearSearchOnlyAsync(); }
+    private async Task OnSearchKeyDown(KeyboardEventArgs args) { if (args.Key == "Enter") { _searchDebounce++; await SearchAsync(); } else if (args.Key == "Escape") await ClearSearchOnlyAsync(); }
     private async Task OnSearchInputAsync(ChangeEventArgs e)
     {
         _search = e.Value?.ToString() ?? string.Empty;
@@ -636,7 +640,7 @@
         await Task.Delay(350);
         if (sequence == _searchDebounce) await SearchAsync();
     }
-    private async Task ClearSearchOnlyAsync() { _search = ""; _searchDebounce++; await SearchAsync(); }
+    private async Task ClearSearchOnlyAsync() { _search = ""; _searchInitial = ""; _searchResetKey++; _searchDebounce++; _focusSearch = true; await SearchAsync(); }
     private async Task OnRoleFilterChangedAsync(ChangeEventArgs e) { _role = e.Value?.ToString() ?? ""; await SearchAsync(); }
     private async Task OnVerifiedFilterChangedAsync(ChangeEventArgs e) { _verified = e.Value?.ToString() ?? ""; await SearchAsync(); }
     private async Task OnLockedFilterChangedAsync(ChangeEventArgs e) { _locked = e.Value?.ToString() ?? ""; await SearchAsync(); }
@@ -805,6 +809,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusSearch)
+        {
+            _focusSearch = false;
+            try { await _searchInput.FocusAsync(); } catch { }
+        }
         if (!firstRender) return;
         try { _userTimeZoneId = await JS.InvokeAsync<string?>("tniNavigation.userTimeZone"); if (!string.IsNullOrWhiteSpace(_userTimeZoneId)) StateHasChanged(); } catch { }
     }
