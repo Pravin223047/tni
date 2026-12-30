@@ -593,7 +593,7 @@ window.tniNavigation = (() => {
             state.index = Math.max(0, state.index - drop);
         }
         try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { }
-        return { canBack: state.index > 0, canForward: state.index < state.stack.length - 1 };
+        return { canBack: state.index > 0 || window.history.length > 1, canForward: state.index < state.stack.length - 1 };
     }
     function goBack() {
         if (window.history.length > 1) { window.history.back(); return true; }

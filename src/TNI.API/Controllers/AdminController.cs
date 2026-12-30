@@ -216,20 +216,27 @@ public sealed class AdminController : ControllerBase
         [FromQuery] int pageSize = 25, CancellationToken ct = default)
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 100);
-        var query = _db.TniApplications.AsNoTracking().AsQueryable();
+        var query = from a in _db.TniApplications.AsNoTracking()
+                    join u in _db.Users.AsNoTracking() on a.EmployeeUserId equals u.Id into owners
+                    from u in owners.DefaultIfEmpty()
+                    select new { a, u };
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            query = query.Where(x => x.ApplicationNumber.Contains(term) || x.CertificationName.Contains(term)
-                || x.ExamCode.Contains(term) || x.EmployeeId.Contains(term));
+            query = query.Where(x => x.a.ApplicationNumber.Contains(term) || x.a.CertificationName.Contains(term)
+                || x.a.ExamCode.Contains(term) || x.a.EmployeeId.Contains(term)
+                || (x.u != null && ((x.u.Email != null && x.u.Email.Contains(term))
+                    || x.u.FullName.Contains(term) || x.u.EmployeeId.Contains(term))));
         }
-        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status.ToString() == status);
-        if (from is not null) query = query.Where(x => x.CreatedAt >= from.Value.Date);
-        if (to is not null) query = query.Where(x => x.CreatedAt < to.Value.Date.AddDays(1));
+        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.a.Status.ToString() == status);
+        if (from is not null) query = query.Where(x => x.a.CreatedAt >= from.Value.Date);
+        if (to is not null) query = query.Where(x => x.a.CreatedAt < to.Value.Date.AddDays(1));
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(x => new { x.Id, x.ApplicationNumber, x.EmployeeId, x.CertificationName, x.ExamCode,
-                status = x.Status.ToString(), x.ActualAmountPaid, x.HrApprovedAmount, x.CreatedAt, x.UpdatedAt }).ToListAsync(ct);
+        var items = await query.OrderByDescending(x => x.a.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new { x.a.Id, x.a.ApplicationNumber, x.a.EmployeeId, x.a.CertificationName, x.a.ExamCode,
+                employeeName = x.u == null ? "" : x.u.FullName,
+                employeeEmail = x.u == null ? "" : x.u.Email ?? "",
+                status = x.a.Status.ToString(), x.a.ActualAmountPaid, x.a.HrApprovedAmount, x.a.CreatedAt, x.a.UpdatedAt }).ToListAsync(ct);
         return Ok(new { items, total, page, pageSize });
     }
 
@@ -658,9 +665,16 @@ public sealed record SettingRequest(string Key, string Value);
     }
 
     [HttpGet("exports/audit.csv")]
-    public async Task<IActionResult> ExportAudit([FromQuery] string? action, CancellationToken ct = default)
+    public async Task<IActionResult> ExportAudit([FromQuery] string? action, [FromQuery] string? search = null, CancellationToken ct = default)
     {
         var query = _db.TniAdminAuditLogs.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            var canonical = CanonicalAuditAction(term);
+            query = query.Where(x => x.Action.Contains(term) || x.Details.Contains(term)
+                || x.ActorEmail.Contains(term) || (canonical != null && x.Action == canonical));
+        }
         if (!string.IsNullOrWhiteSpace(action))
             query = query.Where(x => x.Action == (CanonicalAuditAction(action) ?? action.Trim()));
         var rows = await query.OrderByDescending(x => x.OccurredAtUtc).Take(5000).ToListAsync(ct);

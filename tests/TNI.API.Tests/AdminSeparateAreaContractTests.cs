@@ -219,7 +219,8 @@ public sealed class AdminSeparateAreaContractTests
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         Assert.Contains("data-admin-nav", layout);
         Assert.Contains("truncate whitespace-nowrap", layout);
-        Assert.Contains("-bottom-5", layout);
+        Assert.Contains("tni-scroll-percent", layout);
+        Assert.DoesNotContain("-bottom-5", layout);
         Assert.Contains("@key=\"current\"", layout);
         Assert.DoesNotContain("Administrator only", layout);
         var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
@@ -232,4 +233,47 @@ public sealed class AdminSeparateAreaContractTests
         var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
         Assert.Contains("Showing {First}", pager);
     }
+    [Fact]
+    public void AdminSearchNavigationPagerExport_Spacing_AreGuarded()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("RegisterLocationChangingHandler", layout);
+        Assert.Contains("employeeEmail", layout);
+        Assert.Contains("ClearAdminSearch();", layout);
+        Assert.Contains("border-blue-600 bg-blue-100", layout);
+        Assert.Contains("inset-y-2 left-0 w-1", layout);
+        var admin = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
+        Assert.Contains("x.u.Email.Contains(term)", admin);
+        Assert.Contains("employeeEmail", admin);
+        var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
+        Assert.Contains("flex-nowrap", pager);
+        Assert.Contains("overflow-x-auto", pager);
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("_audit.Total == 0", section);
+        Assert.Contains("@oninput=\"e => _search", section);
+        Assert.Contains("employee or email", section);
+    }
+
+    [Fact]
+    public void AdminDirectSearchNotificationsBrandingReports_AreGuarded()
+    {
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("ClearSearchOnlyAsync", section);
+        Assert.Contains("OnSearchInputAsync", section);
+        Assert.Contains("Claims by status", section);
+        Assert.Contains("Documents donut", section);
+        Assert.Contains("Claims line trend", section);
+        Assert.Contains("Mail &amp; approval circles", section);
+        Assert.Contains("overflow-x-auto overscroll-x-contain pb-2", section);
+        Assert.DoesNotContain("title=\"Search\" aria-label=\"Search\"", section);
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("Admin notifications", layout);
+        Assert.Contains("Employee notifications", layout);
+        Assert.True(layout.IndexOf("Admin notifications", StringComparison.Ordinal) < layout.IndexOf("Employee notifications", StringComparison.Ordinal));
+        var routes = RepoFile("src", "TNI.Blazor", "Components", "Routes.razor");
+        Assert.Contains("Branding.PrimaryColor", routes);
+        Assert.Contains("--tni-gradient", routes);
+        Assert.Contains("tni-branded", routes);
+    }
+
 }

@@ -16,7 +16,7 @@
             <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search users</span>
             <div class="flex min-w-0 flex-col gap-2 sm:flex-row">
                 <div class="relative min-w-0 flex-1">
-                    <input @ref="_searchInput" type="text" role="searchbox" autocomplete="off" class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" value="@_search" @onchange="OnSearchInput" @onkeydown="OnSearchKeyDown" aria-label="Search users" placeholder="Name, company email or employee ID" />
+                    <input @ref="_searchInput" type="text" role="searchbox" autocomplete="off" class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" value="@_search" @oninput="OnSearchInput" @onkeydown="OnSearchKeyDown" aria-label="Search users" placeholder="Name, company email or employee ID" />
                     @if (!string.IsNullOrEmpty(_search))
                     {
                         <button type="button" @onclick="ClearSearchAsync" aria-label="Clear user search"
@@ -27,18 +27,17 @@
                         </button>
                     }
                 </div>
-                <button type="button" class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 sm:w-auto text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" @onclick="LoadAsync" disabled="@_loading" title="Search users" aria-label="Search users"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="m20 20-3.5-3.5" /></svg>Search</button>
             </div>
         </label>
     </section>
 
     <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Identity filters">
-        <div class="grid gap-3 md:grid-cols-3">
+        <div class="grid gap-3 md:grid-cols-2">
             <label><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Role</span>
-                <select value="@_role" @onchange="e => _role = e.Value?.ToString() ?? string.Empty" class="block h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
+                <select value="@_role" @onchange="OnRoleChangedAsync" class="block h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
             <label><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Verification</span>
-                <select value="@_verified" @onchange="e => _verified = e.Value?.ToString() ?? string.Empty" class="block h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"><option value="">All</option><option value="true">Verified</option><option value="false">Verification required</option></select></label>
-            <div class="flex items-end gap-2"><button type="button" class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 sm:flex-none text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" disabled="@_loading" @onclick="SearchAsync" title="Apply filters" aria-label="Apply filters"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 6h16M7 12h10m-7 6h4" /></svg>Apply filters</button><button type="button" class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-5 sm:flex-none text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear filters" aria-label="Clear filters"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg>Clear</button></div>
+                <select value="@_verified" @onchange="OnVerifiedChangedAsync" class="block h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"><option value="">All</option><option value="true">Verified</option><option value="false">Verification required</option></select></label>
+
         </div>
     </section>
 
@@ -181,11 +180,21 @@
     private async Task ChangePageAsync(int page) { _page = Math.Max(1, page); await LoadAsync(); }
     private async Task ChangePageSizeAsync(int size) { _pageSize = Math.Clamp(size, 10, 50); _page = 1; await LoadAsync(); }
 
-    private void OnSearchInput(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
+    private int _searchDebounce;
+    private async Task OnSearchInput(ChangeEventArgs args)
+    {
+        _search = args.Value?.ToString() ?? string.Empty;
+        var sequence = ++_searchDebounce;
+        await Task.Delay(350);
+        if (sequence == _searchDebounce) await SearchAsync();
+    }
+    private async Task OnRoleChangedAsync(ChangeEventArgs args) { _role = args.Value?.ToString() ?? string.Empty; await SearchAsync(); }
+    private async Task OnVerifiedChangedAsync(ChangeEventArgs args) { _verified = args.Value?.ToString() ?? string.Empty; await SearchAsync(); }
 
     private async Task OnSearchKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "Enter") await LoadAsync();
+        if (args.Key == "Enter") await SearchAsync();
+        else if (args.Key == "Escape") await ClearSearchAsync();
     }
 
     private sealed class IdentityPagedResult

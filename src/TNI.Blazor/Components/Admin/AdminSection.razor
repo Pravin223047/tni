@@ -17,7 +17,7 @@
         @if (_loading && _dashboard is null) { <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading Admin dashboard…</div> }
         else if (_dashboard is not null)
         {
-            <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Admin key metrics">
+            <section class="flex gap-4 overflow-x-auto overscroll-x-contain pb-2 [&>*]:min-w-[15rem] [&>*]:flex-1" aria-label="Admin key metrics">
                 <AdminStatCard Label="Users" Value="@_dashboard.Users.ToString("#,##0")" Hint="@($"{_dashboard.HrReviewers} HR reviewers")" Href="/admin/users" />
                 <AdminStatCard Label="Claims" Value="@_dashboard.ClaimsTotal.ToString("#,##0")" Hint="@($"{_dashboard.ClaimsLast30Days} in last 30 days · {_dashboard.PendingClaims} pending")" Href="/admin/claims" />
                 <AdminStatCard Label="Claimed / Approved" Value="@($"₹{_dashboard.TotalClaimed:#,##0}")" Hint="@($"Approved ₹{_dashboard.TotalApproved:#,##0.00}")" Href="/admin/reports" />
@@ -28,7 +28,7 @@
 
             <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6" aria-label="Admin command centre">
                 <div class="flex flex-wrap items-end justify-between gap-2"><div><h2 class="text-lg font-bold text-slate-900">Admin command centre</h2><p class="mt-1 text-sm text-slate-600">Every enterprise control, one click away.</p></div><a href="/admin/settings" title="Open Settings" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">@Icon("M4 12h15m-6-6 6 6-6 6")All settings</a></div>
-                <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div class="mt-4 flex gap-3 overflow-x-auto overscroll-x-contain pb-2 [&>*]:min-w-[16rem] [&>*]:flex-1">
                     @foreach (var item in CommandCentre)
                     {
                         <a href="@item.Href" title="Open @item.Label" class="group flex min-h-20 w-full items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-lg hover:shadow-blue-900/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100">
@@ -59,7 +59,7 @@
                         {
                             <div>
                                 <div class="flex justify-between text-sm"><span class="font-medium text-slate-700">@StatusLabel(row.Status)</span><strong>@row.Count</strong></div>
-                                <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label="@StatusLabel(row.Status): @row.Count of @_dashboard.ClaimsTotal claims"><div class="h-full rounded-full bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500" style="@($"width:{BarPercent(row.Count, _dashboard.ClaimsTotal)}%")"></div></div>
+                                <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label="@($"{StatusLabel(row.Status)}: {row.Count} of {_dashboard.ClaimsTotal} claims")"><div class="h-full rounded-full bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500" style="@($"width:{BarPercent(row.Count, _dashboard.ClaimsTotal)}%")"></div></div>
                             </div>
                         }
                     </div>
@@ -72,7 +72,7 @@
                     @foreach (var month in _dashboard.MonthlyTrend)
                     {
                         <div class="rounded-2xl bg-slate-50 p-4 text-center">
-                            <div class="mx-auto flex h-28 w-10 items-end overflow-hidden rounded-full bg-slate-100" role="img" aria-label="@month.Month: @month.Claims claims"><div class="w-full bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="@($"height:{BarPercent(month.Claims, Math.Max(1, _dashboard.MonthlyTrend.Max(x => x.Claims)))}%")"></div></div>
+                            <div class="mx-auto flex h-28 w-10 items-end overflow-hidden rounded-full bg-slate-100" role="img" aria-label="@($"{month.Month}: {month.Claims} claims")"><div class="w-full bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="@($"height:{BarPercent(month.Claims, Math.Max(1, _dashboard.MonthlyTrend.Max(x => x.Claims)))}%")"></div></div>
                             <p class="mt-3 text-xs font-bold text-slate-700">@month.Month</p>
                             <p class="text-xs text-slate-500">@($"{month.Claims} claims · ₹{month.Claimed:#,##0}")</p>
                         </div>
@@ -111,21 +111,21 @@
     else if (Section == "users")
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="User filters">
-            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
                 <label class="xl:col-span-2"><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">@(HrOnly ? "Search HR reviewers" : "Search users")</span>
-                    <input type="search" autocomplete="off" value="@_search" @onchange="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Name, company email or employee ID" class="@InputClass" /></label>
+                    <input type="search" autocomplete="off" value="@_search" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Name, company email or employee ID" class="@InputClass" /></label>
                 @if (!HrOnly)
                 {
-                    <label><span class="@LabelClass">Role</span><select value="@_role" @onchange="e => _role = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
+                    <label><span class="@LabelClass">Role</span><select value="@_role" @onchange="OnRoleFilterChangedAsync" class="@InputClass"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
                 }
-                <label><span class="@LabelClass">Verification</span><select value="@_verified" @onchange="e => _verified = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All</option><option value="true">Verified</option><option value="false">Verification required</option></select></label>
-                <label><span class="@LabelClass">Account</span><select value="@_locked" @onchange="e => _locked = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All</option><option value="true">Locked</option><option value="false">Unlocked</option></select></label>
-                <div class="flex flex-wrap items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync" title="Search" aria-label="Search">@Icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-3.5-3.5")Search</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear" aria-label="Clear">@Icon("M6 6l12 12M18 6 6 18")Clear</button><a class="@SecondaryButton" href="/admin/identity/users" title="Identity access">@Icon("M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z")Identity access</a></div>
+                <label><span class="@LabelClass">Verification</span><select value="@_verified" @onchange="OnVerifiedFilterChangedAsync" class="@InputClass"><option value="">All</option><option value="true">Verified</option><option value="false">Verification required</option></select></label>
+                <label><span class="@LabelClass">Account</span><select value="@_locked" @onchange="OnLockedFilterChangedAsync" class="@InputClass"><option value="">All</option><option value="true">Locked</option><option value="false">Unlocked</option></select></label>
+                <div class="flex flex-wrap items-end gap-2"><a class="@SecondaryButton" href="/admin/identity/users" title="Identity access">@Icon("M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z")Identity access</a></div>
             </div>
         </section>
         @if (HrOnly) { <section class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-blue-100 bg-blue-50 px-5 py-4"><p class="text-sm text-blue-900">To grant HR access to a new reviewer, open Identity &amp; HR Access and choose a verified employee account.</p><a class="@PrimaryButton" href="/admin/identity/users" title="Grant HR access">@Icon("M12 5v14m-7-7h14")Grant HR access</a></section> }
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@($"{_total} {(HrOnly ? "HR reviewers" : "users")}")</span></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@($"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
             @if (_loading) { <p class="p-6 text-sm text-slate-500">Loading accounts…</p> }
             else if (_users.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching accounts found.</p> }
             else
@@ -166,11 +166,11 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Claim filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                <label class="xl:col-span-2"><span class="@LabelClass">Search claims</span><input type="search" autocomplete="off" value="@_search" @onchange="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Application ID, certification, exam code or employee ID" class="@InputClass" /></label>
-                <label><span class="@LabelClass">Status</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
-                <label><span class="@LabelClass">From</span><input type="date" value="@_from" @onchange="e => _from = e.Value?.ToString() ?? string.Empty" class="@InputClass" /></label>
-                <label><span class="@LabelClass">To</span><input type="date" value="@_to" @onchange="e => _to = e.Value?.ToString() ?? string.Empty" class="@InputClass" /></label>
-                <div class="flex flex-wrap items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync" title="Search" aria-label="Search">@Icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-3.5-3.5")Search</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear" aria-label="Clear">@Icon("M6 6l12 12M18 6 6 18")Clear</button></div>
+                <label class="xl:col-span-2"><span class="@LabelClass">Search claims</span><input type="search" autocomplete="off" value="@_search" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Application ID, certification, exam code, employee or email" class="@InputClass" /></label>
+                <label><span class="@LabelClass">Status</span><select value="@_status" @onchange="OnStatusFilterChangedAsync" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
+                <label><span class="@LabelClass">From</span><input type="date" value="@_from" @onchange="OnFromFilterChangedAsync" class="@InputClass" /></label>
+                <label><span class="@LabelClass">To</span><input type="date" value="@_to" @onchange="OnToFilterChangedAsync" class="@InputClass" /></label>
+                <div class="flex flex-wrap items-end gap-2"></div>
             </div>
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
@@ -205,11 +205,11 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Document filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                <label class="xl:col-span-2"><span class="@LabelClass">Search documents</span><input type="search" value="@_search" @onchange="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="File, Application ID, employee or certification" class="@InputClass" /></label>
-                <label><span class="@LabelClass">Document type</span><select value="@_type" @onchange="e => _type = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All types</option>@foreach (var type in DocumentTypes) { <option value="@type">@Humanize(type)</option> }</select></label>
-                <label><span class="@LabelClass">Verification</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
-                <label><span class="@LabelClass">Version</span><select value="@_current" @onchange="e => _current = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All versions</option><option value="true">Current only</option><option value="false">Superseded only</option></select></label>
-                <div class="flex flex-wrap items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync" title="Search" aria-label="Search">@Icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-3.5-3.5")Search</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear" aria-label="Clear">@Icon("M6 6l12 12M18 6 6 18")Clear</button></div>
+                <label class="xl:col-span-2"><span class="@LabelClass">Search documents</span><input type="search" value="@_search" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="File, Application ID, employee or certification" class="@InputClass" /></label>
+                <label><span class="@LabelClass">Document type</span><select value="@_type" @onchange="OnTypeFilterChangedAsync" class="@InputClass"><option value="">All types</option>@foreach (var type in DocumentTypes) { <option value="@type">@Humanize(type)</option> }</select></label>
+                <label><span class="@LabelClass">Verification</span><select value="@_status" @onchange="OnStatusFilterChangedAsync" class="@InputClass"><option value="">All</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
+                <label><span class="@LabelClass">Version</span><select value="@_current" @onchange="OnCurrentFilterChangedAsync" class="@InputClass"><option value="">All versions</option><option value="true">Current only</option><option value="false">Superseded only</option></select></label>
+                <div class="flex flex-wrap items-end gap-2"></div>
             </div>
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
@@ -242,8 +242,8 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5">
             <div class="grid gap-3 md:grid-cols-3">
-                <label><span class="@LabelClass">Delivery / job status</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All statuses</option><option>Pending</option><option>Processing</option><option>Sent</option><option>Completed</option><option>Failed</option></select></label>
-                <div class="flex flex-wrap items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync" title="Apply filter" aria-label="Apply filter">@Icon("M4 6h16M7 12h10m-7 6h4")Apply filter</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear" aria-label="Clear">@Icon("M6 6l12 12M18 6 6 18")Clear</button></div>
+                <label><span class="@LabelClass">Delivery / job status</span><select value="@_status" @onchange="OnStatusFilterChangedAsync" class="@InputClass"><option value="">All statuses</option><option>Pending</option><option>Processing</option><option>Sent</option><option>Completed</option><option>Failed</option></select></label>
+
             </div>
         </section>
         @if (_loading && _mail is null) { <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading notifications…</div> }
@@ -279,9 +279,9 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5">
             <div class="grid gap-3 md:grid-cols-3">
-                <label><span class="@LabelClass">Search audit</span><input type="search" value="@_search" @onchange="e => _search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" class="@InputClass" /></label>
-                <label><span class="@LabelClass">Action</span><select value="@_action" @onchange="e => _action = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All actions</option>@foreach (var action in _audit?.Actions ?? []) { <option value="@action">@Humanize(action)</option> }</select></label>
-                <div class="flex flex-wrap items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync" title="Search" aria-label="Search">@Icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-3.5-3.5")Search</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear" aria-label="Clear">@Icon("M6 6l12 12M18 6 6 18")Clear</button><button type="button" class="@SecondaryButton" disabled="@_busy" @onclick="DownloadAuditAsync" title="Export CSV" aria-label="Export CSV">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")Export CSV</button></div>
+                <label><span class="@LabelClass">Search audit</span><input type="search" value="@_search" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" class="@InputClass" /></label>
+                <label><span class="@LabelClass">Action</span><select value="@_action" @onchange="OnActionFilterChangedAsync" class="@InputClass"><option value="">All actions</option>@foreach (var action in _audit?.Actions ?? []) { <option value="@action">@Humanize(action)</option> }</select></label>
+                <div class="flex flex-wrap items-end gap-2"><button type="button" class="@SecondaryButton" disabled="@(_busy || _loading || _audit is null || _audit.Total == 0)" title="@(_audit is not null && _audit.Total == 0 ? "No matching audit records to export" : "Export CSV")" aria-label="Export CSV">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Export CSV ({_audit?.Total.ToString() ?? "…"})")</button></div>
             </div>
         </section>
         @if (_audit is not null)
@@ -311,8 +311,8 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Job filters">
             <div class="grid gap-3 md:grid-cols-3">
-                <label><span class="@LabelClass">Job status</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All statuses</option><option>Pending</option><option>Processing</option><option>Completed</option><option>Sent</option><option>Failed</option></select></label>
-                <div class="flex flex-wrap items-end gap-2"><button type="button" class="@PrimaryButton" disabled="@_loading" @onclick="SearchAsync" title="Apply filter" aria-label="Apply filter">@Icon("M4 6h16M7 12h10m-7 6h4")Apply filter</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear" aria-label="Clear">@Icon("M6 6l12 12M18 6 6 18")Clear</button></div>
+                <label><span class="@LabelClass">Job status</span><select value="@_status" @onchange="OnStatusFilterChangedAsync" class="@InputClass"><option value="">All statuses</option><option>Pending</option><option>Processing</option><option>Completed</option><option>Sent</option><option>Failed</option></select></label>
+
             </div>
         </section>
         @if (_loading && _health is null) { <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading system health…</div> }
@@ -354,6 +354,40 @@
                 <label><span class="@LabelClass">Audit action (Audit CSV)</span><select value="@_exportAction" @onchange="OnExportActionChangedAsync" class="@InputClass"><option value="">All actions</option><option value="GrantHrReviewer">Grant HR Reviewer</option><option value="RevokeHrReviewer">Revoke HR Reviewer</option><option value="LockUser">Lock User</option><option value="UnlockUser">Unlock User</option><option value="UpdateSettings">Update Settings</option><option value="ResetSettings">Reset Settings</option><option value="AdministratorBootstrap">Administrator Bootstrap</option><option value="RequeueClaimProcessing">Requeue Claim Processing</option><option value="RetryReportDispatch">Retry Report Dispatch</option><option value="RetryFinalDecisionMail">Retry Final-Decision Mail</option><option value="ExportClaimsCsv">Export Claims CSV</option><option value="ExportAuditCsv">Export Audit CSV</option></select></label>
             </div>
             <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="LoadAsync" title="Refresh counts" aria-label="Refresh counts">@Icon("M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5")Refresh counts</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear report filters" aria-label="Clear report filters">@Icon("M6 6l12 12M18 6 6 18")Clear filters</button>@if (_exportCounts is not null) { <p class="text-sm text-slate-600">@($"Claims {_exportCounts.Claims} · Users {_exportCounts.Users} · Documents {_exportCounts.Documents} · Audit {_exportCounts.Audit}")</p> }</div>
+            @if (_reportDashboard is not null)
+            {
+                <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Report charts">
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4">
+                        <h3 class="text-sm font-bold text-slate-900">Claims by status</h3>
+                        <div class="mt-4 flex h-36 items-end gap-2" role="img" aria-label="Bar chart of claims by status">
+                            @foreach (var row in _reportDashboard.ByStatus) { <div class="flex min-w-0 flex-1 flex-col items-center gap-1" title="@($"{StatusLabel(row.Status)}: {row.Count}")"><span class="text-xs font-bold text-blue-700">@row.Count</span><div class="w-full rounded-t-xl bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="@($"height:{Math.Max(6, BarPercent(row.Count, Math.Max(1, _reportDashboard.ByStatus.Max(x => x.Count))))}%")"></div><span class="w-full truncate text-center text-[10px] text-slate-500" title="@StatusLabel(row.Status)">@StatusLabel(row.Status)</span></div> }
+                        </div>
+                    </article>
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4">
+                        <h3 class="text-sm font-bold text-slate-900">Documents donut</h3>
+                        <div class="mt-4 flex items-center gap-4">
+                            <svg viewBox="0 0 42 42" class="size-32 -rotate-90" role="img" aria-label="Donut chart of current and superseded documents"><circle cx="21" cy="21" r="15.915" fill="none" stroke="#e2e8f0" stroke-width="6" /><circle cx="21" cy="21" r="15.915" fill="none" stroke="url(#tniReportGradient)" stroke-width="6" stroke-linecap="round" stroke-dasharray="@($"{DonutPercent(_reportDashboard.Documents, _reportDashboard.DocumentsTotal)} {100 - DonutPercent(_reportDashboard.Documents, _reportDashboard.DocumentsTotal)}")" /><defs><linearGradient id="tniReportGradient"><stop offset="0%" stop-color="#2563eb" /><stop offset="55%" stop-color="#7c3aed" /><stop offset="100%" stop-color="#06b6d4" /></linearGradient></defs></svg>
+                            <div class="text-sm text-slate-600"><p><strong class="text-slate-900">@_reportDashboard.Documents</strong> current</p><p class="mt-1"><strong class="text-slate-900">@(_reportDashboard.DocumentsTotal - _reportDashboard.Documents)</strong> superseded</p><p class="mt-1"><strong class="text-slate-900">@_reportDashboard.DocumentsAwaitingReview</strong> awaiting review</p></div>
+                        </div>
+                    </article>
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4">
+                        <h3 class="text-sm font-bold text-slate-900">Claims line trend</h3>
+                        <svg viewBox="0 0 300 140" class="mt-4 h-36 w-full" role="img" aria-label="Line chart of claims in the last six months">
+                            <polyline fill="none" stroke="#2563eb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="@TrendPoints()" />
+                            @foreach (var point in TrendPointList()) { <circle cx="@point.X" cy="@point.Y" r="5" fill="#7c3aed"><title>@($"{point.Label}: {point.Count} claims")</title></circle> }
+                        </svg>
+                        <div class="flex justify-between text-[10px] text-slate-500">@foreach (var month in _reportDashboard.MonthlyTrend) { <span>@month.Month.Split(' ')[0]</span> }</div>
+                    </article>
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4">
+                        <h3 class="text-sm font-bold text-slate-900">Mail &amp; approval circles</h3>
+                        <div class="mt-4 grid grid-cols-2 gap-3 text-center">
+                            <div><div class="mx-auto grid size-24 place-items-center rounded-full" style="@($"background:conic-gradient(#2563eb {CirclePercent(_reportDashboard.MailSent, _reportDashboard.MailSent + _reportDashboard.MailFailed)}%,#e2e8f0 0)")" role="img" aria-label="Mail success circle"><span class="grid size-[4.5rem] place-items-center rounded-full bg-white text-sm font-bold text-blue-700">@($"{CirclePercent(_reportDashboard.MailSent, _reportDashboard.MailSent + _reportDashboard.MailFailed)}%")</span></div><p class="mt-2 text-xs text-slate-500">@($"{_reportDashboard.MailSent} sent · {_reportDashboard.MailFailed} failed")</p></div>
+                            <div><div class="mx-auto grid size-24 place-items-center rounded-full" style="@($"background:conic-gradient(#7c3aed {ApprovedPercent()}%,#e2e8f0 0)")" role="img" aria-label="Approved amount circle"><span class="grid size-[4.5rem] place-items-center rounded-full bg-white text-sm font-bold text-violet-700">@($"{ApprovedPercent()}%")</span></div><p class="mt-2 text-xs text-slate-500">@($"Approved ₹{_reportDashboard.TotalApproved:#,##0} of ₹{_reportDashboard.TotalClaimed:#,##0}")</p></div>
+                        </div>
+                        <p class="mt-3 text-xs text-slate-500">@($"{_reportDashboard.Users} users · {_reportDashboard.HrReviewers} HR reviewers · {_reportDashboard.JobsPending} jobs pending")</p>
+                    </article>
+                </div>
+            }
             <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <button type="button" class="@ExportButton" disabled="@(_busy || (_exportCounts is not null && _exportCounts.Claims == 0))" title="Download Claims CSV" aria-label="Download Claims CSV" @onclick="DownloadClaimsAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Claims CSV ({_exportCounts?.Claims.ToString() ?? "…"})")</button>
                 <button type="button" class="@ExportButton" disabled="@(_busy || (_exportCounts is not null && _exportCounts.Users == 0))" title="Download Users CSV" aria-label="Download Users CSV" @onclick="DownloadUsersAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Users CSV ({_exportCounts?.Users.ToString() ?? "…"})")</button>
@@ -369,7 +403,7 @@
         <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div><h2 class="text-lg font-bold text-slate-900">@SettingsTitle</h2><p class="mt-1 text-sm text-slate-600">Validated values are saved together and every change is recorded in the audit log.</p></div>
-                <button type="button" class="min-h-10 rounded-xl border border-rose-200 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled="@_busy" @onclick="AskResetSettings" title="Reset to defaults" aria-label="Reset to defaults">@Icon("M4 12a8 8 0 1 0 2.34-5.66M4 4v5h5")Reset to defaults</button>
+                <button type="button" class="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-rose-200 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled="@_busy" @onclick="AskResetSettings" title="Reset to defaults" aria-label="Reset to defaults">@Icon("M4 12a8 8 0 1 0 2.34-5.66M4 4v5h5")Reset to defaults</button>
             </div>
             @if (Section == "branding")
             {
@@ -386,7 +420,7 @@
                     @foreach (var setting in _settings)
                     {
                         <label class="block text-sm font-medium text-slate-700">@DisplaySettingLabel(setting.Key)
-                            
+
                             @if (IsBooleanSetting(setting.Key))
                             {
                                 <select class="mt-1 @InputClass" value="@setting.Value" @onchange="e => setting.Value = e.Value?.ToString() ?? string.Empty"><option value="">Application default</option><option value="true">Enabled</option><option value="false">Disabled</option></select>
@@ -491,6 +525,8 @@
     private AdminAuditModel? _audit;
     private AdminHealthModel? _health;
     private AdminExportCounts? _exportCounts;
+    private AdminDashboardModel? _reportDashboard;
+    private int _searchDebounce;
     private List<AdminSettingRow> _settings = [];
     private List<AdminUserRow> _users = [];
     private List<AdminClaimRow> _claims = [];
@@ -558,7 +594,7 @@
                     case "mail": _mail = await Api.GetAsync<AdminMailModel>($"/api/admin/mail?status={Esc(_status)}&page={_page}&pageSize={PageSize}&dispatchPage={_dispatchPage}&finalPage={_finalPage}"); break;
                     case "audit": _audit = await Api.GetAsync<AdminAuditModel>($"/api/admin/audit?search={Esc(_search)}&action={Esc(_action)}&page={_page}&pageSize={PageSize}&workflowPage={_workflowPage}"); break;
                     case "health": _health = await Api.GetAsync<AdminHealthModel>($"/api/admin/health?status={Esc(_status)}&processingPage={_processingPage}&dispatchPage={_dispatchPage}&finalPage={_finalPage}&pageSize={PageSize}"); break;
-                    case "exports": _exportCounts = await Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}&documentStatus={Esc(_exportDocumentStatus)}&action={Esc(_exportAction)}"); break;
+                    case "exports": _exportCounts = await Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}&documentStatus={Esc(_exportDocumentStatus)}&action={Esc(_exportAction)}"); _reportDashboard = await Api.GetAsync<AdminDashboardModel>("/api/admin/dashboard?claimsPage=1&auditPage=1&pageSize=10"); break;
                 }
             }
             catch (SessionExpiredException) { throw; }
@@ -601,7 +637,34 @@
     private async Task ChangeProcessingPageAsync(int page) { _processingPage = Math.Max(1, page); await LoadAsync(); }
     private async Task ChangeDispatchPageAsync(int page) { _dispatchPage = Math.Max(1, page); await LoadAsync(); }
     private async Task ChangeFinalPageAsync(int page) { _finalPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task OnSearchKeyDown(KeyboardEventArgs args) { if (args.Key == "Enter") await SearchAsync(); }
+    private async Task OnSearchKeyDown(KeyboardEventArgs args) { if (args.Key == "Enter") await SearchAsync(); else if (args.Key == "Escape") await ClearSearchOnlyAsync(); }
+    private async Task OnSearchInputAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? string.Empty;
+        var sequence = ++_searchDebounce;
+        await Task.Delay(350);
+        if (sequence == _searchDebounce) await SearchAsync();
+    }
+    private async Task ClearSearchOnlyAsync() { _search = ""; _searchDebounce++; await SearchAsync(); }
+    private async Task OnRoleFilterChangedAsync(ChangeEventArgs e) { _role = e.Value?.ToString() ?? ""; await SearchAsync(); }
+    private async Task OnVerifiedFilterChangedAsync(ChangeEventArgs e) { _verified = e.Value?.ToString() ?? ""; await SearchAsync(); }
+    private async Task OnLockedFilterChangedAsync(ChangeEventArgs e) { _locked = e.Value?.ToString() ?? ""; await SearchAsync(); }
+    private async Task OnTypeFilterChangedAsync(ChangeEventArgs e) { _type = e.Value?.ToString() ?? ""; await SearchAsync(); }
+    private async Task OnCurrentFilterChangedAsync(ChangeEventArgs e) { _current = e.Value?.ToString() ?? ""; await SearchAsync(); }
+    private async Task OnActionFilterChangedAsync(ChangeEventArgs e) { _action = e.Value?.ToString() ?? ""; await SearchAsync(); }
+    private async Task OnStatusFilterChangedAsync(ChangeEventArgs e) { _status = e.Value?.ToString() ?? ""; await SearchAsync(); }
+    private async Task OnFromFilterChangedAsync(ChangeEventArgs e) { _from = e.Value?.ToString() ?? ""; await SearchAsync(); }
+    private async Task OnToFilterChangedAsync(ChangeEventArgs e) { _to = e.Value?.ToString() ?? ""; await SearchAsync(); }
+    private static int DonutPercent(int value, int total) => total <= 0 ? 0 : (int)Math.Round(value * 100.0 / total);
+    private static int CirclePercent(int value, int total) => DonutPercent(value, total);
+    private int ApprovedPercent() => _reportDashboard is null || _reportDashboard.TotalClaimed <= 0 ? 0 : Math.Clamp((int)Math.Round(_reportDashboard.TotalApproved * 100m / _reportDashboard.TotalClaimed), 0, 100);
+    private List<(int X, int Y, string Label, int Count)> TrendPointList()
+    {
+        var trend = _reportDashboard?.MonthlyTrend ?? [];
+        var max = Math.Max(1, trend.Count == 0 ? 1 : trend.Max(x => x.Claims));
+        return trend.Select((month, i) => (20 + i * 52, 120 - (int)Math.Round(month.Claims * 95.0 / max), month.Month, month.Claims)).ToList();
+    }
+    private string TrendPoints() => string.Join(" ", TrendPointList().Select(p => $"{p.X},{p.Y}"));
 
     private void AskHr(AdminUserRow user, bool hr) =>
         AskConfirm(hr ? RemoveHrTitle : GrantHrTitle, $"{(hr ? "Remove HR access from" : "Grant HR access to")} {user.Email}?", () => SetHrAsync(user, !hr), hr);
@@ -653,7 +716,7 @@
     private Task DownloadClaimsAsync() => DownloadAsync($"/api/admin/exports/claims.csv?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}", "tni-claims.csv");
     private Task DownloadUsersAsync() => DownloadAsync($"/api/admin/exports/users.csv?role={Esc(_role)}&verified={Esc(_verified)}", "tni-users.csv");
     private Task DownloadDocumentsAsync() => DownloadAsync($"/api/admin/exports/documents.csv?status={Esc(Section == "exports" ? _exportDocumentStatus : _status)}", "tni-documents.csv");
-    private Task DownloadAuditAsync() => DownloadAsync($"/api/admin/exports/audit.csv?action={Esc(Section == "exports" ? _exportAction : _action)}", "tni-admin-audit.csv");
+    private Task DownloadAuditAsync() => DownloadAsync($"/api/admin/exports/audit.csv?action={Esc(Section == "exports" ? _exportAction : _action)}&search={Esc(Section == "exports" ? "" : _search)}", "tni-admin-audit.csv");
     private async Task OnExportFilterChangedAsync(ChangeEventArgs e) { _status = e.Value?.ToString() ?? ""; await LoadAsync(); }
     private async Task OnExportRoleChangedAsync(ChangeEventArgs e) { _role = e.Value?.ToString() ?? ""; await LoadAsync(); }
     private async Task OnExportDocumentStatusChangedAsync(ChangeEventArgs e) { _exportDocumentStatus = e.Value?.ToString() ?? ""; await LoadAsync(); }

@@ -22,12 +22,13 @@
 
 @code {
     [Parameter] public string FallbackUrl { get; set; } = "/dashboard";
+    [Parameter] public string? PageNameOverride { get; set; }
 
     private bool _canBack;
     private bool _canForward;
     private string? _syncedUri;
 
-    private string PageName => PageNameFor(Navigation.Uri);
+    private string PageName => string.IsNullOrWhiteSpace(PageNameOverride) ? PageNameFor(Navigation.Uri) : PageNameOverride;
 
     protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
 
@@ -42,7 +43,9 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender || !string.Equals(_syncedUri, Navigation.Uri, StringComparison.Ordinal))
+        // Only seed on first render. LocationChanged owns later syncs;
+        // syncing again here raced it and could truncate forward history.
+        if (firstRender)
             await RefreshHistoryStateAsync(false);
     }
 
