@@ -4,6 +4,7 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @inject NavigationManager Navigation
 @inject TNI.Blazor.Services.Authentication.AuthenticatedApiClient Api
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 @* Separate enterprise Admin application area: its own header, sidebar,
    navigation, footer and page shell. Employee/HR pages keep DashboardLayout.
@@ -17,7 +18,8 @@
                     "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase);
             var displayName = auth.User.FindFirst(ClaimTypes.Name)?.Value;
             var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-            var currentTitle = NavItems.FirstOrDefault(x => IsActive(x.Href, current))?.Label ?? "Admin";
+            var titlePath = string.IsNullOrWhiteSpace(_targetPath) ? current : _targetPath;
+            var currentTitle = NavItems.FirstOrDefault(x => IsActive(x.Href, titlePath))?.Label ?? "Admin";
         }
         @if (!isAdmin)
         {
@@ -46,9 +48,9 @@
                         @foreach (var item in NavItems)
                         {
                             <a href="@item.Href" aria-current="@(IsActive(item.Href, current) ? "page" : null)"
-                               class="flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition @(IsActive(item.Href, current) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
+                               title="@item.Label" class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] leading-snug transition @(IsActive(item.Href, current) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
                                 <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg>
-                                <span class="truncate">@item.Label</span>
+                                <span class="min-w-0 break-words">@item.Label</span>
                             </a>
                         }
                     </nav>
@@ -79,8 +81,8 @@
                             <nav aria-label="Admin navigation" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain pr-1">
                                 @foreach (var item in NavItems)
                                 {
-                                    <a href="@item.Href" @onclick="() => _mobileOpen = false" aria-current="@(IsActive(item.Href, current) ? "page" : null)" class="flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition @(IsActive(item.Href, current) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
-                                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg><span class="truncate">@item.Label</span>
+                                    <a href="@item.Href" @onclick="() => _mobileOpen = false" aria-current="@(IsActive(item.Href, current) ? "page" : null)" title="@item.Label" class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] leading-snug transition @(IsActive(item.Href, current) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
+                                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg><span class="min-w-0 break-words">@item.Label</span>
                                     </a>
                                 }
                             </nav>
@@ -105,9 +107,50 @@
                                 <p class="truncate text-base font-bold leading-tight text-slate-900">@currentTitle</p>
                             </div>
                             <span class="hidden rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 sm:inline-flex">Administrator only</span>
-                            <div class="order-3 flex w-full min-w-0 items-center gap-2 xl:order-none xl:ml-auto xl:w-auto">
-                                <label class="min-w-0 flex-1 xl:w-72"><span class="sr-only">Search claims</span><input type="search" @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown" placeholder="Search claims…" aria-label="Search claims by Application ID, certification or employee" list="admin-claim-suggestions" class="block h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" /></label><datalist id="admin-claim-suggestions">@foreach (var suggestion in _suggestions) { <option value="@suggestion"></option> }</datalist>
+                            <div class="relative order-3 flex w-full min-w-0 items-center gap-2 xl:order-none xl:ml-auto xl:w-auto">
+                                <label class="min-w-0 flex-1 xl:w-80"><span class="sr-only">Search claims</span>
+                                    <input type="search" autocomplete="off" role="combobox" aria-expanded="@_searchOpen" aria-controls="admin-claim-results"
+                                           aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
+                                           value="@_adminSearch" @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
+                                           placeholder="Search Application ID, certification or employee…"
+                                           aria-label="Search claims by Application ID, certification or employee"
+                                           class="block h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                                </label>
+                                @if (_adminSearch.Length > 0)
+                                {
+                                    <button type="button" class="h-10 shrink-0 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50" @onclick="ClearAdminSearch">Clear</button>
+                                }
                                 <button type="button" class="h-10 shrink-0 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800" @onclick="SearchAdmin">Search</button>
+                                @if (_searchOpen)
+                                {
+                                    <div id="admin-claim-results" role="listbox" aria-label="Matching claims"
+                                         class="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl xl:left-auto xl:w-96">
+                                        @if (_searchLoading)
+                                        {
+                                            <p class="px-4 py-3 text-sm text-slate-500" role="status">Searching claims…</p>
+                                        }
+                                        else if (_suggestions.Count == 0)
+                                        {
+                                            <p class="px-4 py-3 text-sm text-slate-500" role="status">No claims found for “@_adminSearch.Trim()”.</p>
+                                        }
+                                        else
+                                        {
+                                            @for (var i = 0; i < _suggestions.Count; i++)
+                                            {
+                                                var index = i;
+                                                var suggestion = _suggestions[index];
+                                                <button type="button" id="admin-claim-result-@index" role="option"
+                                                        aria-selected="@(index == _selectedSuggestion)"
+                                                        class="block w-full px-4 py-3 text-left @(index == _selectedSuggestion ? "bg-blue-50" : "hover:bg-blue-50/60")"
+                                                        @onmouseenter="() => _selectedSuggestion = index"
+                                                        @onclick="() => OpenSuggestion(suggestion)">
+                                                    <span class="block truncate text-sm font-semibold text-slate-900">@suggestion.ApplicationNumber</span>
+                                                    <span class="mt-0.5 block truncate text-xs text-slate-500">@suggestion.CertificationName · @suggestion.ExamCode · @suggestion.Status</span>
+                                                </button>
+                                            }
+                                        }
+                                    </div>
+                                }
                             </div>
                             <div class="ml-auto flex items-center gap-2 xl:ml-0">
                                 <a href="/admin/notifications" class="hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700 sm:block">Notifications</a>
@@ -122,8 +165,15 @@
                         <div aria-hidden="true" class="h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500"></div>
                     </header>
 
-                    <main id="page-content" class="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 pt-4 sm:px-6 sm:pt-7 lg:px-8">
+                    <main id="page-content" aria-busy="@_navigating" class="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 pt-4 sm:px-6 sm:pt-7 lg:px-8">
                         <TniBackButton FallbackUrl="/admin" />
+                        @if (_navigating)
+                        {
+                            <div class="mb-4 flex items-center gap-3 rounded-2xl border border-blue-100 bg-white/95 px-4 py-3 text-sm font-semibold text-blue-900 shadow-sm" role="status" aria-live="polite">
+                                <span class="h-5 w-5 animate-spin rounded-full border-[3px] border-blue-100 border-t-blue-600" aria-hidden="true"></span>
+                                Loading @currentTitle…
+                            </div>
+                        }
                         @Body
                     </main>
 
@@ -177,9 +227,16 @@
 
 @code {
     private sealed record NavItem(string Href, string Label, string Icon);
+    private sealed record ClaimSuggestion(string ApplicationNumber, string CertificationName, string ExamCode, string Status);
     private bool _mobileOpen;
+    private bool _navigating;
+    private string? _targetPath;
     private string _adminSearch = "";
-    private List<string> _suggestions = [];
+    private List<ClaimSuggestion> _suggestions = [];
+    private bool _searchOpen;
+    private bool _searchLoading;
+    private int _selectedSuggestion = -1;
+    private int _searchSequence;
 
     private static readonly NavItem[] NavItems =
     [
@@ -199,32 +256,102 @@
     ];
 
     protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
-    protected override void OnParametersSet() => _mobileOpen = false;
+    protected override void OnParametersSet()
+    {
+        _mobileOpen = false;
+        _navigating = false;
+        _targetPath = null;
+    }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
         _mobileOpen = false;
-        _ = InvokeAsync(StateHasChanged);
+        _searchOpen = false;
+        _targetPath = "/" + Navigation.ToBaseRelativePath(args.Location).Split('?', '#')[0].Trim('/');
+        _navigating = true;
+        var title = NavItems.FirstOrDefault(x => IsActive(x.Href, _targetPath))?.Label ?? "Admin";
+        _ = InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            try { await JS.InvokeVoidAsync("tniNavigation.setDocumentTitle", $"{title} | TNI Admin"); } catch { }
+        });
     }
 
     private async Task LoadSuggestionsAsync()
     {
-        if (_adminSearch.Trim().Length < 2) { _suggestions = []; return; }
-        try {
-            var result = await Api.GetAsync<System.Text.Json.JsonElement>("/api/admin/claims?search=" + Uri.EscapeDataString(_adminSearch.Trim()) + "&page=1&pageSize=10");
-            _suggestions = result.TryGetProperty("items", out var items) ? items.EnumerateArray().Select(x => x.TryGetProperty("applicationNumber", out var n) ? n.GetString() ?? "" : "").Where(x => x.Length > 0).Take(3).ToList() : [];
-        } catch { _suggestions = []; }
+        var term = _adminSearch.Trim();
+        var sequence = ++_searchSequence;
+        if (term.Length < 2)
+        {
+            _suggestions = []; _searchOpen = false; _searchLoading = false; _selectedSuggestion = -1;
+            return;
+        }
+        _searchOpen = true; _searchLoading = true; _selectedSuggestion = -1;
+        StateHasChanged();
+        try
+        {
+            await Task.Delay(200);
+            if (sequence != _searchSequence) return;
+            var result = await Api.GetAsync<System.Text.Json.JsonElement>(
+                "/api/admin/claims?search=" + Uri.EscapeDataString(term) + "&page=1&pageSize=10");
+            if (sequence != _searchSequence) return;
+            _suggestions = result.TryGetProperty("items", out var items)
+                ? items.EnumerateArray().Select(x => new ClaimSuggestion(
+                    Text(x, "applicationNumber"), Text(x, "certificationName"),
+                    Text(x, "examCode"), Text(x, "status")))
+                    .Where(x => x.ApplicationNumber.Length > 0).Take(3).ToList()
+                : [];
+            _selectedSuggestion = _suggestions.Count > 0 ? 0 : -1;
+        }
+        catch { if (sequence == _searchSequence) { _suggestions = []; _selectedSuggestion = -1; } }
+        finally { if (sequence == _searchSequence) { _searchLoading = false; StateHasChanged(); } }
     }
+    private static string Text(System.Text.Json.JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) ? value.GetString() ?? "" : "";
     private void SearchAdmin()
     {
         if (string.IsNullOrWhiteSpace(_adminSearch)) return;
+        _searchOpen = false;
         Navigation.NavigateTo("/admin/claims?search=" + Uri.EscapeDataString(_adminSearch.Trim()));
     }
-
-    private async Task OnAdminSearchChanged(ChangeEventArgs e) { _adminSearch = e.Value?.ToString() ?? string.Empty; await LoadSuggestionsAsync(); }
+    private void OpenSuggestion(ClaimSuggestion suggestion)
+    {
+        _adminSearch = suggestion.ApplicationNumber;
+        _searchOpen = false;
+        Navigation.NavigateTo("/admin/claims?search=" + Uri.EscapeDataString(suggestion.ApplicationNumber));
+    }
+    private void ClearAdminSearch()
+    {
+        _adminSearch = ""; _suggestions = []; _searchOpen = false;
+        _searchLoading = false; _selectedSuggestion = -1; _searchSequence++;
+    }
+    private async Task OnAdminSearchChanged(ChangeEventArgs e)
+    {
+        _adminSearch = e.Value?.ToString() ?? string.Empty;
+        await LoadSuggestionsAsync();
+    }
     private void OnAdminSearchKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "Enter") SearchAdmin();
+        if (args.Key == "ArrowDown" && _suggestions.Count > 0)
+        {
+            _searchOpen = true;
+            _selectedSuggestion = (_selectedSuggestion + 1) % _suggestions.Count;
+        }
+        else if (args.Key == "ArrowUp" && _suggestions.Count > 0)
+        {
+            _searchOpen = true;
+            _selectedSuggestion = (_selectedSuggestion - 1 + _suggestions.Count) % _suggestions.Count;
+        }
+        else if (args.Key == "Enter")
+        {
+            if (_searchOpen && _selectedSuggestion >= 0 && _selectedSuggestion < _suggestions.Count)
+                OpenSuggestion(_suggestions[_selectedSuggestion]);
+            else SearchAdmin();
+        }
+        else if (args.Key == "Escape")
+        {
+            _searchOpen = false; _selectedSuggestion = -1;
+        }
     }
 
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;

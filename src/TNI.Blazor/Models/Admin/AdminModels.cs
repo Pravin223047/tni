@@ -18,6 +18,7 @@ public sealed class AdminDashboardModel
     public decimal TotalClaimed { get; set; }
     public decimal TotalApproved { get; set; }
     public int Documents { get; set; }
+    public int DocumentsTotal { get; set; }
     public int DocumentsAwaitingReview { get; set; }
     public int MailSent { get; set; }
     public int MailFailed { get; set; }
@@ -97,6 +98,7 @@ public sealed class AdminAuditModel
     public List<string> Actions { get; set; } = [];
     public List<AdminWorkflowRow> WorkflowEvents { get; set; } = [];
     public int WorkflowTotal { get; set; }
+    public int AdminAuditTotal { get; set; }
     public int Total { get; set; } public int Page { get; set; } public int PageSize { get; set; }
     public string AdminIdentity { get; set; } = "";
 }
@@ -140,5 +142,6 @@ public sealed class AdminExportCounts
     public int Claims { get; set; }
     public int Users { get; set; }
     public int Documents { get; set; }
+    public int DocumentsTotal { get; set; }
     public int Audit { get; set; }
 }

@@ -15,6 +15,12 @@ public sealed class AdminSettingCatalogTests
     [InlineData("Notifications.Enabled", "true")]
     [InlineData("Saarthi.Enabled", "true")]
     [InlineData("Support.ResponseSlaDays", "1")]
+    [InlineData("Branding.SupportEmail", "admin.tni@yash.com")]
+    [InlineData("Policy.ReimbursementCapInr", "300000")]
+    [InlineData("Notifications.HrEmail", "admin.tni@yash.com")]
+    [InlineData("Notifications.FinanceEmail", "admin.tni@yash.com")]
+    [InlineData("Saarthi.WelcomeMessage", "Hello, I am TNI Saarthi — your intelligent guide for TNI Intelligence. How can I help you today?")]
+    [InlineData("Support.HrEscalationEmail", "admin.tni@yash.com")]
     public void Resolve_BlankSavedValue_ReturnsDefault(string key, string expected)
     {
         Assert.Equal(expected, AdminSettingCatalog.Resolve(key, ""));
@@ -34,5 +40,7 @@ public sealed class AdminSettingCatalogTests
     {
         Assert.All(AdminSettingCatalog.PublicKeys,
             key => Assert.Contains(key, AdminSettingCatalog.Keys));
+        Assert.All(AdminSettingCatalog.Keys,
+            key => Assert.False(string.IsNullOrWhiteSpace(AdminSettingCatalog.DefaultValue(key))));
     }
 }

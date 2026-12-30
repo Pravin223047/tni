@@ -141,4 +141,40 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("#blazor-error-ui", css);
         Assert.Contains("display: none", css);
     }
+
+    [Fact]
+    public void AdminQaResiduals_SearchNavAuditCounts_AreGuarded()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("role=\"listbox\"", layout);
+        Assert.Contains("No claims found for", layout);
+        Assert.Contains("ArrowDown", layout);
+        Assert.Contains("ArrowUp", layout);
+        Assert.Contains("Take(3)", layout);
+        Assert.Contains("_navigating", layout);
+        Assert.Contains("setDocumentTitle", layout);
+        Assert.DoesNotContain("datalist", layout);
+        Assert.DoesNotContain("whitespace-nowrap rounded-xl px-3 py-2 text-sm", layout);
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("AuditDetails(row.Details)", section);
+        Assert.Contains("admin.tni@yash.com", section);
+        Assert.Contains("Saarthi.WelcomeMessage", section);
+        Assert.Contains("xl:grid-cols-[minmax(0,1fr)_auto]", section);
+        Assert.Contains("DisplaySettingLabel", section);
+        Assert.Contains("Primary colour hex value", section);
+        Assert.Contains("WebP application path", section);
+        Assert.Contains("BarPercent", section);
+        Assert.Contains("Matching admin actions", section);
+        Assert.Contains("OnExportDocumentStatusChangedAsync", section);
+        var admin = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
+        Assert.Contains("documentsTotal", admin);
+        Assert.Contains("adminAuditTotal", admin);
+        Assert.Contains("documentStatus", admin);
+        Assert.Contains("Math.Min(5000", admin);
+        Assert.Contains("CanonicalAuditAction", admin);
+        Assert.Contains("GrantHrReviewer", admin);
+        Assert.DoesNotContain("AddAudit(\"UpdateSetting\", $\"{request.Key}", admin);
+        var back = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniBackButton.razor");
+        Assert.Contains("_syncedUri", back);
+    }
 }

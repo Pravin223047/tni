@@ -21,7 +21,7 @@
                 <AdminStatCard Label="Users" Value="@_dashboard.Users.ToString("#,##0")" Hint="@($"{_dashboard.HrReviewers} HR reviewers")" Href="/admin/users" />
                 <AdminStatCard Label="Claims" Value="@_dashboard.ClaimsTotal.ToString("#,##0")" Hint="@($"{_dashboard.ClaimsLast30Days} in last 30 days · {_dashboard.PendingClaims} pending")" Href="/admin/claims" />
                 <AdminStatCard Label="Claimed / Approved" Value="@($"₹{_dashboard.TotalClaimed:#,##0}")" Hint="@($"Approved ₹{_dashboard.TotalApproved:#,##0.00}")" Href="/admin/reports" />
-                <AdminStatCard Label="Documents" Value="@_dashboard.Documents.ToString("#,##0")" Hint="@($"{_dashboard.DocumentsAwaitingReview} awaiting HR review")" Href="/admin/documents" />
+                <AdminStatCard Label="Documents" Value="@_dashboard.Documents.ToString("#,##0")" Hint="@($"{_dashboard.DocumentsAwaitingReview} awaiting HR review · {_dashboard.DocumentsTotal} versions total")" Href="/admin/documents" />
                 <AdminStatCard Label="Mail sent" Value="@_dashboard.MailSent.ToString("#,##0")" Hint="@($"{_dashboard.MailFailed} failed")" Href="/admin/notifications" />
                 <AdminStatCard Label="Jobs pending" Value="@_dashboard.JobsPending.ToString("#,##0")" Hint="@($"{_dashboard.FailedJobs} failed")" Href="/admin/health" />
             </section>
@@ -46,7 +46,7 @@
                         {
                             <div>
                                 <div class="flex justify-between text-sm"><span class="font-medium text-slate-700">@StatusLabel(row.Status)</span><strong>@row.Count</strong></div>
-                                <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500" style="@($"width:{Percent(row.Count, _dashboard.ClaimsTotal)}%")"></div></div>
+                                <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label="@StatusLabel(row.Status): @row.Count of @_dashboard.ClaimsTotal claims"><div class="h-full rounded-full bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500" style="@($"width:{BarPercent(row.Count, _dashboard.ClaimsTotal)}%")"></div></div>
                             </div>
                         }
                     </div>
@@ -59,7 +59,7 @@
                     @foreach (var month in _dashboard.MonthlyTrend)
                     {
                         <div class="rounded-2xl bg-slate-50 p-4 text-center">
-                            <div class="mx-auto flex h-28 w-10 items-end overflow-hidden rounded-full bg-slate-100"><div class="w-full @(month.Claims == 0 ? "hidden" : "") bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="@($"height:{Percent(month.Claims, Math.Max(1, _dashboard.MonthlyTrend.Max(x => x.Claims)))}%")"></div></div>
+                            <div class="mx-auto flex h-28 w-10 items-end overflow-hidden rounded-full bg-slate-100" role="img" aria-label="@month.Month: @month.Claims claims"><div class="w-full bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="@($"height:{BarPercent(month.Claims, Math.Max(1, _dashboard.MonthlyTrend.Max(x => x.Claims)))}%")"></div></div>
                             <p class="mt-3 text-xs font-bold text-slate-700">@month.Month</p>
                             <p class="text-xs text-slate-500">@($"{month.Claims} claims · ₹{month.Claimed:#,##0}")</p>
                         </div>
@@ -86,7 +86,7 @@
                     <div class="divide-y divide-slate-100">
                         @foreach (var row in _dashboard.RecentAudit)
                         {
-                            <div class="px-5 py-3"><p class="text-sm font-semibold text-slate-800">@Humanize(row.Action)</p><p class="mt-1 break-words text-sm text-slate-600">@row.Details</p><p class="mt-1 text-xs text-slate-500">@LocalDateTime(row.OccurredAtUtc)</p></div>
+                            <div class="px-5 py-3"><p class="text-sm font-semibold text-slate-800">@Humanize(row.Action)</p><p class="mt-1 break-words text-sm text-slate-600">@AuditDetails(row.Details)</p><p class="mt-1 text-xs text-slate-500">@LocalDateTime(row.OccurredAtUtc)</p></div>
                         }
                         @if (_dashboard.RecentAudit.Count == 0) { <p class="px-5 py-6 text-sm text-slate-500">No admin actions recorded yet.</p> }
                     </div>
@@ -122,10 +122,10 @@
                     {
                         var hr = user.Roles.Contains("HRReviewer");
                         var locked = user.LockoutEnd is not null && user.LockoutEnd > DateTimeOffset.UtcNow;
-                        <article @key="user.Id" class="flex flex-col gap-4 px-5 py-4 xl:flex-row xl:items-center xl:justify-between">
+                        <article @key="user.Id" class="grid gap-4 px-5 py-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
                             <div class="min-w-0">
-                                <h3 class="truncate text-sm font-semibold text-slate-900">@user.FullName</h3>
-                                <p class="mt-1 truncate text-sm text-slate-600">@user.Email</p>
+                                <h3 class="truncate text-sm font-semibold text-slate-900" title="@user.FullName">@user.FullName</h3>
+                                <p class="mt-1 truncate text-sm text-slate-600" title="@user.Email">@user.Email</p>
                                 <p class="mt-1 text-xs text-slate-500">Employee ID: @(string.IsNullOrWhiteSpace(user.EmployeeId) ? "—" : user.EmployeeId)</p>
                                 <div class="mt-2 flex flex-wrap gap-2">
                                     @foreach (var role in user.Roles) { <span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">@RoleLabel(role)</span> }
@@ -136,7 +136,7 @@
                             </div>
                             @if (!user.IsAdmin)
                             {
-                                <div class="flex flex-wrap gap-2">
+                                <div class="flex flex-wrap gap-2 xl:justify-end">
                                     <button type="button" disabled="@(_busyId == user.Id || (!hr && !(user.EmailConfirmed && user.IsCompanyEmailVerified)))" class="min-h-10 rounded-xl px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 @(hr ? "border border-rose-200 text-rose-700 hover:bg-rose-50" : "bg-blue-700 text-white hover:bg-blue-800")" @onclick="() => AskHr(user, hr)">@(hr ? "Remove HR access" : "Grant HR access")</button>
                                     <button type="button" disabled="@(_busyId == user.Id)" class="min-h-10 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" @onclick="() => AskLock(user, locked)">@(locked ? "Unlock account" : "Lock account")</button>
                                     <button type="button" disabled="@(_busyId == user.Id)" class="min-h-10 rounded-xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50" @onclick="() => ResetPasswordAsync(user)">Password reset</button>
@@ -271,15 +271,16 @@
         </section>
         @if (_audit is not null)
         {
-            <section class="grid gap-4 sm:grid-cols-3">
+            <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <AdminStatCard Label="Admin identity" Value="@_audit.AdminIdentity" Hint="Only this account can open Admin" />
-                <AdminStatCard Label="Admin actions" Value="@_audit.Total.ToString("#,##0")" Hint="Matching audit records" />
+                <AdminStatCard Label="Matching admin actions" Value="@_audit.Total.ToString("#,##0")" Hint="@($"of {_audit.AdminAuditTotal:#,##0} total")" />
+                <AdminStatCard Label="Claim workflow events" Value="@_audit.WorkflowTotal.ToString("#,##0")" Hint="All recorded claim events" />
                 <AdminStatCard Label="Security gate" Value="Role + exact email" Hint="Server-side policy · self-approval blocked" />
             </section>
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Administrator audit</h2>
                 <div class="max-w-full overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm"><thead class="bg-slate-50"><tr><th class="@Th">When</th><th class="@Th">Actor</th><th class="@Th">Action</th><th class="@Th">Details</th></tr></thead>
-                <tbody class="divide-y divide-slate-100">@foreach (var row in _audit.AdminAudit) { <tr><td class="@Td">@LocalDateTime(row.OccurredAtUtc)</td><td class="@Td">@row.ActorEmail</td><td class="@Td"><span class="@Badge">@Humanize(row.Action)</span></td><td class="min-w-64 max-w-xl whitespace-normal break-words px-4 py-3 text-slate-700" title="@row.Details">@row.Details</td></tr> }</tbody></table></div>
+                <tbody class="divide-y divide-slate-100">@foreach (var row in _audit.AdminAudit) { <tr><td class="@Td">@LocalDateTime(row.OccurredAtUtc)</td><td class="@Td">@row.ActorEmail</td><td class="@Td"><span class="@Badge">@Humanize(row.Action)</span></td><td class="min-w-64 max-w-xl whitespace-normal break-words px-4 py-3 text-slate-700" title="@AuditDetails(row.Details)">@AuditDetails(row.Details)</td></tr> }</tbody></table></div>
                 @if (_audit.AdminAudit.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching audit records.</p> }
                 <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_audit.Total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
             </section>
@@ -328,14 +329,16 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
             <h2 class="text-lg font-bold text-slate-900">Report filters</h2>
-            <p class="mt-1 text-sm text-slate-600">Filters apply where relevant. Every download is generated by the Admin API and recorded in the audit log. Preview counts before downloading; every export is also recorded in Audit.</p>
-            <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <label><span class="@LabelClass">Claim status</span><select value="@_status" @onchange="e => _status = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
-                <label><span class="@LabelClass">From</span><input type="date" value="@_from" @onchange="e => _from = e.Value?.ToString() ?? string.Empty" class="@InputClass" /></label>
-                <label><span class="@LabelClass">To</span><input type="date" value="@_to" @onchange="e => _to = e.Value?.ToString() ?? string.Empty" class="@InputClass" /></label>
-                <label><span class="@LabelClass">User role</span><select value="@_role" @onchange="e => _role = e.Value?.ToString() ?? string.Empty" class="@InputClass"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
+            <p class="mt-1 text-sm text-slate-600">Claim status and dates apply to Claims CSV; user role to Users CSV; document status to Documents CSV; audit action to Audit CSV. Counts update when filters change and show rows in each download (maximum 5,000). Every export is recorded in Audit.</p>
+            <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <label><span class="@LabelClass">Claim status (Claims CSV)</span><select value="@_status" @onchange="OnExportFilterChangedAsync" data-export-filter="status" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
+                <label><span class="@LabelClass">From (Claims CSV)</span><input type="date" value="@_from" @onchange="e => OnExportDateChangedAsync(true, e)" class="@InputClass" /></label>
+                <label><span class="@LabelClass">To (Claims CSV)</span><input type="date" value="@_to" @onchange="e => OnExportDateChangedAsync(false, e)" class="@InputClass" /></label>
+                <label><span class="@LabelClass">User role (Users CSV)</span><select value="@_role" @onchange="OnExportRoleChangedAsync" class="@InputClass"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
+                <label><span class="@LabelClass">Document status (Documents CSV)</span><select value="@_exportDocumentStatus" @onchange="OnExportDocumentStatusChangedAsync" class="@InputClass"><option value="">All statuses</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
+                <label><span class="@LabelClass">Audit action (Audit CSV)</span><select value="@_exportAction" @onchange="OnExportActionChangedAsync" class="@InputClass"><option value="">All actions</option><option value="GrantHrReviewer">Grant HR Reviewer</option><option value="RevokeHrReviewer">Revoke HR Reviewer</option><option value="LockUser">Lock User</option><option value="UnlockUser">Unlock User</option><option value="UpdateSettings">Update Settings</option><option value="ResetSettings">Reset Settings</option></select></label>
             </div>
-            <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="LoadAsync">Preview counts</button>@if (_exportCounts is not null) { <p class="text-sm text-slate-600">@($"Claims {_exportCounts.Claims} · Users {_exportCounts.Users} · Documents {_exportCounts.Documents} · Audit {_exportCounts.Audit}")</p> }</div>
+            <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="LoadAsync">Refresh counts</button>@if (_exportCounts is not null) { <p class="text-sm text-slate-600">@($"Claims {_exportCounts.Claims} · Users {_exportCounts.Users} · Documents {_exportCounts.Documents} · Audit {_exportCounts.Audit}")</p> }</div>
             <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <button type="button" class="@ExportButton" disabled="@_busy" @onclick="DownloadClaimsAsync">@($"Claims CSV ({_exportCounts?.Claims.ToString() ?? "…"})")</button>
                 <button type="button" class="@ExportButton" disabled="@_busy" @onclick="DownloadUsersAsync">@($"Users CSV ({_exportCounts?.Users.ToString() ?? "…"})")</button>
@@ -357,7 +360,7 @@
             {
                 <div class="mt-5 flex flex-wrap items-center gap-4 rounded-3xl border border-slate-200 bg-slate-50 p-4">
                     <img src="@(string.IsNullOrWhiteSpace(SettingValue(BrandingLogoKey)) ? "/tni-intelligence-logo.webp" : SettingValue(BrandingLogoKey))" alt="Branding logo preview" class="h-14 w-14 rounded-xl object-contain" />
-                    <div class="min-w-0"><p class="truncate font-bold text-slate-900">@(string.IsNullOrWhiteSpace(SettingValue(BrandingAppNameKey)) ? "TNI Intelligence" : SettingValue(BrandingAppNameKey))</p><p class="text-sm text-slate-600">Logo and application name preview</p></div>
+                    <div class="min-w-0"><p class="truncate font-bold text-slate-900">@(string.IsNullOrWhiteSpace(SettingValue(BrandingAppNameKey)) ? "TNI Intelligence" : SettingValue(BrandingAppNameKey))</p><p class="text-sm text-slate-600">Logo and application name preview</p><p class="max-w-md truncate text-xs text-slate-500" title="@SettingValue(BrandingLogoKey)">@SettingValue(BrandingLogoKey)</p></div>
                     @if (!string.IsNullOrWhiteSpace(SettingValue(BrandingColorKey))) { <span class="inline-flex items-center gap-2 text-sm font-semibold"><span class="size-6 rounded-full border border-slate-300" style="background:@SettingValue(BrandingColorKey)"></span>@SettingValue(BrandingColorKey)</span> }
                 </div>
             }
@@ -367,15 +370,26 @@
                 <div class="mt-5 grid gap-4 sm:grid-cols-2">
                     @foreach (var setting in _settings)
                     {
-                        <label class="block text-sm font-medium text-slate-700">@SettingLabel(setting.Key)
+                        <label class="block text-sm font-medium text-slate-700">@DisplaySettingLabel(setting.Key)
                             
                             @if (IsBooleanSetting(setting.Key))
                             {
                                 <select class="mt-1 @InputClass" value="@setting.Value" @onchange="e => setting.Value = e.Value?.ToString() ?? string.Empty"><option value="">Application default</option><option value="true">Enabled</option><option value="false">Disabled</option></select>
                             }
+                            else if (setting.Key.Equals(BrandingColorKey, StringComparison.OrdinalIgnoreCase))
+                            {
+                                <span class="mt-1 flex items-center gap-2">
+                                    <input type="color" aria-label="Primary colour picker" class="h-11 w-16 shrink-0 cursor-pointer rounded-xl border border-slate-300 bg-white p-1" value="@(string.IsNullOrWhiteSpace(setting.Value) ? "#2563eb" : setting.Value)" @onchange="e => OnSettingValueChanged(setting, e)" />
+                                    <input type="text" aria-label="Primary colour hex value" placeholder="#2563eb" pattern="#[0-9a-fA-F]{6}" class="@InputClass" value="@setting.Value" @onchange="e => OnSettingValueChanged(setting, e)" />
+                                </span>
+                            }
                             else
                             {
                                 <input type="@SettingInputType(setting.Key)" class="mt-1 @InputClass" value="@setting.Value" @onchange="e => OnSettingValueChanged(setting, e)" />
+                                @if (setting.Key.Equals(BrandingLogoKey, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <span class="mt-1 block text-xs font-normal text-slate-500">WebP application path (for example /tni-intelligence-logo.webp) or HTTPS WebP URL.</span>
+                                }
                             }
                         </label>
                     }
@@ -438,6 +452,7 @@
     private int _claimsPage = 1, _auditPage = 1, _workflowPage = 1;
     private int _processingPage = 1, _dispatchPage = 1, _finalPage = 1;
     private string _search = "", _status = "", _role = "", _verified = "", _locked = "", _type = "", _current = "", _action = "", _from = "", _to = "";
+    private string _exportDocumentStatus = "", _exportAction = "";
     private string? _message, _error;
     private bool _confirmOpen, _confirmDanger;
     private string _confirmTitle = "", _confirmMessage = "";
@@ -452,7 +467,7 @@
         _loadedKey = key;
         _page = 1; _total = 0;
         _claimsPage = 1; _auditPage = 1; _workflowPage = 1;
-        _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _exportCounts = null; _search = ""; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = "";
+        _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _exportCounts = null; _search = ""; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
         _dashboard = null; _mail = null; _audit = null; _health = null; _settings = DefaultSettings(); _users = []; _claims = []; _documents = [];
         var uri = Navigation.Uri;
         if (uri.Contains("status=RequiresReview", StringComparison.OrdinalIgnoreCase)) _status = "RequiresReview";
@@ -492,7 +507,7 @@
                     case "mail": _mail = await Api.GetAsync<AdminMailModel>($"/api/admin/mail?status={Esc(_status)}&page={_page}&pageSize={PageSize}&dispatchPage={_dispatchPage}&finalPage={_finalPage}"); break;
                     case "audit": _audit = await Api.GetAsync<AdminAuditModel>($"/api/admin/audit?search={Esc(_search)}&action={Esc(_action)}&page={_page}&pageSize={PageSize}&workflowPage={_workflowPage}"); break;
                     case "health": _health = await Api.GetAsync<AdminHealthModel>($"/api/admin/health?status={Esc(_status)}&processingPage={_processingPage}&dispatchPage={_dispatchPage}&finalPage={_finalPage}&pageSize={PageSize}"); break;
-                    case "exports": _exportCounts = await Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}"); break;
+                    case "exports": _exportCounts = await Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}&documentStatus={Esc(_exportDocumentStatus)}&action={Esc(_exportAction)}"); break;
                 }
             }
             catch (SessionExpiredException) { throw; }
@@ -584,8 +599,17 @@
 
     private Task DownloadClaimsAsync() => DownloadAsync($"/api/admin/exports/claims.csv?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}", "tni-claims.csv");
     private Task DownloadUsersAsync() => DownloadAsync($"/api/admin/exports/users.csv?role={Esc(_role)}&verified={Esc(_verified)}", "tni-users.csv");
-    private Task DownloadDocumentsAsync() => DownloadAsync($"/api/admin/exports/documents.csv?status={Esc(_status)}", "tni-documents.csv");
-    private Task DownloadAuditAsync() => DownloadAsync($"/api/admin/exports/audit.csv?action={Esc(_action)}", "tni-admin-audit.csv");
+    private Task DownloadDocumentsAsync() => DownloadAsync($"/api/admin/exports/documents.csv?status={Esc(Section == "exports" ? _exportDocumentStatus : _status)}", "tni-documents.csv");
+    private Task DownloadAuditAsync() => DownloadAsync($"/api/admin/exports/audit.csv?action={Esc(Section == "exports" ? _exportAction : _action)}", "tni-admin-audit.csv");
+    private async Task OnExportFilterChangedAsync(ChangeEventArgs e) { _status = e.Value?.ToString() ?? ""; await LoadAsync(); }
+    private async Task OnExportRoleChangedAsync(ChangeEventArgs e) { _role = e.Value?.ToString() ?? ""; await LoadAsync(); }
+    private async Task OnExportDocumentStatusChangedAsync(ChangeEventArgs e) { _exportDocumentStatus = e.Value?.ToString() ?? ""; await LoadAsync(); }
+    private async Task OnExportActionChangedAsync(ChangeEventArgs e) { _exportAction = e.Value?.ToString() ?? ""; await LoadAsync(); }
+    private async Task OnExportDateChangedAsync(bool from, ChangeEventArgs e)
+    {
+        if (from) _from = e.Value?.ToString() ?? ""; else _to = e.Value?.ToString() ?? "";
+        await LoadAsync();
+    }
 
     private async Task DownloadAsync(string url, string name)
     {
@@ -686,7 +710,7 @@
     {
         string[] keys = ["Branding.AppName","Branding.LogoUrl","Branding.PrimaryColor","Branding.SupportEmail","Policy.ReimbursementCapInr","Policy.SubmissionWindowDays","Policy.RetentionMonths","Notifications.HrEmail","Notifications.FinanceEmail","Notifications.Enabled","Saarthi.Enabled","Saarthi.WelcomeMessage","Support.HrEscalationEmail","Support.ResponseSlaDays"];
         return keys.Where(k => SettingPrefixes.Any(p => p == "*" || k.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
-            .Select(k => new AdminSettingRow { Key = k, Value = k switch { "Branding.AppName" => "TNI Intelligence", "Branding.LogoUrl" => "/tni-intelligence-logo.webp", "Branding.PrimaryColor" => "#2563eb", "Policy.SubmissionWindowDays" => "90", "Policy.RetentionMonths" => "6", "Notifications.Enabled" or "Saarthi.Enabled" => "true", "Support.ResponseSlaDays" => "1", _ => "" } }).ToList();
+            .Select(k => new AdminSettingRow { Key = k, Value = k switch { "Branding.AppName" => "TNI Intelligence", "Branding.LogoUrl" => "/tni-intelligence-logo.webp", "Branding.PrimaryColor" => "#2563eb", "Branding.SupportEmail" or "Notifications.HrEmail" or "Notifications.FinanceEmail" or "Support.HrEscalationEmail" => "admin.tni@yash.com", "Policy.ReimbursementCapInr" => "300000", "Policy.SubmissionWindowDays" => "90", "Policy.RetentionMonths" => "6", "Notifications.Enabled" or "Saarthi.Enabled" => "true", "Saarthi.WelcomeMessage" => "Hello, I am TNI Saarthi — your intelligent guide for TNI Intelligence. How can I help you today?", "Support.ResponseSlaDays" => "1", _ => "" } }).ToList();
     }
     private void Notify(string message) { _message = message; Toasts.Success(message); }
     private string SettingValue(string key) => _settings.FirstOrDefault(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
@@ -698,11 +722,29 @@
         _ when key.Contains("Email", StringComparison.OrdinalIgnoreCase) => "email",
         _ when key.Contains("Color", StringComparison.OrdinalIgnoreCase) => "color",
         _ when key.Contains("Cap", StringComparison.OrdinalIgnoreCase) || key.Contains("Days", StringComparison.OrdinalIgnoreCase) || key.Contains("Months", StringComparison.OrdinalIgnoreCase) => "number",
-        _ when key.Contains("Url", StringComparison.OrdinalIgnoreCase) => "url",
+        // Logo may be a relative application path, which type="url" rejects.
+        _ when key.Contains("Url", StringComparison.OrdinalIgnoreCase) => "text",
         _ => "text"
     };
     private static string SettingLabel(string key) => Humanize(key.Replace(".", " "))
         .Replace("Url", "URL").Replace("Inr", "INR").Replace("Hr ", "HR ").Replace("Sla", "SLA");
+    private string DisplaySettingLabel(string key)
+    {
+        var label = SettingLabel(key);
+        if (SettingPrefixes.Contains("*"))
+        {
+            var group = key.Split('.')[0];
+            return label.StartsWith(group + " ", StringComparison.OrdinalIgnoreCase)
+                ? $"{group} · {label[(group.Length + 1)..]}" : label;
+        }
+        foreach (var prefix in SettingPrefixes)
+        {
+            var group = prefix.TrimEnd('.');
+            if (label.StartsWith(group + " ", StringComparison.OrdinalIgnoreCase))
+                return label[(group.Length + 1)..];
+        }
+        return label;
+    }
     private static string RoleLabel(string? role) => role switch
     {
         "HRReviewer" => "HR Reviewer",
@@ -710,6 +752,8 @@
         _ => Humanize(role)
     };
     private static int Percent(int value, int total) => total <= 0 ? 0 : Math.Clamp((int)Math.Round(value * 100d / total), 0, 100);
+    // Zero stays an empty track; any nonzero value gets a visible minimum bar.
+    private static int BarPercent(int value, int total) => value <= 0 ? 0 : Math.Max(4, Percent(value, total));
     private static string JobSummary(List<AdminStatusCount> rows) => rows.Count == 0 ? "No jobs" : string.Join(" · ", rows.Select(x => $"{Humanize(x.Status)} {x.Count}"));
     private DateTime ToUserLocal(DateTime value)
     {
@@ -725,10 +769,26 @@
         "Rejected" => "Rejected — Closed",
         _ => Humanize(status)
     };
+    private static string AuditDetails(string? details)
+    {
+        if (string.IsNullOrWhiteSpace(details)) return "—";
+        var result = details;
+        foreach (var key in new[] { "Branding.AppName", "Branding.LogoUrl", "Branding.PrimaryColor",
+                     "Branding.SupportEmail", "Policy.ReimbursementCapInr", "Policy.SubmissionWindowDays",
+                     "Policy.RetentionMonths", "Notifications.HrEmail", "Notifications.FinanceEmail",
+                     "Notifications.Enabled", "Saarthi.Enabled", "Saarthi.WelcomeMessage",
+                     "Support.HrEscalationEmail", "Support.ResponseSlaDays" })
+            result = result.Replace(key, SettingLabel(key), StringComparison.OrdinalIgnoreCase);
+        return result;
+    }
     private static string Humanize(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return "—";
         var spaced = string.Concat(value.Select((c, i) => i > 0 && char.IsUpper(c) && !char.IsUpper(value[i - 1]) ? " " + c : c.ToString()));
-        return char.ToUpperInvariant(spaced[0]) + spaced[1..];
+        var result = char.ToUpperInvariant(spaced[0]) + spaced[1..];
+        return result.Replace(" Hr ", " HR ").Replace(" Hr", " HR")
+            .Replace(" Url", " URL").Replace(" Inr", " INR")
+            .Replace(" Sla", " SLA").Replace(" Csv", " CSV")
+            .Replace(" Pdf", " PDF").Replace(" Id", " ID");
     }
 }

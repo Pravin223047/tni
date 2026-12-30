@@ -51,8 +51,12 @@ public sealed class AdminController : ControllerBase
         claimsPage = Math.Max(1, claimsPage); auditPage = Math.Max(1, auditPage);
         pageSize = Math.Clamp(pageSize, 10, 50);
         var claims = _db.TniApplications.AsNoTracking();
-        var byStatus = await claims.GroupBy(x => x.Status)
+        var statusCounts = await claims.GroupBy(x => x.Status)
             .Select(g => new { status = g.Key.ToString(), count = g.Count() }).ToListAsync(ct);
+        var byStatus = new[] { "Draft", "Submitted", "DocumentReviewRequired", "UnderReview",
+                "InformationRequested", "Approved", "Rejected" }
+            .Select(status => new { status,
+                count = statusCounts.FirstOrDefault(x => x.status == status)?.count ?? 0 }).ToList();
         var totalClaimed = await claims.SumAsync(x => (decimal?)x.ActualAmountPaid, ct) ?? 0m;
         var totalApproved = await claims.SumAsync(x => x.HrApprovedAmount, ct) ?? 0m;
         var since = DateTime.UtcNow.AddDays(-30);
@@ -80,11 +84,14 @@ public sealed class AdminController : ControllerBase
             totalClaimed,
             totalApproved,
             documents = await _db.TniApplicationDocuments.CountAsync(x => x.IsCurrent, ct),
+            documentsTotal = await _db.TniApplicationDocuments.CountAsync(ct),
             documentsAwaitingReview = await _db.TniApplicationDocuments.CountAsync(
                 x => x.IsCurrent && x.VerificationStatus.ToString() == "RequiresReview", ct),
             mailSent = await _db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Sent", ct),
             mailFailed = await _db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Failed", ct),
-            jobsPending = await _db.TniApplicationProcessingJobs.CountAsync(x => x.Status.ToString() == "Pending" || x.Status.ToString() == "Processing", ct),
+            jobsPending = await _db.TniApplicationProcessingJobs.CountAsync(x => x.Status.ToString() == "Pending" || x.Status.ToString() == "Processing", ct)
+                + await _db.TniReportDispatchJobs.CountAsync(x => x.Status.ToString() == "Pending" || x.Status.ToString() == "Processing", ct)
+                + await _db.TniFinalDecisionJobs.CountAsync(x => x.Status == "Pending" || x.Status == "Processing", ct),
             pendingClaims,
             failedJobs,
             monthlyTrend,
@@ -349,7 +356,7 @@ public sealed record SettingRequest(string Key, string Value);
         var error = ValidateSetting(request.Key, request.Value);
         if (error is not null) return BadRequest(new ProblemDetails { Title = error, Status = 400 });
         await SaveSettingCoreAsync(request, ct);
-        AddAudit("UpdateSetting", $"{request.Key} = {request.Value}"); await _db.SaveChangesAsync(ct);
+        AddAudit("UpdateSetting", $"{SettingLabel(request.Key)} = {request.Value}"); await _db.SaveChangesAsync(ct);
         return Ok(new { request.Key, request.Value });
     }
 
@@ -364,7 +371,7 @@ public sealed record SettingRequest(string Key, string Value);
             if (error is not null) return BadRequest(new ProblemDetails { Title = error, Status = 400 });
         }
         foreach (var setting in request.Settings) await SaveSettingCoreAsync(setting, ct);
-        AddAudit("UpdateSettings", string.Join(", ", request.Settings.Select(x => x.Key))); await _db.SaveChangesAsync(ct);
+        AddAudit("UpdateSettings", string.Join(", ", request.Settings.Select(x => SettingLabel(x.Key)))); await _db.SaveChangesAsync(ct);
         return Ok(new { message = "Settings saved.", count = request.Settings.Count });
     }
 
@@ -375,7 +382,7 @@ public sealed record SettingRequest(string Key, string Value);
         if (keys.Length == 0) return BadRequest(new ProblemDetails { Title = "Unknown settings group.", Status = 400 });
         var rows = await _db.TniAdminSettings.Where(x => keys.Contains(x.Key)).ToListAsync(ct);
         _db.TniAdminSettings.RemoveRange(rows);
-        AddAudit("ResetSettings", prefix); await _db.SaveChangesAsync(ct);
+        AddAudit("ResetSettings", prefix == "all" ? "All settings" : SettingLabel(prefix)); await _db.SaveChangesAsync(ct);
         return Ok(new { message = "Settings reset to application defaults.", count = rows.Count });
     }
 
@@ -386,11 +393,30 @@ public sealed record SettingRequest(string Key, string Value);
         else existing.Update(request.Value ?? "", Actor);
     }
 
+    private static string SettingLabel(string key) => key switch
+    {
+        "Branding.AppName" => "Branding application name",
+        "Branding.LogoUrl" => "Branding logo URL",
+        "Branding.PrimaryColor" => "Branding primary colour",
+        "Branding.SupportEmail" => "Branding support email",
+        "Policy.ReimbursementCapInr" => "Policy reimbursement cap (INR)",
+        "Policy.SubmissionWindowDays" => "Policy submission window days",
+        "Policy.RetentionMonths" => "Policy retention months",
+        "Notifications.HrEmail" => "Notifications HR email",
+        "Notifications.FinanceEmail" => "Notifications Finance email",
+        "Notifications.Enabled" => "Notifications enabled",
+        "Saarthi.Enabled" => "Saarthi enabled",
+        "Saarthi.WelcomeMessage" => "Saarthi welcome message",
+        "Support.HrEscalationEmail" => "Support HR escalation email",
+        "Support.ResponseSlaDays" => "Support response SLA days",
+        _ => key.Replace(".", " ")
+    };
+
     private static string? ValidateSetting(string key, string? value)
     {
         if (!SettingKeys.Contains(key)) return "Unknown setting key.";
         value ??= "";
-        if (value.Length > 4000) return $"{key} is too long.";
+        if (value.Length > 4000) return $"{SettingLabel(key)} is too long.";
         if (value.Length == 0) return null;
         return key switch
         {
@@ -401,14 +427,14 @@ public sealed record SettingRequest(string Key, string Value);
                 => "Primary colour must be a hex colour such as #2563eb.",
             "Branding.SupportEmail" or "Notifications.HrEmail" or "Notifications.FinanceEmail" or "Support.HrEscalationEmail"
                 when !Regex.IsMatch(value, "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
-                => $"{key} must be a valid email address.",
+                => $"{SettingLabel(key)} must be a valid email address.",
             "Policy.ReimbursementCapInr" when !decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var cap) || cap <= 0
                 => "Reimbursement cap must be a positive amount.",
             "Policy.SubmissionWindowDays" or "Policy.RetentionMonths" or "Support.ResponseSlaDays"
                 when !int.TryParse(value, out var number) || number <= 0 || number > 3650
-                => $"{key} must be a positive whole number.",
+                => $"{SettingLabel(key)} must be a positive whole number.",
             "Notifications.Enabled" or "Saarthi.Enabled" when !bool.TryParse(value, out _)
-                => $"{key} must be true or false.",
+                => $"{SettingLabel(key)} must be true or false.",
             _ => null
         };
     }
@@ -425,9 +451,15 @@ public sealed record SettingRequest(string Key, string Value);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            query = query.Where(x => x.Action.Contains(term) || x.Details.Contains(term) || x.ActorEmail.Contains(term));
+            var canonical = CanonicalAuditAction(term);
+            query = query.Where(x => x.Action.Contains(term) || x.Details.Contains(term)
+                || x.ActorEmail.Contains(term) || (canonical != null && x.Action == canonical));
         }
-        if (!string.IsNullOrWhiteSpace(action)) query = query.Where(x => x.Action == action);
+        if (!string.IsNullOrWhiteSpace(action))
+        {
+            var canonicalAction = CanonicalAuditAction(action) ?? action.Trim();
+            query = query.Where(x => x.Action == canonicalAction);
+        }
         var total = await query.CountAsync(ct);
         return Ok(new
         {
@@ -445,7 +477,7 @@ public sealed record SettingRequest(string Key, string Value);
                 select new { e.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
                     e.EventType, e.FromStatus, e.ToStatus, e.ActorRole, e.OccurredAtUtc })
                 .Skip((workflowPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
-            total, page, pageSize,
+            total, adminAuditTotal = await _db.TniAdminAuditLogs.CountAsync(ct), page, pageSize,
             adminIdentity = TniAdminPolicy.AdminEmail,
             security = new
             {
@@ -454,6 +486,23 @@ public sealed record SettingRequest(string Key, string Value);
                 mailinatorTemporaryAllowance = "Remove before production"
             }
         });
+    }
+
+    private static string? CanonicalAuditAction(string? value)
+    {
+        var normalized = new string((value ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        return normalized switch
+        {
+            "grant" or "granthr" or "granthrreviewer" or "grantHRReviewer" => "GrantHrReviewer",
+            "revoke" or "removehr" or "revokehr" or "revokehrreviewer" => "RevokeHrReviewer",
+            "lock" or "lockuser" => "LockUser",
+            "unlock" or "unlockuser" => "UnlockUser",
+            "bootstrap" or "administratorbootstrap" => "AdministratorBootstrap",
+            "updatesetting" => "UpdateSetting",
+            "updatesettings" => "UpdateSettings",
+            "resetsettings" => "ResetSettings",
+            _ => null
+        };
     }
 
         // ---------- System health / jobs ----------
@@ -519,6 +568,7 @@ public sealed record SettingRequest(string Key, string Value);
     [HttpGet("exports/counts")]
     public async Task<IActionResult> ExportCounts([FromQuery] string? status,
         [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? role,
+        [FromQuery] string? documentStatus = null, [FromQuery] string? action = null,
         CancellationToken ct = default)
     {
         var claimQuery = _db.TniApplications.AsNoTracking().AsQueryable();
@@ -535,12 +585,19 @@ public sealed record SettingRequest(string Key, string Value);
                         where r.Name == roleName
                         select u;
         }
+        var documentQuery = _db.TniApplicationDocuments.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(documentStatus))
+            documentQuery = documentQuery.Where(x => x.VerificationStatus.ToString() == documentStatus);
+        var auditQuery = _db.TniAdminAuditLogs.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(action))
+            auditQuery = auditQuery.Where(x => x.Action == (CanonicalAuditAction(action) ?? action.Trim()));
+        // Counts are the rows each CSV will contain (exports cap at 5,000).
         return Ok(new
         {
-            claims = await claimQuery.CountAsync(ct),
-            users = await userQuery.CountAsync(ct),
-            documents = await _db.TniApplicationDocuments.CountAsync(ct),
-            audit = await _db.TniAdminAuditLogs.CountAsync(ct)
+            claims = Math.Min(5000, await claimQuery.CountAsync(ct)),
+            users = Math.Min(5000, await userQuery.CountAsync(ct)),
+            documents = Math.Min(5000, await documentQuery.CountAsync(ct)),
+            audit = Math.Min(5000, await auditQuery.CountAsync(ct))
         });
     }
 
@@ -604,7 +661,8 @@ public sealed record SettingRequest(string Key, string Value);
     public async Task<IActionResult> ExportAudit([FromQuery] string? action, CancellationToken ct = default)
     {
         var query = _db.TniAdminAuditLogs.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(action)) query = query.Where(x => x.Action == action);
+        if (!string.IsNullOrWhiteSpace(action))
+            query = query.Where(x => x.Action == (CanonicalAuditAction(action) ?? action.Trim()));
         var rows = await query.OrderByDescending(x => x.OccurredAtUtc).Take(5000).ToListAsync(ct);
         var sb = new StringBuilder("OccurredUtc,Actor,Action,Details\n");
         foreach (var r in rows)

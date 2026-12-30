@@ -15,10 +15,16 @@ public static class AdminSettingCatalog
             ["Branding.AppName"] = "TNI Intelligence",
             ["Branding.LogoUrl"] = "/tni-intelligence-logo.webp",
             ["Branding.PrimaryColor"] = "#2563eb",
+            ["Branding.SupportEmail"] = "admin.tni@yash.com",
+            ["Policy.ReimbursementCapInr"] = "300000",
             ["Policy.SubmissionWindowDays"] = "90",
             ["Policy.RetentionMonths"] = "6",
+            ["Notifications.HrEmail"] = "admin.tni@yash.com",
+            ["Notifications.FinanceEmail"] = "admin.tni@yash.com",
             ["Notifications.Enabled"] = "true",
             ["Saarthi.Enabled"] = "true",
+            ["Saarthi.WelcomeMessage"] = "Hello, I am TNI Saarthi — your intelligent guide for TNI Intelligence. How can I help you today?",
+            ["Support.HrEscalationEmail"] = "admin.tni@yash.com",
             ["Support.ResponseSlaDays"] = "1",
         };
 

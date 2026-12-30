@@ -517,14 +517,22 @@ window.tniNavigation = (() => {
             state = { stack: [url], index: 0 };
         } else if (state.stack[state.index] === url) {
             // Same page re-render; keep position.
-        } else if (state.stack[state.index - 1] === url) {
-            state.index -= 1;
-        } else if (state.stack[state.index + 1] === url) {
-            state.index += 1;
+        } else if (state.stack.lastIndexOf(url, state.index - 1) >= 0
+                && state.stack.indexOf(url, state.index + 1) < 0) {
+            // Browser Back (possibly several steps) to an earlier entry.
+            state.index = state.stack.lastIndexOf(url, state.index - 1);
+        } else if (state.stack.indexOf(url, state.index + 1) >= 0) {
+            // Browser Forward to a later entry.
+            state.index = state.stack.indexOf(url, state.index + 1);
         } else {
             state.stack = state.stack.slice(0, state.index + 1);
             state.stack.push(url);
             state.index = state.stack.length - 1;
+        }
+        if (state.stack.length > 50) {
+            const drop = state.stack.length - 50;
+            state.stack = state.stack.slice(drop);
+            state.index = Math.max(0, state.index - drop);
         }
         try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { }
         return { canBack: state.index > 0, canForward: state.index < state.stack.length - 1 };
@@ -536,6 +544,9 @@ window.tniNavigation = (() => {
     function goForward() {
         window.history.forward();
         return true;
+    }
+    function setDocumentTitle(title) {
+        if (title) document.title = title;
     }
     function datePickerOpensUp(elementId) {
         const element = document.getElementById(elementId);
@@ -606,6 +617,7 @@ window.tniNavigation = (() => {
         goBack,
         syncHistory,
         goForward,
+        setDocumentTitle,
         keepCaretAtEnd,
         userTimeZone,
         inputValue,

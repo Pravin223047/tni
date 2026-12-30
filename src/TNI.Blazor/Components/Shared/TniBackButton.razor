@@ -25,6 +25,7 @@
 
     private bool _canBack;
     private bool _canForward;
+    private string? _syncedUri;
 
     private string PageName => PageNameFor(Navigation.Uri);
 
@@ -39,13 +40,15 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) await RefreshHistoryStateAsync();
+        if (firstRender || !string.Equals(_syncedUri, Navigation.Uri, StringComparison.Ordinal))
+            await RefreshHistoryStateAsync();
     }
 
     private async Task RefreshHistoryStateAsync()
     {
         try
         {
+            _syncedUri = Navigation.Uri;
             var state = await JS.InvokeAsync<HistoryState>("tniNavigation.syncHistory", Navigation.Uri);
             _canBack = state.CanBack;
             _canForward = state.CanForward;
