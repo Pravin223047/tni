@@ -11,6 +11,7 @@ using TNI.Application.Features.Authentication.Commands.RegisterEmployee;
 using TNI.Application.Features.Authentication.Commands.LoginEmployee;
 
 using TNI.Application.Abstractions.Authentication;
+using TNI.Domain.Policies;
 using TNI.API.Contracts.Authentication;
 
 namespace TNI.API.Controllers;
@@ -186,12 +187,19 @@ public sealed class AuthController : ControllerBase
             var origin = AuthenticationFrontendOriginResolver.Resolve(Request, _configuration);
             stage = "IdentityRegistrationAndEmailQueue";
             var userId = await _sender.Send(command with { VerificationBaseUrl = origin }, cancellationToken);
-            _logger.LogInformation("Registration completed and verification email queued. TraceId={TraceId}", traceId);
+            var isWebsiteAdmin = TniAdminPolicy.IsAdminEmail(command.Email);
+            _logger.LogInformation(
+                isWebsiteAdmin
+                    ? "Website-only administrator registration completed. TraceId={TraceId}"
+                    : "Registration completed and verification email queued. TraceId={TraceId}",
+                traceId);
             return Created(
                 $"/api/auth/users/{userId}",
                 new
                 {
-                    Message = "Registration successful. An email verification link has been sent to your registered company email.",
+                    Message = isWebsiteAdmin
+                        ? "Administrator account created. Sign in with the password you just set; no email verification is required."
+                        : "Registration successful. An email verification link has been sent to your registered company email.",
                     UserId = userId
                 });
         }

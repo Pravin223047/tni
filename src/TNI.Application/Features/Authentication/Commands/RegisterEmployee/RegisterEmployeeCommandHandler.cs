@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using TNI.Application.Abstractions.Authentication;
 using TNI.Application.Abstractions.Email;
+using TNI.Domain.Policies;
 
 namespace TNI.Application.Features.Authentication.Commands.RegisterEmployee;
 
@@ -14,6 +15,17 @@ public sealed class RegisterEmployeeCommandHandler(
 {
     public async Task<Guid> Handle(RegisterEmployeeCommand request, CancellationToken cancellationToken)
     {
+        // Website-only administrator: no mailbox exists, so registration itself
+        // activates the account and no verification token/email is created.
+        if (TniAdminPolicy.IsAdminEmail(request.Email))
+        {
+            var adminId = await identityService.RegisterEmployeeAsync(
+                request.EmployeeId, request.FullName, TniAdminPolicy.AdminEmail,
+                request.Password, cancellationToken);
+            logger.LogWarning("Website-only administrator account registered and activated.");
+            return adminId;
+        }
+
         if (!Uri.TryCreate(request.VerificationBaseUrl, UriKind.Absolute, out var baseUri) ||
             (baseUri.Scheme != Uri.UriSchemeHttps && baseUri.Scheme != Uri.UriSchemeHttp) ||
             !string.IsNullOrEmpty(baseUri.UserInfo))

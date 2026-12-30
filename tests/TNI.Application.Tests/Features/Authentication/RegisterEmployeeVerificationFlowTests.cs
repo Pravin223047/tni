@@ -44,6 +44,29 @@ public sealed class RegisterEmployeeVerificationFlowTests
         queue.Verify(x => x.TryEnqueue(It.IsAny<AuthenticationEmailMessage>()), Times.Once);
     }
 
+    [Fact]
+    public async Task Handle_WebsiteOnlyAdmin_RegistersWithoutVerificationTokenOrEmail()
+    {
+        var userId = Guid.NewGuid();
+        var identity = new Mock<IEmployeeIdentityService>(MockBehavior.Strict);
+        identity.Setup(x => x.RegisterEmployeeAsync(
+                "ADMIN", "TNI Administrator", "admin.tni@yash.com", "Password123!",
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(userId);
+        var queue = new Mock<IAuthenticationEmailQueue>(MockBehavior.Strict);
+        var handler = new RegisterEmployeeCommandHandler(
+            identity.Object, queue.Object,
+            NullLogger<RegisterEmployeeCommandHandler>.Instance);
+
+        var result = await handler.Handle(new RegisterEmployeeCommand(
+            "ADMIN", "TNI Administrator", "ADMIN.TNI@YASH.COM", "Password123!"),
+            CancellationToken.None);
+
+        Assert.Equal(userId, result);
+        identity.VerifyAll();
+        queue.VerifyNoOtherCalls();
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("javascript:alert(1)")]

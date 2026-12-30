@@ -55,12 +55,12 @@ public sealed class IdentityRoleProvisioningService : IHostedService
         var admin = await users.FindByEmailAsync(TniAdminPolicy.AdminEmail);
         if (admin is null)
         {
-            _logger.LogInformation("Administrator account not registered yet; it must register and verify through the normal sign-up flow.");
+            _logger.LogInformation("Administrator account not registered yet; register it once on the normal sign-up page to activate it without email verification.");
             return;
         }
         if (!admin.EmailConfirmed || !admin.IsCompanyEmailVerified)
         {
-            _logger.LogWarning("Administrator account exists but company email is not verified; admin role not assigned yet.");
+            _logger.LogWarning("Administrator account exists but is not activated yet; it will activate on first sign-in with its registered password.");
             return;
         }
         if (!await users.IsInRoleAsync(admin, TniAdminPolicy.AdminRole))

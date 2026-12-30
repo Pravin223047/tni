@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using TNI.Application.Abstractions.Authentication;
 using TNI.Infrastructure.Identity;
+using TNI.Domain.Entities;
 using TNI.Domain.Policies;
+using TNI.Infrastructure.Persistence.Context;
 
 namespace TNI.Infrastructure.Services.Authentication;
 
@@ -9,11 +11,14 @@ public sealed class EmployeeLoginService : IEmployeeLoginService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly TNIIntelligenceDbContext _db;
 
-    public EmployeeLoginService(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
+    public EmployeeLoginService(UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager, TNIIntelligenceDbContext db)
     {
         _userManager = userManager;
         _signInManager = signInManager;
+        _db = db;
     }
 
     public async Task<EmployeeLoginResult> AuthenticateAsync(string email, string password, CancellationToken cancellationToken)
@@ -43,14 +48,28 @@ public sealed class EmployeeLoginService : IEmployeeLoginService
             if (_userManager.SupportsUserLockout && user.LockoutEnabled)
                 await _userManager.ResetAccessFailedCountAsync(user);
 
-            return new EmployeeLoginResult(EmployeeLoginStatus.EmailUnconfirmed);
+            // Self-heal an administrator row created before website-only bootstrap:
+            // the correct password proves ownership, and no mailbox can verify it.
+            if (!TniAdminPolicy.IsAdminEmail(user.Email))
+                return new EmployeeLoginResult(EmployeeLoginStatus.EmailUnconfirmed);
+
+            user.EmailConfirmed = true;
+            user.IsCompanyEmailVerified = true;
+            var activation = await _userManager.UpdateAsync(user);
+            if (!activation.Succeeded)
+                return new EmployeeLoginResult(EmployeeLoginStatus.InvalidCredentials);
+            _db.TniAdminAuditLogs.Add(TniAdminAuditLog.Create(
+                "AdministratorBootstrapActivation",
+                "Pre-existing website-only administrator activated after correct-password sign-in.",
+                TniAdminPolicy.AdminEmail));
+            await _db.SaveChangesAsync(cancellationToken);
         }
 
         var signInResult = await _signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
         if (!signInResult.Succeeded)
             return new EmployeeLoginResult(EmployeeLoginStatus.InvalidCredentials);
 
-        // Bootstrap/refresh the single hardcoded administrator on verified login;
+        // Bootstrap/refresh the single hardcoded website-only administrator on login;
         // no hardcoded password exists anywhere.
         var isAdmin = TniAdminPolicy.IsAdminEmail(user.Email);
         var hasAdminRole = await _userManager.IsInRoleAsync(user, TniAdminPolicy.AdminRole);
