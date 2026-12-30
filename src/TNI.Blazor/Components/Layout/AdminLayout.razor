@@ -34,94 +34,90 @@
         }
         else
         {
-            <div class="tni-admin-shell flex min-h-svh w-full flex-col overflow-x-clip bg-[url('/background.webp')] bg-cover bg-center bg-fixed text-slate-900 lg:flex-row">
+            <div class="tni-admin-shell flex min-h-svh max-w-full flex-col overflow-x-clip bg-[url('/background.webp')] bg-cover bg-center bg-fixed">
                 @* ---- Separate Admin sidebar (desktop) ---- *@
-                <aside class="fixed inset-y-0 left-0 z-40 hidden h-dvh w-72 flex-col bg-[#071b45] px-3 py-4 text-white shadow-2xl lg:flex"><div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-white/10"><div id="tni-sidebar-scroll-fill" class="w-full bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600" style="height:0%"></div></div>
-                    <a href="/admin" class="flex shrink-0 items-center gap-3 px-2">
-                        <img width="192" height="192" decoding="async" src="/tni-intelligence-logo.webp" alt="" class="h-11 w-11 shrink-0 rounded-xl object-contain" />
+                <aside class="fixed inset-y-0 left-0 z-40 hidden h-dvh w-60 flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:flex"><div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-white/10"><div id="tni-sidebar-scroll-fill" class="w-full bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600" style="height:0%"></div></div>
+                    <a href="/admin" class="mb-9 flex shrink-0 items-center gap-3 px-2">
+                        <img width="192" height="192" loading="lazy" decoding="async" src="/tni-intelligence-logo.webp" alt="" class="h-10 w-10 shrink-0 rounded-xl object-contain shadow-lg shadow-blue-950/30" />
                         <span class="min-w-0">
                             <span class="block truncate text-sm font-bold leading-tight">TNI Intelligence</span>
-                            <span class="block text-xs font-semibold uppercase tracking-widest text-blue-200">Admin Application</span>
+                            <span class="block text-xs text-blue-200">Admin Application</span>
                         </span>
                     </a>
-                    <nav data-admin-nav aria-label="Admin navigation" class="mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-0.5">
+                    <nav data-admin-nav aria-label="Admin navigation" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain">
                         @foreach (var item in NavItems)
                         {
                             <a href="@item.Href" aria-current="@(IsActive(item.Href, titlePath) ? "page" : null)"
-                               title="@item.Label" class="group relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-sm leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 @(IsActive(item.Href, titlePath) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/25" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
-                                @if (IsActive(item.Href, titlePath)) { <span aria-hidden="true" class="absolute inset-y-2 left-0 w-1 rounded-r-full bg-cyan-300"></span> }<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/10"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg></span><span class="min-w-0 flex-1 truncate whitespace-nowrap">@item.Label</span><svg class="size-4 shrink-0 opacity-60 transition group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 6 6 6-6 6" /></svg>
+                               title="@item.Label" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition @(IsActive(item.Href, titlePath) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")" >
+                                <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg><span class="min-w-0 truncate whitespace-nowrap">@item.Label</span>
                             </a>
                         }
                     </nav>
-                    <div class="mt-3 shrink-0 border-t border-white/10 px-2 pt-3">
+                    <div class="mt-6 shrink-0 border-t border-white/10 px-2 pt-5">
                         <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName)</p>
-                        <p class="truncate text-xs text-slate-400">admin.tni@yash.com</p>
-                        <span class="mt-1.5 inline-flex rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-blue-100">System Administrator</span>
-                        <a href="/dashboard" title="Open employee application" class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/20 px-3 py-2 text-center text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h15m-6-6 6 6-6 6" /></svg>Open employee application</a>
-                        <form method="post" action="/auth/session/logout" class="mt-2">
+                        <p class="mt-1 truncate text-xs text-slate-400">admin.tni@yash.com</p>
+                        <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[11px] font-semibold text-blue-100"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>System Administrator</p>
+                        <a href="/dashboard" title="Open employee application" class="mt-4 block w-full rounded-lg border border-white/20 px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Open employee application</a>
+                        <form method="post" action="/auth/session/logout" class="mt-3">
                             <AntiforgeryToken />
-                            <button type="submit" title="Sign out" class="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-200 transition hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4m4-4 4-4-4-4m4 4H9" /></svg>Sign out</button>
+                            <button type="submit" title="Sign out" class="w-full rounded-lg border border-white/20 px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Sign out</button>
                         </form>
                     </div>
                 </aside>
 
-                <div class="flex min-w-0 flex-1 flex-col lg:pl-72">
+                <div class="flex min-h-svh min-w-0 flex-1 flex-col overflow-x-clip lg:pl-60">
                     @if (_mobileOpen)
                     {
                         <button type="button" class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[2px] lg:hidden" aria-label="Close Admin navigation" @onclick="() => _mobileOpen = false"></button>
-                        <aside class="fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(20rem,88vw)] flex-col bg-[#071b45] px-3 py-4 text-white shadow-2xl lg:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation"><div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-white/10"><div class="tni-sidebar-scroll-fill w-full bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600" style="height:0%"></div></div>
-                            <div class="mb-4 flex shrink-0 items-center justify-between gap-3 px-2">
+                        <aside class="fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(19rem,86vw)] flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation"><div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-white/10"><div class="tni-sidebar-scroll-fill w-full bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600" style="height:0%"></div></div>
+                            <div class="mb-7 flex shrink-0 items-center justify-between gap-3 px-2">
                                 <a href="/admin" class="flex min-w-0 items-center gap-3" @onclick="() => _mobileOpen = false">
                                     <img width="192" height="192" decoding="async" src="/tni-intelligence-logo.webp" alt="" class="h-10 w-10 shrink-0 rounded-xl object-contain shadow-lg shadow-blue-950/30" />
                                     <span><span class="block text-sm font-bold">TNI Intelligence</span><span class="block text-xs text-blue-200">Admin Application</span></span>
                                 </a>
                                 <button type="button" class="rounded-lg p-2 hover:bg-white/10" aria-label="Close navigation" @onclick="() => _mobileOpen = false">×</button>
                             </div>
-                            <nav data-admin-nav aria-label="Admin navigation" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-0.5">
+                            <nav data-admin-nav aria-label="Admin navigation" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain">
                                 @foreach (var item in NavItems)
                                 {
-                                    <a href="@item.Href" @onclick="() => _mobileOpen = false" aria-current="@(IsActive(item.Href, titlePath) ? "page" : null)" title="@item.Label" class="group relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-sm leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 @(IsActive(item.Href, titlePath) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/25" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")">
-                                        @if (IsActive(item.Href, titlePath)) { <span aria-hidden="true" class="absolute inset-y-2 left-0 w-1 rounded-r-full bg-cyan-300"></span> }<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/10"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg></span><span class="min-w-0 flex-1 truncate whitespace-nowrap">@item.Label</span><svg class="size-4 shrink-0 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 6 6 6-6 6" /></svg>
+                                    <a href="@item.Href" @onclick="() => _mobileOpen = false" aria-current="@(IsActive(item.Href, titlePath) ? "page" : null)" title="@item.Label" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition @(IsActive(item.Href, titlePath) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")" >
+                                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg><span class="min-w-0 truncate whitespace-nowrap">@item.Label</span>
                                     </a>
                                 }
                             </nav>
-                            <div class="mt-3 shrink-0 border-t border-white/10 px-2 pt-3">
+                            <div class="mt-6 shrink-0 border-t border-white/10 px-2 pt-5">
                                 <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName)</p>
-                                <p class="truncate text-xs text-slate-400">admin.tni@yash.com</p>
-                                <a href="/dashboard" title="Open employee application" class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/20 px-3 py-2 text-center text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h15m-6-6 6 6-6 6" /></svg>Open employee application</a>
-                                <form method="post" action="/auth/session/logout" class="mt-2">
+                                <p class="mt-1 truncate text-xs text-slate-400">admin.tni@yash.com</p>
+                                <a href="/dashboard" title="Open employee application" class="mt-4 block w-full rounded-lg border border-white/20 px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Open employee application</a>
+                                <form method="post" action="/auth/session/logout" class="mt-3">
                                     <AntiforgeryToken />
-                                    <button type="submit" title="Sign out" class="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-200 transition hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4m4-4 4-4-4-4m4 4H9" /></svg>Sign out</button>
+                                    <button type="submit" title="Sign out" class="w-full rounded-lg border border-white/20 px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Sign out</button>
                                 </form>
                             </div>
                         </aside>
                     }
                     @* ---- Separate Admin header ---- *@
-                    <header class="sticky top-0 z-30 overflow-visible border-b border-blue-100 bg-white shadow-sm">
-                        <div class="mx-auto flex min-h-16 w-full max-w-[1600px] flex-wrap items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
+                    <header class="relative sticky top-0 z-30 border-b border-blue-100 bg-white shadow-sm">
+                        <div class="mx-auto flex min-h-16 w-full max-w-[1600px] min-w-0 flex-wrap items-center gap-3 px-3 py-2 sm:px-6 lg:px-8">
                             <button type="button" class="rounded-xl p-2 text-slate-700 hover:bg-blue-50 lg:hidden" aria-label="Open Admin navigation" @onclick="() => _mobileOpen = true"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16" /></svg></button>
                             <img width="320" height="191" decoding="async" src="/yash-logo.webp" alt="YASH Technologies logo" class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
-                            <div class="min-w-0">
-                                <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-700">TNI Admin</p>
-                                <p class="truncate text-base font-bold leading-tight text-slate-900">@currentTitle</p>
-                            </div>
-                            <div class="relative order-3 flex w-full min-w-0 flex-nowrap items-center gap-2 xl:order-none xl:ml-auto xl:w-auto">
-                                <div class="relative min-w-0 flex-1 xl:w-80"><span class="sr-only">Search claims</span>
+                            <label class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
+                                <span class="sr-only">Search claims</span>
+                                <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg>
                                     <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="search" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results"
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
-                                           placeholder="Search claims…"
+                                           placeholder="Search claims, Application ID or employee..."
                                            aria-label="Search claims by Application ID, certification or employee"
-                                           class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 pr-11 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 [&::-webkit-search-cancel-button]:hidden" />
+                                           class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100 [&::-webkit-search-cancel-button]:hidden" />
                                     @if (_adminSearch.Length > 0)
                                     {
-                                        <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearAdminSearch" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button>
+                                        <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearAdminSearch" class="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"><span aria-hidden="true" class="text-xl leading-none">×</span></button>
                                     }
-                                </div>
                                 @if (_searchOpen)
                                 {
                                     <div id="admin-claim-results" role="listbox" aria-label="Matching claims"
-                                         class="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl xl:left-auto xl:w-96">
+                                         class="absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl">
                                         @if (_searchLoading)
                                         {
                                             <p class="px-4 py-3 text-sm text-slate-500" role="status">Searching claims…</p>
@@ -149,16 +145,16 @@
                                         }
                                     </div>
                                 }
-                            </div>
-                            <div class="ml-auto flex items-center gap-2 xl:ml-0">
+                            </label>
+                            <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
                                 <div class="relative">
-                                    <button type="button" title="Notifications" aria-label="@($"Notifications, {_notificationCount} requiring attention")" aria-expanded="@_notificationsOpen" @onclick="() => _notificationsOpen = !_notificationsOpen" class="relative grid size-11 place-items-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100">
+                                    <button type="button" title="Notifications" aria-label="@($"Notifications, {_notificationCount} requiring attention")" aria-expanded="@_notificationsOpen" @onclick="() => _notificationsOpen = !_notificationsOpen" class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
                                         <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
                                         @if (_notificationCount > 0) { <span class="absolute -right-0.5 -top-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">@_notificationCount</span> }
                                     </button>
                                     @if (_notificationsOpen)
                                     {
-                                        <div class="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl" role="region" aria-label="Notifications">
+                                        <div class="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl" role="region" aria-label="Notifications">
                                             <div class="border-b border-slate-100 px-4 py-3"><h2 class="text-sm font-bold text-slate-900">Admin notifications</h2></div>
                                             @if (_adminNotifications.Count == 0) { <p class="px-4 py-3 text-sm text-slate-500">No Admin notifications requiring attention.</p> }
                                             else { @foreach (var item in _adminNotifications) { <a href="@item.Href" @onclick="() => _notificationsOpen = false" class="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-blue-50/60"><span class="font-medium text-slate-700">@item.Label</span><span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">@item.Count</span></a> } }
@@ -170,11 +166,17 @@
                                     }
                                 </div>
 
-                                <div id="tni-scroll-percent" aria-label="Page scroll percentage: 0%" title="Page scroll percentage" class="pointer-events-none relative grid size-11 shrink-0 place-items-center rounded-full text-[11px] font-bold text-blue-600 shadow-sm ring-1 ring-blue-100 transition-colors duration-200"><span class="absolute inset-[3px] rounded-full bg-white"></span><span id="tni-scroll-percent-value" class="relative">0%</span></div>
-                                <span class="grid size-9 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-700" aria-label="Administrator account">A</span>
+                                <div id="tni-scroll-percent" aria-label="Page scroll percentage" class="absolute bottom-0 right-4 z-40 grid size-11 translate-y-1/2 sm:right-6 lg:right-8 shrink-0 place-items-center rounded-full text-[11px] font-bold text-blue-600 transition-colors duration-200"><span class="absolute inset-[3px] rounded-full bg-white"></span><span id="tni-scroll-percent-value" class="relative">0%</span></div>
+                                <span class="flex min-w-0 max-w-[min(24rem,32vw)] items-center gap-2 rounded-xl px-2 py-1.5" aria-label="Administrator account">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">A</span>
+                                    <span class="hidden min-w-0 sm:block">
+                                        <span class="block max-w-64 truncate text-sm font-semibold text-slate-800">@(string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName)</span>
+                                        <span class="block max-w-64 truncate text-xs text-slate-500">admin.tni@yash.com</span>
+                                    </span>
+                                </span>
                                 <form method="post" action="/auth/session/logout">
                                     <AntiforgeryToken />
-                                    <button type="submit" title="Sign out" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4m4-4 4-4-4-4m4 4H9" /></svg><span class="hidden sm:inline">Sign out</span></button>
+                                    <button type="submit" title="Sign out" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-4 focus:ring-rose-100">Sign out</button>
                                 </form>
                             </div>
                         </div>
@@ -182,7 +184,7 @@
                         <div id="tni-header-gradient-border" aria-hidden="true" class="pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500 bg-[length:200%_100%]"></div>
                     </header>
 
-                    <main id="page-content" aria-busy="@_navigating" class="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 pt-5 sm:px-6 lg:px-8">
+                    <main id="page-content" aria-busy="@_navigating" class="mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
                         <TniBackButton FallbackUrl="/admin" PageNameOverride="@($"Admin - {currentTitle}")" />
                         @if (_navigating)
                         {

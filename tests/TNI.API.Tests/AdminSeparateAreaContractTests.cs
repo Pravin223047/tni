@@ -143,20 +143,28 @@ public sealed class AdminSeparateAreaContractTests
     }
 
     [Fact]
-    public void AdminCardsAndButtons_UseWhiteGradientBorderBlueText()
+    public void AdminUi_MatchesEmployeeLayoutButtonsCards()
     {
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
-        Assert.Contains("tni-admin-shell", layout);
+        var employee = RepoFile("src", "TNI.Blazor", "Components", "Layout", "DashboardLayout.razor");
+        // Same shell as employee: w-60 navy sidebar, lg:pl-60 content,
+        // background image, white header, shared footer.
+        foreach (var shared in new[] { "w-60 flex-col bg-[#071b45] px-4 py-5", "lg:pl-60",
+                     "bg-[url('/background.webp')]", "border-b border-blue-100 bg-white shadow-sm",
+                     "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20",
+                     "text-slate-200 hover:bg-white/10 hover:text-white" })
+        {
+            Assert.Contains(shared, employee);
+            Assert.Contains(shared, layout);
+        }
+        Assert.DoesNotContain("w-72", layout);
         var css = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor.css");
-        Assert.Contains(".tni-admin-shell ::deep button", css);
-        Assert.Contains("--admin-gradient: linear-gradient(135deg, #0a2a6b 0%, #2563eb 48%, #7c3aed 100%)", css);
-        Assert.Contains("background-image: linear-gradient(#ffffff, #ffffff), var(--admin-gradient)", css);
-        Assert.Contains("background-clip: padding-box, border-box", css);
-        Assert.Contains("border: 2px solid transparent", css);
-        Assert.Contains("--admin-blue: #123a8f", css);
-        Assert.Contains("section.rounded-3xl:not([class*=\"bg-[#031d51]\"])", css);
-        Assert.Contains("article.rounded-2xl", css);
-        Assert.DoesNotContain("var(--tni", css);
+        // No blanket white/gradient-border recolouring of buttons or cards.
+        Assert.DoesNotContain("--admin-gradient", css);
+        Assert.DoesNotContain("background-clip: padding-box, border-box", css);
+        Assert.DoesNotContain("border: 2px solid transparent", css);
+        var hero = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPageHero.razor");
+        Assert.Contains("from-[#0b4a8f] via-[#1673c4] to-[#2f97dd]", hero);
         var routes = RepoFile("src", "TNI.Blazor", "Components", "Routes.razor");
         Assert.DoesNotContain("Branding.PrimaryColor", routes);
         Assert.DoesNotContain("tni-branded", routes);
@@ -213,7 +221,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("tni-sidebar-scroll-fill", layout);
         Assert.Contains("tni-header-gradient-border", layout);
         Assert.Contains("TniEnterpriseFooter IsAdmin", layout);
-        Assert.Contains("min-h-11 w-full items-center", layout);
+        Assert.Contains("w-60 flex-col bg-[#071b45]", layout);
         Assert.Contains("aria-label=\"Search claims by Application ID, certification or employee\"", layout);
         var footer = RepoFile("src", "TNI.Blazor", "Components", "Layout", "TniEnterpriseFooter.razor");
         foreach (var href in new[] { "/admin", "/admin/users", "/admin/hr", "/admin/identity/users", "/admin/claims", "/admin/documents", "/admin/notifications", "/admin/branding", "/admin/policy", "/admin/audit", "/admin/health", "/admin/reports", "/admin/settings" })
@@ -261,7 +269,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("employeeEmail", layout);
         Assert.Contains("ClearAdminSearch();", layout);
         Assert.Contains("border-blue-600 bg-blue-100", layout);
-        Assert.Contains("inset-y-2 left-0 w-1", layout);
+        Assert.Contains("bg-blue-600 font-semibold text-white", layout);
         var admin = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
         Assert.Contains("x.u.Email.Contains(term)", admin);
         Assert.Contains("employeeEmail", admin);
