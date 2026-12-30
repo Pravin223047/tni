@@ -177,4 +177,28 @@ public sealed class AdminSeparateAreaContractTests
         var back = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniBackButton.razor");
         Assert.Contains("_syncedUri", back);
     }
+
+    [Fact]
+    public void AdminEnterpriseShell_ScrollPercentSharedFooterFullWidthIcons()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("tni-scroll-percent", layout);
+        Assert.Contains("tni-scroll-percent-value", layout);
+        Assert.Contains("tni-sidebar-scroll-fill", layout);
+        Assert.Contains("tni-header-gradient-border", layout);
+        Assert.Contains("TniEnterpriseFooter IsAdmin", layout);
+        Assert.Contains("min-h-11 w-full items-center", layout);
+        Assert.Contains("aria-label=\"Search claims\"", layout);
+        var footer = RepoFile("src", "TNI.Blazor", "Components", "Layout", "TniEnterpriseFooter.razor");
+        foreach (var href in new[] { "/admin", "/admin/users", "/admin/hr", "/admin/identity/users", "/admin/claims", "/admin/documents", "/admin/notifications", "/admin/branding", "/admin/policy", "/admin/audit", "/admin/health", "/admin/reports", "/admin/settings" })
+            Assert.Contains(href, footer);
+        var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
+        foreach (var label in new[] { "First page", "Previous page", "Next page", "Last page", "Rows per page" })
+            Assert.Contains(label, pager);
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("Admin command centre", section);
+        Assert.Contains("HeroActions", section);
+        Assert.Contains("AskResetPassword", section);
+        Assert.Contains("title=\"Download Claims CSV\"", section);
+    }
 }

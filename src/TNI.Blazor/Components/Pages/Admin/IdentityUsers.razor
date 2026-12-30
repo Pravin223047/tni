@@ -8,18 +8,10 @@
 
 <PageTitle>Identity & HR Access | TNI Admin</PageTitle>
 
-<div class="space-y-6">
-    <section class="rounded-3xl bg-[#071b45] px-6 py-7 text-white shadow-xl sm:px-8">
-        <p class="text-xs font-semibold uppercase tracking-widest text-blue-200">TNI administration</p>
-        <h1 id="identity-hr-access" class="mt-2 text-2xl font-bold sm:text-3xl">Identity &amp; HR access</h1>
-        <p class="mt-2 max-w-2xl text-sm text-blue-100">Find existing employees and grant or revoke HR reviewer access. Users continue using their existing employee login.</p>
-        <div class="mt-4 flex flex-wrap items-center gap-2">
-            <span class="inline-flex items-center rounded-full border border-blue-200/30 bg-white/10 px-3 py-1 text-xs font-semibold text-white">System Administrator</span>
-            <span class="text-xs text-blue-100">You can manage HR reviewer access for existing employee accounts.</span>
-        </div>
-    </section>
+<div class="min-w-0 space-y-5 pb-10 sm:space-y-6">
+    <AdminPageHero Title="Identity & HR Access" Description="Find existing employees and grant or revoke HR reviewer access. Users continue using their existing employee login; every change is audited." Loading="@_loading" OnRefresh="LoadAsync" Actions="@(new[] { ("All users", "/admin/users"), ("HR management", "/admin/hr") })" />
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5">
         <label class="block min-w-0">
             <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search users</span>
             <div class="flex min-w-0 flex-col gap-2 sm:flex-row">
@@ -35,18 +27,18 @@
                         </button>
                     }
                 </div>
-                <button type="button" class="h-11 shrink-0 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" @onclick="LoadAsync" disabled="@_loading">Search</button>
+                <button type="button" class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 sm:w-auto text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" @onclick="LoadAsync" disabled="@_loading" title="Search users" aria-label="Search users"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="m20 20-3.5-3.5" /></svg>Search</button>
             </div>
         </label>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Identity filters">
+    <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Identity filters">
         <div class="grid gap-3 md:grid-cols-3">
             <label><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Role</span>
                 <select value="@_role" @onchange="e => _role = e.Value?.ToString() ?? string.Empty" class="block h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
             <label><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Verification</span>
                 <select value="@_verified" @onchange="e => _verified = e.Value?.ToString() ?? string.Empty" class="block h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"><option value="">All</option><option value="true">Verified</option><option value="false">Verification required</option></select></label>
-            <div class="flex items-end gap-2"><button type="button" class="min-h-11 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" disabled="@_loading" @onclick="SearchAsync">Apply filters</button><button type="button" class="min-h-11 rounded-xl border border-blue-200 bg-white px-5 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50" disabled="@_loading" @onclick="ClearFiltersAsync">Clear</button></div>
+            <div class="flex items-end gap-2"><button type="button" class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 sm:flex-none text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" disabled="@_loading" @onclick="SearchAsync" title="Apply filters" aria-label="Apply filters"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 6h16M7 12h10m-7 6h4" /></svg>Apply filters</button><button type="button" class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-5 sm:flex-none text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear filters" aria-label="Clear filters"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg>Clear</button></div>
         </div>
     </section>
 
@@ -59,7 +51,7 @@
         <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">@_error</div>
     }
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
             <h2 class="font-semibold text-slate-900">Existing accounts</h2>
             <span class="text-xs text-slate-500">@($"{_total} {(_total == 1 ? "user" : "users")}")</span>
@@ -102,11 +94,11 @@
                         </div>
                         <div class="flex min-w-0 flex-col gap-1.5 sm:items-end">
                             @if (string.Equals(user.Email, "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase)) { <span class="rounded-full bg-[#071b45] px-3 py-1.5 text-xs font-bold text-white">Administrator — protected</span> } else {
-                            <button class="min-h-10 max-w-full rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 @(user.HrReviewer ? "border border-rose-200 text-rose-700 hover:bg-rose-50" : "bg-blue-700 text-white hover:bg-blue-800")"
+                            <button class="inline-flex min-h-11 w-full max-w-full items-center justify-center gap-2 rounded-xl px-4 py-2 sm:w-auto text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 @(user.HrReviewer ? "border border-rose-200 text-rose-700 hover:bg-rose-50" : "bg-blue-700 text-white hover:bg-blue-800")"
                                     disabled="@(_busyUserId == user.Id || !canGrantHrAccess)"
                                     aria-describedby="@(!user.HrReviewer && !isCompanyEmailVerified ? $"hr-access-requirement-{user.Id:N}" : null)"
                                     @onclick="() => AskSetHrRole(user)">
-                                @(_busyUserId == user.Id ? "Updating…" : user.HrReviewer ? "Remove HR access" : "Grant HR access")
+                                <svg class="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@(user.HrReviewer ? "M6 6l12 12M18 6 6 18" : "M12 5v14m-7-7h14")" /></svg>@(_busyUserId == user.Id ? "Updating…" : user.HrReviewer ? "Remove HR access" : "Grant HR access")
                             </button>
                             @if (!user.HrReviewer && !isCompanyEmailVerified)
                             {

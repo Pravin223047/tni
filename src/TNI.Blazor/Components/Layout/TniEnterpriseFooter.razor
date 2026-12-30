@@ -1,70 +1,120 @@
 <footer class="relative isolate mt-10 w-full max-w-full overflow-hidden bg-gradient-to-br from-white via-blue-50 to-indigo-100 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10 text-slate-900 shadow-[0_-18px_50px_-24px_rgba(30,64,175,0.35)] sm:px-6 lg:px-10 lg:pb-14"
         role="contentinfo"
-        aria-label="TNI Intelligence footer">
+        aria-label="@(IsAdmin ? "TNI Intelligence Admin footer" : "TNI Intelligence footer")">
     <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500" aria-hidden="true"></div>
     <div class="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-blue-400/25 blur-3xl" aria-hidden="true"></div>
     <div class="pointer-events-none absolute -bottom-36 left-1/4 size-80 rounded-full bg-cyan-300/25 blur-3xl" aria-hidden="true"></div>
 
     <div class="relative z-10 mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
         <section class="col-span-2 min-w-0 rounded-3xl border border-blue-100 bg-white/80 p-5 shadow-xl shadow-blue-900/10 lg:col-span-1" aria-labelledby="tni-footer-brand-heading">
-            <p class="text-[11px] font-bold uppercase tracking-[0.28em] text-blue-600">Enterprise Platform</p>
+            <p class="text-[11px] font-bold uppercase tracking-[0.28em] text-blue-600">@(IsAdmin ? "Admin Application" : "Enterprise Platform")</p>
             <h2 id="tni-footer-brand-heading" class="mt-2 flex h-7 items-start text-2xl font-extrabold leading-7 tracking-tight bg-gradient-to-r from-blue-950 via-blue-700 to-violet-700 bg-clip-text text-transparent">TNI Intelligence</h2>
             <div class="mt-3 h-1 w-16 rounded-full bg-gradient-to-r from-cyan-400 to-violet-500" aria-hidden="true"></div>
             <p class="mt-3 max-w-md text-sm leading-6 text-slate-700">
                 Enterprise intelligence for certification, documents and HR workflows.
             </p>
             <p class="mt-2 max-w-md text-[11px] leading-4 text-slate-500">
-                AI guidance is informational; verify important decisions with the relevant TNI team.
+                @(IsAdmin ? "Restricted to the authorised administrator. Every admin action is audited; employee and HR approval safeguards remain enforced." : "AI guidance is informational; verify important decisions with the relevant TNI team.")
             </p>
+            @if (IsAdmin)
+            {
+                <a href="/dashboard" class="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">
+                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h15m-6-6 6 6-6 6" /></svg>
+                    Open employee application
+                </a>
+            }
         </section>
 
-        <nav aria-label="Platform" class="min-w-0 rounded-3xl border border-blue-100/80 bg-white/60 p-5 shadow-lg shadow-blue-900/5">
-            <h3 class="flex h-6 items-start text-sm font-extrabold uppercase leading-6 tracking-[0.18em] text-blue-950">Platform</h3>
-            <div class="mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" aria-hidden="true"></div>
-            <ul class="mt-4 space-y-1">
-                <li><a href="/dashboard" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-blue-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Dashboard</span></a></li>
-                <li><a href="/applications" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-violet-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">My Applications</span></a></li>
-                <li><a href="/documents" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-cyan-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Documents</span></a></li>
-            </ul>
-        </nav>
-
-        <nav aria-label="Support" class="min-w-0 rounded-3xl border border-blue-100/80 bg-white/60 p-5 shadow-lg shadow-blue-900/5">
-            <h3 class="flex h-6 items-start text-sm font-extrabold uppercase leading-6 tracking-[0.18em] text-blue-950">Support</h3>
-            <div class="mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" aria-hidden="true"></div>
-            <ul class="mt-4 space-y-1">
-                <li><a href="/support" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-emerald-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Help</span></a></li>
-                <li><a href="/policy" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-amber-500 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Policy</span></a></li>
-                @if (IsHrReviewer)
-                {
-                    <li><a href="/hr/claims" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-rose-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">HR Review</span></a></li>
-                }
-            </ul>
-        </nav>
-
-        <nav aria-label="Quick links" class="min-w-0 rounded-3xl border border-blue-100/80 bg-white/60 p-5 shadow-lg shadow-blue-900/5">
-            <h3 class="flex h-6 items-start text-sm font-extrabold uppercase leading-6 tracking-[0.18em] text-blue-950">Quick Links</h3>
-            <div class="mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" aria-hidden="true"></div>
-            <ul class="mt-4 space-y-1">
-                <li><a href="/resources" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-indigo-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Training</span></a></li>
-                <li><a href="/resources" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-teal-600 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">User Guide</span></a></li>
-                <li><a href="/documents" class="group inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="size-2 shrink-0 rounded-full bg-orange-500 shadow-sm transition group-hover:scale-125" aria-hidden="true"></span><span class="underline-offset-4 group-hover:underline">Downloads</span></a></li>
-            </ul>
-        </nav>
+        @foreach (var column in Columns)
+        {
+            <nav aria-label="@column.Title" class="min-w-0 rounded-3xl border border-blue-100/80 bg-white/60 p-5 shadow-lg shadow-blue-900/5">
+                <h3 class="flex h-6 items-start text-sm font-extrabold uppercase leading-6 tracking-[0.18em] text-blue-950">@column.Title</h3>
+                <div class="mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" aria-hidden="true"></div>
+                <ul class="mt-4 space-y-1">
+                    @foreach (var link in column.Links)
+                    {
+                        <li>
+                            <a href="@link.Href" title="@link.Label" class="group flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                                <span class="size-2 shrink-0 rounded-full @link.Dot shadow-sm transition group-hover:scale-125" aria-hidden="true"></span>
+                                <span class="min-w-0 break-words underline-offset-4 group-hover:underline">@link.Label</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
     </div>
 
     <div class="relative z-10 mx-auto mt-8 flex w-full max-w-[1600px] flex-row items-center justify-between gap-4 border-t border-blue-200/80 px-2 pt-4 text-center">
-        <p class="hidden text-[11px] sm:block font-semibold uppercase tracking-[0.22em] text-blue-700">Certification · Documents · HR Workflows</p>
+        <p class="hidden text-[11px] sm:block font-semibold uppercase tracking-[0.22em] text-blue-700">@(IsAdmin ? "Control · Audit · Enterprise Operations" : "Certification · Documents · HR Workflows")</p>
         <p id="tni-footer-copyright" class="min-w-0 flex-1 text-center text-[10px] leading-4 sm:max-w-none sm:text-center sm:text-xs font-medium text-slate-700">
-            © @DateTime.Now.Year TNI Intelligence. All rights reserved.
+            © @DateTime.Now.Year TNI Intelligence@(IsAdmin ? " Admin" : ""). All rights reserved.
         </p>
     </div>
 
-    <div id="tni-saarthi-footer-dock"
-         class="pointer-events-none absolute bottom-4 right-6 hidden size-14 rounded-full border-2 border-transparent [background:linear-gradient(#ffffff,#ffffff)_padding-box,linear-gradient(135deg,#22d3ee,#2563eb,#7c3aed)_border-box] p-2 shadow-[0_18px_40px_-22px_rgba(37,99,235,0.65)] transition-[width] delay-100 duration-150 ease-out will-change-[width] lg:block"
-         aria-hidden="true"></div>
+    @if (!IsAdmin)
+    {
+        <div id="tni-saarthi-footer-dock"
+             class="pointer-events-none absolute bottom-4 right-6 hidden size-14 rounded-full border-2 border-transparent [background:linear-gradient(#ffffff,#ffffff)_padding-box,linear-gradient(135deg,#22d3ee,#2563eb,#7c3aed)_border-box] p-2 shadow-[0_18px_40px_-22px_rgba(37,99,235,0.65)] transition-[width] delay-100 duration-150 ease-out will-change-[width] lg:block"
+             aria-hidden="true"></div>
+    }
 </footer>
 
 @code {
     [Parameter]
     public bool IsHrReviewer { get; set; }
+
+    [Parameter]
+    public bool IsAdmin { get; set; }
+
+    private sealed record FooterLink(string Label, string Href, string Dot);
+    private sealed record FooterColumn(string Title, FooterLink[] Links);
+
+    private FooterColumn[] Columns => IsAdmin
+        ?
+        [
+            new("Admin Platform",
+            [
+                new("Dashboard", "/admin", "bg-blue-600"),
+                new("Users", "/admin/users", "bg-violet-600"),
+                new("HR Management", "/admin/hr", "bg-cyan-600"),
+                new("Identity & HR Access", "/admin/identity/users", "bg-indigo-600"),
+            ]),
+            new("Operations",
+            [
+                new("Claims", "/admin/claims", "bg-blue-600"),
+                new("Documents", "/admin/documents", "bg-violet-600"),
+                new("Notifications & Email", "/admin/notifications", "bg-cyan-600"),
+                new("Reports & Exports", "/admin/reports", "bg-indigo-600"),
+            ]),
+            new("Governance",
+            [
+                new("Branding & Logo", "/admin/branding", "bg-blue-600"),
+                new("Policy & Configuration", "/admin/policy", "bg-violet-600"),
+                new("Audit & Security", "/admin/audit", "bg-cyan-600"),
+                new("System Health & Jobs", "/admin/health", "bg-teal-600"),
+                new("Settings", "/admin/settings", "bg-indigo-600"),
+            ]),
+        ]
+        :
+        [
+            new("Platform",
+            [
+                new("Dashboard", "/dashboard", "bg-blue-600"),
+                new("My Applications", "/applications", "bg-violet-600"),
+                new("Documents", "/documents", "bg-cyan-600"),
+            ]),
+            new("Support",
+            [
+                new("Help", "/support", "bg-emerald-600"),
+                new("Policy", "/policy", "bg-amber-500"),
+                .. IsHrReviewer ? new[] { new FooterLink("HR Review", "/hr/claims", "bg-rose-600") } : [],
+            ]),
+            new("Quick Links",
+            [
+                new("Training", "/resources", "bg-indigo-600"),
+                new("User Guide", "/resources", "bg-teal-600"),
+                new("Downloads", "/documents", "bg-orange-500"),
+            ]),
+        ];
 }

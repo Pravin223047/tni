@@ -1,13 +1,20 @@
 <section class="relative isolate overflow-hidden rounded-3xl bg-[#031d51] px-5 py-7 text-white shadow-xl shadow-blue-950/10 sm:px-8 sm:py-9">
+    <img src="/background.webp" alt="" aria-hidden="true" decoding="async" class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25" />
     <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-r from-[#031d51]/95 via-[#052b67]/85 to-blue-700/55"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute -right-16 -top-24 size-64 rounded-full bg-cyan-400/25 blur-3xl"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute -bottom-28 left-1/3 size-64 rounded-full bg-violet-500/25 blur-3xl"></div>
     <div class="relative">
         <p class="text-xs font-semibold uppercase tracking-widest text-blue-200">TNI Admin Application</p>
         <h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">@Title</h1>
-        <p class="mt-2 max-w-3xl text-sm text-blue-100">@Description</p>
-        <div class="mt-4 flex flex-wrap gap-2">
-            <span class="inline-flex items-center rounded-full border border-blue-200/30 bg-white/10 px-3 py-1 text-xs font-semibold">admin.tni@yash.com</span>
-            <span class="inline-flex items-center rounded-full border border-blue-200/30 bg-white/10 px-3 py-1 text-xs font-semibold">All actions audited</span>
-            <button type="button" class="inline-flex min-h-8 items-center rounded-full bg-white px-3 py-1 text-xs font-bold text-blue-800 disabled:opacity-50" disabled="@Loading" @onclick="OnRefresh">@(Loading ? "Refreshing…" : "Refresh")</button>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-blue-100">@Description</p>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+            <span class="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-blue-200/30 bg-white/10 px-3 py-1 text-xs font-semibold"><svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3 5 6v5c0 5 2.9 8.7 7 10 4.1-1.3 7-5 7-10V6l-7-3Z" /></svg>admin.tni@yash.com</span>
+            <span class="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-blue-200/30 bg-white/10 px-3 py-1 text-xs font-semibold"><svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" /></svg>All actions audited</span>
+            <button type="button" title="Refresh this Admin page" aria-label="Refresh this Admin page" class="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-xs font-bold text-blue-800 shadow-sm transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300/50 disabled:opacity-50" disabled="@Loading" @onclick="OnRefresh"><svg class="size-3.5 @(Loading ? "animate-spin" : "")" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>@(Loading ? "Refreshing…" : "Refresh")</button>
+            @foreach (var action in Actions)
+            {
+                <a href="@action.Href" title="@action.Label" class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-3.5 py-1 text-xs font-bold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300/50">@action.Label<svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h15m-6-6 6 6-6 6" /></svg></a>
+            }
         </div>
     </div>
 </section>
@@ -17,4 +24,5 @@
     [Parameter] public string Description { get; set; } = "";
     [Parameter] public bool Loading { get; set; }
     [Parameter] public EventCallback OnRefresh { get; set; }
+    [Parameter] public (string Label, string Href)[] Actions { get; set; } = [];
 }
