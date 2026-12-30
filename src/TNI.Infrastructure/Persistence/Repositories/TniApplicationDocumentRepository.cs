@@ -76,6 +76,27 @@ public sealed class TniApplicationDocumentRepository
     }
 
     /// <summary>
+    /// Retrieves tracked documents so flag changes (current/pending
+    /// replacement) are persisted by SaveChanges. The read-only
+    /// GetByApplicationIdAsync is AsNoTracking; mutating those entities
+    /// silently never reached the database, leaving a verified v2
+    /// labelled pending while v1 stayed current.
+    /// </summary>
+    public async Task<IReadOnlyList<TniApplicationDocument>>
+        GetByApplicationIdForUpdateAsync(
+            Guid applicationId,
+            CancellationToken cancellationToken = default)
+    {
+        if (applicationId == Guid.Empty)
+            throw new ArgumentException("A valid application ID is required.", nameof(applicationId));
+        return await _context.TniApplicationDocuments
+            .Where(document => document.ApplicationId == applicationId)
+            .OrderBy(document => document.DocumentType)
+            .ThenBy(document => document.VersionNumber)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Retrieves a specific document type for an application.
     /// </summary>
     public async Task<TniApplicationDocument?> GetByApplicationAndTypeAsync(

@@ -119,9 +119,13 @@ public sealed class HrClaimsController : ControllerBase
             .ToListAsync(ct);
         var deliveryByApplication = reportIds
             .GroupJoin(deliveryRows, report => report.Id, delivery => delivery.ReportId,
-                (report, deliveries) => new { report.ApplicationId, Statuses = deliveries.Select(x => x.Status).ToArray() })
+                (report, deliveries) => new { report.ApplicationId, Deliveries = deliveries.Select(x => (x.ReportType, x.Status)).ToArray() })
             .GroupBy(x => x.ApplicationId)
-            .ToDictionary(group => group.Key, group => group.SelectMany(x => x.Statuses).ToArray());
+            .ToDictionary(group => group.Key, group => group.SelectMany(x => x.Deliveries).ToArray());
+        var dispatchByApplication = await _db.TniReportDispatchJobs.AsNoTracking()
+            .Where(job => ids.Contains(job.ApplicationId) && latestAssessmentIds.Contains(job.AssessmentId))
+            .Select(job => new { job.ApplicationId, job.Status })
+            .ToDictionaryAsync(job => job.ApplicationId, job => job.Status, ct);
 
         var items = rows.Select(x => new QueueItem(x.a.Id, x.a.ApplicationNumber, x.u.FullName, x.a.EmployeeId,
             x.a.CertificationName, x.a.Provider, x.a.ExamCode, x.a.ActualAmountPaid,
@@ -129,7 +133,7 @@ public sealed class HrClaimsController : ControllerBase
             x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
             docs.GetValueOrDefault(x.a.Id), 4,
             latestAssessments.TryGetValue(x.a.Id, out var assessed) ? AssessmentSummary(assessed.AssessmentJson, assessed.AssessedAt) : "Assessment pending",
-            EmailDeliverySummary(deliveryByApplication.GetValueOrDefault(x.a.Id), x.a.Status, latestFinalJobs.GetValueOrDefault(x.a.Id)), Convert.ToBase64String(x.a.RowVersion))).ToArray();
+            EmailDeliverySummary(deliveryByApplication.GetValueOrDefault(x.a.Id), x.a.Status, latestFinalJobs.GetValueOrDefault(x.a.Id), dispatchByApplication.TryGetValue(x.a.Id, out var dispatchStatus) ? dispatchStatus : null), Convert.ToBase64String(x.a.RowVersion))).ToArray();
         return Ok(new PageResult<QueueItem>(items, page, pageSize, total));
     }
 
@@ -738,18 +742,28 @@ public sealed class HrClaimsController : ControllerBase
         if (string.IsNullOrWhiteSpace(remarks)) return remarks;
         var safe = System.Text.RegularExpressions.Regex.Replace(remarks,
             @"(?i)^\s*(?:AssessmentKey|NotificationKey)\s*=\s*[^;]+;\s*", string.Empty);
+        // Final/dispatch/processing job IDs in every written format:
+        // JobId=, Job ID:, job_id, "jobId":"...", Final Job ID - {guid},
+        // Job #123, JobId {guid}, dispatch-job-id / value, and similar.
         safe = System.Text.RegularExpressions.Regex.Replace(safe,
-            @"(?i)\b(?:[A-Za-z0-9_-]*Job\s*Id|Document\s*Id|Application\s*Id|Correlation\s*Id|Trace\s*Id|AssessmentKey|NotificationKey)\s*[:=#-]?\s*[A-Za-z0-9_-]+", string.Empty);
+            @"(?i)(?<![A-Za-z0-9])[\x22']?(?:(?:final|dispatch|processing|report|mail|background)[\s_-]*)?job(?:[\s_-]*(?:id|identifier|key|reference|ref)[\x22']?\s*(?:[:=#|/\\>\-–—]+)?|[\s_-]*(?:[:=#|/\\>\-–—]+)|[\s_-]+(?=(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{32})\b))\s*[\x22'\(\[\{]?\s*(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{32}|[A-Za-z0-9][A-Za-z0-9_.-]{2,})[\x22'\)\]\}]?", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe,
+            @"(?i)\b(?:Document[\s_-]*Id|Application[\s_-]*Id|Correlation[\s_-]*Id|Trace[\s_-]*Id|AssessmentKey|NotificationKey)\s*[:=#-]?\s*[A-Za-z0-9_-]+", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe,
+            @"(?i)\b[0-9a-f]{32}\b", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe,
             @"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe,
             @"(?i)\b[A-Za-z]+Exception\b", "processing issue");
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\(\s*\)|\[\s*\]|\{\s*\}", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\s{2,}", " ").Trim(' ', ';', ',');
         return string.IsNullOrWhiteSpace(safe) ? "Claim updated." : safe;
     }
 
-    private static string EmailDeliverySummary(TNI.Domain.Enums.TniReportEmailDeliveryStatus[]? statuses,
-        TniApplicationStatus claimStatus, string? finalMailStatus)
+    private static string EmailDeliverySummary(
+        (TNI.Domain.Enums.TniReportType ReportType, TNI.Domain.Enums.TniReportEmailDeliveryStatus Status)[]? deliveries,
+        TniApplicationStatus claimStatus, string? finalMailStatus,
+        TNI.Domain.Enums.TniReportDispatchStatus? dispatchStatus = null)
     {
         // Closed queue email reflects the final decision mail, not stale
         // deliveries from superseded assessments.
@@ -759,11 +773,25 @@ public sealed class HrClaimsController : ControllerBase
             if (string.Equals(finalMailStatus, "Failed", StringComparison.OrdinalIgnoreCase)) return "Delivery issue";
             if (finalMailStatus is not null) return "Queued";
         }
-        if (statuses is null || statuses.Length == 0) return "Not available";
-        if (statuses.All(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Sent)) return "Mail Sent";
-        if (statuses.Any(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Failed)) return "Delivery issue";
-        if (statuses.Any(status => status is TNI.Domain.Enums.TniReportEmailDeliveryStatus.Pending or TNI.Domain.Enums.TniReportEmailDeliveryStatus.Processing)) return "Queued";
-        return "Pending";
+        // Open queue: employee + HR report mail both sent is Mail Sent,
+        // even if a duplicate/superseded delivery row is still pending or
+        // failed, and a completed dispatch for the latest assessment is
+        // authoritative even when delivery rows are missing.
+        if (dispatchStatus == TNI.Domain.Enums.TniReportDispatchStatus.Completed) return "Mail Sent";
+        if (deliveries is null || deliveries.Length == 0)
+            return dispatchStatus is null ? "Not available" : "Queued";
+        var employeeSent = deliveries.Any(d => d.ReportType == TNI.Domain.Enums.TniReportType.Employee
+            && d.Status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Sent);
+        var hrSent = deliveries.Any(d => d.ReportType == TNI.Domain.Enums.TniReportType.HR
+            && d.Status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Sent);
+        if (employeeSent && hrSent) return "Mail Sent";
+        if (deliveries.Any(d => d.Status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Failed
+                && !deliveries.Any(sent => sent.ReportType == d.ReportType
+                    && sent.Status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Sent)))
+            return "Delivery issue";
+        if (deliveries.Any(d => d.Status is TNI.Domain.Enums.TniReportEmailDeliveryStatus.Pending
+                or TNI.Domain.Enums.TniReportEmailDeliveryStatus.Processing)) return "Queued";
+        return employeeSent || hrSent ? "Queued" : "Pending";
     }
 
     private Guid? GetReviewerId() => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;

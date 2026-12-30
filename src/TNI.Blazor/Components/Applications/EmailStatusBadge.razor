@@ -19,7 +19,7 @@
 
     private string Label => Normalized switch
     {
-        "sent" => "Mail Sent",
+        "sent" or "mail sent" or "mailsent" => "Mail Sent",
 
         "queued" or "pending" or "processing" => "Queued",
 
@@ -35,7 +35,7 @@
         "queued" or "pending" or "processing"
             => "Email is queued or sending and will retry automatically until sent.",
 
-        "sent"
+        "sent" or "mail sent" or "mailsent"
             => "Mail Sent. Inbox delivery is not separately confirmed.",
 
         "failed" or "delivery issue"
@@ -54,7 +54,7 @@
 
     private string CssClass => Normalized switch
     {
-        "sent" => "tni-email-sent",
+        "sent" or "mail sent" or "mailsent" => "tni-email-sent",
 
         "queued" or "pending" or "processing"
             => "tni-email-queued",

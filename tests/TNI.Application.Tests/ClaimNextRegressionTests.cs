@@ -311,6 +311,22 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("latestAssessmentIds.Contains(report.AssessmentId)", hr);
         Assert.Contains("Closed queue email reflects the final decision mail", hr);
         Assert.Contains("Job\\s*Id", hr);
+        // v2 activation must use tracked documents: AsNoTracking mutations
+        // never persisted, so v1 stayed current and v2 stayed pending.
+        var processorSource = Read("src", "TNI.Infrastructure", "Services", "Processing", "ApplicationProcessingJobProcessor.cs");
+        Assert.Contains("GetByApplicationIdForUpdateAsync", processorSource);
+        Assert.Contains("ExecuteInTransactionAsync", processorSource);
+        var documentRepository = Read("src", "TNI.Infrastructure", "Persistence", "Repositories", "TniApplicationDocumentRepository.cs");
+        Assert.Contains("GetByApplicationIdForUpdateAsync", documentRepository);
+        // Open queue: API returns "Mail Sent"; badge must recognise it and
+        // employee+HR sent / completed dispatch must summarise as Mail Sent.
+        var badge = Read("src", "TNI.Blazor", "Components", "Applications", "EmailStatusBadge.razor");
+        Assert.Contains("\"mail sent\"", badge);
+        Assert.Contains("employeeSent && hrSent", hr);
+        Assert.Contains("TniReportDispatchStatus.Completed", hr);
+        // Timeline job IDs in every format are stripped in API and HR UI.
+        Assert.Contains("final|dispatch|processing|report|mail|background", hr);
+        Assert.Contains("final|dispatch|processing|report|mail|background", hrDetails);
     }
 
     private static string FindRepositoryRoot()

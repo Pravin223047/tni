@@ -19,6 +19,11 @@ public interface ITniApplicationDocumentRepository
         Guid applicationId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Tracked load for workflows that mutate document flags (for example replacement activation).</summary>
+    Task<IReadOnlyList<TniApplicationDocument>> GetByApplicationIdForUpdateAsync(
+        Guid applicationId,
+        CancellationToken cancellationToken = default);
+
     Task<TniApplicationDocument?> GetByApplicationAndTypeAsync(
         Guid applicationId,
         TniDocumentType documentType,

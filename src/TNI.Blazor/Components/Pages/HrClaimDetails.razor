@@ -1150,7 +1150,7 @@
         catch (JsonException) { }
 
         if (System.Text.RegularExpressions.Regex.IsMatch(value,
-            @"(?i)\b(?:DocumentsAnalyzed|RequiresManualReview|Job\s*Id|Document\s*Id|Application\s*Id|Correlation\s*Id|Trace\s*Id|Exception|StackTrace)\b") ||
+            @"(?i)\b(?:DocumentsAnalyzed|RequiresManualReview|Exception|StackTrace)\b") ||
             System.Text.RegularExpressions.Regex.IsMatch(value, @"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             return "Workflow status updated.";
 
@@ -1161,13 +1161,17 @@
     {
         var safe = System.Text.RegularExpressions.Regex.Replace(value,
             @"(?i)^\s*(?:AssessmentKey|NotificationKey)\s*=\s*[^;]+;\s*", string.Empty);
+        // Final/dispatch/processing job IDs in every written format.
         safe = System.Text.RegularExpressions.Regex.Replace(safe,
-            @"(?i)\b(?:[A-Za-z0-9_-]*Job\s*Id|Document\s*Id|Application\s*Id|Correlation\s*Id|Trace\s*Id)\s*[:=#-]?\s*[A-Za-z0-9_-]+", string.Empty);
+            @"(?i)(?<![A-Za-z0-9])[\x22']?(?:(?:final|dispatch|processing|report|mail|background)[\s_-]*)?job(?:[\s_-]*(?:id|identifier|key|reference|ref)[\x22']?\s*(?:[:=#|/\\>\-–—]+)?|[\s_-]*(?:[:=#|/\\>\-–—]+)|[\s_-]+(?=(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{32})\b))\s*[\x22'\(\[\{]?\s*(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{32}|[A-Za-z0-9][A-Za-z0-9_.-]{2,})[\x22'\)\]\}]?", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe,
-            @"(?i)\b[A-Za-z0-9_-]*(?:DocumentType|Document\s*Id|Job\s*Id)\s*[:=#-]?\s*[A-Za-z0-9_-]+", string.Empty);
+            @"(?i)\b(?:Document[\s_-]*Id|Application[\s_-]*Id|Correlation[\s_-]*Id|Trace[\s_-]*Id|DocumentType)\s*[:=#-]?\s*[A-Za-z0-9_-]+", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe,
+            @"(?i)\b[0-9a-f]{32}\b", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe, @"(?m)^\s*at\s+.+$", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", string.Empty,
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\(\s*\)|\[\s*\]|\{\s*\}", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\s{2,}", " ").Trim(' ', ';', ',', '|', '-', '·');
         if (string.IsNullOrWhiteSpace(safe) || safe.Contains('=') || safe.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase))
             return "Workflow status updated.";

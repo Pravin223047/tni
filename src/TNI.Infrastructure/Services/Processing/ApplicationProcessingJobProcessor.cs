@@ -65,7 +65,7 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
         var application = await _applications.GetByIdAsync(applicationId, cancellationToken)
             ?? throw new KeyNotFoundException("Processing application was not found.");
 
-        var allDocuments = await _documents.GetByApplicationIdAsync(applicationId, cancellationToken);
+        var allDocuments = await _documents.GetByApplicationIdForUpdateAsync(applicationId, cancellationToken);
         var hasPendingReplacement = allDocuments.Any(document => document.IsPendingReplacement);
         // Closed/draft claims are terminal for background processing, even if
         // a job was queued before the decision. Never activate replacements,
@@ -159,14 +159,20 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
 
                 if (document.IsPendingReplacement && document.VerificationStatus == DocumentVerificationStatus.Verified)
                 {
-                    // Supersede every legacy duplicate current row and activate
-                    // the replacement in one save: a crash must never leave
-                    // three-current + verified-pending stranded.
-                    foreach (var previous in allDocuments.Where(x =>
-                        x.DocumentType == document.DocumentType && x.IsCurrent && x.Id != document.Id))
-                        previous.MarkAsSuperseded(document.Id);
-                    document.ActivateReplacement();
-                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                    // Supersede every legacy duplicate current row first and
+                    // save, releasing the unique current-document index,
+                    // then activate the replacement — both inside one
+                    // transaction so the card can never show v1 current and
+                    // verified v2 pending after activation.
+                    await _unitOfWork.ExecuteInTransactionAsync(async token =>
+                    {
+                        foreach (var previous in allDocuments.Where(x =>
+                            x.DocumentType == document.DocumentType && x.IsCurrent && x.Id != document.Id))
+                            previous.MarkAsSuperseded(document.Id);
+                        await _unitOfWork.SaveChangesAsync(token);
+                        document.ActivateReplacement();
+                        await _unitOfWork.SaveChangesAsync(token);
+                    }, cancellationToken);
                     await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
                         applicationId, "DocumentReplacementActivated", application.Status.ToString(),
                         application.Status.ToString(), correlationId,

@@ -103,7 +103,7 @@ public sealed class ApplicationProcessingJobProcessorTests
         var second = TniApplicationDocument.Create(fixture.Application.Id, fixture.Application.EmployeeUserId,
             TniDocumentType.ExamCertificate, "cert.pdf", "applications/test/cert.pdf", new string('B', 64),
             "application/pdf", 1024);
-        fixture.Documents.Setup(x => x.GetByApplicationIdAsync(fixture.Application.Id, It.IsAny<CancellationToken>()))
+        fixture.Documents.Setup(x => x.GetByApplicationIdForUpdateAsync(fixture.Application.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<TniApplicationDocument>)new[] { fixture.Document, second });
         fixture.Verification.Setup(x => x.VerifyAsSystemAsync(fixture.Application.Id, second.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DocumentVerificationResult(DocumentVerificationStatus.Verified, "Verified"));
@@ -118,6 +118,34 @@ public sealed class ApplicationProcessingJobProcessorTests
         fixture.Analysis.Verify(x => x.AnalyzeAsSystemAsync(fixture.Application.Id, second.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
         fixture.Assessment.Verify(x => x.AssessAsSystemAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         fixture.Jobs.Verify(x => x.UpdateProgressAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), 70, "AutoRetryScheduled", It.Is<string>(m => m.Contains("retry automatically")), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+
+    [Fact]
+    public async Task ProcessAsync_VerifiedPendingReplacementBecomesCurrentAndSupersedesPrevious()
+    {
+        var fixture = new Fixture();
+        fixture.Document.MarkVerified("HR verified v1");
+        var replacement = TniApplicationDocument.CreateReplacement(
+            fixture.Application.Id, fixture.Application.EmployeeUserId,
+            TniDocumentType.BankStatement, "bank-v2.pdf", "applications/test/bank-v2.pdf",
+            new string('C', 64), "application/pdf", 1024, 2);
+        replacement.MarkVerified("HR verified v2");
+        fixture.Documents.Setup(x => x.GetByApplicationIdForUpdateAsync(fixture.Application.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<TniApplicationDocument>)new[] { fixture.Document, replacement });
+        fixture.Analysis.Setup(x => x.AnalyzeAsSystemAsync(fixture.Application.Id, replacement.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AnalyzeApplicationDocumentResult(Guid.NewGuid(), replacement.Id, "test-model", 2, 1, 0, DateTime.UtcNow));
+
+        await fixture.Processor.ProcessAsync(fixture.Application.Id, Guid.NewGuid(), Guid.NewGuid(), "corr-v2", CancellationToken.None);
+
+        Assert.True(replacement.IsCurrent);
+        Assert.False(replacement.IsPendingReplacement);
+        Assert.False(fixture.Document.IsCurrent);
+        Assert.False(fixture.Document.IsPendingReplacement);
+        Assert.Equal(replacement.Id, fixture.Document.ReplacedByDocumentId);
+        fixture.UnitOfWork.Verify(x => x.ExecuteInTransactionAsync(
+            It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Contains(fixture.Events.Items, x => x.EventType == "DocumentReplacementActivated");
     }
 
     private sealed class Fixture
@@ -146,9 +174,11 @@ public sealed class ApplicationProcessingJobProcessorTests
                 TniDocumentType.BankStatement, "bank.pdf", "applications/test/bank.pdf", new string('A', 64),
                 "application/pdf", 1024);
             Applications.Setup(x => x.GetByIdAsync(Application.Id, It.IsAny<CancellationToken>())).ReturnsAsync(Application);
-            Documents.Setup(x => x.GetByApplicationIdAsync(Application.Id, It.IsAny<CancellationToken>()))
+            Documents.Setup(x => x.GetByApplicationIdForUpdateAsync(Application.Id, It.IsAny<CancellationToken>()))
                 .ReturnsAsync((IReadOnlyList<TniApplicationDocument>)new[] { Document });
             UnitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+            UnitOfWork.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
+                .Returns<Func<CancellationToken, Task>, CancellationToken>((operation, token) => operation(token));
             Analysis.Setup(x => x.AnalyzeAsSystemAsync(Application.Id, Document.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new AnalyzeApplicationDocumentResult(Guid.NewGuid(), Document.Id, "test-model", 2, 1, 0, DateTime.UtcNow));
             Assessment.Setup(x => x.AssessAsSystemAsync(Application.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()))
