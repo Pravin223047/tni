@@ -302,6 +302,15 @@ public sealed class ClaimNextRegressionTests
         var workspace = Read("src", "TNI.Blazor", "Components", "Pages", "ApplicationWorkspace.razor");
         Assert.DoesNotContain("ReportDispatch:Enabled=true", workspace);
         Assert.DoesNotContain("Worker @", workspace);
+        // Positive findings serialize severity as camelCase
+        // ("information"); parsers must not default them to adverse.
+        Assert.Contains("\"information\" => \"Information\"", hr);
+        var hrDetails = Read("src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor");
+        Assert.Contains("\"information\" => \"Information\"", hrDetails);
+        Assert.Contains("verified and analysed — becoming current", hrDetails);
+        Assert.Contains("latestAssessmentIds.Contains(report.AssessmentId)", hr);
+        Assert.Contains("Closed queue email reflects the final decision mail", hr);
+        Assert.Contains("Job\\s*Id", hr);
     }
 
     private static string FindRepositoryRoot()

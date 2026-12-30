@@ -97,13 +97,21 @@ public sealed class HrClaimsController : ControllerBase
             .GroupBy(x => x.ApplicationId).Select(g => new { Id = g.Key, Count = g.Select(x => x.DocumentType).Distinct().Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
         var assessmentRows = await _db.TniApplicationAssessments.AsNoTracking().Where(x => ids.Contains(x.ApplicationId))
             .OrderByDescending(x => x.AssessedAt).ThenByDescending(x => x.Id)
-            .Select(x => new { x.ApplicationId, x.AssessedAt, x.AssessmentJson }).ToListAsync(ct);
+            .Select(x => new { x.Id, x.ApplicationId, x.AssessedAt, x.AssessmentJson }).ToListAsync(ct);
         var latestAssessments = assessmentRows.GroupBy(x => x.ApplicationId).ToDictionary(g => g.Key, g => g.First());
         var assessmentDates = latestAssessments.ToDictionary(x => x.Key, x => x.Value.AssessedAt);
+        var latestAssessmentIds = latestAssessments.Values.Select(x => x.Id).ToArray();
         var reportIds = await _db.TniApplicationReports.AsNoTracking()
-            .Where(report => ids.Contains(report.ApplicationId))
+            .Where(report => ids.Contains(report.ApplicationId) && latestAssessmentIds.Contains(report.AssessmentId))
             .Select(report => new { report.ApplicationId, report.Id })
             .ToListAsync(ct);
+        var finalJobRows = await _db.TniFinalDecisionJobs.AsNoTracking()
+            .Where(job => ids.Contains(job.ApplicationId))
+            .OrderByDescending(job => job.CreatedAtUtc)
+            .Select(job => new { job.ApplicationId, job.Status })
+            .ToListAsync(ct);
+        var latestFinalJobs = finalJobRows.GroupBy(job => job.ApplicationId)
+            .ToDictionary(group => group.Key, group => group.First().Status);
         var reportIdSet = reportIds.Select(report => report.Id).ToArray();
         var deliveryRows = await _db.TniReportEmailDeliveries.AsNoTracking()
             .Where(delivery => reportIdSet.Contains(delivery.ReportId))
@@ -121,7 +129,7 @@ public sealed class HrClaimsController : ControllerBase
             x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
             docs.GetValueOrDefault(x.a.Id), 4,
             latestAssessments.TryGetValue(x.a.Id, out var assessed) ? AssessmentSummary(assessed.AssessmentJson, assessed.AssessedAt) : "Assessment pending",
-            EmailDeliverySummary(deliveryByApplication.GetValueOrDefault(x.a.Id)), Convert.ToBase64String(x.a.RowVersion))).ToArray();
+            EmailDeliverySummary(deliveryByApplication.GetValueOrDefault(x.a.Id), x.a.Status, latestFinalJobs.GetValueOrDefault(x.a.Id)), Convert.ToBase64String(x.a.RowVersion))).ToArray();
         return Ok(new PageResult<QueueItem>(items, page, pageSize, total));
     }
 
@@ -594,8 +602,15 @@ public sealed class HrClaimsController : ControllerBase
         if (!TryGetPropertyIgnoreCase(finding, "severity", out var severity)) return "RequiresReview";
         if (severity.ValueKind == JsonValueKind.Number && severity.TryGetInt32(out var numeric))
             return numeric switch { 1 => "Information", 2 => "Warning", 3 => "RequiresReview", 4 => "NonCompliance", _ => "RequiresReview" };
-        var text = severity.GetString();
-        return text is "Information" or "Warning" or "RequiresReview" or "NonCompliance" ? text : "RequiresReview";
+        var text = severity.GetString()?.Replace(" ", string.Empty).Replace("_", string.Empty);
+        return text?.ToLowerInvariant() switch
+        {
+            "information" => "Information",
+            "warning" => "Warning",
+            "requiresreview" => "RequiresReview",
+            "noncompliance" => "NonCompliance",
+            _ => "RequiresReview"
+        };
     }
 
     private static List<ParsedFinding> ParseFindings(string assessmentJson)
@@ -724,7 +739,7 @@ public sealed class HrClaimsController : ControllerBase
         var safe = System.Text.RegularExpressions.Regex.Replace(remarks,
             @"(?i)^\s*(?:AssessmentKey|NotificationKey)\s*=\s*[^;]+;\s*", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe,
-            @"(?i)\b(?:JobId|DocumentId|ApplicationId|CorrelationId|TraceId|AssessmentKey|NotificationKey)\s*[:=]\s*[^,;\s]+", string.Empty);
+            @"(?i)\b(?:[A-Za-z0-9_-]*Job\s*Id|Document\s*Id|Application\s*Id|Correlation\s*Id|Trace\s*Id|AssessmentKey|NotificationKey)\s*[:=#-]?\s*[A-Za-z0-9_-]+", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe,
             @"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", string.Empty);
         safe = System.Text.RegularExpressions.Regex.Replace(safe,
@@ -733,8 +748,17 @@ public sealed class HrClaimsController : ControllerBase
         return string.IsNullOrWhiteSpace(safe) ? "Claim updated." : safe;
     }
 
-    private static string EmailDeliverySummary(TNI.Domain.Enums.TniReportEmailDeliveryStatus[]? statuses)
+    private static string EmailDeliverySummary(TNI.Domain.Enums.TniReportEmailDeliveryStatus[]? statuses,
+        TniApplicationStatus claimStatus, string? finalMailStatus)
     {
+        // Closed queue email reflects the final decision mail, not stale
+        // deliveries from superseded assessments.
+        if (claimStatus is TniApplicationStatus.Approved or TniApplicationStatus.Rejected)
+        {
+            if (string.Equals(finalMailStatus, "Sent", StringComparison.OrdinalIgnoreCase)) return "Mail Sent";
+            if (string.Equals(finalMailStatus, "Failed", StringComparison.OrdinalIgnoreCase)) return "Delivery issue";
+            if (finalMailStatus is not null) return "Queued";
+        }
         if (statuses is null || statuses.Length == 0) return "Not available";
         if (statuses.All(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Sent)) return "Mail Sent";
         if (statuses.Any(status => status == TNI.Domain.Enums.TniReportEmailDeliveryStatus.Failed)) return "Delivery issue";
