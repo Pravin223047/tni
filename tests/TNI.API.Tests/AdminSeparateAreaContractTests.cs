@@ -152,7 +152,13 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("ArrowUp", layout);
         Assert.Contains("Take(3)", layout);
         Assert.Contains("_navigating", layout);
-        Assert.Contains("setDocumentTitle", layout);
+        // Each Admin page owns its browser title through <PageTitle>; the
+        // layout must not race it with a JS setDocumentTitle override.
+        Assert.DoesNotContain("setDocumentTitle", layout);
+        Assert.Contains("<PageTitle>Admin Dashboard | TNI Admin</PageTitle>",
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "AdminDashboard.razor"));
+        Assert.Contains("<PageTitle>Admin Settings | TNI Admin</PageTitle>",
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "AdminSettings.razor"));
         Assert.DoesNotContain("datalist", layout);
         Assert.DoesNotContain("whitespace-nowrap rounded-xl px-3 py-2 text-sm", layout);
         var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
