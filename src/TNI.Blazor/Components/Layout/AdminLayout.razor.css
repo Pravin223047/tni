@@ -25,18 +25,16 @@
     vertical-align: middle;
 }
 
+/* Sidebar still scrolls, but no visible scrollbar (Beyond, 2026-12-30). */
 .tni-admin-shell ::deep nav[data-admin-nav] {
-    scrollbar-width: thin;
-    scrollbar-color: rgb(147 197 253 / 0.55) transparent;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
 }
 
     .tni-admin-shell ::deep nav[data-admin-nav]::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    .tni-admin-shell ::deep nav[data-admin-nav]::-webkit-scrollbar-thumb {
-        background: rgb(147 197 253 / 0.55);
-        border-radius: 999px;
+        display: none;
+        width: 0;
+        height: 0;
     }
 
 /* Search clear (x) stays a plain icon inside the input, like employee. */

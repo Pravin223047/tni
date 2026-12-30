@@ -275,7 +275,8 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("employeeEmail", admin);
         var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
         Assert.Contains("flex-nowrap", pager);
-        Assert.Contains("overflow-x-auto", pager);
+        Assert.Contains("flex-wrap items-center justify-between", pager);
+        Assert.DoesNotContain("overflow-x-auto", pager);
         var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
         Assert.Contains("_audit.Total == 0", section);
         Assert.Contains("@oninput=\"OnSearchInputAsync\"", section);
@@ -301,9 +302,9 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Documents donut", section);
         Assert.Contains("Claims line trend", section);
         Assert.Contains("Mail &amp; approval circles", section);
-        Assert.Contains("overflow-x-auto overscroll-x-contain pb-2", section);
-        Assert.Contains("[&>*]:min-w-[11rem]", section);
-        Assert.Contains("[&>*]:min-w-[13rem]", section);
+        Assert.Contains("xl:grid-cols-6", section);
+        Assert.Contains("xl:grid-cols-4", section);
+        Assert.Contains("min-h-[4.5rem]", section);
         Assert.DoesNotContain("title=\"Search\" aria-label=\"Search\"", section);
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         Assert.Contains("Admin notifications", layout);
@@ -315,4 +316,50 @@ public sealed class AdminSeparateAreaContractTests
         Assert.DoesNotContain("tni-branded", routes);
     }
 
+
+    [Fact]
+    public void AdminSidebarSearchResiduals_AreGuarded()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        var css = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor.css");
+        // Sidebar scrolls with no visible scrollbar in any browser engine.
+        Assert.Contains("scrollbar-width: none", css);
+        Assert.Contains("-ms-overflow-style: none", css);
+        Assert.Contains("nav[data-admin-nav]::-webkit-scrollbar", css);
+        Assert.DoesNotContain("scrollbar-width: thin", css);
+        // Every Admin search: working icon button, text input (no native
+        // search cross, so only the one in-input clear cross shows),
+        // direct typing + Enter already wired through the handlers.
+        Assert.Contains("data-admin-search-icon", layout);
+        Assert.Contains("ActivateAdminSearchAsync", layout);
+        Assert.DoesNotContain("type=\"search\"", layout);
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.DoesNotContain("type=\"search\"", section);
+        Assert.Contains("role=\"searchbox\"", section);
+        Assert.Contains("ActivateSearchAsync", section);
+        Assert.True(section.Split("data-admin-search-icon").Length - 1 >= 4);
+        var identity = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "IdentityUsers.razor");
+        Assert.Contains("data-admin-search-icon", identity);
+        Assert.Contains("ActivateSearchAsync", identity);
+        Assert.DoesNotContain("type=\"search\"", identity);
+        // Notifications close on Escape, outside click and search focus;
+        // opening notifications closes the search dropdown (no overlap).
+        Assert.Contains("OnNotificationsKeyDown", layout);
+        Assert.Contains("Close notifications", layout);
+        Assert.Contains("ToggleNotifications", layout);
+        // Forward after Back: popstate traversal must not truncate stack.
+        var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
+        Assert.Contains("historyTraversal", navJs);
+        Assert.Contains("addEventListener('popstate'", navJs);
+        Assert.Contains("isNewNavigation && !traversed", navJs);
+        // Save/Reset disabled while pristine; chart labels short/wrapped;
+        // audit export button actually downloads.
+        Assert.Contains("SettingsDirty", section);
+        Assert.Contains("SettingsAtDefaults", section);
+        Assert.Contains("ShortStatusLabel", section);
+        Assert.Contains("@onclick=\"DownloadAuditAsync\"", section);
+        var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
+        Assert.Contains("aria-label=\"Last page\"", pager);
+        Assert.DoesNotContain(">Last<", pager);
+    }
 }

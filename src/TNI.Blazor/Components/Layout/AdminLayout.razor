@@ -103,13 +103,13 @@
                             <img width="320" height="191" decoding="async" src="/yash-logo.webp" alt="YASH Technologies logo" class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
                             <label class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                                 <span class="sr-only">Search claims</span>
-                                <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg>
-                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="search" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results"
+                                <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="ActivateAdminSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
+                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results" @onfocus="() => _notificationsOpen = false" @onclick="() => _notificationsOpen = false"
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
                                            placeholder="Search claims, Application ID or employee..."
                                            aria-label="Search claims by Application ID, certification or employee"
-                                           class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100 [&::-webkit-search-cancel-button]:hidden" />
+                                           class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                                     @if (_adminSearch.Length > 0)
                                     {
                                         <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearAdminSearch" class="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"><span aria-hidden="true" class="text-xl leading-none">×</span></button>
@@ -147,13 +147,14 @@
                                 }
                             </label>
                             <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
-                                <div class="relative">
-                                    <button type="button" title="Notifications" aria-label="@($"Notifications, {_notificationCount} requiring attention")" aria-expanded="@_notificationsOpen" @onclick="() => _notificationsOpen = !_notificationsOpen" class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                                <div class="relative" @onkeydown="OnNotificationsKeyDown">
+                                    <button type="button" title="Notifications" aria-label="@($"Notifications, {_notificationCount} requiring attention")" aria-expanded="@_notificationsOpen" @onclick="ToggleNotifications" class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
                                         <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
                                         @if (_notificationCount > 0) { <span class="absolute -right-0.5 -top-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">@_notificationCount</span> }
                                     </button>
                                     @if (_notificationsOpen)
                                     {
+                                        <button type="button" aria-label="Close notifications" title="Close notifications" @onclick="() => _notificationsOpen = false" class="fixed inset-x-0 bottom-0 top-16 z-40 cursor-default bg-transparent"></button>
                                         <div class="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl" role="region" aria-label="Notifications">
                                             <div class="border-b border-slate-100 px-4 py-3"><h2 class="text-sm font-bold text-slate-900">Admin notifications</h2></div>
                                             @if (_adminNotifications.Count == 0) { <p class="px-4 py-3 text-sm text-slate-500">No Admin notifications requiring attention.</p> }
@@ -349,6 +350,23 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private void ToggleNotifications()
+    {
+        _notificationsOpen = !_notificationsOpen;
+        if (_notificationsOpen) _searchOpen = false;
+    }
+    private void OnNotificationsKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") _notificationsOpen = false;
+    }
+    private async Task ActivateAdminSearchAsync()
+    {
+        _notificationsOpen = false;
+        _focusSearch = true;
+        StateHasChanged();
+        if (_adminSearch.Trim().Length >= 2)
+            await LoadSuggestionsAsync();
+    }
     private async Task LoadSuggestionsAsync()
     {
         var term = _adminSearch.Trim();
@@ -401,6 +419,7 @@
     private async Task OnAdminSearchChanged(ChangeEventArgs e)
     {
         _adminSearch = e.Value?.ToString() ?? string.Empty;
+        _notificationsOpen = false;
         await LoadSuggestionsAsync();
     }
     private async Task OnAdminSearchKeyDown(KeyboardEventArgs args)
@@ -425,6 +444,7 @@
         }
         else if (args.Key == "Escape")
         {
+            _notificationsOpen = false;
             ClearAdminSearch();
         }
     }

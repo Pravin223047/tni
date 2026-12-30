@@ -561,7 +561,16 @@ window.tniNavigation = (() => {
         if (input) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
         history.replaceState(null, '', location.pathname);
     }
+    // Browser Back/Forward (including the breadcrumb arrows, which call
+    // history.back()/forward()) fires popstate. Blazor may still report
+    // that traversal as an intercepted navigation, so without this flag
+    // Back was treated as a brand-new entry and the forward stack was
+    // truncated — Forward stayed disabled after Back.
+    let historyTraversal = false;
+    window.addEventListener('popstate', () => { historyTraversal = true; });
     function syncHistory(url, isNewNavigation) {
+        const traversed = historyTraversal;
+        historyTraversal = false;
         const key = 'tni-breadcrumb-history';
         let state;
         try { state = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { state = null; }
@@ -569,7 +578,7 @@ window.tniNavigation = (() => {
             state = { stack: [url], index: 0 };
         } else if (state.stack[state.index] === url) {
             // Same page re-render; keep position.
-        } else if (isNewNavigation) {
+        } else if (isNewNavigation && !traversed) {
             // Link/programmatic navigation is always a new entry, even when
             // the target already exists earlier in the stack (sidebar click
             // to a visited page must not look like browser Back).
