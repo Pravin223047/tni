@@ -359,7 +359,7 @@
                             }
                             else
                             {
-                                <input type="@SettingInputType(setting.Key)" class="mt-1 @InputClass" @bind="setting.Value" />
+                                <input type="@SettingInputType(setting.Key)" class="mt-1 @InputClass" value="@setting.Value" @onchange="e => OnSettingValueChanged(setting, e)" />
                             }
                         </label>
                     }
@@ -650,6 +650,8 @@
     }
     private void Notify(string message) { _message = message; Toasts.Success(message); }
     private string SettingValue(string key) => _settings.FirstOrDefault(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
+    private static void OnSettingValueChanged(AdminSettingRow setting, ChangeEventArgs args) =>
+        setting.Value = args.Value?.ToString() ?? string.Empty;
     private static bool IsBooleanSetting(string key) => key.EndsWith(".Enabled", StringComparison.OrdinalIgnoreCase);
     private static string SettingInputType(string key) => key switch
     {

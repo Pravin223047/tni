@@ -235,7 +235,7 @@ public sealed class ApplicationProcessingJobProcessor : IApplicationProcessingJo
                 await _events.AddAsync(TniApplicationWorkflowEvent.CreateSystemProcessingEvent(
                     applicationId, "DocumentReviewRequired", previousStatus.ToString(),
                     TniApplicationStatus.DocumentReviewRequired.ToString(), correlationId,
-                    $"NotificationKey={notificationKey}; {string.Join(" ", reasons)}"), cancellationToken);
+                    $"NotificationKey={notificationKey}; Documents={string.Join(",", manualReviewDocuments.Select(x => $"{x.Id:D}:{x.DocumentType}").Concat(invalidDocuments.Select(x => $"{x.Document.Id:D}:{x.Document.DocumentType}")))}; {string.Join(" ", reasons)}"), cancellationToken);
             }
             _logger.LogInformation(
                 "Claim workflow stage. Stage={Stage} ApplicationId={ApplicationId} ApplicationNumber={ApplicationNumber} ManualReviewCount={ManualReviewCount} InvalidCount={InvalidCount} AnalysedCount={AnalysedCount} CorrelationId={CorrelationId}",

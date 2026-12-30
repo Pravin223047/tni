@@ -292,7 +292,7 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("RecommendedPayable(latest.AssessmentJson", hr);
         var processor = Read("src", "TNI.Infrastructure", "Services", "Processing", "ApplicationProcessingJobProcessor.cs");
         Assert.Contains("DocumentReplacementActivated", processor);
-        Assert.Contains("Bank statement: HR manual verification is required.", processor.Replace("DocumentTypeName(x.DocumentType)", "Bank statement"));
+        Assert.Contains("Bank statement: HR manual verification is required.", processor.Replace("{DocumentTypeName(x.DocumentType)}", "Bank statement"));
         var dispatch = Read("src", "TNI.Infrastructure", "Reports", "ReportDispatchWorker.cs");
         Assert.Contains("Superseded or closed claim report/mail dispatch skipped.", dispatch);
         Assert.Contains("AssessmentKey={job.AssessmentId}; Employee and HR report mail sent.", dispatch);
@@ -310,7 +310,7 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("verified and analysed — becoming current", hrDetails);
         Assert.Contains("latestAssessmentIds.Contains(report.AssessmentId)", hr);
         Assert.Contains("Closed queue email reflects the final decision mail", hr);
-        Assert.Contains("Job\\s*Id", hr);
+        Assert.Contains("job(?:[\\s_-]*(?:id|identifier|key|reference|ref)", hr);
         // v2 activation must use tracked documents: AsNoTracking mutations
         // never persisted, so v1 stayed current and v2 stayed pending.
         var processorSource = Read("src", "TNI.Infrastructure", "Services", "Processing", "ApplicationProcessingJobProcessor.cs");

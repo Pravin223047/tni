@@ -27,7 +27,9 @@ public sealed class ApplicationReportDataProviderTests
         Assert.Equal(assessmentId, result.Application.AssessmentId);
         Assert.Equal("Synthetic Test Employee", result.Application.EmployeeName);
         Assert.Equal("TNI-REPORT-PROVIDER-001", result.Application.ApplicationNumber);
-        Assert.True(result.IsWithinPolicy);
+        // A Warning finding is adverse: the provider must not report the
+        // claim as within policy even if an older snapshot said it was.
+        Assert.False(result.IsWithinPolicy);
         Assert.Equal(2, result.DocumentsAnalyzed);
         Assert.Equal(1, result.DocumentsMissing);
 
@@ -60,7 +62,7 @@ public sealed class ApplicationReportDataProviderTests
 
         Assert.Equal(application.Id, result.Application.ApplicationId);
         Assert.Equal("YASH-INDIA-2025-REV2.1-POC-2", result.PolicyVersion);
-        Assert.True(result.IsWithinPolicy);
+        Assert.False(result.IsWithinPolicy);
         Assert.True(result.RequiresManualReview);
 
         var finding = Assert.Single(result.Findings);

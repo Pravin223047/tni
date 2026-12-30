@@ -125,11 +125,13 @@ public sealed class ApplicationProcessingJobProcessorTests
     public async Task ProcessAsync_VerifiedPendingReplacementBecomesCurrentAndSupersedesPrevious()
     {
         var fixture = new Fixture();
+        fixture.Document.StartProcessing();
         fixture.Document.MarkVerified("HR verified v1");
         var replacement = TniApplicationDocument.CreateReplacement(
             fixture.Application.Id, fixture.Application.EmployeeUserId,
             TniDocumentType.BankStatement, "bank-v2.pdf", "applications/test/bank-v2.pdf",
             new string('C', 64), "application/pdf", 1024, 2);
+        replacement.StartProcessing();
         replacement.MarkVerified("HR verified v2");
         fixture.Documents.Setup(x => x.GetByApplicationIdForUpdateAsync(fixture.Application.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<TniApplicationDocument>)new[] { fixture.Document, replacement });

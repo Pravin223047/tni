@@ -255,6 +255,12 @@ public class TniApplicationDocument
     // Resolve a document that the automated verifier explicitly routed to HR.
     public void ResolveManualReview(bool verified, string notes)
     {
+        // HR may resolve a document routed to manual review, recover a
+        // failed/rejected document by verifying it, or reject a verified
+        // document. Pending/processing documents are not awaiting HR
+        // review yet, so resolving them would skip automated checks.
+        if (VerificationStatus is DocumentVerificationStatus.Pending or DocumentVerificationStatus.Processing)
+            throw new InvalidOperationException("This document is not awaiting manual review.");
         if (VerificationStatus == DocumentVerificationStatus.Verified && verified)
             throw new InvalidOperationException("This document is already verified.");
         if (VerificationStatus == DocumentVerificationStatus.Rejected && !verified)
