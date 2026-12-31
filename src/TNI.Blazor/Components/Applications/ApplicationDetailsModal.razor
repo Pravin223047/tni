@@ -68,10 +68,7 @@
 
             @if (IsLoading)
             {
-                <div class="px-5 py-16 text-center text-sm text-slate-600" role="status" aria-live="polite">
-                    <span class="mx-auto mb-3 block h-8 w-8 animate-spin rounded-full border-4 border-blue-100 border-t-blue-700"></span>
-                    Loading application details…
-                </div>
+                <TniSkeleton Label="Loading application details…" Rows="5" />
             }
             else if (!string.IsNullOrWhiteSpace(ErrorMessage))
             {

@@ -1,4 +1,6 @@
 @using TNI.Blazor.Services.Authentication
+@using TNI.Blazor.Services.Notifications
+@inject NotificationCenterState State
 @inject AuthenticatedApiClient Api
 @inject Microsoft.JSInterop.IJSRuntime JS
 @implements IDisposable
@@ -9,11 +11,16 @@
    counts, deep links and a mutable notification sound. The API
    derives items per account/role and persists read/dismiss state. *@
 <div id="tni-notifications" class="relative" @onkeydown="OnKeyDown">
-    <button type="button" title="Notifications"
-            aria-label="@(!_loaded ? "Notifications" : _unread == 0 ? "Notifications, none unread" : _unread == 1 ? "Notifications, 1 unread" : $"Notifications, {_unread} unread")"
+    <button type="button" title="@(_loading ? "Loading notifications" : "Notifications")"
+            aria-label="@(_loading && !_loaded ? "Notifications, loading" : !_loaded ? "Notifications" : _unread == 0 ? "Notifications, none unread" : _unread == 1 ? "Notifications, 1 unread" : $"Notifications, {_unread} unread")"
+            aria-busy="@_loading"
             aria-expanded="@_open" aria-haspopup="true" @onclick="ToggleAsync"
             class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
-        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
+        <svg class="size-5 @(_loading ? "animate-pulse motion-reduce:animate-none" : "")" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
+        @if (_loading)
+        {
+            <span aria-hidden="true" class="pointer-events-none absolute inset-0 animate-spin rounded-xl border-2 border-transparent border-t-blue-600 motion-reduce:animate-none"></span>
+        }
         @if (_loaded && _unread > 0)
         {
             <span aria-hidden="true" class="absolute -right-0.5 -top-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">@(_unread > 99 ? "99+" : _unread.ToString())</span>
@@ -156,17 +163,15 @@
 </div>
 
 @code {
-    private sealed record NotificationItem(
-        string Key, string Category, string Title, string Detail, string Href,
-        string Severity, DateTime OccurredAtUtc, bool IsRead);
-    private sealed record NotificationList(int UnreadCount, int TotalCount, List<NotificationItem> Items);
+    private sealed record NotificationList(
+        int UnreadCount, int TotalCount, List<NotificationCenterState.Item> Items);
 
-    private List<NotificationItem> _items = [];
+    private List<NotificationCenterState.Item> _items = [];
     // Unread is a client-side view over the cached list: switching the
     // filter is instant and never waits for another API round trip.
-    private List<NotificationItem> VisibleItems =>
+    private List<NotificationCenterState.Item> VisibleItems =>
         _unreadOnly ? _items.Where(x => !x.IsRead).ToList() : _items;
-    private NotificationItem? _selected;
+    private NotificationCenterState.Item? _selected;
     private int _unread;
     private int _total;
     private bool _open;
@@ -182,8 +187,28 @@
 
     protected override void OnInitialized()
     {
+        RestoreFromState();
+        _loading = !_loaded;
         _ = LoadAsync();
         _ = PollAsync();
+    }
+
+    private void RestoreFromState()
+    {
+        _items = State.Items;
+        _unread = State.Unread;
+        _total = State.Total;
+        _loaded = State.Loaded;
+        _lastLoadedUtc = State.LastLoadedUtc;
+    }
+
+    private void SaveToState()
+    {
+        State.Items = _items;
+        State.Unread = _unread;
+        State.Total = _total;
+        State.Loaded = _loaded;
+        State.LastLoadedUtc = _lastLoadedUtc;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -216,9 +241,28 @@
     private Task LoadAsync(bool force = false)
     {
         if (_loadTask is { IsCompleted: false }) return _loadTask;
-        if (!force && _loaded && DateTime.UtcNow - _lastLoadedUtc < TimeSpan.FromSeconds(15))
+        if (State.LoadTask is { IsCompleted: false } shared)
+        {
+            // Another layout's centre is already loading: show the bell
+            // loading effect and restore its result instead of a second
+            // API request.
+            _loading = true;
+            _loadTask = shared.ContinueWith(_ => InvokeAsync(() =>
+            {
+                RestoreFromState();
+                _loading = false;
+                StateHasChanged();
+            }), TaskScheduler.Default).Unwrap();
+            return _loadTask;
+        }
+        if (!force && State.IsFresh)
+        {
+            RestoreFromState();
+            _loading = false;
             return Task.CompletedTask;
+        }
         _loadTask = LoadCoreAsync();
+        State.LoadTask = _loadTask;
         return _loadTask;
     }
 
@@ -238,6 +282,7 @@
             _loaded = true;
             _lastLoadedUtc = DateTime.UtcNow;
             _error = null;
+            SaveToState();
             if (_selected is not null)
                 _selected = _items.FirstOrDefault(x => x.Key == _selected.Key) ?? _selected;
             // New unread notifications chime (gesture-safe, mutable).
@@ -293,13 +338,13 @@
 
     private void SetFilterAsync(bool unreadOnly) => _unreadOnly = unreadOnly;
 
-    private async Task OpenDetailAsync(NotificationItem item)
+    private async Task OpenDetailAsync(NotificationCenterState.Item item)
     {
         _selected = item;
         if (!item.IsRead) await SetReadAsync(item, true);
     }
 
-    private async Task SetReadAsync(NotificationItem item, bool read)
+    private async Task SetReadAsync(NotificationCenterState.Item item, bool read)
     {
         ApplyRead(item.Key, read);
         try
@@ -319,9 +364,10 @@
         _items[index] = _items[index] with { IsRead = read };
         _unread = Math.Max(0, _unread + (read ? -1 : 1));
         if (_selected?.Key == key) _selected = _items[index];
+        SaveToState();
     }
 
-    private async Task DismissAsync(NotificationItem item)
+    private async Task DismissAsync(NotificationCenterState.Item item)
     {
         // Optimistic: remove now, persist, then reconcile in background.
         if (_items.RemoveAll(x => x.Key == item.Key) > 0)
@@ -330,6 +376,7 @@
             if (!item.IsRead) _unread = Math.Max(0, _unread - 1);
         }
         if (_selected?.Key == item.Key) _selected = null;
+        SaveToState();
         try
         {
             await Api.PostAsync<object, object>(
@@ -345,6 +392,7 @@
         _items = _items.Select(x => x with { IsRead = true }).ToList();
         _unread = 0;
         if (_selected is not null) _selected = _selected with { IsRead = true };
+        SaveToState();
         try
         {
             await Api.PostAsync<object, object>("/api/notifications/read-all", new { });
@@ -360,6 +408,7 @@
         _unread = 0;
         _total = 0;
         _selected = null;
+        SaveToState();
         try
         {
             await Api.PostAsync<object, object>("/api/notifications/clear", new { });

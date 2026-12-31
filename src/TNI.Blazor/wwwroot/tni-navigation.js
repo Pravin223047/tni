@@ -720,7 +720,7 @@ window.tniNavigation = (() => {
     function historyStateFor(url) {
         url = absoluteUrl(url);
         const state = readHistoryState();
-        if (!state) return { canBack: false, canForward: false };
+        if (!state) return { canBack: true, canForward: false }; // fresh entry: Back becomes available
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
         if (state.stack[base - 1] === url || (pendingTraversalIndex !== null && base < state.index))
             return { canBack: base - 1 > 0, canForward: true };
@@ -789,7 +789,7 @@ window.tniNavigation = (() => {
     }
     function goBack() {
         const state = readHistoryState();
-        if (!state) return false;
+        if (!state) { window.history.back(); return true; }
         // While a traversal is still loading, the stack index has not
         // been synced yet; base the next move on the pending target so
         // rapid Back clicks during load keep moving instead of no-ops.
@@ -801,7 +801,7 @@ window.tniNavigation = (() => {
     }
     function goForward() {
         const state = readHistoryState();
-        if (!state) return false;
+        if (!state) { window.history.forward(); return true; }
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
         if (base >= state.stack.length - 1) return false;
         pendingTraversalIndex = base + 1;

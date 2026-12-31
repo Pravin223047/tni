@@ -12,6 +12,7 @@ namespace TNI.API.Controllers;
 
 [ApiController]
 [Route("api/admin/identity")]
+[Route("api/admin/identity-access")]
 [Authorize(Policy = TNI.Domain.Policies.TniAdminPolicy.AuthorizationPolicy)]
 public sealed class AdminIdentityController : ControllerBase
 {
@@ -26,7 +27,7 @@ public sealed class AdminIdentityController : ControllerBase
 
     [HttpGet("users")]
     public async Task<IActionResult> SearchUsers([FromQuery] string? search = null,
-        [FromQuery] string? role = null, [FromQuery] bool? verified = null,
+        [FromQuery] string? role = null, [FromQuery] string? verified = null,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
@@ -37,8 +38,9 @@ public sealed class AdminIdentityController : ControllerBase
             var term = search.Trim();
             query = query.Where(user => user.Email!.Contains(term) || user.FullName.Contains(term) || user.EmployeeId!.Contains(term));
         }
-        if (verified is not null)
-            query = query.Where(user => user.EmailConfirmed == verified && user.IsCompanyEmailVerified == verified);
+        // verified= (empty) means no filter, not a binding failure.
+        if (bool.TryParse(verified, out var verifiedValue))
+            query = query.Where(user => user.EmailConfirmed == verifiedValue && user.IsCompanyEmailVerified == verifiedValue);
         if (!string.IsNullOrWhiteSpace(role))
         {
             var roleName = role.Trim();
@@ -49,22 +51,27 @@ public sealed class AdminIdentityController : ControllerBase
                     select user;
         }
         var total = await query.CountAsync(cancellationToken);
-        var users = await query.OrderBy(user => user.FullName)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
-        var results = new List<object>(users.Count);
-        foreach (var user in users)
+        var users = await query.AsNoTracking().OrderBy(user => user.FullName)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(user => new { user.Id, user.FullName, user.Email, user.EmployeeId,
+                user.EmailConfirmed, user.IsCompanyEmailVerified })
+            .ToListAsync(cancellationToken);
+        // One query for the page's HR reviewers (was IsInRoleAsync per row).
+        var userIds = users.Select(u => u.Id).ToList();
+        var hrUserIds = (await (from ur in _db.UserRoles.AsNoTracking()
+                                join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
+                                where r.Name == "HRReviewer" && userIds.Contains(ur.UserId)
+                                select ur.UserId).ToListAsync(cancellationToken)).ToHashSet();
+        var results = users.Select(user => new
         {
-            results.Add(new
-            {
-                user.Id,
-                user.FullName,
-                user.Email,
-                user.EmployeeId,
-                user.EmailConfirmed,
-                user.IsCompanyEmailVerified,
-                hrReviewer = await _users.IsInRoleAsync(user, "HRReviewer")
-            });
-        }
+            user.Id,
+            user.FullName,
+            user.Email,
+            user.EmployeeId,
+            user.EmailConfirmed,
+            user.IsCompanyEmailVerified,
+            hrReviewer = hrUserIds.Contains(user.Id)
+        }).ToList();
         return Ok(new { items = results, total, page, pageSize });
     }
 

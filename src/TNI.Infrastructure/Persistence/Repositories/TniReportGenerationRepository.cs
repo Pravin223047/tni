@@ -91,6 +91,12 @@ public sealed class TniReportGenerationRepository(
                 .SetProperty(x => x.UpdatedAtUtc, now), ct);
     }
 
+    public async Task<IReadOnlyList<TniReportGeneration>> GetByAssessmentIdAsync(
+        Guid assessmentId, CancellationToken ct = default) =>
+        await db.TniReportGenerations.AsNoTracking()
+            .Where(x => x.AssessmentId == assessmentId)
+            .ToListAsync(ct);
+
     public Task<TniReportGeneration?> GetAsync(
         Guid assessmentId,
         TniReportType reportType,

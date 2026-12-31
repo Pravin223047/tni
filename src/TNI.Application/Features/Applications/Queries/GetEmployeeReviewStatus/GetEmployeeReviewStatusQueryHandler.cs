@@ -34,10 +34,12 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         var documentEntities = await documents.GetByApplicationIdAsync(request.ApplicationId, cancellationToken);
         var currentDocuments = ApplicationDocumentSelection.SelectVisible(documentEntities).ToArray();
         var documentStatuses = new List<EmployeeDocumentStatus>(currentDocuments.Length);
+        // One batch query for analysed documents (was one per document).
+        var analysedIds = await extractions.GetAnalysedDocumentIdsAsync(
+            currentDocuments.Select(d => d.Id).ToList(), cancellationToken);
         foreach (var document in currentDocuments)
         {
-            var extraction = await extractions.GetLatestByDocumentIdAsync(document.Id, cancellationToken);
-            var analysed = extraction is not null;
+            var analysed = analysedIds.Contains(document.Id);
             var unlocked = document.VerificationStatus is DocumentVerificationStatus.Rejected or DocumentVerificationStatus.Failed || document.IsReplacementUnlocked;
             var reason = document.VerificationStatus switch
             {
@@ -111,17 +113,14 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
             dispatchLastErrorCode = job?.LastErrorCode;
             dispatchUpdatedAtUtc = job is null ? null :
                 new DateTimeOffset(DateTime.SpecifyKind(job.UpdatedAtUtc, DateTimeKind.Utc));
+            var generationRows = await generations.GetByAssessmentIdAsync(latestAssessment.Id, cancellationToken);
             foreach (var type in Enum.GetValues<TniReportType>())
-            {
-                var generation = await generations.GetAsync(latestAssessment.Id, type, cancellationToken);
-                generationStates.Add(generation?.Status.ToString() ?? "Pending");
-            }
+                generationStates.Add(generationRows.FirstOrDefault(g => g.ReportType == type)?.Status.ToString() ?? "Pending");
             var reportRows = await reports.GetByAssessmentIdAsync(latestAssessment.Id, cancellationToken);
-            foreach (var report in reportRows)
+            var allDeliveries = await deliveries.GetByReportIdsAsync(
+                reportRows.Select(r => r.Id).ToList(), cancellationToken);
+            foreach (var delivery in allDeliveries)
             {
-                var reportDeliveries = await deliveries.GetByReportIdAsync(report.Id, cancellationToken);
-                foreach (var delivery in reportDeliveries)
-                {
                     // Worst status wins: a later Sent row must never hide a
                     // Failed/pending delivery for the same audience.
                     if (delivery.ReportType == TniReportType.Employee)
@@ -136,7 +135,6 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
                         if (delivery.Status == TniReportEmailDeliveryStatus.Sent && delivery.SentAtUtc.HasValue) hrSentAt = new DateTimeOffset(DateTime.SpecifyKind(delivery.SentAtUtc.Value, DateTimeKind.Utc));
                         if (hrMailStatus != "Sent") hrSentAt = null;
                     }
-                }
             }
         }
 

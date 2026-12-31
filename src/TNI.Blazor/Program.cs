@@ -67,6 +67,7 @@ builder.Services.AddScoped<SessionTokenAccessor>();
 builder.Services.AddScoped<MyApplicationsService>();
 builder.Services.AddScoped<HrClaimsService>();
 builder.Services.AddScoped<ToastService>();
+builder.Services.AddScoped<NotificationCenterState>();
 builder.Services.AddScoped<TNI.Blazor.Services.Admin.PublicSettingsService>();
 
 builder.Services.AddMemoryCache();
@@ -89,6 +90,7 @@ builder.Services.AddHttpClient<AuthenticatedApiClient>(
             ? "http://localhost:5205/"
             : configuration["AppSettings:FrontendBaseUrl"]
                 ?? "https://dmcpr466-5205.inc1.devtunnels.ms/";
+        client.Timeout = TimeSpan.FromSeconds(30);
         client.BaseAddress = ApiBaseAddressResolver.Resolve(
             frontendUri, configuration, environment.IsDevelopment());
 

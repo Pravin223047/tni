@@ -55,4 +55,17 @@ public sealed class TniDocumentExtractionRepository
             .OrderByDescending(x => x.AnalyzedAt)
             .FirstOrDefaultAsync(cancellationToken);
     }
+    public async Task<IReadOnlySet<Guid>> GetAnalysedDocumentIdsAsync(
+        IReadOnlyCollection<Guid> documentIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (documentIds.Count == 0) return new HashSet<Guid>();
+        var ids = await _context.Set<TniDocumentExtraction>()
+            .AsNoTracking()
+            .Where(x => documentIds.Contains(x.DocumentId))
+            .Select(x => x.DocumentId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return ids.ToHashSet();
+    }
 }

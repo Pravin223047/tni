@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TNI.Domain.Entities;
+using TNI.Domain.Enums;
+using Microsoft.Extensions.Caching.Memory;
 using TNI.Domain.Policies;
 using TNI.Infrastructure.Identity;
 using TNI.Infrastructure.Persistence.Context;
@@ -28,10 +30,33 @@ public sealed class AdminController : ControllerBase
     private readonly ILogger<AdminController> _logger;
     private readonly IAuthenticationEmailQueue _emailQueue;
     private readonly IConfiguration _configuration;
+    private readonly IMemoryCache _cache;
 
     public AdminController(TNIIntelligenceDbContext db, UserManager<ApplicationUser> users, ILogger<AdminController> logger,
-        IAuthenticationEmailQueue emailQueue, IConfiguration configuration)
-    { _db = db; _users = users; _logger = logger; _emailQueue = emailQueue; _configuration = configuration; }
+        IAuthenticationEmailQueue emailQueue, IConfiguration configuration, IMemoryCache cache)
+    { _db = db; _users = users; _logger = logger; _emailQueue = emailQueue; _configuration = configuration; _cache = cache; }
+
+    // Empty query values (verified=&locked=&from=&to=) must mean "no
+    // filter", not a model-binding failure that blanks the page.
+    private static bool? ParseBool(string? value) =>
+        bool.TryParse(value, out var parsed) ? parsed : null;
+    private static DateTime? ParseDate(string? value) =>
+        DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) ? parsed : null;
+    private static TEnum? ParseEnum<TEnum>(string? value) where TEnum : struct, Enum =>
+        Enum.TryParse<TEnum>(value, ignoreCase: true, out var parsed) ? parsed : null;
+
+    // One query for every listed user's roles (was GetRolesAsync per row).
+    private async Task<Dictionary<Guid, List<string>>> RolesForUsersAsync(
+        IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        if (userIds.Count == 0) return [];
+        var rows = await (from ur in _db.UserRoles.AsNoTracking()
+                          join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
+                          where userIds.Contains(ur.UserId)
+                          select new { ur.UserId, Role = r.Name! }).ToListAsync(ct);
+        return rows.GroupBy(x => x.UserId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Role).OrderBy(x => x).ToList());
+    }
 
     private string Actor => User.FindFirstValue(ClaimTypes.Email) ?? TniAdminPolicy.AdminEmail;
 
@@ -51,59 +76,87 @@ public sealed class AdminController : ControllerBase
         claimsPage = Math.Max(1, claimsPage); auditPage = Math.Max(1, auditPage);
         pageSize = Math.Clamp(pageSize, 10, 50);
         var claims = _db.TniApplications.AsNoTracking();
-        var statusCounts = await claims.GroupBy(x => x.Status)
-            .Select(g => new { status = g.Key.ToString(), count = g.Count() }).ToListAsync(ct);
-        var byStatus = new[] { "Draft", "Submitted", "DocumentReviewRequired", "UnderReview",
-                "InformationRequested", "Approved", "Rejected" }
-            .Select(status => new { status,
-                count = statusCounts.FirstOrDefault(x => x.status == status)?.count ?? 0 }).ToList();
-        var totalClaimed = await claims.SumAsync(x => (decimal?)x.ActualAmountPaid, ct) ?? 0m;
-        var totalApproved = await claims.SumAsync(x => x.HrApprovedAmount, ct) ?? 0m;
         var since = DateTime.UtcNow.AddDays(-30);
         var trendStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
+        // Status groups + monthly trend are aggregated in SQL; every
+        // scalar count/sum is one round trip of subqueries. Previously
+        // this endpoint ran ~20 sequential queries (including loading
+        // every HR user and every claim of the last 6 months into memory
+        // and Status.ToString() predicates that cannot seek an index).
+        var statusCounts = await claims.GroupBy(x => x.Status)
+            .Select(g => new { status = g.Key, count = g.Count() }).ToListAsync(ct);
+        var byStatus = new[] { TniApplicationStatus.Draft, TniApplicationStatus.Submitted,
+                TniApplicationStatus.DocumentReviewRequired, TniApplicationStatus.UnderReview,
+                TniApplicationStatus.InformationRequested, TniApplicationStatus.Approved,
+                TniApplicationStatus.Rejected }
+            .Select(status => new { status = status.ToString(),
+                count = statusCounts.FirstOrDefault(x => x.status == status)?.count ?? 0 }).ToList();
         var trendRows = await claims.Where(x => x.CreatedAt >= trendStart)
-            .Select(x => new { x.CreatedAt, x.ActualAmountPaid, x.HrApprovedAmount }).ToListAsync(ct);
+            .GroupBy(x => new { x.CreatedAt.Year, x.CreatedAt.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, claims = g.Count(),
+                claimed = g.Sum(x => x.ActualAmountPaid),
+                approved = g.Sum(x => x.HrApprovedAmount) ?? 0m }).ToListAsync(ct);
         var monthlyTrend = Enumerable.Range(0, 6).Select(offset =>
         {
             var month = trendStart.AddMonths(offset);
-            var rows = trendRows.Where(x => x.CreatedAt.Year == month.Year && x.CreatedAt.Month == month.Month).ToList();
-            return new { month = month.ToString("MMM yyyy", CultureInfo.InvariantCulture), claims = rows.Count,
-                claimed = rows.Sum(x => x.ActualAmountPaid), approved = rows.Sum(x => x.HrApprovedAmount ?? 0m) };
+            var row = trendRows.FirstOrDefault(x => x.Year == month.Year && x.Month == month.Month);
+            return new { month = month.ToString("MMM yyyy", CultureInfo.InvariantCulture),
+                claims = row?.claims ?? 0, claimed = row?.claimed ?? 0m, approved = row?.approved ?? 0m };
         }).ToList();
-        var failedJobs = await _db.TniApplicationProcessingJobs.CountAsync(x => x.Status.ToString() == "Failed", ct)
-            + await _db.TniReportDispatchJobs.CountAsync(x => x.Status.ToString() == "Failed", ct)
-            + await _db.TniFinalDecisionJobs.CountAsync(x => x.Status == "Failed", ct);
+        var counts = await _db.Users.AsNoTracking().Take(1).Select(_ => new
+        {
+            Users = _db.Users.Count(),
+            HrReviewers = (from ur in _db.UserRoles
+                           join r in _db.Roles on ur.RoleId equals r.Id
+                           where r.Name == "HRReviewer" select ur).Count(),
+            ClaimsTotal = _db.TniApplications.Count(),
+            ClaimsLast30Days = _db.TniApplications.Count(x => x.CreatedAt >= since),
+            TotalClaimed = _db.TniApplications.Sum(x => (decimal?)x.ActualAmountPaid) ?? 0m,
+            TotalApproved = _db.TniApplications.Sum(x => x.HrApprovedAmount) ?? 0m,
+            Documents = _db.TniApplicationDocuments.Count(x => x.IsCurrent),
+            DocumentsTotal = _db.TniApplicationDocuments.Count(),
+            DocumentsAwaitingReview = _db.TniApplicationDocuments.Count(
+                x => x.VerificationStatus == DocumentVerificationStatus.RequiresReview && x.IsCurrent),
+            MailSent = _db.TniReportEmailDeliveries.Count(x => x.Status == TniReportEmailDeliveryStatus.Sent),
+            MailFailed = _db.TniReportEmailDeliveries.Count(x => x.Status == TniReportEmailDeliveryStatus.Failed),
+            JobsPending = _db.TniApplicationProcessingJobs.Count(
+                    x => x.Status == TniProcessingJobStatus.Pending || x.Status == TniProcessingJobStatus.Processing)
+                + _db.TniReportDispatchJobs.Count(
+                    x => x.Status == TniReportDispatchStatus.Pending || x.Status == TniReportDispatchStatus.Processing)
+                + _db.TniFinalDecisionJobs.Count(x => x.Status == "Pending" || x.Status == "Processing"),
+            FailedJobs = _db.TniApplicationProcessingJobs.Count(x => x.Status == TniProcessingJobStatus.Failed)
+                + _db.TniReportDispatchJobs.Count(x => x.Status == TniReportDispatchStatus.Failed)
+                + _db.TniFinalDecisionJobs.Count(x => x.Status == "Failed"),
+            RecentAuditTotal = _db.TniAdminAuditLogs.Count()
+        }).FirstOrDefaultAsync(ct);
         var pendingClaims = byStatus.Where(x => x.status is not ("Approved" or "Rejected" or "Draft")).Sum(x => x.count);
         return Ok(new
         {
-            users = await _users.Users.CountAsync(ct),
-            hrReviewers = (await _users.GetUsersInRoleAsync("HRReviewer")).Count,
-            claimsTotal = await claims.CountAsync(ct),
-            claimsLast30Days = await claims.CountAsync(x => x.CreatedAt >= since, ct),
+            users = counts?.Users ?? 0,
+            hrReviewers = counts?.HrReviewers ?? 0,
+            claimsTotal = counts?.ClaimsTotal ?? 0,
+            claimsLast30Days = counts?.ClaimsLast30Days ?? 0,
             byStatus,
-            totalClaimed,
-            totalApproved,
-            documents = await _db.TniApplicationDocuments.CountAsync(x => x.IsCurrent, ct),
-            documentsTotal = await _db.TniApplicationDocuments.CountAsync(ct),
-            documentsAwaitingReview = await _db.TniApplicationDocuments.CountAsync(
-                x => x.IsCurrent && x.VerificationStatus.ToString() == "RequiresReview", ct),
-            mailSent = await _db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Sent", ct),
-            mailFailed = await _db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Failed", ct),
-            jobsPending = await _db.TniApplicationProcessingJobs.CountAsync(x => x.Status.ToString() == "Pending" || x.Status.ToString() == "Processing", ct)
-                + await _db.TniReportDispatchJobs.CountAsync(x => x.Status.ToString() == "Pending" || x.Status.ToString() == "Processing", ct)
-                + await _db.TniFinalDecisionJobs.CountAsync(x => x.Status == "Pending" || x.Status == "Processing", ct),
+            totalClaimed = counts?.TotalClaimed ?? 0m,
+            totalApproved = counts?.TotalApproved ?? 0m,
+            documents = counts?.Documents ?? 0,
+            documentsTotal = counts?.DocumentsTotal ?? 0,
+            documentsAwaitingReview = counts?.DocumentsAwaitingReview ?? 0,
+            mailSent = counts?.MailSent ?? 0,
+            mailFailed = counts?.MailFailed ?? 0,
+            jobsPending = counts?.JobsPending ?? 0,
             pendingClaims,
-            failedJobs,
+            failedJobs = counts?.FailedJobs ?? 0,
             monthlyTrend,
             alerts = new[]
             {
-                new { label = "Documents awaiting HR review", count = await _db.TniApplicationDocuments.CountAsync(x => x.IsCurrent && x.VerificationStatus.ToString() == "RequiresReview", ct), href = "/admin/documents?status=RequiresReview" },
-                new { label = "Failed background jobs", count = failedJobs, href = "/admin/health" },
-                new { label = "Failed report emails", count = await _db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Failed", ct), href = "/admin/notifications?status=Failed" },
+                new { label = "Documents awaiting HR review", count = counts?.DocumentsAwaitingReview ?? 0, href = "/admin/documents?status=RequiresReview" },
+                new { label = "Failed background jobs", count = counts?.FailedJobs ?? 0, href = "/admin/health" },
+                new { label = "Failed report emails", count = counts?.MailFailed ?? 0, href = "/admin/notifications?status=Failed" },
                 new { label = "Claims awaiting decision", count = pendingClaims, href = "/admin/claims" }
             },
-            recentClaimsTotal = await claims.CountAsync(ct),
-            recentAuditTotal = await _db.TniAdminAuditLogs.CountAsync(ct),
+            recentClaimsTotal = counts?.ClaimsTotal ?? 0,
+            recentAuditTotal = counts?.RecentAuditTotal ?? 0,
             recentClaims = await claims.OrderByDescending(x => x.CreatedAt).Skip((claimsPage - 1) * pageSize).Take(pageSize)
                 .Select(x => new { x.Id, x.ApplicationNumber, x.CertificationName, x.ExamCode, status = x.Status.ToString(), x.ActualAmountPaid, x.CreatedAt }).ToListAsync(ct),
             recentAudit = await _db.TniAdminAuditLogs.AsNoTracking().OrderByDescending(x => x.OccurredAtUtc).Skip((auditPage - 1) * pageSize).Take(pageSize)
@@ -114,7 +167,7 @@ public sealed class AdminController : ControllerBase
     // ---------- Users / HR roles ----------
 [HttpGet("users")]
     public async Task<IActionResult> Users([FromQuery] string? search, [FromQuery] string? role,
-        [FromQuery] bool? verified, [FromQuery] bool? locked, [FromQuery] int page = 1,
+        [FromQuery] string? verified, [FromQuery] string? locked, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25, CancellationToken ct = default)
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 100);
@@ -124,11 +177,13 @@ public sealed class AdminController : ControllerBase
             var term = search.Trim();
             query = query.Where(u => u.Email!.Contains(term) || u.FullName.Contains(term) || u.EmployeeId.Contains(term));
         }
-        if (verified is not null)
-            query = query.Where(u => u.EmailConfirmed == verified && u.IsCompanyEmailVerified == verified);
+        var verifiedValue = ParseBool(verified);
+        if (verifiedValue is not null)
+            query = query.Where(u => u.EmailConfirmed == verifiedValue && u.IsCompanyEmailVerified == verifiedValue);
+        var lockedValue = ParseBool(locked);
         var now = DateTimeOffset.UtcNow;
-        if (locked == true) query = query.Where(u => u.LockoutEnd != null && u.LockoutEnd > now);
-        if (locked == false) query = query.Where(u => u.LockoutEnd == null || u.LockoutEnd <= now);
+        if (lockedValue == true) query = query.Where(u => u.LockoutEnd != null && u.LockoutEnd > now);
+        if (lockedValue == false) query = query.Where(u => u.LockoutEnd == null || u.LockoutEnd <= now);
         if (!string.IsNullOrWhiteSpace(role))
         {
             var roleName = role.Trim();
@@ -139,17 +194,17 @@ public sealed class AdminController : ControllerBase
                     select u;
         }
         var total = await query.CountAsync(ct);
-        var list = await query.OrderBy(u => u.FullName).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-        var rows = new List<dynamic>();
-        foreach (var u in list)
+        var list = await query.AsNoTracking().OrderBy(u => u.FullName).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(u => new { u.Id, u.FullName, u.Email, u.EmployeeId, u.EmailConfirmed,
+                u.IsCompanyEmailVerified, u.LockoutEnd }).ToListAsync(ct);
+        var rolesByUser = await RolesForUsersAsync(list.Select(u => u.Id).ToList(), ct);
+        var rows = list.Select(u => new
         {
-            var roles = await _users.GetRolesAsync(u);
-            rows.Add(new
-            {
-                u.Id, u.FullName, u.Email, u.EmployeeId, u.EmailConfirmed, u.IsCompanyEmailVerified,
-                u.LockoutEnd, roles, isAdmin = TniAdminPolicy.IsAdminEmail(u.Email)
-            });
-        }
+            u.Id, u.FullName, u.Email, u.EmployeeId, u.EmailConfirmed, u.IsCompanyEmailVerified,
+            u.LockoutEnd,
+            roles = rolesByUser.GetValueOrDefault(u.Id) ?? [],
+            isAdmin = TniAdminPolicy.IsAdminEmail(u.Email)
+        }).ToList();
         return Ok(new { items = rows, total, page, pageSize });
     }
 
@@ -212,7 +267,7 @@ public sealed class AdminController : ControllerBase
     // ---------- Claims / documents ----------
 [HttpGet("claims")]
     public async Task<IActionResult> Claims([FromQuery] string? search, [FromQuery] string? status,
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int page = 1,
+        [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25, CancellationToken ct = default)
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 100);
@@ -228,9 +283,10 @@ public sealed class AdminController : ControllerBase
                 || (x.u != null && ((x.u.Email != null && x.u.Email.Contains(term))
                     || x.u.FullName.Contains(term) || x.u.EmployeeId.Contains(term))));
         }
-        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.a.Status.ToString() == status);
-        if (from is not null) query = query.Where(x => x.a.CreatedAt >= from.Value.Date);
-        if (to is not null) query = query.Where(x => x.a.CreatedAt < to.Value.Date.AddDays(1));
+        if (ParseEnum<TniApplicationStatus>(status) is { } claimStatus)
+            query = query.Where(x => x.a.Status == claimStatus);
+        if (ParseDate(from) is { } fromDate) query = query.Where(x => x.a.CreatedAt >= fromDate.Date);
+        if (ParseDate(to) is { } toDate) query = query.Where(x => x.a.CreatedAt < toDate.Date.AddDays(1));
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(x => x.a.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new { x.a.Id, x.a.ApplicationNumber, x.a.EmployeeId, x.a.CertificationName, x.a.ExamCode,
@@ -242,7 +298,7 @@ public sealed class AdminController : ControllerBase
 
     [HttpGet("documents")]
     public async Task<IActionResult> Documents([FromQuery] string? search, [FromQuery] string? type,
-        [FromQuery] string? status, [FromQuery] bool? current, [FromQuery] int page = 1,
+        [FromQuery] string? status, [FromQuery] string? current, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25, CancellationToken ct = default)
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 100);
@@ -255,9 +311,11 @@ public sealed class AdminController : ControllerBase
             query = query.Where(x => x.d.OriginalFileName.Contains(term) || x.a.ApplicationNumber.Contains(term)
                 || x.a.EmployeeId.Contains(term) || x.a.CertificationName.Contains(term));
         }
-        if (!string.IsNullOrWhiteSpace(type)) query = query.Where(x => x.d.DocumentType.ToString() == type);
-        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.d.VerificationStatus.ToString() == status);
-        if (current is not null) query = query.Where(x => x.d.IsCurrent == current.Value);
+        if (ParseEnum<TniDocumentType>(type) is { } documentType)
+            query = query.Where(x => x.d.DocumentType == documentType);
+        if (ParseEnum<DocumentVerificationStatus>(status) is { } verificationStatus)
+            query = query.Where(x => x.d.VerificationStatus == verificationStatus);
+        if (ParseBool(current) is { } currentValue) query = query.Where(x => x.d.IsCurrent == currentValue);
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(x => x.d.UploadedAt).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new { x.d.Id, x.d.ApplicationId, applicationNumber = x.a.ApplicationNumber,
@@ -272,9 +330,9 @@ public sealed class AdminController : ControllerBase
     {
         var application = await _db.TniApplications.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (application is null) return NotFound();
-        if (application.Status.ToString() is "Approved" or "Rejected" or "Draft")
+        if (application.Status is TniApplicationStatus.Approved or TniApplicationStatus.Rejected or TniApplicationStatus.Draft)
             return Conflict(new ProblemDetails { Title = "Closed or draft claims cannot be requeued.", Status = 409 });
-        if (await _db.TniApplicationProcessingJobs.AnyAsync(x => x.ApplicationId == id && (x.Status.ToString() == "Pending" || x.Status.ToString() == "Processing"), ct))
+        if (await _db.TniApplicationProcessingJobs.AnyAsync(x => x.ApplicationId == id && (x.Status == TniProcessingJobStatus.Pending || x.Status == TniProcessingJobStatus.Processing), ct))
             return Conflict(new ProblemDetails { Title = "Claim processing is already queued or running.", Status = 409 });
         _db.TniApplicationProcessingJobs.Add(TniApplicationProcessingJob.Create(id, $"admin-requeue-{Guid.NewGuid():N}"));
         AddAudit("RequeueClaimProcessing", id.ToString()); await _db.SaveChangesAsync(ct);
@@ -292,12 +350,12 @@ public sealed class AdminController : ControllerBase
         var deliveries = _db.TniReportEmailDeliveries.AsNoTracking().AsQueryable();
         var dispatch = _db.TniReportDispatchJobs.AsNoTracking().AsQueryable();
         var final = _db.TniFinalDecisionJobs.AsNoTracking().AsQueryable();
+        if (ParseEnum<TniReportEmailDeliveryStatus>(status) is { } deliveryStatus)
+            deliveries = deliveries.Where(x => x.Status == deliveryStatus);
+        if (ParseEnum<TniReportDispatchStatus>(status) is { } dispatchStatus)
+            dispatch = dispatch.Where(x => x.Status == dispatchStatus);
         if (!string.IsNullOrWhiteSpace(status))
-        {
-            deliveries = deliveries.Where(x => x.Status.ToString() == status);
-            dispatch = dispatch.Where(x => x.Status.ToString() == status);
             final = final.Where(x => x.Status == status);
-        }
         return Ok(new
         {
             deliveries = await deliveries.OrderByDescending(x => x.CreatedAtUtc).Skip((page - 1) * pageSize).Take(pageSize)
@@ -316,7 +374,9 @@ public sealed class AdminController : ControllerBase
                 select new { j.Id, j.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
                     j.DecisionType, status = j.Status, j.AttemptCount, j.NextAttemptAtUtc, j.CreatedAtUtc })
                 .Skip((finalPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
-            totalDeliveries = await deliveries.CountAsync(ct), totalDispatchJobs = await dispatch.CountAsync(ct), totalFinalDecisionJobs = await final.CountAsync(ct), page, pageSize
+            totalDeliveries = await deliveries.CountAsync(ct),
+            totalDispatchJobs = await dispatch.CountAsync(ct),
+            totalFinalDecisionJobs = await final.CountAsync(ct), page, pageSize
         });
     }
 
@@ -325,7 +385,7 @@ public sealed class AdminController : ControllerBase
     {
         var job = await _db.TniReportDispatchJobs.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (job is null) return NotFound();
-        if (job.Status.ToString() is "Completed" or "Sent") return Conflict(new ProblemDetails { Title = "Completed mail jobs cannot be retried.", Status = 409 });
+        if (job.Status == TniReportDispatchStatus.Completed) return Conflict(new ProblemDetails { Title = "Completed mail jobs cannot be retried.", Status = 409 });
         try { job.Requeue(DateTime.UtcNow); }
         catch (InvalidOperationException ex) { return Conflict(new ProblemDetails { Title = ex.Message, Status = 409 }); }
         AddAudit("RetryReportDispatch", id.ToString()); await _db.SaveChangesAsync(ct);
@@ -377,7 +437,21 @@ public sealed record SettingRequest(string Key, string Value);
             var error = ValidateSetting(setting.Key, setting.Value);
             if (error is not null) return BadRequest(new ProblemDetails { Title = error, Status = 400 });
         }
-        foreach (var setting in request.Settings) await SaveSettingCoreAsync(setting, ct);
+        // One query for all existing rows (was one query per setting).
+        var keys = request.Settings.Select(x => x.Key).Distinct().ToList();
+        var existingByKey = await _db.TniAdminSettings
+            .Where(x => keys.Contains(x.Key)).ToDictionaryAsync(x => x.Key, ct);
+        foreach (var setting in request.Settings)
+        {
+            if (existingByKey.TryGetValue(setting.Key, out var existing))
+                existing.Update(setting.Value ?? "", Actor);
+            else
+            {
+                var created = TniAdminSetting.Create(setting.Key, setting.Value ?? "", Actor);
+                _db.TniAdminSettings.Add(created);
+                existingByKey[setting.Key] = created;
+            }
+        }
         AddAudit("UpdateSettings", string.Join(", ", request.Settings.Select(x => SettingLabel(x.Key)))); await _db.SaveChangesAsync(ct);
         return Ok(new { message = "Settings saved.", count = request.Settings.Count });
     }
@@ -469,10 +543,14 @@ public sealed record SettingRequest(string Key, string Value);
         {
             adminAudit = await query.OrderByDescending(x => x.OccurredAtUtc).Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(x => new { x.Id, x.Action, x.Details, x.ActorEmail, x.OccurredAtUtc }).ToListAsync(ct),
-            actions = (await _db.TniAdminAuditLogs.AsNoTracking().Select(x => x.Action).Distinct().ToListAsync(ct))
-                .Union(["GrantHrReviewer", "RevokeHrReviewer", "LockUser", "UnlockUser",
-                    "AdministratorBootstrap", "UpdateSettings", "ResetSettings"])
-                .OrderBy(x => x).ToList(),
+            actions = await _cache.GetOrCreateAsync("admin:audit-actions", async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+                return (await _db.TniAdminAuditLogs.AsNoTracking().Select(x => x.Action).Distinct().ToListAsync(ct))
+                    .Union(["GrantHrReviewer", "RevokeHrReviewer", "LockUser", "UnlockUser",
+                        "AdministratorBootstrap", "UpdateSettings", "ResetSettings"])
+                    .OrderBy(x => x).ToList();
+            }),
             workflowTotal = await _db.TniApplicationWorkflowEvents.CountAsync(ct),
             workflowEvents = await (from e in _db.TniApplicationWorkflowEvents.AsNoTracking()
                 join a in _db.TniApplications.AsNoTracking() on e.ApplicationId equals a.Id into apps
@@ -481,7 +559,10 @@ public sealed record SettingRequest(string Key, string Value);
                 select new { e.ApplicationId, applicationNumber = a == null ? "" : a.ApplicationNumber,
                     e.EventType, e.FromStatus, e.ToStatus, e.ActorRole, e.OccurredAtUtc })
                 .Skip((workflowPage - 1) * pageSize).Take(pageSize).ToListAsync(ct),
-            total, adminAuditTotal = await _db.TniAdminAuditLogs.CountAsync(ct), page, pageSize,
+            total,
+            adminAuditTotal = string.IsNullOrWhiteSpace(search) && string.IsNullOrWhiteSpace(action)
+                ? total : await _db.TniAdminAuditLogs.CountAsync(ct),
+            page, pageSize,
             adminIdentity = TniAdminPolicy.AdminEmail,
             security = new
             {
@@ -518,17 +599,27 @@ public sealed record SettingRequest(string Key, string Value);
     {
         processingPage = Math.Max(1, processingPage); dispatchPage = Math.Max(1, dispatchPage);
         finalPage = Math.Max(1, finalPage); pageSize = Math.Clamp(pageSize, 10, 50);
-        var canConnect = await _db.Database.CanConnectAsync(ct);
-        var pending = canConnect ? (await _db.Database.GetPendingMigrationsAsync(ct)).ToArray() : [];
+        // CanConnect + pending-migration scan on every Health load was
+        // the slow part; cache the database/migration state for a minute.
+        var dbState = await _cache.GetOrCreateAsync("admin:health-db", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+            var connected = await _db.Database.CanConnectAsync(ct);
+            var pendingMigrations = connected
+                ? (await _db.Database.GetPendingMigrationsAsync(ct)).ToArray() : [];
+            return (Connected: connected, Pending: pendingMigrations);
+        });
+        var canConnect = dbState.Connected;
+        var pending = dbState.Pending;
         var processing = _db.TniApplicationProcessingJobs.AsNoTracking().AsQueryable();
         var dispatch = _db.TniReportDispatchJobs.AsNoTracking().AsQueryable();
         var final = _db.TniFinalDecisionJobs.AsNoTracking().AsQueryable();
+        if (ParseEnum<TniProcessingJobStatus>(status) is { } processingStatus)
+            processing = processing.Where(x => x.Status == processingStatus);
+        if (ParseEnum<TniReportDispatchStatus>(status) is { } dispatchStatus)
+            dispatch = dispatch.Where(x => x.Status == dispatchStatus);
         if (!string.IsNullOrWhiteSpace(status))
-        {
-            processing = processing.Where(x => x.Status.ToString() == status);
-            dispatch = dispatch.Where(x => x.Status.ToString() == status);
             final = final.Where(x => x.Status == status);
-        }
         return Ok(new
         {
             database = canConnect ? "Connected" : "Unavailable",
@@ -571,14 +662,15 @@ public sealed record SettingRequest(string Key, string Value);
     // ---------- Reports / exports ----------
     [HttpGet("exports/counts")]
     public async Task<IActionResult> ExportCounts([FromQuery] string? status,
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? role,
+        [FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? role,
         [FromQuery] string? documentStatus = null, [FromQuery] string? action = null,
         CancellationToken ct = default)
     {
         var claimQuery = _db.TniApplications.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(status)) claimQuery = claimQuery.Where(x => x.Status.ToString() == status);
-        if (from is not null) claimQuery = claimQuery.Where(x => x.CreatedAt >= from.Value.Date);
-        if (to is not null) claimQuery = claimQuery.Where(x => x.CreatedAt < to.Value.Date.AddDays(1));
+        if (ParseEnum<TniApplicationStatus>(status) is { } claimStatus)
+            claimQuery = claimQuery.Where(x => x.Status == claimStatus);
+        if (ParseDate(from) is { } fromDate) claimQuery = claimQuery.Where(x => x.CreatedAt >= fromDate.Date);
+        if (ParseDate(to) is { } toDate) claimQuery = claimQuery.Where(x => x.CreatedAt < toDate.Date.AddDays(1));
         var userQuery = _users.Users.AsQueryable();
         if (!string.IsNullOrWhiteSpace(role))
         {
@@ -590,8 +682,8 @@ public sealed record SettingRequest(string Key, string Value);
                         select u;
         }
         var documentQuery = _db.TniApplicationDocuments.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(documentStatus))
-            documentQuery = documentQuery.Where(x => x.VerificationStatus.ToString() == documentStatus);
+        if (ParseEnum<DocumentVerificationStatus>(documentStatus) is { } docStatus)
+            documentQuery = documentQuery.Where(x => x.VerificationStatus == docStatus);
         var auditQuery = _db.TniAdminAuditLogs.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(action))
             auditQuery = auditQuery.Where(x => x.Action == (CanonicalAuditAction(action) ?? action.Trim()));
@@ -607,12 +699,13 @@ public sealed record SettingRequest(string Key, string Value);
 
     [HttpGet("exports/claims.csv")]
     public async Task<IActionResult> ExportClaims([FromQuery] string? status,
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct = default)
+        [FromQuery] string? from, [FromQuery] string? to, CancellationToken ct = default)
     {
         var claimQuery = _db.TniApplications.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(status)) claimQuery = claimQuery.Where(x => x.Status.ToString() == status);
-        if (from is not null) claimQuery = claimQuery.Where(x => x.CreatedAt >= from.Value.Date);
-        if (to is not null) claimQuery = claimQuery.Where(x => x.CreatedAt < to.Value.Date.AddDays(1));
+        if (ParseEnum<TniApplicationStatus>(status) is { } claimStatus)
+            claimQuery = claimQuery.Where(x => x.Status == claimStatus);
+        if (ParseDate(from) is { } fromDate) claimQuery = claimQuery.Where(x => x.CreatedAt >= fromDate.Date);
+        if (ParseDate(to) is { } toDate) claimQuery = claimQuery.Where(x => x.CreatedAt < toDate.Date.AddDays(1));
         var rows = await claimQuery.OrderByDescending(x => x.CreatedAt).Take(5000)
             .Select(x => new { x.ApplicationNumber, x.EmployeeId, x.CertificationName, x.ExamCode, Status = x.Status.ToString(), x.ActualAmountPaid, x.HrApprovedAmount, x.CreatedAt }).ToListAsync(ct);
         var sb = new StringBuilder("ApplicationId,EmployeeId,Certification,ExamCode,Status,PaidInr,HrApprovedInr,CreatedUtc\n");
@@ -624,21 +717,29 @@ public sealed record SettingRequest(string Key, string Value);
 
     [HttpGet("exports/users.csv")]
     public async Task<IActionResult> ExportUsers([FromQuery] string? role,
-        [FromQuery] bool? verified, CancellationToken ct = default)
+        [FromQuery] string? verified, CancellationToken ct = default)
     {
         var userQuery = _users.Users.AsQueryable();
-        if (verified is not null) userQuery = userQuery.Where(u => u.EmailConfirmed == verified && u.IsCompanyEmailVerified == verified);
-        var list = await userQuery.OrderBy(u => u.FullName).Take(5000).ToListAsync(ct);
+        if (ParseBool(verified) is { } verifiedValue)
+            userQuery = userQuery.Where(u => u.EmailConfirmed == verifiedValue && u.IsCompanyEmailVerified == verifiedValue);
         if (!string.IsNullOrWhiteSpace(role))
         {
-            var filtered = new List<ApplicationUser>();
-            foreach (var user in list)
-                if ((await _users.GetRolesAsync(user)).Contains(role, StringComparer.OrdinalIgnoreCase)) filtered.Add(user);
-            list = filtered;
+            // Role filter in SQL before Take (was: take 5,000, then a
+            // GetRolesAsync query per user, twice per exported row).
+            var roleName = role.Trim();
+            userQuery = from u in userQuery
+                        join ur in _db.UserRoles on u.Id equals ur.UserId
+                        join r in _db.Roles on ur.RoleId equals r.Id
+                        where r.Name == roleName
+                        select u;
         }
+        var list = await userQuery.AsNoTracking().OrderBy(u => u.FullName).Take(5000)
+            .Select(u => new { u.Id, u.FullName, u.Email, u.EmployeeId, u.EmailConfirmed }).ToListAsync(ct);
+        var rolesByUser = await RolesForUsersAsync(list.Select(u => u.Id).ToList(), ct);
         var sb = new StringBuilder("FullName,Email,EmployeeId,EmailConfirmed,Roles\n");
         foreach (var u in list)
-            sb.AppendLine(string.Join(",", Csv(u.FullName), Csv(u.Email), Csv(u.EmployeeId), u.EmailConfirmed, Csv(string.Join(";", await _users.GetRolesAsync(u)))));
+            sb.AppendLine(string.Join(",", Csv(u.FullName), Csv(u.Email), Csv(u.EmployeeId), u.EmailConfirmed,
+                Csv(string.Join(";", rolesByUser.GetValueOrDefault(u.Id) ?? []))));
         await AuditAsync("ExportUsersCsv", $"{list.Count} rows", ct);
         return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", "tni-users.csv");
     }
@@ -649,7 +750,8 @@ public sealed record SettingRequest(string Key, string Value);
         var query = from d in _db.TniApplicationDocuments.AsNoTracking()
                     join a in _db.TniApplications.AsNoTracking() on d.ApplicationId equals a.Id
                     select new { d, a };
-        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.d.VerificationStatus.ToString() == status);
+        if (ParseEnum<DocumentVerificationStatus>(status) is { } docStatus)
+            query = query.Where(x => x.d.VerificationStatus == docStatus);
         var rows = await query.OrderByDescending(x => x.d.UploadedAt).Take(5000)
             .Select(x => new { x.a.ApplicationNumber, x.a.EmployeeId, Type = x.d.DocumentType.ToString(),
                 x.d.OriginalFileName, x.d.VersionNumber, x.d.IsCurrent,

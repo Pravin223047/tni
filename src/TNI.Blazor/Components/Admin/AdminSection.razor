@@ -9,12 +9,12 @@
 <div class="min-w-0 space-y-5 pb-10 sm:space-y-6">
     <AdminPageHero Title="@Title" Description="@Description" Loading="@_loading" OnRefresh="LoadAsync" Actions="@HeroActions" />
     @if (!string.IsNullOrWhiteSpace(_message)) { <div class="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900" role="status">@_message</div> }
-    @if (!string.IsNullOrWhiteSpace(_error)) { <div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">@_error</div> }
+    @if (!string.IsNullOrWhiteSpace(_error)) { <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert"><span>@_error</span><button type="button" class="font-bold text-blue-700 hover:underline" @onclick="LoadAsync">Retry</button></div> }
     @if (_loading) { <div class="flex items-center gap-3 rounded-2xl border border-blue-100 bg-white/90 px-4 py-3 text-sm font-semibold text-blue-900" role="status"><span class="h-5 w-5 animate-spin rounded-full border-[3px] border-blue-100 border-t-blue-600" aria-hidden="true"></span>@($"Loading {Title}…")</div> }
 
     @if (Section == "dashboard")
     {
-        @if (_loading && _dashboard is null) { <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading Admin dashboard…</div> }
+        @if (_loading && _dashboard is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading Admin dashboard…" Rows="6" /></section> }
         else if (_dashboard is not null)
         {
             <section class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6 [&>*]:min-w-0" aria-label="Admin key metrics">
@@ -126,7 +126,7 @@
         @if (HrOnly) { <section class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-blue-100 bg-blue-50 px-5 py-4"><p class="text-sm text-blue-900">To grant HR access to a new reviewer, open Identity &amp; HR Access and choose a verified employee account.</p><a class="@PrimaryButton" href="/admin/identity/users" title="Grant HR access">@Icon("M12 5v14m-7-7h14")Grant HR access</a></section> }
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@($"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
-            @if (_loading) { <p class="p-6 text-sm text-slate-500">Loading accounts…</p> }
+            @if (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0) { <TniSkeleton Label="Loading…" /> }
             else if (_users.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching accounts found.</p> }
             else
             {
@@ -175,7 +175,7 @@
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@($"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
-            @if (_loading) { <p class="p-6 text-sm text-slate-500">Loading claims…</p> }
+            @if (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0) { <TniSkeleton Label="Loading…" /> }
             else if (_claims.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching claims found.</p> }
             else
             {
@@ -214,7 +214,7 @@
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All documents</h2><span class="text-xs text-slate-500">@($"{_total:#,##0} matching documents · {_documents.Count} shown on this page")</span></div>
-            @if (_loading) { <p class="p-6 text-sm text-slate-500">Loading documents…</p> }
+            @if (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0) { <TniSkeleton Label="Loading…" /> }
             else if (_documents.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching documents found.</p> }
             else
             {
@@ -246,7 +246,7 @@
 
             </div>
         </section>
-        @if (_loading && _mail is null) { <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading notifications…</div> }
+        @if (_loading && _mail is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading notifications…" Rows="6" /></section> }
         else if (_mail is not null)
         {
             <section class="grid gap-4 sm:grid-cols-3">
@@ -315,7 +315,7 @@
 
             </div>
         </section>
-        @if (_loading && _health is null) { <div class="rounded-3xl border border-white/80 bg-white/90 px-6 py-16 text-center text-sm text-slate-600">Loading system health…</div> }
+        @if (_loading && _health is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading system health…" Rows="6" /></section> }
         else if (_health is not null)
         {
             <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -418,7 +418,7 @@
                     <div class="min-w-0"><p class="truncate font-bold text-slate-900">@(string.IsNullOrWhiteSpace(SettingValue(BrandingAppNameKey)) ? "TNI Intelligence" : SettingValue(BrandingAppNameKey))</p><p class="text-sm text-slate-600">Logo and application name preview</p><p class="max-w-md truncate text-xs text-slate-500" title="@SettingValue(BrandingLogoKey)">@SettingValue(BrandingLogoKey)</p></div>
                 </div>
             }
-            @if (_loading && _settings.Count == 0) { <p class="mt-4 text-sm text-slate-500">Loading settings…</p> }
+            @if (_loading && _settings.Count == 0) { <TniSkeleton Label="Loading settings…" Rows="4" /> }
             else
             {
                 <div class="mt-5 grid gap-4 sm:grid-cols-2">
@@ -557,7 +557,10 @@
         _claimsPage = 1; _auditPage = 1; _workflowPage = 1;
         _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _exportCounts = null; _search = ""; _searchInitial = ""; _searchResetKey++; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
         _loading = true; _error = null; _message = null;
-        _dashboard = null; _mail = null; _audit = null; _health = null; _settings = DefaultSettings(); SnapshotSettings(); _users = []; _claims = []; _documents = [];
+        // Keep last loaded data visible while reloading (stale-while-
+        // revalidate): clearing it blanked the page and, on a tunnel
+        // 502, left nothing but an error. Skeleton shows only when
+        // there is no data yet.
         // Restore list state from the URL. Search/filter/page changes
         // are synced into the current history entry (SyncUrlStateAsync),
         // so browser/breadcrumb Back and Forward return to the exact

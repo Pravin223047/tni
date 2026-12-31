@@ -30,7 +30,7 @@
 
     @if (IsLoading)
     {
-        <LoadingState Message="Loading your applications…" />
+        <TniSkeleton Label="Loading your applications…" Rows="5" />
     }
     else if (!string.IsNullOrWhiteSpace(ErrorMessage))
     {

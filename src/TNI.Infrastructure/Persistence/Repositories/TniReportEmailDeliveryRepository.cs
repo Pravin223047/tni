@@ -40,6 +40,13 @@ public sealed class TniReportEmailDeliveryRepository(TNIIntelligenceDbContext db
             .OrderBy(x => x.ReportType)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<TniReportEmailDelivery>> GetByReportIdsAsync(
+        IReadOnlyCollection<Guid> reportIds, CancellationToken ct = default) =>
+        reportIds.Count == 0 ? [] : await db.TniReportEmailDeliveries.AsNoTracking()
+            .Where(x => reportIds.Contains(x.ReportId))
+            .OrderBy(x => x.ReportType)
+            .ToListAsync(ct);
+
     public async Task<bool> TryClaimAsync(Guid id, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;

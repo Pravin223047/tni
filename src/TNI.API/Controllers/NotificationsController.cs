@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using TNI.Domain.Entities;
 using TNI.Domain.Enums;
 using TNI.Domain.Policies;
@@ -22,7 +23,7 @@ namespace TNI.API.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/notifications")]
-public sealed class NotificationsController(TNIIntelligenceDbContext db) : ControllerBase
+public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemoryCache cache) : ControllerBase
 {
     public sealed record NotificationItem(
         string Key, string Category, string Title, string Detail, string Href,
@@ -63,6 +64,7 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
         var state = await GetOrCreateStateAsync(userId, key, ct);
         state.SetRead(request.Read);
         await db.SaveChangesAsync(ct);
+        cache.Remove(CacheKey(userId));
         return Ok(new { key, isRead = state.IsRead });
     }
 
@@ -74,6 +76,7 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
         var state = await GetOrCreateStateAsync(userId, key, ct);
         state.Dismiss();
         await db.SaveChangesAsync(ct);
+        cache.Remove(CacheKey(userId));
         return Ok(new { key, dismissed = true });
     }
 
@@ -85,6 +88,7 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
         foreach (var state in await GetOrCreateStatesAsync(userId, keys, ct))
             state.SetRead(true);
         await db.SaveChangesAsync(ct);
+        cache.Remove(CacheKey(userId));
         return Ok(new { updated = keys.Count, unreadCount = 0 });
     }
 
@@ -96,6 +100,7 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
         foreach (var state in await GetOrCreateStatesAsync(userId, keys, ct))
             state.Dismiss();
         await db.SaveChangesAsync(ct);
+        cache.Remove(CacheKey(userId));
         return Ok(new { cleared = keys.Count, unreadCount = 0, totalCount = 0 });
     }
 
@@ -137,26 +142,56 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
 
     private sealed record Derived(NotificationItem Item, bool Dismissed);
 
+    // Derived notifications change only when claims/jobs change; a short
+    // per-user cache makes bell/panel/poll loads instant instead of
+    // re-running every derivation query on each open. Mutations above
+    // invalidate the caller's entry immediately.
+    private string CacheKey(Guid userId) =>
+        $"notifications:{userId:D}:{TniAdminPolicy.IsExactAdmin(User)}:{TniAdminPolicy.HasHrAccess(User)}";
+
     private async Task<List<Derived>> DeriveAsync(Guid userId, CancellationToken ct)
+    {
+        if (cache.TryGetValue(CacheKey(userId), out List<Derived>? cached) && cached is not null)
+            return cached;
+        var derived = await DeriveCoreAsync(userId, ct);
+        cache.Set(CacheKey(userId), derived, TimeSpan.FromSeconds(10));
+        return derived;
+    }
+
+    private async Task<List<Derived>> DeriveCoreAsync(Guid userId, CancellationToken ct)
     {
         var raw = new List<(string Key, string Category, string Title, string Detail, string Href, string Severity, DateTime At)>();
         var isExactAdmin = TniAdminPolicy.IsExactAdmin(User);
         var hasHrAccess = TniAdminPolicy.HasHrAccess(User);
 
         // Employee: workflow events on own claims (not own actions).
-        var ownEvents = await db.TniApplicationWorkflowEvents.AsNoTracking()
-            .Join(db.TniApplications.AsNoTracking(),
-                e => e.ApplicationId, a => a.Id,
-                (e, a) => new { Event = e, App = a })
-            .Where(x => x.App.EmployeeUserId == userId && x.Event.ActorUserId != userId)
-            .OrderByDescending(x => x.Event.OccurredAtUtc)
-            .Take(50)
-            .Select(x => new
-            {
-                x.Event.Id, x.Event.EventType, x.Event.ToStatus, x.Event.Remarks, x.Event.OccurredAtUtc,
-                x.App.ApplicationNumber, x.App.CertificationName, x.App.ExamCode, ApplicationId = x.App.Id
-            })
+        // Resolve own applications first (EmployeeUserId index), then read
+        // events by ApplicationId (composite index) instead of joining and
+        // sorting the whole workflow-event table on every bell load.
+        var ownApps = await db.TniApplications.AsNoTracking()
+            .Where(a => a.EmployeeUserId == userId)
+            .Select(a => new { a.Id, a.ApplicationNumber, a.CertificationName, a.ExamCode })
             .ToListAsync(ct);
+        var ownAppIds = ownApps.Select(a => a.Id).ToList();
+        var ownAppById = ownApps.ToDictionary(a => a.Id);
+        var ownEventRows = ownAppIds.Count == 0
+            ? []
+            : await db.TniApplicationWorkflowEvents.AsNoTracking()
+                .Where(e => ownAppIds.Contains(e.ApplicationId) && e.ActorUserId != userId)
+                .OrderByDescending(e => e.OccurredAtUtc)
+                .Take(50)
+                .Select(e => new
+                {
+                    e.Id, e.EventType, e.ToStatus, e.Remarks, e.OccurredAtUtc, e.ApplicationId
+                })
+                .ToListAsync(ct);
+        var ownEvents = ownEventRows.Select(e => new
+        {
+            e.Id, e.EventType, e.ToStatus, e.Remarks, e.OccurredAtUtc, e.ApplicationId,
+            ownAppById[e.ApplicationId].ApplicationNumber,
+            ownAppById[e.ApplicationId].CertificationName,
+            ownAppById[e.ApplicationId].ExamCode
+        }).ToList();
         foreach (var e in ownEvents)
         {
             raw.Add((
@@ -197,16 +232,28 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
         if (isExactAdmin)
         {
             var now = DateTime.UtcNow;
-            var docsAwaiting = await db.TniApplicationDocuments.CountAsync(
-                x => x.IsCurrent && x.VerificationStatus == DocumentVerificationStatus.RequiresReview, ct);
-            var failedJobs = await db.TniApplicationProcessingJobs.CountAsync(x => x.Status.ToString() == "Failed", ct)
-                + await db.TniReportDispatchJobs.CountAsync(x => x.Status.ToString() == "Failed", ct)
-                + await db.TniFinalDecisionJobs.CountAsync(x => x.Status == "Failed", ct);
-            var failedMail = await db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Failed", ct);
-            var pendingClaims = await db.TniApplications.CountAsync(
-                a => a.Status != TniApplicationStatus.Approved
-                    && a.Status != TniApplicationStatus.Rejected
-                    && a.Status != TniApplicationStatus.Draft, ct);
+            // One SQL round trip for all Admin counts, with typed enum
+            // predicates so the Status indexes are used. The previous
+            // Status.ToString() == "Failed" predicates could not seek an
+            // index and each count was its own sequential query.
+            var counts = await db.Users.AsNoTracking().Take(1).Select(_ => new
+            {
+                DocsAwaiting = db.TniApplicationDocuments.Count(
+                    x => x.VerificationStatus == DocumentVerificationStatus.RequiresReview && x.IsCurrent),
+                FailedJobs = db.TniApplicationProcessingJobs.Count(x => x.Status == TniProcessingJobStatus.Failed)
+                    + db.TniReportDispatchJobs.Count(x => x.Status == TniReportDispatchStatus.Failed)
+                    + db.TniFinalDecisionJobs.Count(x => x.Status == "Failed"),
+                FailedMail = db.TniReportEmailDeliveries.Count(
+                    x => x.Status == TniReportEmailDeliveryStatus.Failed),
+                PendingClaims = db.TniApplications.Count(
+                    a => a.Status != TniApplicationStatus.Approved
+                        && a.Status != TniApplicationStatus.Rejected
+                        && a.Status != TniApplicationStatus.Draft)
+            }).FirstOrDefaultAsync(ct);
+            var docsAwaiting = counts?.DocsAwaiting ?? 0;
+            var failedJobs = counts?.FailedJobs ?? 0;
+            var failedMail = counts?.FailedMail ?? 0;
+            var pendingClaims = counts?.PendingClaims ?? 0;
             void Alert(string name, string title, int count, string href, string severity)
             {
                 if (count > 0)

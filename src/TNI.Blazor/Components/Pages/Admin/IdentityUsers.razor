@@ -1,4 +1,6 @@
 @page "/admin/identity/users"
+@page "/admin/identity"
+@page "/admin/identity-access"
 @layout TNI.Blazor.Components.Layout.AdminLayout
 @attribute [Authorize(Roles = "TniAdmin")]
 
@@ -60,7 +62,7 @@
         </div>
         @if (_loading)
         {
-            <p class="p-6 text-sm text-slate-500">Loading accounts…</p>
+            <TniSkeleton Label="Loading accounts…" />
         }
         else if (_users.Count == 0)
         {

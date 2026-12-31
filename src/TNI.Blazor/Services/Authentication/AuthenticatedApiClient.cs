@@ -40,17 +40,23 @@ public sealed class AuthenticatedApiClient
 
     {
 
-        using var request = new HttpRequestMessage(
-
-            HttpMethod.Get,
-
-            requestUri);
-
-        return await SendAsync<TResponse>(
-
-            request,
-
-            cancellationToken);
+        // A stale dev-tunnel/API restart surfaces as a transient
+        // 502/503/504; retry a safe GET once instead of blanking the page.
+        for (var attempt = 0; ; attempt++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+            try
+            {
+                return await SendAsync<TResponse>(request, cancellationToken);
+            }
+            catch (ApiRequestException ex) when (attempt == 0 &&
+                ex.StatusCode is HttpStatusCode.BadGateway
+                    or HttpStatusCode.ServiceUnavailable
+                    or HttpStatusCode.GatewayTimeout)
+            {
+                await Task.Delay(600, cancellationToken);
+            }
+        }
 
     }
 

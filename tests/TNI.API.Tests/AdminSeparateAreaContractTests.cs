@@ -530,5 +530,68 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("CancellationTokenSource(TimeSpan.FromSeconds(20))", dashboard);
         var myAppsService = RepoFile("src", "TNI.Blazor", "Services", "Applications", "MyApplicationsService.cs");
         Assert.Contains("_inFlight", myAppsService);
+        // Notification speed: short per-user server cache, typed enum
+        // predicates (index seeks, no Status.ToString()), one-round-trip
+        // Admin counts, own-application IDs resolved before events.
+        Assert.Contains("IMemoryCache", notifications);
+        Assert.Contains("TimeSpan.FromSeconds(10)", notifications);
+        Assert.Contains("cache.Remove(CacheKey(userId))", notifications);
+        Assert.DoesNotContain("Status.ToString() == \"Failed\"", notifications);
+        Assert.Contains("TniProcessingJobStatus.Failed", notifications);
+        Assert.Contains("TniReportDispatchStatus.Failed", notifications);
+        Assert.Contains("TniReportEmailDeliveryStatus.Failed", notifications);
+        Assert.Contains("ownAppIds.Contains(e.ApplicationId)", notifications);
+        var apiProgram = RepoFile("src", "TNI.API", "Program.cs");
+        Assert.Contains("AddMemoryCache", apiProgram);
+        // Bell shows a loading effect while loading and restores the
+        // circuit-scoped cache instead of reloading on layout switch.
+        Assert.Contains("aria-busy", centre);
+        Assert.Contains("Loading notifications", centre);
+        Assert.Contains("NotificationCenterState", centre);
+        Assert.Contains("RestoreFromState", centre);
+        Assert.Contains("State.LoadTask", centre);
+        var blazorProgram = RepoFile("src", "TNI.Blazor", "Program.cs");
+        Assert.Contains("AddScoped<NotificationCenterState>()", blazorProgram);
+        // Back/Forward pill: never disabled while history state is
+        // unknown/loading, and location-changing never blocks on JS.
+        Assert.Contains("_historyKnown && !_canBack", back);
+        Assert.Contains("_historyKnown && !_canForward", back);
+        Assert.Contains("PredictHistoryStateAsync", back);
+        Assert.Contains("return ValueTask.CompletedTask;", back);
+        // No N+1: roles/HR set in one query, bulk settings one query,
+        // dashboard/health counts aggregated, typed enum predicates,
+        // empty filter values never fail binding.
+        var admin = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
+        Assert.Contains("RolesForUsersAsync", admin);
+        Assert.DoesNotContain("await _users.GetRolesAsync", admin);
+        Assert.DoesNotContain("GetUsersInRoleAsync", admin);
+        Assert.DoesNotContain(".Status.ToString() ==", admin);
+        Assert.Contains("ParseBool", admin);
+        Assert.Contains("ParseDate", admin);
+        Assert.Contains("existingByKey", admin);
+        Assert.Contains("admin:health-db", admin);
+        Assert.Contains("admin:audit-actions", admin);
+        var identityApi = RepoFile("src", "TNI.API", "Controllers", "AdminIdentityController.cs");
+        Assert.Contains("hrUserIds", identityApi);
+        Assert.DoesNotContain("IsInRoleAsync(user", identityApi);
+        Assert.Contains("api/admin/identity-access", identityApi);
+        var identityPage = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "IdentityUsers.razor");
+        Assert.Contains("@page \"/admin/identity-access\"", identityPage);
+        Assert.Contains("TniSkeleton", identityPage);
+        // Skeleton loading on Admin/employee/HR pages, stale data kept,
+        // transient 502 GET retry.
+        Assert.Contains("TniSkeleton", section);
+        var skeleton = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniSkeleton.razor");
+        Assert.Contains("animate-pulse", skeleton);
+        Assert.Contains("stale-while-", section);
+        var apiClient = RepoFile("src", "TNI.Blazor", "Services", "Authentication", "AuthenticatedApiClient.cs");
+        Assert.Contains("HttpStatusCode.BadGateway", apiClient);
+        // Review-status batch queries (no per-document/report N+1).
+        var review = RepoFile("src", "TNI.Application", "Features", "Applications", "Queries",
+            "GetEmployeeReviewStatus", "GetEmployeeReviewStatusQueryHandler.cs");
+        Assert.Contains("GetAnalysedDocumentIdsAsync", review);
+        Assert.Contains("GetByReportIdsAsync", review);
+        Assert.DoesNotContain("GetLatestByDocumentIdAsync(document.Id", review);
+        Assert.DoesNotContain("GetByReportIdAsync(report.Id", review);
     }
 }
