@@ -282,12 +282,16 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("@oninput=\"OnSearchInputAsync\"", section);
         Assert.Contains("employee or email", section);
         // Search residuals: uncontrolled list inputs with in-input clear,
-        // body never unmounts while navigating, bell counts refresh.
+        // body never unmounts while navigating, shared notification
+        // centre loads immediately and polls so bell counts refresh.
         Assert.Contains("data-admin-list-search", section);
         Assert.Contains("value=\"@_searchInitial\"", section);
         Assert.Contains("aria-label=\"Clear search\"", section);
         Assert.DoesNotContain("@if (!_navigating)", layout);
-        Assert.Contains("_ = LoadNotificationsAsync();", layout);
+        Assert.Contains("<TniNotificationCenter />", layout);
+        var centre = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
+        Assert.Contains("_ = LoadAsync();", centre);
+        Assert.Contains("_ = PollAsync();", centre);
         var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
         Assert.Contains("[data-admin-list-search]", navJs);
     }
@@ -307,9 +311,14 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("min-h-[4.5rem]", section);
         Assert.DoesNotContain("title=\"Search\" aria-label=\"Search\"", section);
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
-        Assert.Contains("Admin notifications", layout);
-        Assert.Contains("Employee notifications", layout);
-        Assert.True(layout.IndexOf("Admin notifications", StringComparison.Ordinal) < layout.IndexOf("Employee notifications", StringComparison.Ordinal));
+        Assert.Contains("<TniNotificationCenter />", layout);
+        // The shared centre is category-labelled; the API explicitly
+        // orders Admin notifications first, then HR, then Employee.
+        var notifications = RepoFile("src", "TNI.API", "Controllers", "NotificationsController.cs");
+        Assert.Contains("\"Admin\"", notifications);
+        Assert.Contains("\"Employee\"", notifications);
+        Assert.Contains(".OrderBy(x => x.Category switch { \"Admin\" => 0, \"HR\" => 1, _ => 2 })", notifications);
+        Assert.Contains(".ThenByDescending(x => x.At)", notifications);
         var routes = RepoFile("src", "TNI.Blazor", "Components", "Routes.razor");
         Assert.DoesNotContain("Branding.PrimaryColor", routes);
         Assert.DoesNotContain("--tni-gradient", routes);
@@ -342,11 +351,14 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("data-admin-search-icon", identity);
         Assert.Contains("ActivateSearchAsync", identity);
         Assert.DoesNotContain("type=\"search\"", identity);
-        // Notifications close on Escape, outside click and search focus;
-        // opening notifications closes the search dropdown (no overlap).
-        Assert.Contains("OnNotificationsKeyDown", layout);
-        Assert.Contains("Close notifications", layout);
-        Assert.Contains("ToggleNotifications", layout);
+        // Shared notification centre closes on Escape/outside click;
+        // opening it/search is coordinated so panels do not overlap.
+        Assert.Contains("<TniNotificationCenter />", layout);
+        var centre = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
+        Assert.Contains("@onkeydown=\"OnKeyDown\"", centre);
+        Assert.Contains("args.Key == \"Escape\"", centre);
+        Assert.Contains("Close notifications", centre);
+        Assert.Contains("@onclick=\"ToggleAsync\"", centre);
         // Forward after Back: popstate traversal must not truncate stack.
         var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
         Assert.Contains("historyTraversal", navJs);

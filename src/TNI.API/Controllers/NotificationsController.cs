@@ -204,7 +204,8 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
             .Where(x => x.UserId == userId && keys.Contains(x.NotificationKey))
             .ToDictionaryAsync(x => x.NotificationKey, ct);
         return raw
-            .OrderByDescending(x => x.At)
+            .OrderBy(x => x.Category switch { "Admin" => 0, "HR" => 1, _ => 2 })
+            .ThenByDescending(x => x.At)
             .Select(x =>
             {
                 states.TryGetValue(x.Key, out var state);
