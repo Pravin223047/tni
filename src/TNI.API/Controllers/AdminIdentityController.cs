@@ -56,7 +56,7 @@ public sealed class AdminIdentityController : ControllerBase
             .Select(user => new { user.Id, user.FullName, user.Email, user.EmployeeId,
                 user.EmailConfirmed, user.IsCompanyEmailVerified })
             .ToListAsync(cancellationToken);
-        // One query for the page's HR reviewers (was IsInRoleAsync per row).
+        // One query for the page's HR reviewers (was a per-row role check).
         var userIds = users.Select(u => u.Id).ToList();
         var hrUserIds = (await (from ur in _db.UserRoles.AsNoTracking()
                                 join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
@@ -84,7 +84,10 @@ public sealed class AdminIdentityController : ControllerBase
         if (request.Enabled && (!user.EmailConfirmed || !user.IsCompanyEmailVerified))
             return Conflict(new ProblemDetails { Title = "The employee must have a verified company email before HR access can be granted.", Status = 409 });
 
-        var hasRole = await _users.IsInRoleAsync(user, "HRReviewer");
+        var hasRole = await (from ur in _db.UserRoles.AsNoTracking()
+                             join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
+                             where ur.UserId == user.Id && r.Name == "HRReviewer"
+                             select ur.UserId).AnyAsync(cancellationToken);
         if (hasRole == request.Enabled)
             return Ok(new { userId, hrReviewer = hasRole, changed = false });
 

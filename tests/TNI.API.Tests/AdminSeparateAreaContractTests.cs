@@ -573,7 +573,8 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("admin:audit-actions", admin);
         var identityApi = RepoFile("src", "TNI.API", "Controllers", "AdminIdentityController.cs");
         Assert.Contains("hrUserIds", identityApi);
-        Assert.DoesNotContain("IsInRoleAsync(user", identityApi);
+        Assert.DoesNotContain("IsInRoleAsync", identityApi);
+        Assert.DoesNotContain("IsInRoleAsync", admin);
         Assert.Contains("api/admin/identity-access", identityApi);
         var identityPage = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "IdentityUsers.razor");
         Assert.Contains("@page \"/admin/identity-access\"", identityPage);

@@ -219,7 +219,8 @@ public sealed class AdminController : ControllerBase
         if (TniAdminPolicy.IsAdminEmail(user.Email)) return Conflict(new ProblemDetails { Title = "The administrator account cannot be changed here.", Status = 409 });
         if (request.Enabled && (!user.EmailConfirmed || !user.IsCompanyEmailVerified))
             return Conflict(new ProblemDetails { Title = "Verified company email is required before HR access.", Status = 409 });
-        var has = await _users.IsInRoleAsync(user, "HRReviewer");
+        var has = (await RolesForUsersAsync([user.Id], ct))
+            .GetValueOrDefault(user.Id)?.Contains("HRReviewer") == true;
         if (has != request.Enabled)
         {
             await using var tx = await _db.Database.BeginTransactionAsync(ct);
