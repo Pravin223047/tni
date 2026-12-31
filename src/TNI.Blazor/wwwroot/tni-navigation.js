@@ -47,7 +47,7 @@ window.tniNavigation = (() => {
     // letting native search-input Escape/Enter behaviour fight Blazor).
     document.addEventListener('keydown', event => {
         const target = event.target;
-        if (target && target.matches && target.matches('#admin-claim-search,[data-admin-list-search]')
+        if (target && target.matches && target.matches('#admin-claim-search,[data-admin-list-search],#employee-claim-search')
             && ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key))
             event.preventDefault();
     }, true);
@@ -60,9 +60,15 @@ window.tniNavigation = (() => {
     let adminOverlayRef = null;
     function adminOverlayKeyDown(event) {
         if (event.key !== 'Escape' || !adminOverlayRef) return;
-        if (document.getElementById('tni-notifications-panel')
-            || document.getElementById('admin-claim-results'))
-            adminOverlayRef.invokeMethodAsync('CloseAdminOverlays', true, true, true).catch(() => { });
+        const inSearchInput = event.target?.id === 'admin-claim-search';
+        const searchOpen = !!document.getElementById('admin-claim-results');
+        const notificationsOpen = !!document.getElementById('tni-notifications-panel');
+        if (!searchOpen && !notificationsOpen) return;
+        // The search input's own Escape handler clears text/dropdown;
+        // invoking the overlay close too double-cleared and raced the
+        // recreated input's focus.
+        adminOverlayRef.invokeMethodAsync('CloseAdminOverlays',
+            searchOpen && !inSearchInput, notificationsOpen, true).catch(() => { });
     }
     function adminOverlayPointerDown(event) {
         if (!adminOverlayRef) return;
@@ -97,6 +103,12 @@ window.tniNavigation = (() => {
         document.removeEventListener('keydown', notificationCentreKeyDown, true);
         document.removeEventListener('pointerdown', notificationCentrePointerDown, true);
         notificationCentreRef = null;
+    }
+    function clearSearchParam() {
+        const url = new URL(window.location.href);
+        if (!url.searchParams.has('search')) return;
+        url.searchParams.delete('search');
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     }
     function registerAdminOverlays(dotNetRef) {
         unregisterAdminOverlays();
@@ -889,6 +901,7 @@ window.tniNavigation = (() => {
         inputValues,
         datePickerOpensUp,
         clearGlobalSearch,
+        clearSearchParam,
         focusDrawer,
         focusTrigger,
         focusElement,

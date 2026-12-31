@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +32,10 @@ public sealed class AdminController : ControllerBase
     private readonly IAuthenticationEmailQueue _emailQueue;
     private readonly IConfiguration _configuration;
     private readonly IMemoryCache _cache;
+    // One in-flight aggregate build per cache key: concurrent cold
+    // dashboard loads (multiple circuits/tabs) share a single build
+    // instead of stampeding the database with duplicate aggregates.
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> DashboardGates = new();
 
     public AdminController(TNIIntelligenceDbContext db, UserManager<ApplicationUser> users, ILogger<AdminController> logger,
         IAuthenticationEmailQueue emailQueue, IConfiguration configuration, IMemoryCache cache)
@@ -75,6 +80,24 @@ public sealed class AdminController : ControllerBase
     {
         claimsPage = Math.Max(1, claimsPage); auditPage = Math.Max(1, auditPage);
         pageSize = Math.Clamp(pageSize, 10, 50);
+        var gateKey = $"admin:dashboard:{claimsPage}:{auditPage}:{pageSize}";
+        if (_cache.TryGetValue(gateKey, out object? hit) && hit is not null)
+            return Ok(hit);
+        var gate = DashboardGates.GetOrAdd(gateKey, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            // Double-checked: another request may have filled the cache
+            // while this one waited for the gate.
+            if (_cache.TryGetValue(gateKey, out object? filled) && filled is not null)
+                return Ok(filled);
+            return await DashboardCoreAsync(claimsPage, auditPage, pageSize, ct);
+        }
+        finally { gate.Release(); }
+    }
+
+    private async Task<IActionResult> DashboardCoreAsync(int claimsPage, int auditPage, int pageSize, CancellationToken ct)
+    {
         // Dashboard aggregates are read-heavy and change slowly; a short
         // cache makes repeat/back navigation instant instead of re-running
         // every aggregate query (the 12s dashboard load over the tunnel).
@@ -289,11 +312,26 @@ public sealed class AdminController : ControllerBase
                     select new { a, u };
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            query = query.Where(x => x.a.ApplicationNumber.Contains(term) || x.a.ApprovalReference.Contains(term) || x.a.CertificationName.Contains(term)
-                || x.a.ExamCode.Contains(term) || x.a.EmployeeId.Contains(term)
-                || (x.u != null && ((x.u.Email != null && x.u.Email.Contains(term))
-                    || x.u.FullName.Contains(term) || x.u.EmployeeId.Contains(term))));
+            // Multi-word terms match token-by-token across fields, so
+            // "azure under review", an employee name + exam code, a
+            // provider, status or partial Application ID all find the
+            // claim instead of requiring one exact phrase in one field.
+            foreach (var token in search.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6))
+            {
+                var term = token;
+                var isId = Guid.TryParse(term, out var claimId);
+                var statuses = Enum.GetValues<TniApplicationStatus>()
+                    .Where(st => st.ToString().Contains(term.Replace("-", ""), StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                query = query.Where(x => (isId && x.a.Id == claimId)
+                    || statuses.Contains(x.a.Status)
+                    || x.a.ApplicationNumber.Contains(term) || x.a.ApprovalReference.Contains(term)
+                    || x.a.CertificationName.Contains(term) || x.a.Provider.Contains(term)
+                    || x.a.Category.Contains(term) || x.a.Result.Contains(term)
+                    || x.a.ExamCode.Contains(term) || x.a.EmployeeId.Contains(term)
+                    || (x.u != null && ((x.u.Email != null && x.u.Email.Contains(term))
+                        || x.u.FullName.Contains(term) || x.u.EmployeeId.Contains(term))));
+            }
         }
         if (ParseEnum<TniApplicationStatus>(status) is { } claimStatus)
             query = query.Where(x => x.a.Status == claimStatus);

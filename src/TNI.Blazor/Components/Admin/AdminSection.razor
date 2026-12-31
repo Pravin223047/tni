@@ -353,6 +353,10 @@
                 <label><span class="@LabelClass">Audit action (Audit CSV)</span><select value="@_exportAction" @onchange="OnExportActionChangedAsync" class="@InputClass"><option value="">All actions</option><option value="GrantHrReviewer">Grant HR Reviewer</option><option value="RevokeHrReviewer">Revoke HR Reviewer</option><option value="LockUser">Lock User</option><option value="UnlockUser">Unlock User</option><option value="UpdateSettings">Update Settings</option><option value="ResetSettings">Reset Settings</option><option value="AdministratorBootstrap">Administrator Bootstrap</option><option value="RequeueClaimProcessing">Requeue Claim Processing</option><option value="RetryReportDispatch">Retry Report Dispatch</option><option value="RetryFinalDecisionMail">Retry Final-Decision Mail</option><option value="ExportClaimsCsv">Export Claims CSV</option><option value="ExportAuditCsv">Export Audit CSV</option></select></label>
             </div>
             <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="LoadAsync" title="Refresh counts" aria-label="Refresh counts">@Icon("M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5")Refresh counts</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear report filters" aria-label="Clear report filters">@Icon("M6 6l12 12M18 6 6 18")Clear filters</button>@if (_exportCounts is not null) { <p class="text-sm text-slate-600">@($"Claims {_exportCounts.Claims} · Users {_exportCounts.Users} · Documents {_exportCounts.Documents} · Audit {_exportCounts.Audit}")</p> }</div>
+            @if (_loading && _reportDashboard is null)
+            {
+                <div class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Loading report charts"><TniSkeleton Label="Loading report charts…" Rows="4" /></div>
+            }
             @if (_reportDashboard is not null)
             {
                 <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Report charts">
@@ -555,8 +559,16 @@
         _page = 1; // Keep last _total: resetting it made the pager
         // collapse to 1 page (Next/Last disabled) during load/error.
         _claimsPage = 1; _auditPage = 1; _workflowPage = 1;
-        _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _exportCounts = null; _search = ""; _searchInitial = ""; _searchResetKey++; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
+        _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _search = ""; _searchInitial = ""; _searchResetKey++; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
         _loading = true; _error = null; _message = null;
+        if (SettingPrefixes.Length > 0 && _settings.Count == 0)
+        {
+            // Defaults render immediately; saved values merge in when
+            // the API responds. Waiting for the API left Settings
+            // blank/stuck on a slow tunnel.
+            _settings = DefaultSettings();
+            SnapshotSettings();
+        }
         // Keep last loaded data visible while reloading (stale-while-
         // revalidate): clearing it blanked the page and, on a tunnel
         // 502, left nothing but an error. Skeleton shows only when
@@ -629,6 +641,13 @@
         // overwrote the current page (First/Previous looked broken).
         var sequence = ++_loadSequence;
         _error = null; _message = null; _loading = true;
+        // Bounded loads: a hung API/tunnel must end in the retry error
+        // state, not a permanently stuck skeleton/blank page.
+        using var loadTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var ct = loadTimeout.Token;
+        // Settings load in parallel with section data, not after it.
+        var settingsTask = SettingPrefixes.Length > 0
+            ? LoadSettingsAsync(sequence, ct) : Task.CompletedTask;
         try
         {
             // Section data and settings load independently: a failing
@@ -639,62 +658,47 @@
                 switch (Section)
                 {
                     case "dashboard":
-                        var dashboard = await Api.GetAsync<AdminDashboardModel>($"/api/admin/dashboard?claimsPage={_claimsPage}&auditPage={_auditPage}&pageSize={PageSize}");
+                        var dashboard = await Api.GetAsync<AdminDashboardModel>($"/api/admin/dashboard?claimsPage={_claimsPage}&auditPage={_auditPage}&pageSize={PageSize}", ct);
                         if (sequence == _loadSequence) _dashboard = dashboard;
                         break;
                     case "users":
-                        var users = await Api.GetAsync<AdminPagedResult<AdminUserRow>>(UsersUrl());
+                        var users = await Api.GetAsync<AdminPagedResult<AdminUserRow>>(UsersUrl(), ct);
                         if (sequence == _loadSequence) { _users = users?.Items ?? []; _total = users?.Total ?? 0; }
                         break;
                     case "claims":
-                        var claims = await Api.GetAsync<AdminPagedResult<AdminClaimRow>>(ClaimsUrl());
+                        var claims = await Api.GetAsync<AdminPagedResult<AdminClaimRow>>(ClaimsUrl(), ct);
                         if (sequence == _loadSequence) { _claims = claims?.Items ?? []; _total = claims?.Total ?? 0; }
                         break;
                     case "documents":
-                        var docs = await Api.GetAsync<AdminPagedResult<AdminDocumentRow>>(DocumentsUrl());
+                        var docs = await Api.GetAsync<AdminPagedResult<AdminDocumentRow>>(DocumentsUrl(), ct);
                         if (sequence == _loadSequence) { _documents = docs?.Items ?? []; _total = docs?.Total ?? 0; }
                         break;
                     case "mail":
-                        var mail = await Api.GetAsync<AdminMailModel>($"/api/admin/mail?status={Esc(_status)}&page={_page}&pageSize={PageSize}&dispatchPage={_dispatchPage}&finalPage={_finalPage}");
+                        var mail = await Api.GetAsync<AdminMailModel>($"/api/admin/mail?status={Esc(_status)}&page={_page}&pageSize={PageSize}&dispatchPage={_dispatchPage}&finalPage={_finalPage}", ct);
                         if (sequence == _loadSequence) _mail = mail;
                         break;
                     case "audit":
-                        var audit = await Api.GetAsync<AdminAuditModel>($"/api/admin/audit?search={Esc(_search)}&action={Esc(_action)}&page={_page}&pageSize={PageSize}&workflowPage={_workflowPage}");
+                        var audit = await Api.GetAsync<AdminAuditModel>($"/api/admin/audit?search={Esc(_search)}&action={Esc(_action)}&page={_page}&pageSize={PageSize}&workflowPage={_workflowPage}", ct);
                         if (sequence == _loadSequence) _audit = audit;
                         break;
                     case "health":
-                        var health = await Api.GetAsync<AdminHealthModel>($"/api/admin/health?status={Esc(_status)}&processingPage={_processingPage}&dispatchPage={_dispatchPage}&finalPage={_finalPage}&pageSize={PageSize}");
+                        var health = await Api.GetAsync<AdminHealthModel>($"/api/admin/health?status={Esc(_status)}&processingPage={_processingPage}&dispatchPage={_dispatchPage}&finalPage={_finalPage}&pageSize={PageSize}", ct);
                         if (sequence == _loadSequence) _health = health;
                         break;
                     case "exports":
-                        var counts = await Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}&documentStatus={Esc(_exportDocumentStatus)}&action={Esc(_exportAction)}");
-                        var report = await Api.GetAsync<AdminDashboardModel>("/api/admin/dashboard?claimsPage=1&auditPage=1&pageSize=10");
-                        if (sequence == _loadSequence) { _exportCounts = counts; _reportDashboard = report; }
+                        // Independent requests in parallel: sequential
+                        // awaits doubled the Reports load time.
+                        var countsTask = Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}&documentStatus={Esc(_exportDocumentStatus)}&action={Esc(_exportAction)}", ct);
+                        var reportTask = Api.GetAsync<AdminDashboardModel>("/api/admin/dashboard?claimsPage=1&auditPage=1&pageSize=10", ct);
+                        await Task.WhenAll(countsTask, reportTask);
+                        if (sequence == _loadSequence) { _exportCounts = countsTask.Result; _reportDashboard = reportTask.Result; }
                         break;
                 }
             }
             catch (SessionExpiredException) { throw; }
             catch (Exception) { if (sequence == _loadSequence) _error = "Admin data could not be loaded. Confirm you are signed in as admin.tni@yash.com, then refresh."; }
 
-            if (SettingPrefixes.Length > 0 && sequence == _loadSequence)
-            {
-                try
-                {
-                    var all = await Api.GetAsync<List<AdminSettingRow>>("/api/admin/settings") ?? [];
-                    if (sequence != _loadSequence) return;
-                    var saved = all.ToDictionary(x => x.Key, x => x.Value ?? "", StringComparer.OrdinalIgnoreCase);
-                    // Unsaved settings come back blank; never let a blank
-                    // overwrite the application default shown in the form.
-                    _settings = DefaultSettings().Select(x => new AdminSettingRow
-                    {
-                        Key = x.Key,
-                        Value = saved.TryGetValue(x.Key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : x.Value
-                    }).ToList();
-                    SnapshotSettings();
-                }
-                catch (SessionExpiredException) { throw; }
-                catch (Exception) { if (sequence == _loadSequence) { _settings = DefaultSettings(); SnapshotSettings(); _error ??= "Saved settings could not be loaded; application defaults are shown."; } }
-            }
+            await settingsTask;
         }
         catch (SessionExpiredException) { }
         finally
@@ -703,6 +707,33 @@
             // Loads run in the background (navigation must not wait), so
             // re-render explicitly when data/loading state changes.
             try { await InvokeAsync(StateHasChanged); } catch { }
+        }
+    }
+
+    private async Task LoadSettingsAsync(int sequence, CancellationToken ct)
+    {
+        try
+        {
+            var all = await Api.GetAsync<List<AdminSettingRow>>("/api/admin/settings", ct) ?? [];
+            if (sequence != _loadSequence) return;
+            var saved = all.ToDictionary(x => x.Key, x => x.Value ?? "", StringComparer.OrdinalIgnoreCase);
+            // Unsaved settings come back blank; never let a blank
+            // overwrite the application default shown in the form.
+            _settings = DefaultSettings().Select(x => new AdminSettingRow
+            {
+                Key = x.Key,
+                Value = saved.TryGetValue(x.Key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : x.Value
+            }).ToList();
+            SnapshotSettings();
+        }
+        catch (SessionExpiredException) { throw; }
+        catch (Exception)
+        {
+            if (sequence == _loadSequence)
+            {
+                if (_settings.Count == 0) { _settings = DefaultSettings(); SnapshotSettings(); }
+                _error ??= "Saved settings could not be loaded; application defaults are shown.";
+            }
         }
     }
 

@@ -68,16 +68,26 @@ public sealed class HrClaimsController : ControllerBase
                     select new { a, u };
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            var isApplicationId = Guid.TryParse(term, out var applicationId);
-            var normalizedTerm = term.ToLower();
-            query = query.Where(x =>
-                (isApplicationId && x.a.Id == applicationId) ||
-                x.a.ApplicationNumber.ToLower() == normalizedTerm ||
-                (x.a.ApprovalReference != null && x.a.ApprovalReference.ToLower() == normalizedTerm) ||
-                x.a.CertificationName.Contains(term) || x.a.EmployeeId.Contains(term) ||
-                (x.a.ExamCode ?? "").Contains(term) || x.a.Provider.Contains(term) ||
-                x.u.FullName.Contains(term) || (x.u.Email ?? "").Contains(term));
+            // Partial + multi-word matching across fields (was exact
+            // Application ID / approval reference only, so partial IDs
+            // and name + exam-code terms found nothing).
+            foreach (var token in search.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6))
+            {
+                var term = token;
+                var isApplicationId = Guid.TryParse(term, out var applicationId);
+                var statuses = Enum.GetValues<TniApplicationStatus>()
+                    .Where(st => st.ToString().Contains(term.Replace("-", ""), StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                query = query.Where(x =>
+                    (isApplicationId && x.a.Id == applicationId) ||
+                    statuses.Contains(x.a.Status) ||
+                    x.a.ApplicationNumber.Contains(term) ||
+                    (x.a.ApprovalReference != null && x.a.ApprovalReference.Contains(term)) ||
+                    x.a.CertificationName.Contains(term) || x.a.EmployeeId.Contains(term) ||
+                    (x.a.ExamCode ?? "").Contains(term) || x.a.Provider.Contains(term) ||
+                    x.a.Category.Contains(term) ||
+                    x.u.FullName.Contains(term) || (x.u.Email ?? "").Contains(term));
+            }
         }
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<TniApplicationStatus>(status, true, out var parsed))
             query = query.Where(x => x.a.Status == parsed);

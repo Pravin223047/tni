@@ -165,6 +165,8 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
         var hasHrAccess = TniAdminPolicy.HasHrAccess(User);
 
         // Employee: workflow events on own claims (not own actions).
+        // System events have a NULL actor: a plain != excluded them in
+        // SQL, leaving employee notifications permanently empty.
         // Resolve own applications first (EmployeeUserId index), then read
         // events by ApplicationId (composite index) instead of joining and
         // sorting the whole workflow-event table on every bell load.
@@ -177,7 +179,7 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
         var ownEventRows = ownAppIds.Count == 0
             ? []
             : await db.TniApplicationWorkflowEvents.AsNoTracking()
-                .Where(e => ownAppIds.Contains(e.ApplicationId) && e.ActorUserId != userId)
+                .Where(e => ownAppIds.Contains(e.ApplicationId) && (e.ActorUserId == null || e.ActorUserId != userId))
                 .OrderByDescending(e => e.OccurredAtUtc)
                 .Take(50)
                 .Select(e => new

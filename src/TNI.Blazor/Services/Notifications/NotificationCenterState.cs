@@ -19,6 +19,8 @@ public sealed class NotificationCenterState
     public bool Loaded { get; set; }
     public DateTime LastLoadedUtc { get; set; } = DateTime.MinValue;
     public Task? LoadTask { get; set; }
+    public event Action? Changed;
+    public void NotifyChanged() => Changed?.Invoke();
 
     public bool IsFresh => Loaded && DateTime.UtcNow - LastLoadedUtc < TimeSpan.FromSeconds(15);
 }

@@ -118,7 +118,10 @@
         <section class="rounded-2xl border border-rose-200 bg-rose-50 p-5" role="alert">
             <h2 class="font-semibold text-rose-900">Unable to load the HR queue</h2>
             <p class="mt-1 text-sm text-rose-800">@_error</p>
-            <button type="button" @onclick="LoadQueueAsync" class="mt-3 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800">Try again</button>
+            <span class="mt-3 flex flex-wrap gap-3">
+                <button type="button" @onclick="LoadQueueAsync" class="rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800">Try again</button>
+                <a href="/dashboard" class="inline-flex items-center rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-900 hover:bg-rose-100">Go to dashboard</a>
+            </span>
         </section>
     }
     else if (_isLoading)
@@ -470,7 +473,7 @@
     private async Task LoadQueueAsync()
     {
         var requestVersion = Interlocked.Increment(ref _loadVersion);
-        var cancellation = new CancellationTokenSource();
+        var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var previousCancellation = _loadCancellation;
         _loadCancellation = cancellation;
         previousCancellation?.Cancel();
@@ -497,18 +500,29 @@
             var documentReviewTask = refreshCounts
                 ? HrClaimsService.GetQueueAsync(null, "DocumentReviewRequired", "submitted", "desc", 1, 1, cancellation.Token)
                 : Task.FromResult<HrClaimQueueResponse?>(null);
-            await Task.WhenAll(resultTask, submittedTask, underReviewTask, documentReviewTask);
-            if (requestVersion != Volatile.Read(ref _loadVersion) || cancellation.IsCancellationRequested) return;
+            // Queue rows are the page; status counts are secondary.
+            // A failing count request must not replace the loaded
+            // queue with a full-page error (claims error blocked
+            // navigation/review).
             var result = await resultTask;
+            if (requestVersion != Volatile.Read(ref _loadVersion) || cancellation.IsCancellationRequested) return;
             _items = result?.Items ?? Array.Empty<HrClaimQueueItem>();
             _totalCount = result?.TotalCount ?? 0;
             _page = result?.Page ?? pageSnapshot;
             if (refreshCounts)
             {
-                _submittedCount = submittedTask.Result?.TotalCount ?? 0;
-                _underReviewCount = underReviewTask.Result?.TotalCount ?? 0;
-                _documentReviewCount = documentReviewTask.Result?.TotalCount ?? 0;
-                _queueCountsLoaded = true;
+                try
+                {
+                    await Task.WhenAll(submittedTask, underReviewTask, documentReviewTask);
+                    _submittedCount = submittedTask.Result?.TotalCount ?? 0;
+                    _underReviewCount = underReviewTask.Result?.TotalCount ?? 0;
+                    _documentReviewCount = documentReviewTask.Result?.TotalCount ?? 0;
+                    _queueCountsLoaded = true;
+                }
+                catch (Exception) when (!cancellation.IsCancellationRequested)
+                {
+                    // Counts retry on the next load; queue stays usable.
+                }
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }

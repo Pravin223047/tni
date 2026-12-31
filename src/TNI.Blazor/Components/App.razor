@@ -12,8 +12,22 @@
     <link rel="stylesheet" href="@Assets["TNI.Blazor.styles.css"]" />
     <ImportMap />
     <link rel="preload" as="image" type="image/webp" href="@Assets["background.webp"]" fetchpriority="high" />
-    <link rel="preload" as="image" type="image/webp" href="@Assets["title-background.webp"]" fetchpriority="high" />
-    <style>:root{--tni-font:"Segoe UI",system-ui,-apple-system,Arial,sans-serif}html,body,button,input,select,textarea,optgroup{font-family:var(--tni-font)}@@keyframes tni-row-hue{0%{background-image:linear-gradient(90deg,#2563eb,#7c3aed,#06b6d4,#2563eb)}50%{background-image:linear-gradient(90deg,#06b6d4,#2563eb,#7c3aed,#06b6d4)}100%{background-image:linear-gradient(90deg,#7c3aed,#06b6d4,#2563eb,#7c3aed)}}@@property --tni-breadcrumb-angle{syntax:"\3C angle\3E ";initial-value:0deg;inherits:false}@@keyframes tni-breadcrumb-spin{to{--tni-breadcrumb-angle:360deg}}@@keyframes tni-toast-timer{from{transform:scaleX(1);background-position:0% 0}to{transform:scaleX(0);background-position:200% 0}}</style>
+    <style>:root{--tni-font:"Segoe UI",system-ui,-apple-system,Arial,sans-serif}html,body,button,input,select,textarea,optgroup{font-family:var(--tni-font)}@@keyframes tni-row-hue{0%{background-image:linear-gradient(90deg,#2563eb,#7c3aed,#06b6d4,#2563eb)}50%{background-image:linear-gradient(90deg,#06b6d4,#2563eb,#7c3aed,#06b6d4)}100%{background-image:linear-gradient(90deg,#7c3aed,#06b6d4,#2563eb,#7c3aed)}}@@property --tni-breadcrumb-angle{syntax:"\3C angle\3E ";initial-value:0deg;inherits:false}@@keyframes tni-breadcrumb-spin{to{--tni-breadcrumb-angle:360deg}}@@keyframes tni-toast-timer{from{transform:scaleX(1);background-position:0% 0}to{transform:scaleX(0);background-position:200% 0}}
+#tni-boot-shell{position:fixed;inset:0;z-index:900;pointer-events:none;background:#eef4fb;color:#0f2a5c;overflow:hidden}
+#tni-boot-shell .boot-side{position:absolute;inset:0 auto 0 0;width:15rem;background:#071b45;padding:1.25rem 1rem;display:none}
+#tni-boot-shell .boot-main{margin-left:0;padding:0}
+#tni-boot-shell .boot-head{height:4rem;background:#fff;border-bottom:3px solid #2563eb;display:flex;align-items:center;gap:1rem;padding:0 1.5rem}
+#tni-boot-shell .boot-body{max-width:1600px;margin:0 auto;padding:1.75rem 1rem}
+#tni-boot-shell .boot-hero{height:9rem;border-radius:1.5rem;background:linear-gradient(115deg,#0b4a8f,#1673c4,#2f97dd)}
+#tni-boot-shell .boot-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;margin-top:1.25rem}
+#tni-boot-shell .boot-card{height:6.5rem;border-radius:1rem;background:#fff;border:1px solid #dbeafe}
+#tni-boot-shell .boot-line{height:.85rem;border-radius:999px;background:rgba(255,255,255,.28);margin:.65rem 0}
+#tni-boot-shell .boot-line.dark{background:#dbeafe}
+#tni-boot-shell .boot-pulse{animation:tni-boot-pulse 1.2s ease-in-out infinite}
+@@keyframes tni-boot-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@@media(min-width:1024px){#tni-boot-shell .boot-side{display:block}#tni-boot-shell .boot-main{margin-left:15rem}#tni-boot-shell .boot-grid{grid-template-columns:repeat(4,1fr)}}
+@@media(prefers-reduced-motion:reduce){#tni-boot-shell .boot-pulse{animation:none}}
+</style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=13bc803" />
     <link rel="icon" type="image/webp" sizes="192x192" href="/tni-intelligence-logo.webp" />
     <link rel="apple-touch-icon" sizes="192x192" href="/tni-intelligence-logo.webp" />
@@ -26,6 +40,40 @@
 
 <body>
     <a class="tni-skip-link" href="#page-content">Skip to main content</a>
+    @* Immediate static skeleton shell: with prerender off the circuit
+       takes a moment to connect, and without this the cold load was a
+       blank white page. It paints with the first HTML (inline CSS, no
+       assets), never blocks clicks, and is removed as soon as the real
+       app renders its first main/header. *@
+    <div id="tni-boot-shell" role="status" aria-label="Loading TNI Intelligence">
+        <div class="boot-side" aria-hidden="true">
+            <div class="boot-line boot-pulse" style="width:70%"></div>
+            <div class="boot-line boot-pulse" style="width:45%"></div>
+            <div style="height:2rem"></div>
+            <div class="boot-line boot-pulse" style="width:85%"></div>
+            <div class="boot-line boot-pulse" style="width:75%"></div>
+            <div class="boot-line boot-pulse" style="width:80%"></div>
+            <div class="boot-line boot-pulse" style="width:65%"></div>
+            <div class="boot-line boot-pulse" style="width:72%"></div>
+        </div>
+        <div class="boot-main" aria-hidden="true">
+            <div class="boot-head">
+                <div class="boot-line dark boot-pulse" style="width:7rem"></div>
+                <div class="boot-line dark boot-pulse" style="flex:1;max-width:28rem"></div>
+                <div class="boot-line dark boot-pulse" style="width:3rem"></div>
+            </div>
+            <div class="boot-body">
+                <div class="boot-hero boot-pulse"></div>
+                <div class="boot-grid">
+                    <div class="boot-card boot-pulse"></div>
+                    <div class="boot-card boot-pulse"></div>
+                    <div class="boot-card boot-pulse"></div>
+                    <div class="boot-card boot-pulse"></div>
+                </div>
+                <p style="margin-top:1.25rem;font-size:.875rem;font-weight:600">Loading TNI Intelligence…</p>
+            </div>
+        </div>
+    </div>
     <Routes @rendermode="new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode(prerender: false)" />
     <script>
         window.downloadTniDocument = (fileName, base64) => {
@@ -56,6 +104,22 @@
             if (!opened) window.downloadTniDocument(fileName, base64);
             setTimeout(() => URL.revokeObjectURL(url), 60000);
         };
+
+        // Remove the static boot shell once Blazor renders the real app.
+        (() => {
+            const shell = document.getElementById('tni-boot-shell');
+            if (!shell) return;
+            const done = () => { shell.remove(); observer.disconnect(); };
+            const check = () => {
+                if (document.querySelector('#page-content, main, header, #blazor-error-ui:not([style*="display: none"])'))
+                    done();
+            };
+            const observer = new MutationObserver(check);
+            observer.observe(document.body, { childList: true, subtree: true });
+            check();
+            // Safety: never cover the app if the observer misses a render.
+            setTimeout(done, 20000);
+        })();
     </script>
     <script src="@Assets["tni-dialog-focus.js"]"></script>
     <script src="@Assets["tni-navigation.js"]"></script>

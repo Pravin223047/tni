@@ -634,5 +634,60 @@ public sealed class AdminSeparateAreaContractTests
         var documentsPage = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Documents.razor");
         Assert.Contains("_ = LoadWorkspaceAsync();", documentsPage);
         Assert.Contains("private bool _loading = true;", identityPage);
+        // Cold load: immediate static skeleton shell (prerender off was
+        // a blank white page), removed once the real app renders, and
+        // no competing hero-image preload on every page.
+        Assert.Contains("tni-boot-shell", app);
+        Assert.Contains("Loading TNI Intelligence", app);
+        Assert.Contains("MutationObserver", app);
+        Assert.DoesNotContain("title-background.webp\" fetchpriority", app);
+        // Dashboard speed: one in-flight aggregate build per cache key,
+        // Reports counts/charts fetched in parallel.
+        Assert.Contains("DashboardGates", admin);
+        Assert.Contains("Task.WhenAll(countsTask, reportTask)", section);
+        // Employee global search: Enter always navigates (selected or
+        // typed term), Escape/clear fully reset and close, dropdown
+        // cannot block navigation, no label-wrapped buttons, search
+        // data load is not abandoned after a short timeout.
+        Assert.Contains("employee-global-search", dashboardLayout);
+        Assert.Contains("Enter always navigates", dashboardLayout);
+        Assert.Contains("MatchGlobalResults", dashboardLayout);
+        Assert.Contains("clearSearchParam", dashboardLayout);
+        Assert.Contains("pointer-events-none absolute left-0 top-full", dashboardLayout);
+        Assert.DoesNotContain("TimeSpan.FromSeconds(3)", dashboardLayout);
+        Assert.Contains("clearSearchParam", navJs);
+        // Admin global search Enter wait is bounded; overlay Escape is
+        // not double-handled with the input's own Escape.
+        Assert.Contains("WaitAsync(TimeSpan.FromSeconds(3))", layout);
+        Assert.Contains("inSearchInput", navJs);
+        // Transitions/settings/reports: no artificial shell blanking,
+        // employee overlay covers stale page, compact skeleton,
+        // settings defaults immediate + bounded parallel load, Reports
+        // chart skeleton and counts kept on Back.
+        Assert.Contains("private bool _shellTransition;", layout);
+        Assert.Contains("private bool _shellTransition;", dashboardLayout);
+        Assert.Contains("absolute inset-0 z-20", dashboardLayout);
+        Assert.Contains("size-7", skeleton);
+        Assert.Contains("Defaults render immediately", section);
+        Assert.Contains("LoadSettingsAsync(sequence, ct)", section);
+        Assert.Contains("CancellationTokenSource(TimeSpan.FromSeconds(20))", section);
+        Assert.Contains("Loading report charts", section);
+        Assert.DoesNotContain("_exportCounts = null", section);
+        // QA: employee notifications include NULL-actor system events;
+        // dashboard card is live, not hardcoded empty.
+        var notificationsApi = RepoFile("src", "TNI.API", "Controllers", "NotificationsController.cs");
+        Assert.Contains("e.ActorUserId == null || e.ActorUserId != userId", notificationsApi);
+        Assert.Contains("NotificationState.Items.Take(3)", dashboard);
+        Assert.Contains("NotificationState.Changed", dashboard);
+        // QA: global/HR/Admin search terms match partial + multi-word
+        // across provider/status/UUID; HR queue counts cannot blank
+        // the loaded queue on error.
+        Assert.Contains("Multi-word terms match token-by-token", admin);
+        var hrApi2 = RepoFile("src", "TNI.API", "Controllers", "HrClaimsController.cs");
+        Assert.Contains("Partial + multi-word matching", hrApi2);
+        Assert.DoesNotContain("ApplicationNumber.ToLower() == normalizedTerm", hrApi2);
+        Assert.Contains("tokens.All(token =>", dashboardLayout);
+        Assert.Contains("status counts are secondary", hrClaims);
+        Assert.Contains("Go to dashboard", hrClaims);
     }
 }

@@ -261,7 +261,7 @@
                         <img width="320" height="191" decoding="async" src="/yash-logo.webp"
                              alt="YASH Technologies logo"
                              class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
-                        <label class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
+                        <div id="employee-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                             <span class="sr-only">Search application IDs, references and certifications</span>
                             <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                                  fill="none"
@@ -271,7 +271,7 @@
                                 <circle cx="11" cy="11" r="7" stroke-width="1.8" />
                                 <path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" />
                             </svg>
-                            <input @key="_searchInputKey" @ref="_headerSearchInput"
+                            <input id="employee-claim-search" data-employee-global-search="true" @key="_searchInputKey" @ref="_headerSearchInput"
                                    type="text" role="searchbox"
                                    autocomplete="off"
                                    value="@_headerInitial"
@@ -281,7 +281,7 @@
                                    class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                             @if (!string.IsNullOrEmpty(_headerTerm))
                             {
-                                <button type="button" @onclick="ClearHeaderSearchAsync"
+                                <button type="button" @onclick="ClearHeaderSearchAsync" @onmousedown:preventDefault title="Clear search"
                                         aria-label="Clear application search"
                                         aria-describedby="dashboard-clear-search-tooltip"
                                         class="group absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600">
@@ -289,26 +289,26 @@
                                     <span id="dashboard-clear-search-tooltip" role="tooltip" class="pointer-events-none invisible absolute right-0 bottom-full z-50 mb-2 w-max max-w-[min(16rem,calc(100vw-2rem))] rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-active:visible group-active:opacity-100">Clear application search</span>
                                 </button>
                             }
-                        @if (!_searchDropdownDismissed && !string.IsNullOrWhiteSpace(_headerTerm) && _globalResults.Count == 0)
+                        @if (!_searchDropdownDismissed && _globalSearchLoaded && !string.IsNullOrWhiteSpace(_headerTerm) && _globalResults.Count == 0)
                             {
-                                <div role="status" class="absolute left-0 top-full z-50 mt-2 w-full rounded-xl border border-blue-100 bg-white px-4 py-3 shadow-xl">
+                                <div role="status" class="pointer-events-none absolute left-0 top-full z-50 mt-2 w-full rounded-xl border border-blue-100 bg-white px-4 py-3 shadow-xl">
                                     <p class="text-sm font-semibold text-slate-800">No results found</p>
                                     <p class="mt-0.5 text-xs text-slate-500">No application matches “@_headerTerm.Trim()”. Check the Application ID, reference or certification.</p>
                                 </div>
                             }
                         @if (_globalResults.Count > 0)
                             {
-                                <div role="listbox" aria-label="Global search results" class="absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl">
+                                <div role="listbox" aria-label="Global search results" class="pointer-events-none absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl [&>button]:pointer-events-auto">
                                     @foreach (var result in _globalResults)
                                     {
-                                        <button type="button" role="option" aria-selected="@((result == SelectedGlobalResult).ToString().ToLowerInvariant())" @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 @(result == SelectedGlobalResult ? "bg-blue-100" : "")">
+                                        <button type="button" role="option" aria-selected="@((result == SelectedGlobalResult).ToString().ToLowerInvariant())" @onmousedown:preventDefault @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 @(result == SelectedGlobalResult ? "bg-blue-100" : "")">
                                             <span class="block truncate text-sm font-semibold text-slate-800">@result.CertificationName</span>
                                             <span class="block truncate text-xs text-slate-500">@result.ApplicationNumber · Ref: @result.ApprovalReference</span>
                                         </button>
                                     }
                                 </div>
                             }
-                        </label>
+                        </div>
 
                         <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
                             <TniNotificationCenter />
@@ -345,7 +345,7 @@
                 <div id="tni-header-gradient-border" aria-hidden="true" class="pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500 bg-[length:200%_100%]"></div>
                 </header>
 
-                <main id="page-content" aria-busy="@(_navigating || _shellTransition)" class="mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+                <main id="page-content" aria-busy="@(_navigating || _shellTransition)" class="relative mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
                     <TniBackButton />
                     @if (_navigating || _shellTransition)
                     {
@@ -353,8 +353,8 @@
                            page's content while the target loads. Overlay
                            (not display:none) so a Leave/Stay dialog from
                            the current page stays visible above it. *@
-                        <section class="relative z-20 -mb-[100dvh] min-h-[70dvh] overflow-hidden rounded-3xl border border-white/80 bg-white shadow-sm" aria-hidden="true">
-                            <TniSkeleton Label="Loading…" Rows="6" />
+                        <section class="absolute inset-0 z-20 overflow-hidden rounded-3xl border border-white/80 bg-white shadow-sm" aria-hidden="true">
+                            <TniSkeleton Label="Loading…" Rows="4" />
                         </section>
                     }
                     <CascadingValue Name="HeaderApplicationSearch" Value="_searchTerm">
@@ -385,7 +385,7 @@
     private bool _navigating;
     // Skeleton transition when this shell first mounts (e.g. "Open
     // employee application" from Admin) instead of a plain flash.
-    private bool _shellTransition = true;
+    private bool _shellTransition;
     private string? _navigatingTarget;
     private IDisposable? _locationChangingRegistration;
     private TNI.Blazor.Models.Applications.MyApplicationSummary? SelectedGlobalResult => _globalResults.Count == 0 ? null : _globalResults[Math.Clamp(_globalSelectedIndex, 0, _globalResults.Count - 1)];
@@ -420,7 +420,7 @@
         StateHasChanged();
         // Render the skeleton before the router swaps the body so the
         // previous page never looks like the Back/Forward target.
-        await Task.Delay(60);
+        await Task.Delay(30);
         _ = ClearNavigatingAfterTimeoutAsync(target);
     }
 
@@ -435,23 +435,57 @@
         }
     }
 
-    private async Task LoadGlobalApplicationsAsync()
+    private bool _globalSearchLoaded;
+    private Task? _globalSearchLoadTask;
+    private Task LoadGlobalApplicationsAsync()
+    {
+        // Share the dashboard's in-flight fetch (bounded inside the
+        // service). The old 3s caller timeout gave up on a slow first
+        // load and left global search permanently empty, so Enter and
+        // suggestions silently did nothing.
+        if (_globalSearchLoaded) return Task.CompletedTask;
+        return _globalSearchLoadTask ??= LoadGlobalApplicationsCoreAsync();
+    }
+    private async Task LoadGlobalApplicationsCoreAsync()
     {
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-            _globalApplications = await GlobalSearchService.GetMyApplicationsAsync(timeout.Token);
+            _globalApplications = await GlobalSearchService.GetMyApplicationsAsync();
+            _globalSearchLoaded = true;
+            // Recompute suggestions for text typed while loading.
+            if (!string.IsNullOrWhiteSpace(_headerTerm) && !_searchDropdownDismissed)
+                _globalResults = MatchGlobalResults(_headerTerm.Trim());
             await InvokeAsync(StateHasChanged);
         }
         catch (Exception exception)
         {
-            // Header search is optional; navigation must never wait for it.
+            // Header search is optional; navigation must never wait for
+            // it. Allow a retry on the next keystroke.
+            _globalSearchLoadTask = null;
             Logger.LogWarning(exception, "Header search data load failed; continuing without it.");
         }
+    }
+    private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> MatchGlobalResults(string term)
+    {
+        // Multi-word terms match token-by-token across fields.
+        var tokens = term.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6).ToArray();
+        return _globalApplications.Where(x => tokens.All(token =>
+            x.ApplicationNumber.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+            x.Id.ToString("D").Contains(token, StringComparison.OrdinalIgnoreCase) ||
+            (x.ApprovalReference ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase) ||
+            x.CertificationName.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+            x.Provider.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+            x.Status.Contains(token.Replace("-", ""), StringComparison.OrdinalIgnoreCase) ||
+            (x.ExamCode ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(3)
+            .ToList();
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
+        _globalResults = [];
+        _searchDropdownDismissed = true;
         var target = "/" + Navigation.ToBaseRelativePath(args.Location).Split('?', '#')[0].Trim('/');
         if (_navigating && string.Equals(target, _navigatingTarget, StringComparison.OrdinalIgnoreCase))
         {
@@ -534,6 +568,8 @@
 
     private async Task ClearHeaderSearchAsync()
     {
+        // Clear/Escape fully reset the search and close the dropdown so
+        // it can never stay open over (and block) page navigation.
         _searchDebounceCts?.Cancel();
         _headerTerm = string.Empty;
         _headerInitial = string.Empty;
@@ -543,7 +579,10 @@
         _globalSelectedIndex = 0;
         _searchInputKey++;
         _focusHeaderSearchAfterRender = true;
-        await JS.InvokeVoidAsync("history.replaceState", null, string.Empty, "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0]);
+        StateHasChanged();
+        // Remove only the search parameter, preserving any other query
+        // state the current page relies on.
+        try { await JS.InvokeVoidAsync("tniNavigation.clearSearchParam"); } catch { }
     }
 
     private async Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
@@ -552,15 +591,8 @@
         _searchDropdownDismissed = false;
         var term = _headerTerm.Trim();
         if (term.Length == 0) { _globalResults = []; _searchTerm = string.Empty; return; }
-        _globalResults = _globalApplications.Where(x =>
-            x.ApplicationNumber.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-            x.Id.ToString("D").Contains(term, StringComparison.OrdinalIgnoreCase) ||
-            (x.ApprovalReference ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase) ||
-            x.CertificationName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-            (x.ExamCode ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase ))
-            .OrderByDescending(x => x.CreatedAt)
-            .Take(3)
-            .ToList();
+        if (!_globalSearchLoaded) _ = LoadGlobalApplicationsAsync();
+        _globalResults = MatchGlobalResults(term);
         _globalSelectedIndex = 0;
         _searchDebounceCts?.Cancel();
         _searchDebounceCts = new CancellationTokenSource();
@@ -575,12 +607,19 @@
     }
     private async Task OpenGlobalResult(TNI.Blazor.Models.Applications.MyApplicationSummary result)
     {
+        // ApprovalReference can be empty; falling back to the
+        // Application ID keeps Enter/click navigation working instead
+        // of throwing into the unexpected-error UI.
+        var term = string.IsNullOrWhiteSpace(result.ApprovalReference)
+            ? result.ApplicationNumber : result.ApprovalReference;
+        _searchDebounceCts?.Cancel();
         _globalResults = [];
-        _headerTerm = result.ApprovalReference;
-        _headerInitial = result.ApprovalReference;
+        _searchDropdownDismissed = true;
+        _headerTerm = term;
+        _headerInitial = term;
         _searchInputKey++;
-        _searchTerm = result.ApprovalReference;
-        var target = $"/applications?search={Uri.EscapeDataString(result.ApprovalReference)}";
+        _searchTerm = term;
+        var target = $"/applications?search={Uri.EscapeDataString(term)}";
         if (Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/').Equals("applications", StringComparison.OrdinalIgnoreCase))
         {
             await JS.InvokeVoidAsync("history.replaceState", null, string.Empty, target);
@@ -593,11 +632,47 @@
     }
     private async Task HandleSearchKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "ArrowDown" && _globalResults.Count > 0) _globalSelectedIndex = Math.Min(_globalSelectedIndex + 1, _globalResults.Count - 1);
-        else if (args.Key == "ArrowUp") _globalSelectedIndex = Math.Max(_globalSelectedIndex - 1, 0);
-        else if (args.Key == "Enter" && SelectedGlobalResult is not null) _ = OpenGlobalResult(SelectedGlobalResult);
-        else if (args.Key == "Escape") { _globalResults = []; _searchDropdownDismissed = true; }
+        try
+        {
+            if (args.Key == "ArrowDown" && _globalResults.Count > 0) _globalSelectedIndex = Math.Min(_globalSelectedIndex + 1, _globalResults.Count - 1);
+            else if (args.Key == "ArrowUp") _globalSelectedIndex = Math.Max(_globalSelectedIndex - 1, 0);
+            else if (args.Key == "Enter")
+            {
+                // Enter always navigates: selected suggestion when one
+                // is showing, otherwise the applications search for the
+                // typed term. Awaiting (not fire-and-forget) keeps any
+                // failure inside this handler instead of surfacing the
+                // unexpected-error UI.
+                var term = (_headerTerm ?? string.Empty).Trim();
+                if (term.Length == 0) return;
+                if (!_globalSearchLoaded)
+                {
+                    await LoadGlobalApplicationsAsync();
+                    if (!_searchDropdownDismissed)
+                        _globalResults = MatchGlobalResults(term);
+                }
+                if (SelectedGlobalResult is not null)
+                    await OpenGlobalResult(SelectedGlobalResult);
+                else
+                {
+                    _searchDebounceCts?.Cancel();
+                    _globalResults = [];
+                    _searchDropdownDismissed = true;
+                    _searchTerm = term;
+                    Navigation.NavigateTo($"/applications?search={Uri.EscapeDataString(term)}");
+                }
+            }
+            else if (args.Key == "Escape") await ClearHeaderSearchAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Global search key handling failed.");
+            _globalResults = [];
+            _searchDropdownDismissed = true;
+        }
         if ((args.Key == "ArrowUp" || args.Key == "ArrowDown") && _globalResults.Count > 0)
-            await JS.InvokeVoidAsync("tniNavigation.keepCaretAtEnd", _headerSearchInput);
+        {
+            try { await JS.InvokeVoidAsync("tniNavigation.keepCaretAtEnd", _headerSearchInput); } catch { }
+        }
     }
 }
