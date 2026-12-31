@@ -10,7 +10,14 @@ public sealed class AdminSeparateAreaContractTests
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "TNI.Intelligence.sln")))
             dir = dir.Parent;
         Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine([dir!.FullName, .. parts]));
+        // Normalize line endings: the repo blobs are LF, but a Windows
+        // checkout (core.autocrlf) materializes CRLF, so multi-line
+        // contract needles containing "\n" would never match the raw
+        // text there (Contains fails, DoesNotContain silently stops
+        // guarding). Contract assertions must not depend on checkout
+        // line endings.
+        return File.ReadAllText(Path.Combine([dir!.FullName, .. parts]))
+            .Replace("\r\n", "\n");
     }
 
     [Theory]
