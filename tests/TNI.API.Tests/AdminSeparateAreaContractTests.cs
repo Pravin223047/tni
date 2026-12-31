@@ -832,6 +832,26 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("max-w-[1600px] flex-1", dashboardLayout);
         Assert.Contains("boot-foot", app);
         Assert.Contains("Footer placeholder", app);
+        // Open employee blank (Saarthi only) / footer absent /
+        // active both / rapid Forward stale: the JS skeleton
+        // hand-off compared aria-busy to lowercase 'true' while
+        // the layouts rendered the bool value, so the opaque
+        // overlay stayed over main/header/footer; the overlay
+        // also extended past the viewport over the footer, the
+        // optimistic active mark updated only one nav copy, and a
+        // superseded history sync still called syncHistory with a
+        // stale URL. Layouts render lowercase aria-busy, JS accepts
+        // any non-false value and polls for arrival, the overlay
+        // is viewport-capped, every nav copy is marked, and stale
+        // syncs return before calling syncHistory.
+        Assert.Contains("aria-busy=\"@((_navigating || _shellTransition).ToString().ToLowerInvariant())\"", layout);
+        Assert.Contains("aria-busy=\"@((_navigating || _shellTransition).ToString().ToLowerInvariant())\"", dashboardLayout);
+        Assert.Contains("busyValue.toLowerCase() !== 'false'", navJs);
+        Assert.Contains("navSkeletonPoll = window.setInterval(check, 100)", navJs);
+        Assert.Contains("bottom = Math.min(bottom, window.innerHeight)", navJs);
+        Assert.Contains("aside nav a[href], nav[data-admin-nav] a[href]", navJs);
+        Assert.Contains("Active-both root cause", navJs);
+        Assert.Contains("A\n            // superseded sync must not call syncHistory at all", back);
         // QA search terms: Aditya (name), AWS/Google (provider),
         // AB101 compact exam-code match, Users multi-word search and
         // verified=false = NOT(both) incl. mixed Admin state.

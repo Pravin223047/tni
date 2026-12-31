@@ -1124,6 +1124,11 @@ window.tniNavigation = (() => {
         let bottom = mainRect ? mainRect.bottom : window.innerHeight;
         if (footerRect && footerRect.top > top)
             bottom = Math.min(bottom, footerRect.top);
+        // Cap at the viewport: a long page's main bottom is far
+        // below the fold, and the fixed overlay otherwise extended
+        // past the viewport and covered the footer when it jumped
+        // up during the transition (footer absent).
+        bottom = Math.min(bottom, window.innerHeight);
         const height = Math.max(0, bottom - top);
         const mainStyle = main ? window.getComputedStyle(main) : null;
         const padLeft = mainStyle?.paddingLeft || '1rem';
@@ -1155,13 +1160,27 @@ window.tniNavigation = (() => {
             guardObserver.observe(document.body, { childList: true, subtree: true });
             window.setTimeout(() => guardObserver.disconnect(), 6000);
         }
-        const done = () => { observer.disconnect(); hideNavigationSkeleton(); };
+        let navSkeletonPoll = 0;
+        const done = () => {
+            observer.disconnect();
+            if (navSkeletonPoll) { window.clearInterval(navSkeletonPoll); navSkeletonPoll = 0; }
+            hideNavigationSkeleton();
+        };
         const check = () => {
             // Guard dialog (Leave/Stay) means navigation was paused:
             // never keep the skeleton over it.
             if (document.querySelector('[role="alertdialog"],[data-tni-leave-dialog]')) { done(); return; }
             const main = document.getElementById('page-content');
-            const busy = main?.getAttribute('aria-busy') === 'true';
+            // Open-employee blank root cause: the layouts rendered
+            // the bool aria-busy value, which is not the lowercase
+            // string 'true', so this hand-off never fired and the
+            // opaque overlay stayed over main/header/footer (only
+            // Saarthi, z-125, visible above it) until the safety
+            // timeout. Accept any non-false value, and the layouts
+            // now render lowercase true/false explicitly.
+            const busyValue = main?.getAttribute('aria-busy');
+            const busy = busyValue !== null && busyValue !== undefined
+                && busyValue.toLowerCase() !== 'false';
             const pathChanged = window.location.pathname !== startPath;
             const arrived = targetPath ? window.location.pathname === targetPath : pathChanged;
             // Hand off once Blazor's own skeleton is rendered (busy),
@@ -1170,7 +1189,13 @@ window.tniNavigation = (() => {
         };
         const observer = new MutationObserver(check);
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
+        // pushState after the DOM swap fires no mutation, so an
+        // arrival whose renders batched before the URL updated was
+        // missed by the observer alone. Poll the same check until
+        // hand-off; done() clears it.
+        navSkeletonPoll = window.setInterval(check, 100);
         navSkeletonTimer = window.setTimeout(done, 6000);
+        check();
         return overlay;
     }
     function navigationTargetPath(event) {
@@ -1202,14 +1227,25 @@ window.tniNavigation = (() => {
         const nav = link.closest('aside nav, aside[data-admin-nav], nav[data-admin-nav]');
         if (!nav) return;
         const activeClasses = ['bg-blue-600', 'font-semibold', 'shadow-lg', 'shadow-blue-950/20', 'tni-sidebar-link-active'];
-        nav.querySelectorAll('a[href]').forEach(item => {
+        // Active-both root cause: only the clicked nav copy was
+        // updated, so the other desktop/mobile copy kept the
+        // previous item active during the transition. Clear every
+        // sidebar copy and mark the matching href in each, so all
+        // copies agree on the single active item.
+        const href = link.getAttribute('href');
+        document.querySelectorAll('aside nav a[href], nav[data-admin-nav] a[href]').forEach(item => {
+            const isTarget = item === link
+                || (href !== null && item.getAttribute('href') === href);
             item.classList.remove(...activeClasses);
             item.removeAttribute('aria-current');
-            if (item !== link) item.classList.add('font-medium', 'text-slate-200');
+            if (isTarget) {
+                item.classList.remove('font-medium', 'text-slate-200');
+                item.classList.add(...activeClasses);
+                item.setAttribute('aria-current', 'page');
+            } else {
+                item.classList.add('font-medium', 'text-slate-200');
+            }
         });
-        link.classList.remove('font-medium', 'text-slate-200');
-        link.classList.add(...activeClasses);
-        link.setAttribute('aria-current', 'page');
     }
     document.addEventListener('click', event => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

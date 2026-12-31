@@ -127,6 +127,17 @@
         await _syncGate.WaitAsync();
         try
         {
+            // Rapid Back/Forward stale root cause: a queued sync for
+            // an intermediate landing acquired the gate after the
+            // final landing was already known, then called
+            // syncHistory with the stale URL before the sequence
+            // check below could reject its result. The JS stack had
+            // already mutated (same-path query entries replaced the
+            // final entry), leaving Forward state stale. A
+            // superseded sync must not call syncHistory at all.
+            if (sequence != _historyRequestSequence
+                || !string.Equals(UrlKey(url), UrlKey(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
+                return;
             var state = await JS.InvokeAsync<HistoryState>("tniNavigation.syncHistory", url, isNewNavigation);
             // A queued sync for a page the user has already left (rapid
             // Back during load) must not mark that page synced or apply
