@@ -22,8 +22,13 @@ public sealed class TniApplicationProcessingWorkerTests
     [Fact]
     public async Task ProcessNextJobOnceAsync_RenewsLeaseUsingHeartbeat()
     {
-        var repo = new FakeJobs(); var processor = new DelayedProcessor(TimeSpan.FromMilliseconds(100));
-        var worker = CreateWorker(repo, new FakeEvents(), processor, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(5));
+        // Deterministic: the processor finishes only after a heartbeat
+        // renewal has actually happened. A fixed processor delay raced
+        // thread-pool scheduling on loaded machines: the delay could
+        // elapse and cancel the heartbeat loop before its first
+        // renewal ran, failing RenewCount > 0 spuriously.
+        var repo = new FakeJobs(); var processor = new RenewalWaitingProcessor(repo);
+        var worker = CreateWorker(repo, new FakeEvents(), processor, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(5));
         await worker.ProcessNextJobOnceAsync();
         Assert.True(repo.RenewCount > 0);
         Assert.Equal(1, repo.CompleteCount);
@@ -33,9 +38,10 @@ public sealed class TniApplicationProcessingWorkerTests
     public async Task ProcessNextJobOnceAsync_LeaseLossPreventsCompletion()
     {
         var repo = new FakeJobs { RenewResult = false };
-        var processor = new DelayedProcessor(TimeSpan.FromMilliseconds(100));
-        var worker = CreateWorker(repo, new FakeEvents(), processor, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(5));
+        var processor = new RenewalWaitingProcessor(repo);
+        var worker = CreateWorker(repo, new FakeEvents(), processor, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(5));
         await worker.ProcessNextJobOnceAsync();
+        Assert.True(repo.RenewCount > 0);
         Assert.Equal(0, repo.CompleteCount);
         Assert.Equal(0, repo.FailCount);
     }
@@ -66,11 +72,12 @@ public sealed class TniApplicationProcessingWorkerTests
     {
         private readonly TniApplicationProcessingJob _job = TniApplicationProcessingJob.Create(Guid.NewGuid(), "worker-test");
         public int ClaimCount, CompleteCount, FailCount, RenewCount; public bool RenewResult = true;
+        public TaskCompletionSource Renewed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task<TniApplicationProcessingJob> EnqueueAsync(Guid applicationId, string idempotencyKey, int maxAttempts = 5, CancellationToken ct = default) => Task.FromResult(_job);
         public Task<TniApplicationProcessingJob?> TryClaimNextAsync(TimeSpan leaseDuration, CancellationToken ct = default)
         { ClaimCount++; typeof(TniApplicationProcessingJob).GetProperty(nameof(TniApplicationProcessingJob.LeaseToken))!.SetValue(_job, Guid.NewGuid()); return Task.FromResult<TniApplicationProcessingJob?>(_job); }
         public Task<bool> RenewLeaseAsync(Guid jobId, Guid leaseToken, TimeSpan leaseDuration, CancellationToken ct = default)
-        { RenewCount++; return Task.FromResult(RenewResult); }
+        { RenewCount++; Renewed.TrySetResult(); return Task.FromResult(RenewResult); }
         public Task<bool> MarkCompletedAsync(Guid jobId, Guid leaseToken, CancellationToken ct = default)
         { CompleteCount++; return Task.FromResult(true); }
         public Task<bool> MarkFailedAsync(Guid jobId, Guid leaseToken, string errorCode, TimeSpan retryDelay, CancellationToken ct = default)
@@ -88,8 +95,8 @@ public sealed class TniApplicationProcessingWorkerTests
     }
     private sealed class FixedProcessor(ProcessingJobOutcome outcome) : IApplicationProcessingJobProcessor
     { public Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, Guid jobId, Guid leaseToken, string correlationId, CancellationToken cancellationToken) => Task.FromResult(outcome); }
-    private sealed class DelayedProcessor(TimeSpan delay) : IApplicationProcessingJobProcessor
-    { public async Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, Guid jobId, Guid leaseToken, string correlationId, CancellationToken cancellationToken) { await Task.Delay(delay, cancellationToken); return ProcessingJobOutcome.Handled; } }
+    private sealed class RenewalWaitingProcessor(FakeJobs jobs) : IApplicationProcessingJobProcessor
+    { public async Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, Guid jobId, Guid leaseToken, string correlationId, CancellationToken cancellationToken) { await jobs.Renewed.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken); if (!jobs.RenewResult) await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken); return ProcessingJobOutcome.Handled; } }
     private sealed class ThrowingProcessor : IApplicationProcessingJobProcessor
     { public Task<ProcessingJobOutcome> ProcessAsync(Guid applicationId, Guid jobId, Guid leaseToken, string correlationId, CancellationToken cancellationToken) => throw new InvalidOperationException("transient"); }
 }

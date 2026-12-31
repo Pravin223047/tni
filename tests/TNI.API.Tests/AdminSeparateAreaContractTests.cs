@@ -768,7 +768,7 @@ public sealed class AdminSeparateAreaContractTests
         // sidebar and covered the sticky header/footer.
         Assert.Contains("Bound the skeleton to the main content column only", navJs);
         Assert.Contains("main?.getBoundingClientRect()", navJs);
-        Assert.Contains("Math.max(mainRect.top, headerBottom)", navJs);
+        Assert.Contains("Math.max(mainRect ? mainRect.top : headerBottom, headerBottom)", navJs);
         Assert.DoesNotContain("position:fixed;inset:0;z-index:35", navJs);
         // Forward disabled/no-op root causes: stale async prediction/
         // sync for the previous page overwrote the current arrows and
@@ -850,7 +850,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("poll = window.setInterval(() => { positionOverlay(); check(); }, 100)", navJs);
         Assert.Contains("bottom = Math.min(bottom, window.innerHeight)", navJs);
         Assert.Contains("aside nav a[href], nav[data-admin-nav] a[href]", navJs);
-        Assert.Contains("Active-both root cause", navJs);
+        Assert.Contains("in every sidebar copy", navJs);
         Assert.Contains("A superseded sync must not call syncHistory at all", back);
         // Immediate stale frame / rapid wrong landing / blank frames:
         // (1) JS overlay removed on URL arrival before the DOM swap
@@ -885,7 +885,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("_navigationSequence", dashboardLayout);
         Assert.Contains("intermediate rapid landing", layout);
         Assert.Contains("intermediate rapid landing", dashboardLayout);
-        Assert.Contains("minimum height within the viewport", navJs);
+        Assert.Contains("visible skeleton, not a blank sliver: guarantee a", navJs);
         Assert.Contains("Compact top padding on short overlays", navJs);
         Assert.Contains("Meaningful content only", app);
         Assert.Contains("text.length >= 20", app);
