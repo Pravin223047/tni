@@ -1,11 +1,17 @@
-<footer class="relative isolate mt-10 w-full max-w-full overflow-hidden bg-gradient-to-br from-white via-blue-50 to-indigo-100 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10 text-slate-900 shadow-[0_-18px_50px_-24px_rgba(30,64,175,0.35)] sm:px-6 lg:px-10 lg:pb-14"
+<footer class="relative isolate mt-10 w-full max-w-full overflow-hidden bg-gradient-to-br from-white via-blue-50 to-indigo-100 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10 text-slate-900 shadow-[0_-18px_50px_-24px_rgba(30,64,175,0.35)] sm:px-6 lg:px-8 lg:pb-14"
         role="contentinfo"
         aria-label="@(IsAdmin ? "TNI Intelligence Admin footer" : "TNI Intelligence footer")">
     <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500" aria-hidden="true"></div>
     <div class="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-blue-400/25 blur-3xl" aria-hidden="true"></div>
     <div class="pointer-events-none absolute -bottom-36 left-1/4 size-80 rounded-full bg-cyan-300/25 blur-3xl" aria-hidden="true"></div>
 
-    <div class="relative z-10 mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
+    @* Inner width matches the main content box exactly: main's
+       1600px cap includes its lg:px-8 padding (1536px content), so
+       the footer inner cap is 1536px inside the same lg:px-8 footer
+       padding. The old wider cap and padding made footer
+       cards/copyright wider than the page content on large screens
+       and narrower below them. *@
+    <div class="relative z-10 mx-auto grid w-full max-w-[1536px] grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
         <section class="col-span-2 min-w-0 rounded-3xl border border-blue-100 bg-white/80 p-5 shadow-xl shadow-blue-900/10 lg:col-span-1" aria-labelledby="tni-footer-brand-heading">
             <p class="text-[11px] font-bold uppercase tracking-[0.28em] text-blue-600">@(IsAdmin ? "Admin Application" : "Enterprise Platform")</p>
             <h2 id="tni-footer-brand-heading" class="mt-2 whitespace-nowrap text-2xl font-extrabold leading-8 tracking-tight bg-gradient-to-r from-blue-950 via-blue-700 to-violet-700 bg-clip-text text-transparent">TNI Intelligence</h2>
@@ -45,11 +51,16 @@
         }
     </div>
 
-    <div class="relative z-10 mx-auto mt-8 flex w-full max-w-[1600px] flex-row items-center justify-between gap-4 border-t border-blue-200/80 px-2 pt-4 text-center">
-        <p class="hidden text-[11px] sm:block font-semibold uppercase tracking-[0.22em] text-blue-700">@(IsAdmin ? "Control · Audit · Enterprise Operations" : "Certification · Documents · HR Workflows")</p>
-        <p id="tni-footer-copyright" class="min-w-0 flex-1 text-center text-[10px] leading-4 sm:max-w-none sm:text-center sm:text-xs font-medium text-slate-700">
+    @* Balanced 1fr/auto/1fr grid: the old flex row centred the
+       copyright only in the space left after the tagline, shifting it
+       right of true centre (and into the Saarthi dock). Equal side
+       columns keep the copyright centred in the full footer width. *@
+    <div class="relative z-10 mx-auto mt-8 grid w-full max-w-[1536px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-blue-200/80 pt-4 text-center">
+        <p class="hidden min-w-0 text-left text-[11px] leading-4 sm:block font-semibold uppercase tracking-[0.22em] text-blue-700">@(IsAdmin ? "Control · Audit · Enterprise Operations" : "Certification · Documents · HR Workflows")</p>
+        <p id="tni-footer-copyright" class="min-w-0 max-w-full text-center text-[10px] leading-4 sm:text-xs font-medium text-slate-700">
             @($"© {DateTime.Now.Year} TNI Intelligence{(IsAdmin ? " Admin" : "")}. All rights reserved.")
         </p>
+        <span aria-hidden="true" class="hidden min-w-0 sm:block"></span>
     </div>
 
     @if (!IsAdmin)

@@ -786,6 +786,25 @@ window.tniNavigation = (() => {
     function saveHistoryState(state) {
         try { sessionStorage.setItem('tni-breadcrumb-history', JSON.stringify(state)); } catch { }
     }
+    // The sessionStorage stack is only a model of browser history: a
+    // full reload, deep link, replaceState query sync or a stale async
+    // sync can desync it, which left Forward disabled/no-op even though
+    // the browser still had a forward entry. Chromium's Navigation API
+    // reports the browser's own Back/Forward availability, so it wins
+    // whenever the URL being reported is the current entry.
+    function browserHistoryState() {
+        const nav = window.navigation;
+        if (nav && typeof nav.canGoBack === 'boolean'
+                && typeof nav.canGoForward === 'boolean')
+            return { canBack: nav.canGoBack, canForward: nav.canGoForward };
+        return null;
+    }
+    function currentHistoryState(state) {
+        return browserHistoryState() || {
+            canBack: Boolean(state && state.index > 0),
+            canForward: Boolean(state && state.index < state.stack.length - 1)
+        };
+    }
     // Admin list state (search/filters/page) is written into the current
     // history entry with replaceState: no new entry is created, Back
     // returns to this exact URL, and the breadcrumb stack entry is kept
@@ -806,6 +825,14 @@ window.tniNavigation = (() => {
     function historyStateFor(url) {
         url = absoluteUrl(url);
         const state = readHistoryState();
+        // A prediction that returns after the traversal has landed is
+        // reporting the current entry, not a future one: answer with
+        // the browser's actual availability instead of the stale
+        // custom-stack prediction (which disabled Forward after Back).
+        if (url === absoluteUrl(window.location.href)) {
+            const browser = browserHistoryState();
+            if (browser) return browser;
+        }
         if (!state) return { canBack: true, canForward: false }; // fresh entry: Back becomes available
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
         if (state.stack[base - 1] === url || (pendingTraversalIndex !== null && base < state.index))
@@ -820,6 +847,15 @@ window.tniNavigation = (() => {
     let initialHistorySyncDone = false;
     function syncHistory(url, isNewNavigation) {
         url = absoluteUrl(url);
+        // Stale async sync guard: a queued LocationChanged/render sync
+        // for the previous page can arrive after Back has already
+        // landed. Syncing that old URL as a fresh entry truncated the
+        // forward stack and pushed a duplicate, leaving Forward
+        // disabled/no-op on the page the user was actually on. Only
+        // the current entry may mutate the stack; the real landing
+        // sync (same path as the address bar) still runs normally.
+        if (!samePath(url, window.location.href))
+            return currentHistoryState(readHistoryState());
         // Full-load traversal (typed 404 URL, then Back/Forward):
         // the document reloads, so popstate never fires and the
         // pending index is lost. Without this the landing sync was
@@ -884,7 +920,7 @@ window.tniNavigation = (() => {
         }
         pendingTraversalIndex = null;
         try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { }
-        return { canBack: state.index > 0, canForward: state.index < state.stack.length - 1 };
+        return currentHistoryState(state);
     }
     let pendingTraversalTimer = 0;
     function armPendingTraversalReset() {
@@ -917,7 +953,18 @@ window.tniNavigation = (() => {
         const state = readHistoryState();
         if (!state) { window.history.forward(); return true; }
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
-        if (base >= state.stack.length - 1) return false;
+        if (base >= state.stack.length - 1) {
+            // Custom stack at its end is not proof the browser has no
+            // forward entry (desync after reload/deep link/stale sync
+            // made Forward a dead button). Only a definite browser
+            // "cannot go forward" stops the click; otherwise let the
+            // browser traverse and the landing sync reconciles state.
+            if (window.navigation?.canGoForward === false) return false;
+            pendingTraversalIndex = null;
+            armPendingTraversalReset();
+            window.history.forward();
+            return true;
+        }
         pendingTraversalIndex = base + 1;
         armPendingTraversalReset();
         window.history.forward();
@@ -1002,9 +1049,33 @@ window.tniNavigation = (() => {
         overlay.id = 'tni-nav-skeleton';
         overlay.setAttribute('role', 'status');
         overlay.setAttribute('aria-label', 'Loading page');
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:35;pointer-events:none;background:linear-gradient(180deg,#eff6ff,#ffffff);padding:5.5rem 1rem 1rem';
+        // Bound the skeleton to the main content column only. The old
+        // full-viewport overlay (inset:0) ran underneath the fixed
+        // desktop sidebar (z-40), so its left edge was clipped, while
+        // covering the sticky header and the footer. Measuring
+        // #page-content keeps sidebar/header/footer visible and the
+        // skeleton aligned with the page it replaces; the top is also
+        // clipped below the sticky header when scrolled, and the
+        // bottom ends where main ends, before the footer.
+        const main = document.getElementById('page-content');
+        const mainRect = main?.getBoundingClientRect();
+        const headerRect = document.querySelector('header')?.getBoundingClientRect();
+        const headerBottom = headerRect && headerRect.bottom > 0 ? headerRect.bottom : 0;
+        const left = mainRect ? Math.max(0, mainRect.left) : 0;
+        const top = mainRect ? Math.max(mainRect.top, headerBottom) : headerBottom;
+        const width = mainRect ? mainRect.width : window.innerWidth;
+        const bottom = mainRect ? mainRect.bottom : window.innerHeight;
+        const height = Math.max(0, bottom - top);
+        const mainStyle = main ? window.getComputedStyle(main) : null;
+        const padLeft = mainStyle?.paddingLeft || '1rem';
+        const padRight = mainStyle?.paddingRight || '1rem';
+        const clippedByHeader = Boolean(mainRect && mainRect.top < headerBottom);
+        const padTop = clippedByHeader
+            ? '1rem'
+            : `calc(${mainStyle?.paddingTop || '1.25rem'} + 3rem)`;
+        overlay.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;z-index:35;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#eff6ff,#ffffff);padding:${padTop} ${padRight} 1rem ${padLeft};box-sizing:border-box`;
         const row = '<div aria-hidden="true" style="display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.75rem;animation:tni-nav-pulse 1.4s ease-in-out infinite"><span style="width:1.75rem;height:1.75rem;border-radius:.5rem;background:#dbeafe;flex-shrink:0"></span><span style="flex:1;min-width:0"><span style="display:block;height:.875rem;width:66%;border-radius:.25rem;background:#e2e8f0"></span><span style="display:block;height:.75rem;width:50%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span><span style="display:block;height:.75rem;width:33%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span></span></div>';
-        overlay.innerHTML = '<div style="max-width:100rem;margin:0 auto;border:1px solid rgba(255,255,255,.8);border-radius:1.5rem;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,.06);padding:1rem">'
+        overlay.innerHTML = '<div style="width:100%;border:1px solid rgba(255,255,255,.8);border-radius:1.5rem;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,.06);padding:1rem;box-sizing:border-box">'
             + row.repeat(6)
             + '</div><style>@keyframes tni-nav-pulse{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#tni-nav-skeleton div{animation:none!important}}</style>';
         document.body.appendChild(overlay);

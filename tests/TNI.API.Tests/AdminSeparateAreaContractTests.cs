@@ -756,6 +756,36 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("tni-nav-skeleton", navJs);
         Assert.Contains("navigationTargetPath", navJs);
         Assert.Contains("data-no-nav-skeleton", navJs);
+        // Transition skeleton is bounded to the main content column:
+        // the old full-viewport overlay was clipped by the fixed
+        // sidebar and covered the sticky header/footer.
+        Assert.Contains("Bound the skeleton to the main content column only", navJs);
+        Assert.Contains("main?.getBoundingClientRect()", navJs);
+        Assert.Contains("Math.max(mainRect.top, headerBottom)", navJs);
+        Assert.DoesNotContain("position:fixed;inset:0;z-index:35", navJs);
+        // Forward disabled/no-op root causes: stale async prediction/
+        // sync for the previous page overwrote the current arrows and
+        // truncated the stack, and goForward dead-ended when the
+        // custom stack desynced from browser history. Stale results
+        // are sequence/path guarded, stale syncs cannot mutate the
+        // stack, browser availability wins for the current entry,
+        // and Forward falls back to browser traversal.
+        Assert.Contains("_historyRequestSequence", back);
+        Assert.Contains("PathOf(targetLocation)", back);
+        Assert.Contains("PathOf(url)", back);
+        Assert.Contains("Stale async sync guard", navJs);
+        Assert.Contains("browserHistoryState", navJs);
+        Assert.Contains("window.navigation?.canGoForward === false", navJs);
+        // Footer width/copyright: inner cap matches the main content
+        // box (1600px incl. lg:px-8 = 1536px) inside the same padding,
+        // and a balanced grid centres the copyright in the full
+        // footer width instead of the space left after the tagline.
+        var enterpriseFooter = RepoFile("src", "TNI.Blazor", "Components", "Layout", "TniEnterpriseFooter.razor");
+        Assert.Contains("max-w-[1536px]", enterpriseFooter);
+        Assert.DoesNotContain("max-w-[1600px]", enterpriseFooter);
+        Assert.DoesNotContain("lg:px-10", enterpriseFooter);
+        Assert.Contains("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]", enterpriseFooter);
+        Assert.Contains("id=\"tni-footer-copyright\"", enterpriseFooter);
         // QA search terms: Aditya (name), AWS/Google (provider),
         // AB101 compact exam-code match, Users multi-word search and
         // verified=false = NOT(both) incl. mixed Admin state.

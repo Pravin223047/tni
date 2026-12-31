@@ -32,6 +32,11 @@
     // to go. Disabled is only for a known stack start/end.
     private bool _historyKnown;
     private string? _syncedUri;
+    // Monotonic request sequence: async history prediction/sync results
+    // can return after a later Back/Forward has already landed. A stale
+    // result for the previous page must never overwrite the current
+    // page's arrows (it disabled Forward after Back).
+    private int _historyRequestSequence;
     private IDisposable? _locationChangingRegistration;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
 
@@ -54,15 +59,22 @@
         // disabled) state for the whole load. Predict in the background;
         // LocationChanged syncs exactly when navigation completes.
         _historyKnown = false;
-        _ = PredictHistoryStateAsync(context.TargetLocation);
+        var sequence = ++_historyRequestSequence;
+        _ = PredictHistoryStateAsync(context.TargetLocation, sequence);
         return ValueTask.CompletedTask;
     }
 
-    private async Task PredictHistoryStateAsync(string targetLocation)
+    private async Task PredictHistoryStateAsync(string targetLocation, int sequence)
     {
         try
         {
             var state = await JS.InvokeAsync<HistoryState>("tniNavigation.historyStateFor", targetLocation);
+            // Ignore a prediction that returned after a newer
+            // navigation/Back landed: applying it showed the previous
+            // page's Forward state on the current page.
+            if (sequence != _historyRequestSequence
+                || !string.Equals(PathOf(targetLocation), PathOf(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
+                return;
             _canBack = state.CanBack;
             _canForward = state.CanForward;
             _historyKnown = true;
@@ -70,6 +82,11 @@
         }
         catch { /* Stay unknown (arrows usable); LocationChanged syncs. */ }
     }
+
+    private static string PathOf(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var absolute)
+            ? absolute.AbsolutePath
+            : uri.Split('?', '#')[0];
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
         _ = InvokeAsync(async () =>
@@ -98,12 +115,19 @@
 
     private async Task RefreshHistoryStateAsync(string url, bool isNewNavigation)
     {
+        var sequence = ++_historyRequestSequence;
         // Serialize syncs: overlapping LocationChanged handlers could call
         // syncHistory out of order and truncate the forward stack.
         await _syncGate.WaitAsync();
         try
         {
             var state = await JS.InvokeAsync<HistoryState>("tniNavigation.syncHistory", url, isNewNavigation);
+            // A queued sync for a page the user has already left (rapid
+            // Back during load) must not mark that page synced or apply
+            // its arrow state here; the current page syncs itself.
+            if (sequence != _historyRequestSequence
+                || !string.Equals(PathOf(url), PathOf(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
+                return;
             _syncedUri = url;
             _canBack = state.CanBack;
             _canForward = state.CanForward;
@@ -118,6 +142,7 @@
 
     public void Dispose()
     {
+        _historyRequestSequence++;
         Navigation.LocationChanged -= OnLocationChanged;
         _locationChangingRegistration?.Dispose();
     }
