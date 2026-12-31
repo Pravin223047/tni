@@ -2,17 +2,19 @@ using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TNI.API.Controllers;
+using TNI.Domain.Policies;
 
 namespace TNI.API.Tests;
 
 public sealed class HrClaimsControllerContractTests
 {
     [Fact]
-    public void Controller_RequiresHrReviewerRole()
+    public void Controller_RequiresHrReviewerOrExactAdminPolicy()
     {
         var attribute = typeof(HrClaimsController).GetCustomAttribute<AuthorizeAttribute>();
         Assert.NotNull(attribute);
-        Assert.Equal("HRReviewer", attribute!.Roles);
+        Assert.Equal(TniAdminPolicy.HrAccessPolicy, attribute!.Policy);
+        Assert.Null(attribute.Roles);
     }
 
     [Theory]
