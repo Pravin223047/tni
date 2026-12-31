@@ -292,8 +292,8 @@
                         @if (!_searchDropdownDismissed && _globalSearchLoaded && !string.IsNullOrWhiteSpace(_headerTerm) && _globalResults.Count == 0)
                             {
                                 <div role="status" class="pointer-events-none absolute left-0 top-full z-50 mt-2 w-full rounded-xl border border-blue-100 bg-white px-4 py-3 shadow-xl">
-                                    <p class="text-sm font-semibold text-slate-800">No results found</p>
-                                    <p class="mt-0.5 text-xs text-slate-500">No application matches “@_headerTerm.Trim()”. Check the Application ID, reference or certification.</p>
+                                    <p class="pointer-events-none text-sm font-semibold text-slate-800">No results found</p>
+                                    <p class="pointer-events-none mt-0.5 text-xs text-slate-500">No application matches “@_headerTerm.Trim()”. Check the Application ID, reference or certification.</p>
                                 </div>
                             }
                         @if (_globalResults.Count > 0)
@@ -437,6 +437,8 @@
 
     private bool _globalSearchLoaded;
     private Task? _globalSearchLoadTask;
+    private DotNetObjectReference<DashboardLayout>? _searchOverlayReference;
+    private bool _searchOverlayRegistered;
     private Task LoadGlobalApplicationsAsync()
     {
         // Share the dashboard's in-flight fetch (bounded inside the
@@ -476,7 +478,10 @@
             x.CertificationName.Contains(token, StringComparison.OrdinalIgnoreCase) ||
             x.Provider.Contains(token, StringComparison.OrdinalIgnoreCase) ||
             x.Status.Contains(token.Replace("-", ""), StringComparison.OrdinalIgnoreCase) ||
-            (x.ExamCode ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase)))
+            (x.ExamCode ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase) ||
+            // AB101 finds AB-101; hyphenless ID/reference too.
+            (x.ExamCode ?? string.Empty).Replace("-", "").Contains(token.Replace("-", ""), StringComparison.OrdinalIgnoreCase) ||
+            x.ApplicationNumber.Replace("-", "").Contains(token.Replace("-", ""), StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(x => x.CreatedAt)
             .Take(3)
             .ToList();
@@ -495,10 +500,36 @@
         InvokeAsync(StateHasChanged);
     }
 
+    [Microsoft.JSInterop.JSInvokable]
+    public Task CloseEmployeeGlobalSearch()
+    {
+        // Outside click / Escape anywhere dismisses the dropdown (text
+        // is kept; typing again reopens it). Without this the open
+        // dropdown stayed over the page and its result buttons blocked
+        // navigation clicks underneath.
+        _globalResults = [];
+        _searchDropdownDismissed = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
     public void Dispose()
     {
         Navigation.LocationChanged -= OnLocationChanged;
         _locationChangingRegistration?.Dispose();
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        if (_searchOverlayRegistered)
+        {
+            _searchOverlayRegistered = false;
+            try
+            {
+                _ = JS.InvokeVoidAsync("tniNavigation.unregisterEmployeeSearch").AsTask()
+                    .ContinueWith(_ => _searchOverlayReference?.Dispose(), TaskScheduler.Default);
+            }
+            catch { _searchOverlayReference?.Dispose(); }
+        }
+        else _searchOverlayReference?.Dispose();
     }
     private ElementReference _headerSearchInput;
     private bool _focusHeaderSearchAfterRender;
@@ -531,6 +562,13 @@
             }, TaskScheduler.Default).Unwrap();
         }
         if (firstRender) _ = LoadGlobalApplicationsAsync();
+        if (!_searchOverlayRegistered)
+        {
+            _searchOverlayRegistered = true;
+            _searchOverlayReference = DotNetObjectReference.Create(this);
+            try { await JS.InvokeVoidAsync("tniNavigation.registerEmployeeSearch", _searchOverlayReference); }
+            catch { _searchOverlayRegistered = false; }
+        }
 
         if (_focusDrawerAfterRender && _isMobileNavigationOpen)
         {
@@ -622,7 +660,15 @@
         var target = $"/applications?search={Uri.EscapeDataString(term)}";
         if (Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/').Equals("applications", StringComparison.OrdinalIgnoreCase))
         {
-            await JS.InvokeVoidAsync("history.replaceState", null, string.Empty, target);
+            try
+            {
+                await JS.InvokeVoidAsync("tniNavigation.replaceUrlState", target);
+            }
+            catch
+            {
+                Navigation.NavigateTo(target);
+                return;
+            }
             await InvokeAsync(StateHasChanged);
         }
         else
@@ -669,6 +715,15 @@
             Logger.LogWarning(exception, "Global search key handling failed.");
             _globalResults = [];
             _searchDropdownDismissed = true;
+            // Enter must still navigate even if suggestion handling
+            // failed; never leave the user on a dead dropdown or the
+            // unexpected-error UI.
+            var fallbackTerm = (_headerTerm ?? string.Empty).Trim();
+            if (args.Key == "Enter" && fallbackTerm.Length > 0)
+            {
+                try { Navigation.NavigateTo($"/applications?search={Uri.EscapeDataString(fallbackTerm)}"); }
+                catch { }
+            }
         }
         if ((args.Key == "ArrowUp" || args.Key == "ArrowDown") && _globalResults.Count > 0)
         {

@@ -74,6 +74,7 @@ public sealed class HrClaimsController : ControllerBase
             foreach (var token in search.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6))
             {
                 var term = token;
+                var compact = term.Replace("-", "").Replace("_", "");
                 var isApplicationId = Guid.TryParse(term, out var applicationId);
                 var statuses = Enum.GetValues<TniApplicationStatus>()
                     .Where(st => st.ToString().Contains(term.Replace("-", ""), StringComparison.OrdinalIgnoreCase))
@@ -82,9 +83,12 @@ public sealed class HrClaimsController : ControllerBase
                     (isApplicationId && x.a.Id == applicationId) ||
                     statuses.Contains(x.a.Status) ||
                     x.a.ApplicationNumber.Contains(term) ||
+                    x.a.ApplicationNumber.Replace("-", "").Contains(compact) ||
                     (x.a.ApprovalReference != null && x.a.ApprovalReference.Contains(term)) ||
                     x.a.CertificationName.Contains(term) || x.a.EmployeeId.Contains(term) ||
-                    (x.a.ExamCode ?? "").Contains(term) || x.a.Provider.Contains(term) ||
+                    (x.a.ExamCode ?? "").Contains(term) ||
+                    (x.a.ExamCode ?? "").Replace("-", "").Contains(compact) ||
+                    x.a.Provider.Contains(term) ||
                     x.a.Category.Contains(term) ||
                     x.u.FullName.Contains(term) || (x.u.Email ?? "").Contains(term));
             }

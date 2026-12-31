@@ -35,12 +35,18 @@ public sealed class AdminIdentityController : ControllerBase
         var query = _users.Users.AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            query = query.Where(user => user.Email!.Contains(term) || user.FullName.Contains(term) || user.EmployeeId!.Contains(term));
+            foreach (var token in search.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6))
+            {
+                var term = token;
+                query = query.Where(user => user.Email!.Contains(term) || user.FullName.Contains(term) || user.EmployeeId!.Contains(term));
+            }
         }
         // verified= (empty) means no filter, not a binding failure.
+        // verified=false is NOT(both), matching "Verification required".
         if (bool.TryParse(verified, out var verifiedValue))
-            query = query.Where(user => user.EmailConfirmed == verifiedValue && user.IsCompanyEmailVerified == verifiedValue);
+            query = verifiedValue
+                ? query.Where(user => user.EmailConfirmed && user.IsCompanyEmailVerified)
+                : query.Where(user => !(user.EmailConfirmed && user.IsCompanyEmailVerified));
         if (!string.IsNullOrWhiteSpace(role))
         {
             var roleName = role.Trim();

@@ -208,12 +208,22 @@ public sealed class AdminController : ControllerBase
         var query = _users.Users.AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            query = query.Where(u => u.Email!.Contains(term) || u.FullName.Contains(term) || u.EmployeeId.Contains(term));
+            // Token-by-token like claims search: "Singh Aditya" and
+            // "Aditya 1103866" match across name/email/employee ID.
+            foreach (var token in search.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6))
+            {
+                var term = token;
+                query = query.Where(u => u.Email!.Contains(term) || u.FullName.Contains(term) || u.EmployeeId.Contains(term));
+            }
         }
         var verifiedValue = ParseBool(verified);
         if (verifiedValue is not null)
-            query = query.Where(u => u.EmailConfirmed == verifiedValue && u.IsCompanyEmailVerified == verifiedValue);
+            // "Verification required" is NOT(both verified): a mixed
+            // state (e.g. Admin EmailConfirmed only) must appear
+            // under verified=false, not in neither filter.
+            query = verifiedValue.Value
+                ? query.Where(u => u.EmailConfirmed && u.IsCompanyEmailVerified)
+                : query.Where(u => !(u.EmailConfirmed && u.IsCompanyEmailVerified));
         var lockedValue = ParseBool(locked);
         var now = DateTimeOffset.UtcNow;
         if (lockedValue == true) query = query.Where(u => u.LockoutEnd != null && u.LockoutEnd > now);
@@ -319,6 +329,9 @@ public sealed class AdminController : ControllerBase
             foreach (var token in search.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6))
             {
                 var term = token;
+                // Compact form so AB101 finds exam code AB-101 (and a
+                // hyphenless Application ID / approval reference).
+                var compact = term.Replace("-", "").Replace("_", "");
                 var isId = Guid.TryParse(term, out var claimId);
                 var statuses = Enum.GetValues<TniApplicationStatus>()
                     .Where(st => st.ToString().Contains(term.Replace("-", ""), StringComparison.OrdinalIgnoreCase))
@@ -326,9 +339,12 @@ public sealed class AdminController : ControllerBase
                 query = query.Where(x => (isId && x.a.Id == claimId)
                     || statuses.Contains(x.a.Status)
                     || x.a.ApplicationNumber.Contains(term) || x.a.ApprovalReference.Contains(term)
+                    || x.a.ApplicationNumber.Replace("-", "").Contains(compact)
+                    || x.a.ApprovalReference.Replace("-", "").Contains(compact)
                     || x.a.CertificationName.Contains(term) || x.a.Provider.Contains(term)
                     || x.a.Category.Contains(term) || x.a.Result.Contains(term)
-                    || x.a.ExamCode.Contains(term) || x.a.EmployeeId.Contains(term)
+                    || x.a.ExamCode.Contains(term) || x.a.ExamCode.Replace("-", "").Contains(compact)
+                    || x.a.EmployeeId.Contains(term)
                     || (x.u != null && ((x.u.Email != null && x.u.Email.Contains(term))
                         || x.u.FullName.Contains(term) || x.u.EmployeeId.Contains(term))));
             }
@@ -358,8 +374,12 @@ public sealed class AdminController : ControllerBase
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
+            var compact = term.Replace("-", "").Replace("_", "").Replace(" ", "");
             query = query.Where(x => x.d.OriginalFileName.Contains(term) || x.a.ApplicationNumber.Contains(term)
-                || x.a.EmployeeId.Contains(term) || x.a.CertificationName.Contains(term));
+                || x.a.ApplicationNumber.Replace("-", "").Contains(compact)
+                || x.a.EmployeeId.Contains(term) || x.a.CertificationName.Contains(term)
+                || x.a.Provider.Contains(term) || x.a.ExamCode.Contains(term)
+                || x.a.ExamCode.Replace("-", "").Contains(compact));
         }
         if (ParseEnum<TniDocumentType>(type) is { } documentType)
             query = query.Where(x => x.d.DocumentType == documentType);
@@ -771,7 +791,9 @@ public sealed record SettingRequest(string Key, string Value);
     {
         var userQuery = _users.Users.AsQueryable();
         if (ParseBool(verified) is { } verifiedValue)
-            userQuery = userQuery.Where(u => u.EmailConfirmed == verifiedValue && u.IsCompanyEmailVerified == verifiedValue);
+            userQuery = verifiedValue
+                ? userQuery.Where(u => u.EmailConfirmed && u.IsCompanyEmailVerified)
+                : userQuery.Where(u => !(u.EmailConfirmed && u.IsCompanyEmailVerified));
         if (!string.IsNullOrWhiteSpace(role))
         {
             // Role filter in SQL before Take (was: take 5,000, then a

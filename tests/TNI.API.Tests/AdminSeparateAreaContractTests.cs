@@ -660,6 +660,35 @@ public sealed class AdminSeparateAreaContractTests
         // not double-handled with the input's own Escape.
         Assert.Contains("WaitAsync(TimeSpan.FromSeconds(3))", layout);
         Assert.Contains("inSearchInput", navJs);
+        // Global search Enter/dropdown-block root causes: outside
+        // close cancels the pending debounce (it reopened the
+        // dropdown over navigation), status text inside the
+        // pointer-events-none dropdown is itself click-through
+        // (child default auto blocked clicks), suggestion JSON
+        // parsing tolerates null/non-string fields, and employee
+        // search closes on outside click/Escape with Enter fallback.
+        Assert.Contains("CancelPendingSearch();", layout);
+        Assert.Contains("pointer-events-none px-4 py-3", layout);
+        Assert.Contains("JsonValueKind.String", layout);
+        Assert.Contains("CloseEmployeeGlobalSearch", dashboardLayout);
+        Assert.Contains("registerEmployeeSearch", dashboardLayout);
+        Assert.Contains("registerEmployeeSearch", navJs);
+        Assert.Contains("employeeSearchPointerDown", navJs);
+        Assert.Contains("pointer-events-none text-sm font-semibold", dashboardLayout);
+        // Immediate skeleton on navigation click (capture phase,
+        // before the Blazor round-trip) so no stale frame shows;
+        // hands off to the layout skeleton / target page, and a
+        // guard dialog removes it.
+        Assert.Contains("showNavigationSkeleton", navJs);
+        Assert.Contains("tni-nav-skeleton", navJs);
+        Assert.Contains("navigationTargetPath", navJs);
+        Assert.Contains("data-no-nav-skeleton", navJs);
+        // QA search terms: Aditya (name), AWS/Google (provider),
+        // AB101 compact exam-code match, Users multi-word search and
+        // verified=false = NOT(both) incl. mixed Admin state.
+        Assert.Contains("ExamCode.Replace(\"-\", \"\").Contains(compact)", admin);
+        Assert.Contains("!(u.EmailConfirmed && u.IsCompanyEmailVerified)", admin);
+        Assert.Contains("!(user.EmailConfirmed && user.IsCompanyEmailVerified)", RepoFile("src", "TNI.API", "Controllers", "AdminIdentityController.cs"));
         // Transitions/settings/reports: no artificial shell blanking,
         // employee overlay covers stale page, compact skeleton,
         // settings defaults immediate + bounded parallel load, Reports

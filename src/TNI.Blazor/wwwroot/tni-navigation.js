@@ -110,6 +110,39 @@ window.tniNavigation = (() => {
         url.searchParams.delete('search');
         window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     }
+    // Employee global-search dropdown: close on outside click / Escape
+    // wherever focus is. It previously only closed on navigation,
+    // Escape inside the input, or clear, so an open dropdown stayed
+    // over the page blocking clicks underneath it.
+    let employeeSearchRef = null;
+    function employeeSearchDropdownOpen() {
+        const root = document.getElementById('employee-global-search');
+        return !!root && !!root.querySelector('[role="listbox"],[role="status"]');
+    }
+    function employeeSearchPointerDown(event) {
+        if (!employeeSearchRef || !employeeSearchDropdownOpen()) return;
+        if (!event.target.closest?.('#employee-global-search'))
+            employeeSearchRef.invokeMethodAsync('CloseEmployeeGlobalSearch').catch(() => { });
+    }
+    function employeeSearchKeyDown(event) {
+        if (event.key !== 'Escape' || !employeeSearchRef) return;
+        // The input's own Escape handler clears text/dropdown; only
+        // handle Escape pressed outside the input here.
+        if (event.target?.id === 'employee-claim-search') return;
+        if (employeeSearchDropdownOpen())
+            employeeSearchRef.invokeMethodAsync('CloseEmployeeGlobalSearch').catch(() => { });
+    }
+    function registerEmployeeSearch(dotNetRef) {
+        unregisterEmployeeSearch();
+        employeeSearchRef = dotNetRef;
+        document.addEventListener('pointerdown', employeeSearchPointerDown, true);
+        document.addEventListener('keydown', employeeSearchKeyDown, true);
+    }
+    function unregisterEmployeeSearch() {
+        document.removeEventListener('pointerdown', employeeSearchPointerDown, true);
+        document.removeEventListener('keydown', employeeSearchKeyDown, true);
+        employeeSearchRef = null;
+    }
     function registerAdminOverlays(dotNetRef) {
         unregisterAdminOverlays();
         adminOverlayRef = dotNetRef;
@@ -880,6 +913,77 @@ window.tniNavigation = (() => {
         observer.observe(document.body, { childList: true, subtree: true });
         window.setTimeout(() => { observer.disconnect(); remove(); }, 12000);
     }
+    // Immediate skeleton on navigation click: Blazor Server needs a
+    // SignalR round-trip before the layout's _navigating skeleton can
+    // render, so the previous page stayed visible for that frame
+    // (stale content under a click that already happened). Show a
+    // click-through skeleton overlay synchronously in the capture
+    // phase; hand off to the Blazor skeleton (aria-busy) or remove it
+    // when the target page renders / a guard dialog cancels.
+    let navSkeletonTimer = 0;
+    function hideNavigationSkeleton() {
+        document.getElementById('tni-nav-skeleton')?.remove();
+        if (navSkeletonTimer) { window.clearTimeout(navSkeletonTimer); navSkeletonTimer = 0; }
+    }
+    function showNavigationSkeleton(targetPath) {
+        hideNavigationSkeleton();
+        const startPath = window.location.pathname;
+        const overlay = document.createElement('div');
+        overlay.id = 'tni-nav-skeleton';
+        overlay.setAttribute('role', 'status');
+        overlay.setAttribute('aria-label', 'Loading page');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:35;pointer-events:none;background:linear-gradient(180deg,rgba(239,246,255,.92),rgba(255,255,255,.94));padding:5.5rem 1rem 1rem';
+        const row = '<div aria-hidden="true" style="display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.75rem;animation:tni-nav-pulse 1.4s ease-in-out infinite"><span style="width:1.75rem;height:1.75rem;border-radius:.5rem;background:#dbeafe;flex-shrink:0"></span><span style="flex:1;min-width:0"><span style="display:block;height:.875rem;width:66%;border-radius:.25rem;background:#e2e8f0"></span><span style="display:block;height:.75rem;width:50%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span><span style="display:block;height:.75rem;width:33%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span></span></div>';
+        overlay.innerHTML = '<div style="max-width:100rem;margin:0 auto;border:1px solid rgba(255,255,255,.8);border-radius:1.5rem;background:rgba(255,255,255,.92);box-shadow:0 1px 2px rgba(15,23,42,.06);padding:1rem">'
+            + row.repeat(6)
+            + '</div><style>@keyframes tni-nav-pulse{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#tni-nav-skeleton div{animation:none!important}}</style>';
+        document.body.appendChild(overlay);
+        const done = () => { observer.disconnect(); hideNavigationSkeleton(); };
+        const check = () => {
+            // Guard dialog (Leave/Stay) means navigation was paused:
+            // never keep the skeleton over it.
+            if (document.querySelector('[role="alertdialog"],[data-tni-leave-dialog]')) { done(); return; }
+            const main = document.getElementById('page-content');
+            const busy = main?.getAttribute('aria-busy') === 'true';
+            const pathChanged = window.location.pathname !== startPath;
+            const arrived = targetPath ? window.location.pathname === targetPath : pathChanged;
+            // Hand off once Blazor's own skeleton is rendered (busy),
+            // or the target page is current and no longer busy.
+            if (busy || (arrived && !busy && pathChanged)) done();
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
+        navSkeletonTimer = window.setTimeout(done, 12000);
+        return overlay;
+    }
+    function navigationTargetPath(event) {
+        const link = event.target?.closest?.('a[href]');
+        if (link) {
+            if (link.target === '_blank' || link.hasAttribute('download')
+                || link.hasAttribute('data-no-nav-skeleton')
+                || link.getAttribute('aria-disabled') === 'true') return null;
+            let url;
+            try { url = new URL(link.href, window.location.href); } catch { return null; }
+            if (url.origin !== window.location.origin) return null;
+            if (url.pathname === window.location.pathname) return null; // query/hash only
+            if (url.pathname.startsWith('/auth/')) return null;
+            if (isClaimLink(event.target)) return null; // claim overlay owns it
+            return url.pathname;
+        }
+        const backForward = event.target?.closest?.('button[aria-label="Go back to previous page"],button[aria-label="Go forward to next page"]');
+        if (backForward && !backForward.disabled) return '';
+        return null;
+    }
+    document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const target = navigationTargetPath(event);
+        if (target !== null) showNavigationSkeleton(target || null);
+    }, true);
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return;
+        const input = event.target?.closest?.('#admin-claim-search,#employee-claim-search');
+        if (input && input.value.trim().length > 0) showNavigationSkeleton(null);
+    }, true);
     document.addEventListener('pointerover', event => { if (isClaimLink(event.target)) prefetchClaim(); }, { passive: true });
     document.addEventListener('focusin', event => { if (isClaimLink(event.target)) prefetchClaim(); });
     document.addEventListener('click', event => {
@@ -918,6 +1022,10 @@ window.tniNavigation = (() => {
         unregisterAdminOverlays,
         registerNotificationCentre,
         unregisterNotificationCentre,
+        registerEmployeeSearch,
+        unregisterEmployeeSearch,
+        showNavigationSkeleton,
+        hideNavigationSkeleton,
         notificationSound
     };
 })();
