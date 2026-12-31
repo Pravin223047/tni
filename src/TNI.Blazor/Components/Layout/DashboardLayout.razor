@@ -378,6 +378,7 @@
     private string? _headerTerm;
     private string? _headerInitial;
     private CancellationTokenSource? _searchDebounceCts;
+    private bool _disposed;
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalApplications = [];
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalResults = [];
     private int _globalSelectedIndex;
@@ -530,10 +531,16 @@
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         Navigation.LocationChanged -= OnLocationChanged;
         _locationChangingRegistration?.Dispose();
+        // Cancel + null only; the debounce invocation disposes its
+        // own CTS in finally. Disposing here left the field pointing
+        // at a disposed source, so a late clear/Enter Cancel threw
+        // ObjectDisposedException and faulted the circuit.
         _searchDebounceCts?.Cancel();
-        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = null;
         if (_searchOverlayRegistered)
         {
             _searchOverlayRegistered = false;
@@ -627,6 +634,7 @@
         // the input handler and the document overlay handler.
         if (string.IsNullOrEmpty(_headerTerm) && _globalResults.Count == 0 && _searchDropdownDismissed) return;
         _searchDebounceCts?.Cancel();
+        _searchDebounceCts = null;
         _headerTerm = string.Empty;
         _headerInitial = string.Empty;
         _searchTerm = string.Empty;
@@ -655,16 +663,25 @@
         _globalResults = MatchGlobalResults(term);
         _globalSelectedIndex = 0;
         _arrowSelected = false;
+        // Cancel the previous debounce only; each invocation owns
+        // its CTS and disposes it in finally (replacing without
+        // disposing leaked it, disposing here would leave the field
+        // pointing at a disposed source for the next Cancel).
         _searchDebounceCts?.Cancel();
-        _searchDebounceCts = new CancellationTokenSource();
-        var token = _searchDebounceCts.Token;
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
         try
         {
-            await Task.Delay(250, token);
+            await Task.Delay(250, cts.Token);
             _searchTerm = _headerTerm;
             await InvokeAsync(StateHasChanged);
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_searchDebounceCts, cts)) _searchDebounceCts = null;
+            cts.Dispose();
+        }
     }
     private void NavigateToApplicationsSearch(string term)
     {
@@ -676,6 +693,7 @@
         // then navigate once; force-load fallback guarantees Enter
         // is never a dead end.
         _searchDebounceCts?.Cancel();
+        _searchDebounceCts = null;
         _globalResults = [];
         _searchDropdownDismissed = true;
         _searchTerm = term;

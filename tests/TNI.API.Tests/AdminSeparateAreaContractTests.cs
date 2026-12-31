@@ -716,6 +716,16 @@ public sealed class AdminSeparateAreaContractTests
         // parsing tolerates null/non-string fields, and employee
         // search closes on outside click/Escape with Enter fallback.
         Assert.Contains("CancelPendingSearch();", layout);
+        // Disposed-CTS root cause: ScheduleSuggestions/Dispose
+        // disposed the debounce CTS but left the field pointing at
+        // it, so CancelPendingSearch (OnLocationChanged) threw
+        // ObjectDisposedException. Cancel + null only; the owning
+        // debounce task disposes its own CTS in finally. Same
+        // pattern in the employee layout.
+        Assert.DoesNotContain("_searchDebounceCts?.Dispose()", layout);
+        Assert.DoesNotContain("_searchDebounceCts?.Dispose()", dashboardLayout);
+        Assert.Contains("if (ReferenceEquals(_searchDebounceCts, cts)) _searchDebounceCts = null;", layout);
+        Assert.Contains("if (ReferenceEquals(_searchDebounceCts, cts)) _searchDebounceCts = null;", dashboardLayout);
         Assert.Contains("pointer-events-none px-4 py-3", layout);
         Assert.Contains("JsonValueKind.String", layout);
         Assert.Contains("CloseEmployeeGlobalSearch", dashboardLayout);

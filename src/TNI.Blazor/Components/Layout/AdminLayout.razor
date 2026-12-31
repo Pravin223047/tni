@@ -388,20 +388,31 @@
     }
     private void ScheduleSuggestions()
     {
+        // Cancel only, never dispose here: the previous debounce task
+        // still holds its CTS and disposes it in its own finally.
+        // Disposing it here (and in Dispose) left _searchDebounceCts
+        // pointing at a disposed source, so the next
+        // CancelPendingSearch (e.g. OnLocationChanged after the
+        // layout was disposed) threw ObjectDisposedException and
+        // faulted the circuit.
         _searchDebounceCts?.Cancel();
-        _searchDebounceCts?.Dispose();
-        _searchDebounceCts = new CancellationTokenSource();
-        var token = _searchDebounceCts.Token;
-        _searchLoadTask = DebouncedLoadAsync(token);
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
+        _searchLoadTask = DebouncedLoadAsync(cts);
     }
-    private async Task DebouncedLoadAsync(CancellationToken token)
+    private async Task DebouncedLoadAsync(CancellationTokenSource cts)
     {
         try
         {
-            await Task.Delay(120, token);
+            await Task.Delay(120, cts.Token);
             await LoadSuggestionsAsync();
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_searchDebounceCts, cts)) _searchDebounceCts = null;
+            cts.Dispose();
+        }
     }
     private async Task LoadSuggestionsAsync()
     {
@@ -465,7 +476,10 @@
     {
         // Invalidate any in-flight/debounced suggestion load so it
         // cannot reopen the dropdown after Escape or navigation.
+        // Cancel + null only; the debounce task disposes its own CTS
+        // in finally, so Cancel can never hit a disposed source.
         _searchDebounceCts?.Cancel();
+        _searchDebounceCts = null;
         _searchSequence++;
         _pendingArrowDelta = 0;
         _searchLoading = false;
@@ -519,9 +533,8 @@
         _arrowSelected = false;
         if (_adminSearch.Trim().Length < 1)
         {
-            _searchDebounceCts?.Cancel();
-            _searchSequence++;
-            _suggestions = []; _searchOpen = false; _searchLoading = false; _selectedSuggestion = -1;
+            CancelPendingSearch();
+            _suggestions = [];
             return;
         }
         _searchOpen = true; _searchLoading = true;
@@ -582,12 +595,15 @@
 
     public void Dispose()
     {
+        if (_disposed) return;
         _disposed = true;
+        // CancelPendingSearch cancels + nulls the debounce CTS; the
+        // debounce task disposes it in finally. Disposing it here
+        // left the field pointing at a disposed source for any
+        // late LocationChanged/overlay call.
         CancelPendingSearch();
         Navigation.LocationChanged -= OnLocationChanged;
         _locationChangingRegistration?.Dispose();
-        _searchDebounceCts?.Cancel();
-        _searchDebounceCts?.Dispose();
         if (_overlayRegistered)
         {
             _overlayRegistered = false;
