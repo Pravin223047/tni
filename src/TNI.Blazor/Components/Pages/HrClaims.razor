@@ -466,9 +466,12 @@
     private string ClaimDetailsUrl(Guid applicationId) =>
         $"/hr/claims/{applicationId:D}" + BuildQueueUrl()["/hr/claims".Length..];
 
-    private void PreserveQueueUrl() => _ = JS.InvokeVoidAsync("history.replaceState", null, string.Empty, BuildQueueUrl());
+    // replaceUrlState (not raw history.replaceState) keeps the
+    // breadcrumb stack entry in sync with the queue query, so Back
+    // matching cannot land on a stale query entry.
+    private void PreserveQueueUrl() => _ = JS.InvokeVoidAsync("tniNavigation.replaceUrlState", BuildQueueUrl());
     private ValueTask UpdateQueueUrlWithoutNavigationAsync() =>
-        JS.InvokeVoidAsync("history.replaceState", null, string.Empty, BuildQueueUrl());
+        JS.InvokeVoidAsync("tniNavigation.replaceUrlState", BuildQueueUrl());
 
     private async Task LoadQueueAsync()
     {

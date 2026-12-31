@@ -847,11 +847,49 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("aria-busy=\"@((_navigating || _shellTransition).ToString().ToLowerInvariant())\"", layout);
         Assert.Contains("aria-busy=\"@((_navigating || _shellTransition).ToString().ToLowerInvariant())\"", dashboardLayout);
         Assert.Contains("busyValue.toLowerCase() !== 'false'", navJs);
-        Assert.Contains("navSkeletonPoll = window.setInterval(check, 100)", navJs);
+        Assert.Contains("poll = window.setInterval(() => { positionOverlay(); check(); }, 100)", navJs);
         Assert.Contains("bottom = Math.min(bottom, window.innerHeight)", navJs);
         Assert.Contains("aside nav a[href], nav[data-admin-nav] a[href]", navJs);
         Assert.Contains("Active-both root cause", navJs);
-        Assert.Contains("A\n            // superseded sync must not call syncHistory at all", back);
+        Assert.Contains("A superseded sync must not call syncHistory at all", back);
+        // Immediate stale frame / rapid wrong landing / blank frames:
+        // (1) JS overlay removed on URL arrival before the DOM swap
+        // and on busy already present at click; a superseded
+        // overlay's poll removed the rapid second click's overlay;
+        // browser Back had no click to cover; same-path query links
+        // and suggestion buttons got no skeleton. (2) Stale sync
+        // guard was path-only, so an old search/page query overwrote
+        // the final entry; prediction shared the sync sequence and
+        // superseded the final landing sync; render duplicates
+        // reported fresh same-path navigation as not-new; duplicate
+        // URLs always resolved forward. (3) Overlay geometry could
+        // be zero/tiny-height, and the boot shell vanished when the
+        // empty layout shell first rendered.
+        Assert.Contains("URL arrival alone is not arrival of the page", navJs);
+        Assert.Contains("navSkeletonGeneration", navJs);
+        Assert.Contains("showNavigationSkeleton(null, true)", navJs);
+        Assert.Contains("url.search === window.location.search", navJs);
+        Assert.Contains("Global-search suggestion buttons navigate programmatically", navJs);
+        Assert.Contains("full\n        // path+query. A rejected sync does not consume", navJs);
+        Assert.Contains("pendingTraversalUrl", navJs);
+        Assert.Contains("browserEntryIndex", navJs);
+        Assert.Contains("traversalDirection", navJs);
+        Assert.Contains("accepted", navJs);
+        Assert.Contains("_predictionSequence", back);
+        Assert.Contains("EnqueueHistorySync", back);
+        Assert.Contains("ProcessHistorySyncQueueAsync", back);
+        Assert.Contains("context.IsNavigationIntercepted", back);
+        Assert.Contains("bool Accepted = true", back);
+        Assert.Contains("Pill title follows the navigation target", back);
+        Assert.Contains("_navigationSequence", layout);
+        Assert.Contains("_navigationSequence", dashboardLayout);
+        Assert.Contains("intermediate rapid landing", layout);
+        Assert.Contains("intermediate rapid landing", dashboardLayout);
+        Assert.Contains("minimum height within the viewport", navJs);
+        Assert.Contains("Compact top padding on short overlays", navJs);
+        Assert.Contains("Meaningful content only", app);
+        Assert.Contains("text.length >= 20", app);
+        Assert.Contains("tniNavigation.replaceUrlState\", BuildQueueUrl()", hrClaims);
         // QA search terms: Aditya (name), AWS/Google (provider),
         // AB101 compact exam-code match, Users multi-word search and
         // verified=false = NOT(both) incl. mixed Admin state.
@@ -885,6 +923,17 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Partial + multi-word matching", hrApi2);
         Assert.DoesNotContain("ApplicationNumber.ToLower() == normalizedTerm", hrApi2);
         Assert.Contains("tokens.All(token =>", dashboardLayout);
+        // QA residuals: Identity alias active/title, employee footer
+        // navigation double/stale active, blank Settings.
+        Assert.Contains("Identity alias routes", layout);
+        Assert.Contains("\"/admin/identity-access\"", layout);
+        Assert.Contains("\"/admin/identity\" or \"/admin/identity-access\"", back);
+        Assert.Contains("canonicalNavHref", navJs);
+        Assert.Contains("Footer/logo/header/content links are not inside the sidebar", navJs);
+        Assert.Contains("item.classList.remove('text-white')", navJs);
+        Assert.Contains("shift the overlay up instead of", navJs);
+        Assert.Contains("_settingsPrefixesKey", section);
+        Assert.Contains("prefix-set", section);
         Assert.Contains("status counts are secondary", hrClaims);
         Assert.Contains("Go to dashboard", hrClaims);
     }

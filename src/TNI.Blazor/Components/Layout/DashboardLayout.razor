@@ -398,6 +398,8 @@
     // employee application" from Admin) instead of a plain flash.
     private bool _shellTransition;
     private string? _navigatingTarget;
+    private string? _targetLocationKey;
+    private int _navigationSequence;
     private IDisposable? _locationChangingRegistration;
     private TNI.Blazor.Models.Applications.MyApplicationSummary? SelectedGlobalResult => _globalResults.Count == 0 ? null : _globalResults[Math.Clamp(_globalSelectedIndex, 0, _globalResults.Count - 1)];
     protected override void OnInitialized()
@@ -427,15 +429,18 @@
         var current = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         if (string.Equals(target, current, StringComparison.OrdinalIgnoreCase)) return;
         _navigatingTarget = target;
+        _targetLocationKey = LocationKey(context.TargetLocation);
+        var sequence = ++_navigationSequence;
         _navigating = true;
         // If a page guard (Leave/Stay) prevents this navigation, clear
         // the overlay immediately instead of covering the stayed page.
         context.CancellationToken.Register(() =>
         {
-            if (_navigating && string.Equals(_navigatingTarget, target, StringComparison.OrdinalIgnoreCase))
+            if (_navigating && sequence == _navigationSequence)
             {
                 _navigating = false;
                 _navigatingTarget = null;
+                _targetLocationKey = null;
                 _ = InvokeAsync(StateHasChanged);
             }
         });
@@ -443,16 +448,20 @@
         // Render the skeleton before the router swaps the body so the
         // previous page never looks like the Back/Forward target.
         await Task.Delay(30);
-        _ = ClearNavigatingAfterTimeoutAsync(target);
+        _ = ClearNavigatingAfterTimeoutAsync(sequence);
     }
 
-    private async Task ClearNavigatingAfterTimeoutAsync(string target)
+    private string LocationKey(string uri) =>
+        "/" + RelativePath(uri).Split('#')[0].TrimStart('/');
+
+    private async Task ClearNavigatingAfterTimeoutAsync(int sequence)
     {
         await Task.Delay(TimeSpan.FromSeconds(6));
-        if (_navigating && string.Equals(_navigatingTarget, target, StringComparison.OrdinalIgnoreCase))
+        if (_navigating && sequence == _navigationSequence)
         {
             _navigating = false;
             _navigatingTarget = null;
+            _targetLocationKey = null;
             try { await InvokeAsync(StateHasChanged); } catch { }
         }
     }
@@ -514,11 +523,16 @@
     {
         _globalResults = [];
         _searchDropdownDismissed = true;
-        var target = "/" + RelativePath(args.Location).Split('?', '#')[0].Trim('/');
-        // Always end the transition (see AdminLayout): a redirect or
-        // cancelled Back must not leave the skeleton stuck.
-        _navigating = false;
-        _navigatingTarget = null;
+        // Always end the transition (see AdminLayout) for the latest
+        // target; an intermediate rapid landing must not clear the
+        // final target's skeleton and reveal a stale/blank frame.
+        if (_targetLocationKey is null
+                || string.Equals(LocationKey(args.Location), _targetLocationKey, StringComparison.OrdinalIgnoreCase))
+        {
+            _navigating = false;
+            _navigatingTarget = null;
+            _targetLocationKey = null;
+        }
         _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 

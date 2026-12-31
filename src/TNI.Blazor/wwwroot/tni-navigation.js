@@ -149,7 +149,11 @@ window.tniNavigation = (() => {
         const url = new URL(window.location.href);
         if (!url.searchParams.has('search')) return;
         url.searchParams.delete('search');
-        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+        // Route through replaceUrlState so the breadcrumb stack entry
+        // is refreshed with the address bar; a raw replaceState left
+        // the stack query stale and Back matching could then land on
+        // (or truncate to) the wrong entry.
+        replaceUrlState(url.pathname + url.search + url.hash);
     }
     // Employee global-search dropdown: close on outside click / Escape
     // wherever focus is. It previously only closed on navigation,
@@ -752,7 +756,7 @@ window.tniNavigation = (() => {
     function clearGlobalSearch() {
         const input = document.querySelector('input[role="searchbox"]');
         if (input) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
-        history.replaceState(null, '', location.pathname);
+        replaceUrlState(location.pathname);
     }
     // Browser Back/Forward (including the breadcrumb arrows, which call
     // history.back()/forward()) fires popstate. Blazor may still report
@@ -764,7 +768,22 @@ window.tniNavigation = (() => {
     // URL-only matching is ambiguous when the same page appears twice in
     // the stack, which left Forward disabled after Back.
     let pendingTraversalIndex = null;
-    window.addEventListener('popstate', () => { historyTraversal = true; });
+    // Exact URL of the pending traversal target. Index alone is
+    // ambiguous on rapid traversals through duplicate paths / the
+    // same page with different search/page query: an intermediate
+    // landing must not be taken for the final target.
+    let pendingTraversalUrl = null;
+    window.addEventListener('popstate', () => {
+        historyTraversal = true;
+        // Browser Back/Forward (keyboard, mouse buttons, swipe) has
+        // no click for the capture handler to cover, and the layout
+        // skeleton needs a SignalR round-trip: without this the
+        // previous page stayed visible under the new URL for that
+        // frame (immediate stale frame). popstate fires with the
+        // URL already changed and the old DOM still shown, so cover
+        // it synchronously. showNavigationSkeleton is hoisted.
+        showNavigationSkeleton(null, true);
+    });
     function readHistoryState() {
         try {
             const state = JSON.parse(sessionStorage.getItem('tni-breadcrumb-history') || 'null');
@@ -783,6 +802,21 @@ window.tniNavigation = (() => {
         try { return new URL(a, location.origin).pathname === new URL(b, location.origin).pathname; }
         catch { return a === b; }
     }
+    // Full path+query identity (hash ignored): the same page with a
+    // different search/page query is a different history entry.
+    function urlKey(url) {
+        try { const parsed = new URL(url, location.origin); return parsed.pathname + parsed.search; }
+        catch { return String(url).split('#')[0]; }
+    }
+    function sameUrl(a, b) { return urlKey(a) === urlKey(b); }
+    // Chromium Navigation API entry index: tells syncHistory which
+    // direction a browser traversal actually moved, so a duplicate
+    // URL present on both sides of the stack resolves to the entry
+    // the user landed on instead of always the forward copy.
+    function browserEntryIndex() {
+        const index = window.navigation?.currentEntry?.index;
+        return typeof index === 'number' ? index : null;
+    }
     function saveHistoryState(state) {
         try { sessionStorage.setItem('tni-breadcrumb-history', JSON.stringify(state)); } catch { }
     }
@@ -799,10 +833,15 @@ window.tniNavigation = (() => {
             return { canBack: nav.canGoBack, canForward: nav.canGoForward };
         return null;
     }
-    function currentHistoryState(state) {
-        return browserHistoryState() || {
-            canBack: Boolean(state && state.index > 0),
-            canForward: Boolean(state && state.index < state.stack.length - 1)
+    function currentHistoryState(state, accepted = true) {
+        const browser = browserHistoryState();
+        return {
+            canBack: browser ? browser.canBack : Boolean(state && state.index > 0),
+            canForward: browser ? browser.canForward : Boolean(state && state.index < state.stack.length - 1),
+            // False when syncHistory rejected a stale URL: the caller
+            // must not mark that URL synced or the real landing sync
+            // is suppressed and the stack stays on the wrong entry.
+            accepted
         };
     }
     // Admin list state (search/filters/page) is written into the current
@@ -810,9 +849,16 @@ window.tniNavigation = (() => {
     // returns to this exact URL, and the breadcrumb stack entry is kept
     // in sync so Forward matching still works after the query changes.
     function replaceUrlState(url) {
+        const before = window.location.href;
         try { history.replaceState(history.state, '', url); } catch { return false; }
         const state = readHistoryState();
-        if (state && samePath(state.stack[state.index], url)) {
+        // Only refresh the stack entry that is the current browser
+        // entry. During a pending traversal state.index still points
+        // at the page being left; a query sync from an intermediate
+        // landing with the same path overwrote that entry (rapid
+        // wrong landing). Exact previous-URL match proves ownership.
+        if (state && pendingTraversalIndex === null
+                && sameUrl(state.stack[state.index], before)) {
             state.stack[state.index] = absoluteUrl(url);
             saveHistoryState(state);
         }
@@ -822,27 +868,31 @@ window.tniNavigation = (() => {
     // started but not finished loading, so the breadcrumb arrows show
     // the target page's state during load instead of the previous
     // page's stale disabled/enabled state.
-    function historyStateFor(url) {
+    function historyStateFor(url, isNewNavigation) {
         url = absoluteUrl(url);
         const state = readHistoryState();
         // A prediction that returns after the traversal has landed is
         // reporting the current entry, not a future one: answer with
         // the browser's actual availability instead of the stale
         // custom-stack prediction (which disabled Forward after Back).
-        if (url === absoluteUrl(window.location.href)) {
+        if (sameUrl(url, window.location.href)) {
             const browser = browserHistoryState();
-            if (browser) return browser;
+            if (browser) return { ...browser, accepted: true };
         }
-        if (!state) return { canBack: true, canForward: false }; // fresh entry: Back becomes available
+        // Intercepted link/programmatic navigation is a fresh entry:
+        // Forward is truncated even when the target is the same page
+        // with a new query. Predicting the current entry's Forward
+        // state here left Forward enabled into a truncated stack.
+        if (isNewNavigation) return { canBack: true, canForward: false, accepted: true };
+        if (!state) return { canBack: true, canForward: false, accepted: true };
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
-        if (state.stack[base - 1] === url || (pendingTraversalIndex !== null && base < state.index))
-            return { canBack: base - 1 > 0, canForward: true };
-        if (state.stack[base + 1] === url || (pendingTraversalIndex !== null && base > state.index))
-            return { canBack: true, canForward: base + 1 < state.stack.length - 1 };
+        if (sameUrl(state.stack[base - 1] || '', url) || (pendingTraversalIndex !== null && base < state.index))
+            return { canBack: base - 1 > 0, canForward: true, accepted: true };
+        if (sameUrl(state.stack[base + 1] || '', url) || (pendingTraversalIndex !== null && base > state.index))
+            return { canBack: true, canForward: base + 1 < state.stack.length - 1, accepted: true };
         if (samePath(state.stack[state.index], url))
-            return { canBack: state.index > 0, canForward: state.index < state.stack.length - 1 };
-        // A fresh entry: Back becomes available, Forward is truncated.
-        return { canBack: true, canForward: false };
+            return { canBack: state.index > 0, canForward: state.index < state.stack.length - 1, accepted: true };
+        return { canBack: true, canForward: false, accepted: true };
     }
     let initialHistorySyncDone = false;
     function syncHistory(url, isNewNavigation) {
@@ -852,10 +902,15 @@ window.tniNavigation = (() => {
         // landed. Syncing that old URL as a fresh entry truncated the
         // forward stack and pushed a duplicate, leaving Forward
         // disabled/no-op on the page the user was actually on. Only
-        // the current entry may mutate the stack; the real landing
-        // sync (same path as the address bar) still runs normally.
-        if (!samePath(url, window.location.href))
-            return currentHistoryState(readHistoryState());
+        // the current entry may mutate the stack. Path-only matching
+        // was not enough: a stale sync for the same page with an old
+        // search/page query overwrote the final entry with that old
+        // query (rapid wrong landing), so identity is full
+        // path+query. A rejected sync does not consume the traversal
+        // flag or the initial-sync marker: the real landing sync
+        // still needs both.
+        if (!sameUrl(url, window.location.href))
+            return currentHistoryState(readHistoryState(), false);
         // Full-load traversal (typed 404 URL, then Back/Forward):
         // the document reloads, so popstate never fires and the
         // pending index is lost. Without this the landing sync was
@@ -876,19 +931,37 @@ window.tniNavigation = (() => {
         if (state && Array.isArray(state.stack)) state.stack = state.stack.map(absoluteUrl);
         const previousIndex = state && typeof state.index === 'number' ? state.index : 0;
         const pendingBefore = pendingTraversalIndex;
+        const pendingUrlBefore = pendingTraversalUrl;
+        const entryIndex = browserEntryIndex();
+        const previousEntryIndex = state && typeof state.browserIndex === 'number'
+            ? state.browserIndex : null;
+        // Actual traversal direction from the browser entry index.
+        // Duplicate URLs on both sides of the stack otherwise always
+        // resolved to the forward copy, even on browser Back.
+        const traversalDirection = traversed && entryIndex !== null && previousEntryIndex !== null
+            ? Math.sign(entryIndex - previousEntryIndex)
+            : (pendingBefore !== null ? Math.sign(pendingBefore - previousIndex) : 0);
+        const findExact = (from, step) => {
+            for (let i = from; i >= 0 && i < state.stack.length; i += step)
+                if (sameUrl(state.stack[i], url)) return i;
+            return -1;
+        };
         if (!state || !Array.isArray(state.stack) || typeof state.index !== 'number') {
             state = { stack: [url], index: 0 };
         } else if (traversed && pendingTraversalIndex !== null
-                && samePath(state.stack[pendingTraversalIndex], url)
-                // Rapid traversal: an intermediate landing whose exact
-                // URL is the next entry is not the pending target,
-                // even when it shares the target's path (same page,
-                // different search/page query). Taking the pending
-                // branch here overwrote the final entry with the
-                // intermediate URL and lost the exact target index.
-                && !(state.stack[pendingTraversalIndex] !== url
-                    && (state.stack[previousIndex + 1] === url
-                        || state.stack[previousIndex - 1] === url))) {
+                && pendingUrlBefore !== null
+                && !sameUrl(pendingUrlBefore, url)
+                && findExact(previousIndex + (traversalDirection < 0 ? -1 : 1),
+                    traversalDirection < 0 ? -1 : 1) >= 0) {
+            // Rapid traversal intermediate landing: move only to the
+            // exact intermediate entry and keep the pending final
+            // target. Taking the pending branch here (path-only
+            // match) overwrote the final entry with the intermediate
+            // URL and lost the exact target index.
+            state.index = findExact(previousIndex + (traversalDirection < 0 ? -1 : 1),
+                traversalDirection < 0 ? -1 : 1);
+        } else if (traversed && pendingTraversalIndex !== null
+                && samePath(state.stack[pendingTraversalIndex], url)) {
             // Breadcrumb arrow traversal to a known exact entry. The URL
             // may carry restored search/page query state, so match the
             // entry by path and refresh it to the full URL.
@@ -912,13 +985,29 @@ window.tniNavigation = (() => {
             state.stack = state.stack.slice(0, state.index + 1);
             state.stack.push(url);
             state.index = state.stack.length - 1;
-        } else if (state.stack.lastIndexOf(url, state.index - 1) >= 0
-                && state.stack.indexOf(url, state.index + 1) < 0) {
-            // Browser Back (possibly several steps) to an earlier entry.
-            state.index = state.stack.lastIndexOf(url, state.index - 1);
-        } else if (state.stack.indexOf(url, state.index + 1) >= 0) {
-            // Browser Forward to a later entry.
-            state.index = state.stack.indexOf(url, state.index + 1);
+        } else if (traversalDirection < 0 && findExact(state.index - 1, -1) >= 0) {
+            // Browser Back (possibly several steps) to an earlier
+            // entry, even when the same URL also exists forward.
+            state.index = findExact(state.index - 1, -1);
+        } else if (traversalDirection > 0 && findExact(state.index + 1, 1) >= 0) {
+            // Browser Forward to a later entry, even when the same
+            // URL also exists behind.
+            state.index = findExact(state.index + 1, 1);
+        } else if (findExact(state.index - 1, -1) >= 0
+                && findExact(state.index + 1, 1) < 0) {
+            state.index = findExact(state.index - 1, -1);
+        } else if (findExact(state.index + 1, 1) >= 0
+                && findExact(state.index - 1, -1) < 0) {
+            state.index = findExact(state.index + 1, 1);
+        } else if (findExact(state.index - 1, -1) >= 0
+                && findExact(state.index + 1, 1) >= 0) {
+            // No direction signal and duplicates on both sides: the
+            // nearest entry is the only defensible landing; always
+            // choosing Forward was the wrong-landing bug.
+            const backIndex = findExact(state.index - 1, -1);
+            const forwardIndex = findExact(state.index + 1, 1);
+            state.index = state.index - backIndex <= forwardIndex - state.index
+                ? backIndex : forwardIndex;
         } else {
             state.stack = state.stack.slice(0, state.index + 1);
             state.stack.push(url);
@@ -942,16 +1031,19 @@ window.tniNavigation = (() => {
                 && ((pendingAfterCap > previousIndex && state.index < pendingAfterCap)
                     || (pendingAfterCap < previousIndex && state.index > pendingAfterCap))) {
             pendingTraversalIndex = pendingAfterCap;
+            pendingTraversalUrl = pendingUrlBefore;
             armPendingTraversalReset();
         } else {
             pendingTraversalIndex = null;
+            pendingTraversalUrl = null;
             if (pendingTraversalTimer) {
                 window.clearTimeout(pendingTraversalTimer);
                 pendingTraversalTimer = 0;
             }
         }
+        if (entryIndex !== null) state.browserIndex = entryIndex;
         try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { }
-        return currentHistoryState(state);
+        return currentHistoryState(state, true);
     }
     let pendingTraversalTimer = 0;
     function armPendingTraversalReset() {
@@ -959,7 +1051,10 @@ window.tniNavigation = (() => {
         // never runs and the pending index would poison the next
         // Back/Forward click. Reset it if nothing syncs shortly.
         if (pendingTraversalTimer) window.clearTimeout(pendingTraversalTimer);
-        pendingTraversalTimer = window.setTimeout(() => { pendingTraversalIndex = null; }, 4000);
+        pendingTraversalTimer = window.setTimeout(() => {
+            pendingTraversalIndex = null;
+            pendingTraversalUrl = null;
+        }, 4000);
     }
     function goBack() {
         const state = readHistoryState();
@@ -980,6 +1075,7 @@ window.tniNavigation = (() => {
             return false;
         }
         pendingTraversalIndex = base - 1;
+        pendingTraversalUrl = state.stack[pendingTraversalIndex] || null;
         armPendingTraversalReset();
         window.history.back();
         return true;
@@ -1001,11 +1097,13 @@ window.tniNavigation = (() => {
             // browser traverse and the landing sync reconciles state.
             if (window.navigation?.canGoForward === false) return false;
             pendingTraversalIndex = null;
+            pendingTraversalUrl = null;
             armPendingTraversalReset();
             window.history.forward();
             return true;
         }
         pendingTraversalIndex = base + 1;
+        pendingTraversalUrl = state.stack[pendingTraversalIndex] || null;
         armPendingTraversalReset();
         window.history.forward();
         return true;
@@ -1077,80 +1175,139 @@ window.tniNavigation = (() => {
     // click-through skeleton overlay synchronously in the capture
     // phase; hand off to the Blazor skeleton (aria-busy) or remove it
     // when the target page renders / a guard dialog cancels.
-    let navSkeletonTimer = 0;
-    function hideNavigationSkeleton() {
+    let navSkeletonGeneration = 0;
+    let navSkeletonCleanup = null;
+    function hideNavigationSkeleton(generation) {
+        // Generation guard: a superseded overlay's observer/poll used
+        // to call done() after a rapid second click and remove the
+        // new overlay, revealing the stale page. Only the active
+        // generation may hide itself; an external hide (no argument)
+        // cleans the active one fully, observers and listeners too.
+        if (generation !== undefined && generation !== navSkeletonGeneration) return;
+        if (navSkeletonCleanup) {
+            const cleanup = navSkeletonCleanup;
+            navSkeletonCleanup = null;
+            cleanup();
+        }
         document.getElementById('tni-nav-skeleton')?.remove();
-        if (navSkeletonTimer) { window.clearTimeout(navSkeletonTimer); navSkeletonTimer = 0; }
     }
-    function showNavigationSkeleton(targetPath) {
+    function showNavigationSkeleton(targetPath, urlAlreadyChanged = false) {
         hideNavigationSkeleton();
+        const generation = ++navSkeletonGeneration;
         const startPath = window.location.pathname;
+        const startedAt = Date.now();
         const overlay = document.createElement('div');
         overlay.id = 'tni-nav-skeleton';
         overlay.setAttribute('role', 'status');
         overlay.setAttribute('aria-label', 'Loading page');
+        const mainAtStart = document.getElementById('page-content');
+        const busyAtStart = (() => {
+            const value = mainAtStart?.getAttribute('aria-busy');
+            return value !== null && value !== undefined
+                && value.toLowerCase() !== 'false';
+        })();
+        const contentSignature = () => {
+            const main = document.getElementById('page-content');
+            if (!main) return '';
+            const text = (main.innerText || main.textContent || '')
+                .replace(/\s+/g, ' ').trim().slice(0, 4000);
+            return `${main.childElementCount}|${text}`;
+        };
+        const startSignature = contentSignature();
+        let restoreScrollY = null;
         // Bound the skeleton to the main content column only. The old
         // full-viewport overlay (inset:0) ran underneath the fixed
         // desktop sidebar (z-40), so its left edge was clipped, while
         // covering the sticky header and the footer. Measuring
         // #page-content keeps sidebar/header/footer visible and the
-        // skeleton aligned with the page it replaces; the top is also
-        // clipped below the sticky header when scrolled, and the
-        // bottom ends where main ends, before the footer.
-        const main = document.getElementById('page-content');
-        const headerRect = document.querySelector('header')?.getBoundingClientRect();
-        const headerBottom = headerRect && headerRect.bottom > 0 ? headerRect.bottom : 0;
-        let mainRect = main?.getBoundingClientRect();
-        // Blank-transition root cause: scrolled into the footer, main's
-        // bottom is at/above the sticky header, so bounding the overlay
-        // to main gave it zero/sliver height and the layout skeleton
-        // (top of main) was off-viewport — the transition looked blank.
-        // A page navigation lands at the top anyway (FocusOnNavigate),
-        // so scroll there on click when main is essentially out of
-        // view; if a Leave/Stay guard then pauses navigation, the
-        // watcher below restores the exact scroll position.
-        let restoreScrollY = null;
-        if (mainRect && window.scrollY > 0 && mainRect.bottom < headerBottom + 320) {
-            restoreScrollY = window.scrollY;
-            window.scrollTo(0, 0);
-            mainRect = main.getBoundingClientRect();
-        }
-        const left = mainRect ? Math.max(0, mainRect.left) : 0;
-        const top = mainRect ? Math.max(mainRect.top, headerBottom) : headerBottom;
-        const width = mainRect ? mainRect.width : window.innerWidth;
-        // Never cover the footer: end at main's bottom, and in any
-        // case above the footer top when the footer is in view.
-        const footerRect = document.querySelector('footer')?.getBoundingClientRect();
-        let bottom = mainRect ? mainRect.bottom : window.innerHeight;
-        if (footerRect && footerRect.top > top)
-            bottom = Math.min(bottom, footerRect.top);
-        // Cap at the viewport: a long page's main bottom is far
-        // below the fold, and the fixed overlay otherwise extended
-        // past the viewport and covered the footer when it jumped
-        // up during the transition (footer absent).
-        bottom = Math.min(bottom, window.innerHeight);
-        const height = Math.max(0, bottom - top);
-        const mainStyle = main ? window.getComputedStyle(main) : null;
-        const padLeft = mainStyle?.paddingLeft || '1rem';
-        const padRight = mainStyle?.paddingRight || '1rem';
-        const clippedByHeader = Boolean(mainRect && mainRect.top < headerBottom);
-        const padTop = clippedByHeader
-            ? '1rem'
-            : `calc(${mainStyle?.paddingTop || '1.25rem'} + 3rem)`;
-        overlay.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;z-index:35;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#eff6ff,#ffffff);padding:${padTop} ${padRight} 1rem ${padLeft};box-sizing:border-box`;
+        // skeleton aligned with the page it replaces.
+        const positionOverlay = () => {
+            const main = document.getElementById('page-content');
+            const headerRect = document.querySelector('header')?.getBoundingClientRect();
+            const headerBottom = headerRect && headerRect.bottom > 0 ? headerRect.bottom : 0;
+            let mainRect = main?.getBoundingClientRect();
+            // Blank-transition root cause: scrolled into the footer,
+            // main's bottom is at/above the sticky header, so bounding
+            // the overlay to main gave it zero/sliver height and the
+            // layout skeleton (top of main) was off-viewport. The same
+            // zero height happened when main started below the fold.
+            // A page navigation lands at the top anyway
+            // (FocusOnNavigate), so scroll there on click when main
+            // does not meaningfully intersect the viewport; if a
+            // Leave/Stay guard then pauses navigation, the watcher
+            // below restores the exact scroll position.
+            if (mainRect && restoreScrollY === null
+                    && (mainRect.bottom < headerBottom + 320
+                        || mainRect.top >= window.innerHeight - 80)) {
+                if (window.scrollY > 0) restoreScrollY = window.scrollY;
+                window.scrollTo(0, 0);
+                mainRect = main.getBoundingClientRect();
+            }
+            const asideRect = document.querySelector('aside')?.getBoundingClientRect();
+            let left = mainRect ? Math.max(0, mainRect.left) : 0;
+            let width = mainRect ? mainRect.width : window.innerWidth;
+            if (!mainRect || width < 200 || left >= window.innerWidth
+                    || left + width <= 0) {
+                // Main column not measurable (layout switch / drawer):
+                // fall back to the area right of the fixed sidebar
+                // instead of a zero-width blank frame.
+                left = asideRect && asideRect.right > 0 && asideRect.right < window.innerWidth
+                    ? asideRect.right : 0;
+                width = Math.max(200, window.innerWidth - left);
+            }
+            width = Math.min(width, window.innerWidth - left);
+            let top = Math.min(
+                Math.max(mainRect ? mainRect.top : headerBottom, headerBottom),
+                Math.max(headerBottom, window.innerHeight - 160));
+            // Never cover the footer when there is room above it:
+            // end at main's bottom / the footer top, capped at the
+            // viewport so a long page cannot extend the fixed
+            // overlay past the fold over the footer.
+            const footerRect = document.querySelector('footer')?.getBoundingClientRect();
+            let bottom = mainRect ? mainRect.bottom : window.innerHeight;
+            if (footerRect && footerRect.top > top)
+                bottom = Math.min(bottom, footerRect.top);
+            bottom = Math.min(bottom, window.innerHeight);
+            // A short main (footer immediately below) still needs a
+            // visible skeleton, not a blank sliver: guarantee a
+            // minimum height, but shift the overlay up instead of
+            // extending it over the footer (employee footer hidden
+            // under the skeleton). Only when header-to-footer space
+            // itself is under the minimum may it reach the footer.
+            if (bottom - top < 160) {
+                const footerTop = footerRect && footerRect.top > headerBottom
+                    ? Math.min(footerRect.top, window.innerHeight) : window.innerHeight;
+                bottom = Math.max(bottom, Math.min(footerTop, top + 160));
+                if (bottom - top < 160)
+                    top = Math.max(headerBottom, bottom - 160);
+            }
+            const height = Math.max(120, bottom - top);
+            const mainStyle = main ? window.getComputedStyle(main) : null;
+            const padLeft = mainStyle?.paddingLeft || '1rem';
+            const padRight = mainStyle?.paddingRight || '1rem';
+            const clippedByHeader = Boolean(mainRect && mainRect.top < headerBottom);
+            // Compact top padding on short overlays: the old
+            // padding-top + card padding pushed the first skeleton
+            // row below a 100px overlay, which painted as blank.
+            const padTop = height < 240
+                ? '0.75rem'
+                : clippedByHeader
+                    ? '1rem'
+                    : `calc(${mainStyle?.paddingTop || '1.25rem'} + 3rem)`;
+            overlay.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;z-index:35;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#eff6ff,#ffffff);padding:${padTop} ${padRight} 1rem ${padLeft};box-sizing:border-box`;
+        };
         const row = '<div aria-hidden="true" style="display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.75rem;animation:tni-nav-pulse 1.4s ease-in-out infinite"><span style="width:1.75rem;height:1.75rem;border-radius:.5rem;background:#dbeafe;flex-shrink:0"></span><span style="flex:1;min-width:0"><span style="display:block;height:.875rem;width:66%;border-radius:.25rem;background:#e2e8f0"></span><span style="display:block;height:.75rem;width:50%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span><span style="display:block;height:.75rem;width:33%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span></span></div>';
         overlay.innerHTML = '<div style="width:100%;border:1px solid rgba(255,255,255,.8);border-radius:1.5rem;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,.06);padding:1rem;box-sizing:border-box">'
             + row.repeat(6)
             + '</div><style>@keyframes tni-nav-pulse{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#tni-nav-skeleton div{animation:none!important}}</style>';
         document.body.appendChild(overlay);
+        positionOverlay();
         // If we scrolled to the top for the skeleton and a Leave/Stay
         // guard then pauses navigation, restore the scroll position.
-        // The guard can appear after the aria-busy hand-off removed
-        // this overlay, so watch independently until the path changes
-        // (navigation succeeded) or a short timeout passes.
+        let guardObserver = null;
         if (restoreScrollY !== null) {
             const restoreY = restoreScrollY;
-            const guardObserver = new MutationObserver(() => {
+            guardObserver = new MutationObserver(() => {
                 if (window.location.pathname !== startPath) { guardObserver.disconnect(); return; }
                 if (document.querySelector('[role="alertdialog"],[data-tni-leave-dialog]')) {
                     guardObserver.disconnect();
@@ -1158,15 +1315,27 @@ window.tniNavigation = (() => {
                 }
             });
             guardObserver.observe(document.body, { childList: true, subtree: true });
-            window.setTimeout(() => guardObserver.disconnect(), 6000);
+            window.setTimeout(() => guardObserver?.disconnect(), 6000);
         }
-        let navSkeletonPoll = 0;
-        const done = () => {
-            observer.disconnect();
-            if (navSkeletonPoll) { window.clearInterval(navSkeletonPoll); navSkeletonPoll = 0; }
-            hideNavigationSkeleton();
+        let sawBusy = false;
+        let poll = 0;
+        let safetyTimer = 0;
+        const onViewportChange = () => {
+            if (generation === navSkeletonGeneration) positionOverlay();
         };
+        const cleanup = () => {
+            observer.disconnect();
+            guardObserver?.disconnect();
+            if (poll) window.clearInterval(poll);
+            if (safetyTimer) window.clearTimeout(safetyTimer);
+            window.removeEventListener('scroll', onViewportChange);
+            window.removeEventListener('resize', onViewportChange);
+            overlay.remove();
+        };
+        navSkeletonCleanup = cleanup;
+        const done = () => hideNavigationSkeleton(generation);
         const check = () => {
+            if (generation !== navSkeletonGeneration) return;
             // Guard dialog (Leave/Stay) means navigation was paused:
             // never keep the skeleton over it.
             if (document.querySelector('[role="alertdialog"],[data-tni-leave-dialog]')) { done(); return; }
@@ -1183,18 +1352,48 @@ window.tniNavigation = (() => {
                 && busyValue.toLowerCase() !== 'false';
             const pathChanged = window.location.pathname !== startPath;
             const arrived = targetPath ? window.location.pathname === targetPath : pathChanged;
-            // Hand off once Blazor's own skeleton is rendered (busy),
-            // or the target page is current and no longer busy.
-            if (busy || (arrived && !busy && pathChanged)) done();
+            // Busy that starts after the click (or is present once
+            // the target URL is current) is the layout skeleton for
+            // this navigation: hand off to it. Busy already present
+            // at click time belongs to the previous transition, so
+            // removing the overlay then revealed that stale frame.
+            if (busy && (!busyAtStart || arrived)) sawBusy = true;
+            if (busy && sawBusy) { done(); return; }
+            const contentChanged = contentSignature() !== startSignature;
+            const elapsed = Date.now() - startedAt;
+            // URL arrival alone is not arrival of the page: pushState
+            // can land before the DOM swap, and removing the overlay
+            // on arrived+!busy revealed the previous page under the
+            // new URL (immediate stale frame). Wait for the busy
+            // cycle or an actual main-content change; the elapsed
+            // fallback covers an identical-content target.
+            if (arrived && !busy && (sawBusy || contentChanged || elapsed > 2500)) {
+                done();
+                return;
+            }
+            // popstate: the URL already changed before the overlay
+            // was shown, so pathname arrival cannot be observed;
+            // content change is the completion signal. A Back-pill
+            // click (urlAlreadyChanged false) must not complete on
+            // an unrelated main mutation before traversal lands.
+            if (urlAlreadyChanged && !busy && contentChanged && elapsed > 150) {
+                done();
+                return;
+            }
+            if (elapsed > (arrived ? 12000 : 6000)) done();
         };
         const observer = new MutationObserver(check);
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
         // pushState after the DOM swap fires no mutation, so an
         // arrival whose renders batched before the URL updated was
         // missed by the observer alone. Poll the same check until
-        // hand-off; done() clears it.
-        navSkeletonPoll = window.setInterval(check, 100);
-        navSkeletonTimer = window.setTimeout(done, 6000);
+        // hand-off; cleanup clears it. Reposition too: scroll/resize
+        // or a closing drawer otherwise left the fixed overlay
+        // misaligned with stale content showing around it.
+        poll = window.setInterval(() => { positionOverlay(); check(); }, 100);
+        safetyTimer = window.setTimeout(done, 12000);
+        window.addEventListener('scroll', onViewportChange, { passive: true });
+        window.addEventListener('resize', onViewportChange, { passive: true });
         check();
         return overlay;
     }
@@ -1207,11 +1406,22 @@ window.tniNavigation = (() => {
             let url;
             try { url = new URL(link.href, window.location.href); } catch { return null; }
             if (url.origin !== window.location.origin) return null;
-            if (url.pathname === window.location.pathname) return null; // query/hash only
+            // Hash-only is in-page. Same pathname with a different
+            // query is a real navigation (search/page state): it
+            // previously got no skeleton and the stale list stayed
+            // visible under the new query.
+            if (url.pathname === window.location.pathname
+                    && url.search === window.location.search) return null;
             if (url.pathname.startsWith('/auth/')) return null;
             if (isClaimLink(event.target)) return null; // claim overlay owns it
             return url.pathname;
         }
+        // Global-search suggestion buttons navigate programmatically,
+        // so no anchor click exists to cover: cover the stale frame
+        // from the button click itself.
+        const suggestion = event.target?.closest?.('[role="option"]');
+        if (suggestion?.closest?.('#admin-global-search')) return '/admin/claims';
+        if (suggestion?.closest?.('#employee-global-search')) return '/applications';
         const backForward = event.target?.closest?.('button[aria-label="Go back to previous page"],button[aria-label="Go forward to next page"]');
         if (backForward && !backForward.disabled) return '';
         return null;
@@ -1223,26 +1433,44 @@ window.tniNavigation = (() => {
     // re-render (target path / current URI) then confirms the same
     // state, and a guard-cancelled navigation re-renders the old
     // active item over this.
+    function canonicalNavHref(pathname) {
+        const path = (pathname || '').toLowerCase().replace(/\/$/, '') || '/';
+        if (path === '/admin/identity' || path === '/admin/identity-access'
+                || path.startsWith('/admin/identity/')) return '/admin/identity/users';
+        if (path === '/admin/dashboard') return '/admin';
+        if (path.startsWith('/applications/')) return '/applications';
+        if (path.startsWith('/hr/claims/')) return '/hr/claims';
+        if (path === '/claim-reimbursement' || path.startsWith('/claim-reimbursement/')) return '/new-application';
+        if (path.startsWith('/new-application/')) return '/new-application';
+        // Employee shell has a single Admin entry for the whole area.
+        if (path.startsWith('/admin/')
+                && !document.querySelector('nav[data-admin-nav]')) return '/admin';
+        return path;
+    }
     function markSidebarActive(link) {
-        const nav = link.closest('aside nav, aside[data-admin-nav], nav[data-admin-nav]');
-        if (!nav) return;
+        // Footer/logo/header/content links are not inside the sidebar
+        // nav: requiring a sidebar ancestor left the previous item
+        // active (double/stale active) for the whole transition when
+        // navigation started from the employee footer. Mark by the
+        // canonical target path instead, in every sidebar copy.
+        let targetHref = null;
+        try { targetHref = canonicalNavHref(new URL(link.href, window.location.href).pathname); }
+        catch { return; }
         const activeClasses = ['bg-blue-600', 'font-semibold', 'shadow-lg', 'shadow-blue-950/20', 'tni-sidebar-link-active'];
-        // Active-both root cause: only the clicked nav copy was
-        // updated, so the other desktop/mobile copy kept the
-        // previous item active during the transition. Clear every
-        // sidebar copy and mark the matching href in each, so all
-        // copies agree on the single active item.
-        const href = link.getAttribute('href');
         document.querySelectorAll('aside nav a[href], nav[data-admin-nav] a[href]').forEach(item => {
-            const isTarget = item === link
-                || (href !== null && item.getAttribute('href') === href);
+            const isTarget = item.getAttribute('href') === targetHref;
             item.classList.remove(...activeClasses);
             item.removeAttribute('aria-current');
             if (isTarget) {
                 item.classList.remove('font-medium', 'text-slate-200');
-                item.classList.add(...activeClasses);
+                item.classList.add(...activeClasses, 'text-white');
                 item.setAttribute('aria-current', 'page');
             } else {
+                // Remove text-white too: JS class mutations persist
+                // where Blazor's diff sees an unchanged class string,
+                // so the previous item kept active-looking white text
+                // alongside the newly marked item.
+                item.classList.remove('text-white');
                 item.classList.add('font-medium', 'text-slate-200');
             }
         });

@@ -32,15 +32,28 @@
     // to go. Disabled is only for a known stack start/end.
     private bool _historyKnown;
     private string? _syncedUri;
-    // Monotonic request sequence: async history prediction/sync results
-    // can return after a later Back/Forward has already landed. A stale
-    // result for the previous page must never overwrite the current
-    // page's arrows (it disabled Forward after Back).
+    // Monotonic sync sequence: a sync result for an intermediate
+    // landing must never overwrite the final landing's arrows.
     private int _historyRequestSequence;
+    // Prediction has its own sequence. Sharing the sync sequence let
+    // a LocationChanging prediction supersede a queued final-landing
+    // sync, so syncHistory never ran for that landing and the next
+    // navigation pushed/truncated from a stale stack index (rapid
+    // wrong landing).
+    private int _predictionSequence;
+    private string? _targetLocation;
+    private string? _pendingSyncUrl;
+    private bool _pendingSyncIsNewNavigation;
+    private bool _syncRunning;
+    private bool _disposed;
     private IDisposable? _locationChangingRegistration;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
 
-    private string PageName => string.IsNullOrWhiteSpace(PageNameOverride) ? PageNameFor(Navigation.Uri) : PageNameOverride;
+    // Pill title follows the navigation target during the transition,
+    // not the page being left (immediate stale frame in the pill).
+    private string PageName => string.IsNullOrWhiteSpace(PageNameOverride)
+        ? PageNameFor(_targetLocation ?? Navigation.Uri)
+        : PageNameOverride;
 
     protected override void OnInitialized()
     {
@@ -59,21 +72,32 @@
         // disabled) state for the whole load. Predict in the background;
         // LocationChanged syncs exactly when navigation completes.
         _historyKnown = false;
-        var sequence = ++_historyRequestSequence;
-        _ = PredictHistoryStateAsync(context.TargetLocation, sequence);
+        _targetLocation = context.TargetLocation;
+        var sequence = ++_predictionSequence;
+        context.CancellationToken.Register(() =>
+        {
+            if (!_disposed && sequence == _predictionSequence)
+            {
+                _targetLocation = null;
+                _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
+            }
+        });
+        _ = PredictHistoryStateAsync(context.TargetLocation, context.IsNavigationIntercepted, sequence);
         return ValueTask.CompletedTask;
     }
 
-    private async Task PredictHistoryStateAsync(string targetLocation, int sequence)
+    private async Task PredictHistoryStateAsync(string targetLocation, bool isNewNavigation, int sequence)
     {
         try
         {
-            var state = await JS.InvokeAsync<HistoryState>("tniNavigation.historyStateFor", targetLocation);
-            // Ignore a prediction that returned after a newer
-            // navigation/Back landed: applying it showed the previous
-            // page's Forward state on the current page.
-            if (sequence != _historyRequestSequence
-                || !string.Equals(UrlKey(targetLocation), UrlKey(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
+            var state = await JS.InvokeAsync<HistoryState>(
+                "tniNavigation.historyStateFor", targetLocation, isNewNavigation);
+            // Ignore a prediction superseded by a newer navigation.
+            // Navigation.Uri still points at the page being left while
+            // LocationChanging runs, so requiring the target to equal
+            // it discarded every prediction that returned during load.
+            if (_disposed || sequence != _predictionSequence
+                || !string.Equals(UrlKey(targetLocation), UrlKey(_targetLocation ?? string.Empty), StringComparison.OrdinalIgnoreCase))
                 return;
             _canBack = state.CanBack;
             _canForward = state.CanForward;
@@ -94,72 +118,144 @@
         return relative.StartsWith('/') ? relative : "/" + relative;
     }
 
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
-        _ = InvokeAsync(async () =>
-        {
-            // Intercepted link clicks are new entries; history traversal
-            // (Back/Forward) is not, so the stack index can move both ways.
-            // Sync the event's own location (not Navigation.Uri, which may
-            // already point at a later rapid navigation). Guarded: a
-            // render after disposal must not fault the circuit.
-            try
-            {
-                await RefreshHistoryStateAsync(args.Location, args.IsNavigationIntercepted);
-                StateHasChanged();
-            }
-            catch { }
-        });
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
-        // Seed on first render, and resync if this pill remounted (layout
-        // switch) or a LocationChanged sync was missed while loading.
-        // Same-URI renders do not resync, so forward history is safe.
-        if (firstRender || !string.Equals(_syncedUri, Navigation.Uri, StringComparison.Ordinal))
-            await RefreshHistoryStateAsync(Navigation.Uri, false);
+        // Invalidate any in-flight prediction for the page just left
+        // and enqueue the exact landing sync. Intercepted link clicks
+        // are new entries; history traversal (Back/Forward) is not,
+        // so the stack index can move both ways.
+        _predictionSequence++;
+        _targetLocation = null;
+        EnqueueHistorySync(args.Location, args.IsNavigationIntercepted);
+        _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 
-    private async Task RefreshHistoryStateAsync(string url, bool isNewNavigation)
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        var sequence = ++_historyRequestSequence;
-        // Serialize syncs: overlapping LocationChanged handlers could call
-        // syncHistory out of order and truncate the forward stack.
-        await _syncGate.WaitAsync();
+        // Seed on first render, and resync if this pill remounted
+        // (layout switch) or a LocationChanged sync was missed while
+        // loading. Same-URI renders do not resync, so forward
+        // history is safe. Enqueue (not await) so a render duplicate
+        // can never supersede the LocationChanged sync for the same
+        // landing: the queue dedupes by URL and upgrades to
+        // new-navigation when either report says so. Reporting a
+        // fresh same-path query navigation as not-new replaced the
+        // current stack entry instead of pushing (wrong Back landing).
+        if (firstRender || !string.Equals(_syncedUri, Navigation.Uri, StringComparison.Ordinal))
+            EnqueueHistorySync(Navigation.Uri, false);
+        return Task.CompletedTask;
+    }
+
+    private void EnqueueHistorySync(string url, bool isNewNavigation)
+    {
+        if (_disposed) return;
+        if (_pendingSyncUrl is not null
+                && string.Equals(UrlKey(_pendingSyncUrl), UrlKey(url), StringComparison.OrdinalIgnoreCase))
+        {
+            // Same landing reported twice (LocationChanged + render):
+            // keep one sync, with the stronger new-navigation flag.
+            _pendingSyncIsNewNavigation |= isNewNavigation;
+        }
+        else
+        {
+            // Latest landing wins: intermediate rapid landings are
+            // skipped entirely instead of calling syncHistory with a
+            // stale URL after the final landing is already known.
+            _pendingSyncUrl = url;
+            _pendingSyncIsNewNavigation = isNewNavigation;
+            _historyRequestSequence++;
+        }
+        if (!_syncRunning)
+            _ = ProcessHistorySyncQueueAsync();
+    }
+
+    private async Task ProcessHistorySyncQueueAsync()
+    {
+        _syncRunning = true;
         try
         {
-            // Rapid Back/Forward stale root cause: a queued sync for
-            // an intermediate landing acquired the gate after the
-            // final landing was already known, then called
-            // syncHistory with the stale URL before the sequence
-            // check below could reject its result. The JS stack had
-            // already mutated (same-path query entries replaced the
-            // final entry), leaving Forward state stale. A
-            // superseded sync must not call syncHistory at all.
-            if (sequence != _historyRequestSequence
+            await _syncGate.WaitAsync();
+            try
+            {
+                while (!_disposed && _pendingSyncUrl is not null)
+                {
+                    var url = _pendingSyncUrl;
+                    var isNewNavigation = _pendingSyncIsNewNavigation;
+                    _pendingSyncUrl = null;
+                    _pendingSyncIsNewNavigation = false;
+                    var sequence = _historyRequestSequence;
+                    await RefreshHistoryStateAsync(url, isNewNavigation, sequence);
+                }
+            }
+            finally { _syncGate.Release(); }
+        }
+        catch { /* Keep last known Back/Forward state on a JS hiccup. */ }
+        finally
+        {
+            _syncRunning = false;
+            if (!_disposed && _pendingSyncUrl is not null)
+                _ = ProcessHistorySyncQueueAsync();
+        }
+    }
+
+    private async Task RefreshHistoryStateAsync(string url, bool isNewNavigation, int sequence)
+    {
+        // A superseded sync must not call syncHistory at all: the JS
+        // stack would mutate for a page the user has already left.
+        if (sequence != _historyRequestSequence
                 || !string.Equals(UrlKey(url), UrlKey(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
+            return;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            HistoryState state;
+            try
+            {
+                state = await JS.InvokeAsync<HistoryState>(
+                    "tniNavigation.syncHistory", url, isNewNavigation);
+            }
+            catch { return; }
+            if (_disposed) return;
+            if (!state.Accepted)
+            {
+                // JS rejected a stale URL (exact path+query guard).
+                // If this is still the current landing, the address
+                // bar may not have caught up with Navigation.Uri yet:
+                // retry briefly instead of marking it synced, which
+                // suppressed the real sync and left the stack wrong.
+                if (!string.Equals(UrlKey(url), UrlKey(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
+                    return;
+                if (attempt < 2)
+                {
+                    await Task.Delay(100);
+                    continue;
+                }
+                // Address bar query was replaceState-synced away from
+                // Navigation.Uri; the stack entry was already updated
+                // by replaceUrlState. Mark synced to avoid a render
+                // enqueue loop, arrows stay unknown/usable.
+                _syncedUri = url;
                 return;
-            var state = await JS.InvokeAsync<HistoryState>("tniNavigation.syncHistory", url, isNewNavigation);
-            // A queued sync for a page the user has already left (rapid
-            // Back during load) must not mark that page synced or apply
-            // its arrow state here; the current page syncs itself.
+            }
             if (sequence != _historyRequestSequence
-                || !string.Equals(UrlKey(url), UrlKey(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
+                    || !string.Equals(UrlKey(url), UrlKey(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
                 return;
             _syncedUri = url;
             _canBack = state.CanBack;
             _canForward = state.CanForward;
             _historyKnown = true;
             StateHasChanged();
+            return;
         }
-        catch { /* Keep last known Back/Forward state on a JS hiccup. */ }
-        finally { _syncGate.Release(); }
     }
 
-    private sealed record HistoryState(bool CanBack, bool CanForward);
+    private sealed record HistoryState(bool CanBack, bool CanForward, bool Accepted = true);
 
     public void Dispose()
     {
+        _disposed = true;
         _historyRequestSequence++;
+        _predictionSequence++;
+        _pendingSyncUrl = null;
         Navigation.LocationChanged -= OnLocationChanged;
         _locationChangingRegistration?.Dispose();
     }
@@ -189,7 +285,7 @@
             "/admin/health" => "Admin - System Health & Jobs",
             "/admin/reports" => "Admin - Reports & Exports",
             "/admin/settings" => "Admin - Settings",
-            "/admin/identity/users" => "Admin - Identity & HR Access",
+            "/admin/identity/users" or "/admin/identity" or "/admin/identity-access" => "Admin - Identity & HR Access",
             "/support" => "Help & Support",
             "/policy" => "Policy",
             "/resources" => "Resources",

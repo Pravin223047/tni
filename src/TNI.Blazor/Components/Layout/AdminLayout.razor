@@ -219,6 +219,8 @@
     // Admin from the employee application) instead of a plain flash.
     private bool _shellTransition;
     private string? _targetPath;
+    private string? _targetLocationKey;
+    private int _navigationSequence;
     private string _adminSearch = "";
     private List<ClaimSuggestion> _suggestions = [];
     private bool _searchOpen;
@@ -272,13 +274,16 @@
         _mobileOpen = false;
         _searchOpen = false;
         _targetPath = target;
+        _targetLocationKey = LocationKey(context.TargetLocation);
+        var sequence = ++_navigationSequence;
         _navigating = true;
         context.CancellationToken.Register(() =>
         {
-            if (_navigating && string.Equals(_targetPath, target, StringComparison.OrdinalIgnoreCase))
+            if (_navigating && sequence == _navigationSequence)
             {
                 _navigating = false;
                 _targetPath = null;
+                _targetLocationKey = null;
                 _ = InvokeAsync(StateHasChanged);
             }
         });
@@ -288,16 +293,20 @@
         await Task.Delay(30);
         // Safety: if LocationChanged is ever missed (cancelled/failed
         // navigation), never leave the body hidden behind the skeleton.
-        _ = ClearNavigatingAfterTimeoutAsync(target);
+        _ = ClearNavigatingAfterTimeoutAsync(sequence);
     }
 
-    private async Task ClearNavigatingAfterTimeoutAsync(string target)
+    private string LocationKey(string uri) =>
+        "/" + RelativePath(uri).Split('#')[0].TrimStart('/');
+
+    private async Task ClearNavigatingAfterTimeoutAsync(int sequence)
     {
         await Task.Delay(TimeSpan.FromSeconds(6));
-        if (_navigating && string.Equals(_targetPath, target, StringComparison.OrdinalIgnoreCase))
+        if (_navigating && sequence == _navigationSequence)
         {
             _navigating = false;
             _targetPath = null;
+            _targetLocationKey = null;
             try { await InvokeAsync(StateHasChanged); } catch { }
         }
     }
@@ -367,15 +376,19 @@
     {
         _mobileOpen = false;
         CancelPendingSearch();
-        var target = "/" + RelativePath(args.Location).Split('?', '#')[0].Trim('/');
-        // Query-only changes (e.g. claims search) and navigations already
-        // announced by the location-changing handler must not hide or
-        // remount the body; only a fresh path change shows the banner.
-        // Always end the transition on LocationChanged: a redirect or
-        // cancelled Back landing on a different path than predicted
-        // left the skeleton stuck over the page until the timeout.
-        _navigating = false;
-        _targetPath = null;
+        // Always end the transition on LocationChanged for the latest
+        // target: a redirect or cancelled Back announces its own
+        // LocationChanging first, so its landing matches the latest
+        // target key. An intermediate rapid landing (B while C is
+        // already navigating) must not clear C's skeleton and reveal
+        // B as a stale/blank frame.
+        if (_targetLocationKey is null
+                || string.Equals(LocationKey(args.Location), _targetLocationKey, StringComparison.OrdinalIgnoreCase))
+        {
+            _navigating = false;
+            _targetPath = null;
+            _targetLocationKey = null;
+        }
         _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 
@@ -631,10 +644,20 @@
             ? Navigation.ToBaseRelativePath(uri)
             : uri.TrimStart('/');
 
-    private static bool IsActive(string href, string current) =>
-        href == "/admin"
-            ? current is "/admin" or "/admin/dashboard"
-            : current.Equals(href, StringComparison.OrdinalIgnoreCase)
-              || current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase)
-;
+    private static bool IsActive(string href, string current)
+    {
+        // Identity alias routes (/admin/identity, /admin/identity-access)
+        // render the same page as the canonical nav href
+        // /admin/identity/users. Exact/prefix matching alone left no
+        // sidebar item active and the title fell back to "Admin" on
+        // alias entry and Back/Forward landings.
+        var canonicalCurrent = current.Equals("/admin/identity", StringComparison.OrdinalIgnoreCase)
+                || current.Equals("/admin/identity-access", StringComparison.OrdinalIgnoreCase)
+            ? "/admin/identity/users"
+            : current;
+        return href == "/admin"
+            ? canonicalCurrent is "/admin" or "/admin/dashboard"
+            : canonicalCurrent.Equals(href, StringComparison.OrdinalIgnoreCase)
+              || canonicalCurrent.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase);
+    }
 }

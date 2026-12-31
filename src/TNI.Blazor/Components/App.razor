@@ -126,7 +126,20 @@
             if (!shell) return;
             const done = () => { shell.remove(); observer.disconnect(); };
             const check = () => {
-                if (document.querySelector('#page-content, main, header, #blazor-error-ui:not([style*="display: none"])'))
+                // Meaningful content only: the old check removed the
+                // shell as soon as any main/header/error-ui node
+                // existed. The layout shell (and the hidden
+                // #blazor-error-ui, which has no inline display:none)
+                // renders before the page body, so the boot skeleton
+                // vanished into a blank frame while the page loaded.
+                const main = document.getElementById('page-content');
+                const text = (main?.innerText || main?.textContent || '')
+                    .replace(/\s+/g, ' ').trim();
+                const errorUi = document.getElementById('blazor-error-ui');
+                const errorVisible = !!errorUi
+                    && getComputedStyle(errorUi).display !== 'none'
+                    && !errorUi.classList.contains('hidden');
+                if (errorVisible || (main && text.length >= 20))
                     done();
             };
             const observer = new MutationObserver(check);
