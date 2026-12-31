@@ -60,21 +60,43 @@ window.tniNavigation = (() => {
     let adminOverlayRef = null;
     function adminOverlayKeyDown(event) {
         if (event.key !== 'Escape' || !adminOverlayRef) return;
-        if (document.getElementById('admin-notifications-panel')
+        if (document.getElementById('tni-notifications-panel')
             || document.getElementById('admin-claim-results'))
-            adminOverlayRef.invokeMethodAsync('CloseAdminOverlays', true, true).catch(() => { });
+            adminOverlayRef.invokeMethodAsync('CloseAdminOverlays', true, true, true).catch(() => { });
     }
     function adminOverlayPointerDown(event) {
         if (!adminOverlayRef) return;
         const searchOpen = !!document.getElementById('admin-claim-results');
-        const notificationsOpen = !!document.getElementById('admin-notifications-panel');
+        const notificationsOpen = !!document.getElementById('tni-notifications-panel');
         if (!searchOpen && !notificationsOpen) return;
         const inSearch = !!event.target.closest?.('#admin-global-search');
-        const inNotifications = !!event.target.closest?.('#admin-notifications');
+        const inNotifications = !!event.target.closest?.('#tni-notifications');
         const closeSearch = searchOpen && !inSearch;
         const closeNotifications = notificationsOpen && !inNotifications;
         if (closeSearch || closeNotifications)
-            adminOverlayRef.invokeMethodAsync('CloseAdminOverlays', closeSearch, closeNotifications).catch(() => { });
+            adminOverlayRef.invokeMethodAsync('CloseAdminOverlays', closeSearch, closeNotifications, false).catch(() => { });
+    }
+    let notificationCentreRef = null;
+    function notificationCentreKeyDown(event) {
+        if (event.key === 'Escape' && notificationCentreRef
+            && document.getElementById('tni-notifications-panel'))
+            notificationCentreRef.invokeMethodAsync('CloseNotifications').catch(() => { });
+    }
+    function notificationCentrePointerDown(event) {
+        if (!notificationCentreRef || !document.getElementById('tni-notifications-panel')) return;
+        if (!event.target.closest?.('#tni-notifications'))
+            notificationCentreRef.invokeMethodAsync('CloseNotifications').catch(() => { });
+    }
+    function registerNotificationCentre(dotNetRef) {
+        unregisterNotificationCentre();
+        notificationCentreRef = dotNetRef;
+        document.addEventListener('keydown', notificationCentreKeyDown, true);
+        document.addEventListener('pointerdown', notificationCentrePointerDown, true);
+    }
+    function unregisterNotificationCentre() {
+        document.removeEventListener('keydown', notificationCentreKeyDown, true);
+        document.removeEventListener('pointerdown', notificationCentrePointerDown, true);
+        notificationCentreRef = null;
     }
     function registerAdminOverlays(dotNetRef) {
         unregisterAdminOverlays();
@@ -663,6 +685,14 @@ window.tniNavigation = (() => {
             return state && Array.isArray(state.stack) && typeof state.index === 'number' ? state : null;
         } catch { return null; }
     }
+    // Stack entries must all be absolute URLs. syncHistory receives
+    // absolute locations from Blazor, while Admin list-state sync
+    // passes a relative URL; mixing the two made exact matching in
+    // syncHistory fail on browser Back, truncating Forward history.
+    function absoluteUrl(url) {
+        try { return new URL(url, location.origin).href; }
+        catch { return url; }
+    }
     function samePath(a, b) {
         try { return new URL(a, location.origin).pathname === new URL(b, location.origin).pathname; }
         catch { return a === b; }
@@ -678,7 +708,7 @@ window.tniNavigation = (() => {
         try { history.replaceState(history.state, '', url); } catch { return false; }
         const state = readHistoryState();
         if (state && samePath(state.stack[state.index], url)) {
-            state.stack[state.index] = url;
+            state.stack[state.index] = absoluteUrl(url);
             saveHistoryState(state);
         }
         return true;
@@ -688,6 +718,7 @@ window.tniNavigation = (() => {
     // the target page's state during load instead of the previous
     // page's stale disabled/enabled state.
     function historyStateFor(url) {
+        url = absoluteUrl(url);
         const state = readHistoryState();
         if (!state) return { canBack: false, canForward: false };
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
@@ -701,11 +732,13 @@ window.tniNavigation = (() => {
         return { canBack: true, canForward: false };
     }
     function syncHistory(url, isNewNavigation) {
+        url = absoluteUrl(url);
         const traversed = historyTraversal;
         historyTraversal = false;
         const key = 'tni-breadcrumb-history';
         let state;
         try { state = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { state = null; }
+        if (state && Array.isArray(state.stack)) state.stack = state.stack.map(absoluteUrl);
         if (!state || !Array.isArray(state.stack) || typeof state.index !== 'number') {
             state = { stack: [url], index: 0 };
         } else if (traversed && pendingTraversalIndex !== null
@@ -725,10 +758,11 @@ window.tniNavigation = (() => {
             // Same page re-render; keep position. A traversal landing on
             // the same URL (duplicate entry) must still move the index,
             // so it falls through to the Back/Forward matching below.
-        } else if (isNewNavigation && !traversed) {
+        } else if (!traversed) {
             // Link/programmatic navigation is always a new entry, even when
             // the target already exists earlier in the stack (sidebar click
-            // to a visited page must not look like browser Back).
+            // to a visited page must not look like browser Back, which
+            // moved the index and made the next Back skip a page).
             state.stack = state.stack.slice(0, state.index + 1);
             state.stack.push(url);
             state.index = state.stack.length - 1;
@@ -869,6 +903,8 @@ window.tniNavigation = (() => {
         scrollAdminNavActive,
         registerAdminOverlays,
         unregisterAdminOverlays,
+        registerNotificationCentre,
+        unregisterNotificationCentre,
         notificationSound
     };
 })();

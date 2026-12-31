@@ -224,6 +224,7 @@
     private bool _overlayRegistered;
     private string _adminSearchInitial = "";
     private CancellationTokenSource? _searchDebounceCts;
+    private readonly Dictionary<string, List<ClaimSuggestion>> _suggestionCache = new(StringComparer.OrdinalIgnoreCase);
     private Task? _searchLoadTask;
     private int _pendingArrowDelta;
 
@@ -275,12 +276,10 @@
             try { await JS.InvokeVoidAsync("tniNavigation.registerAdminOverlays", _overlayReference); } catch { _overlayRegistered = false; }
         }
         var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        if (_navigating && string.Equals(_targetPath, current, StringComparison.OrdinalIgnoreCase))
-        {
-            _navigating = false;
-            _targetPath = null;
-            StateHasChanged();
-        }
+        // Do not clear _navigating here: Navigation.Uri already points at
+        // the target on the first render, so clearing here hid the loading
+        // banner while the previous page body was still showing (stale
+        // transition). OnLocationChanged clears it when navigation ends.
         _currentPath = current;
         if (_focusSearch)
         {
@@ -297,9 +296,10 @@
     }
 
     [Microsoft.JSInterop.JSInvokable]
-    public Task CloseAdminOverlays(bool closeSearch, bool closeNotifications)
+    public Task CloseAdminOverlays(bool closeSearch, bool closeNotifications, bool clearSearchText = false)
     {
-        if (closeSearch) { _searchOpen = false; _selectedSuggestion = -1; }
+        if (closeSearch && clearSearchText) ClearAdminSearch();
+        else if (closeSearch) { _searchOpen = false; _selectedSuggestion = -1; }
         _ = closeNotifications; // Notification centre owns its panel now.
         StateHasChanged();
         return Task.CompletedTask;
@@ -313,11 +313,12 @@
         // Query-only changes (e.g. claims search) and navigations already
         // announced by the location-changing handler must not hide or
         // remount the body; only a fresh path change shows the banner.
-        if (!string.Equals(target, _currentPath, StringComparison.OrdinalIgnoreCase)
-            && !(_navigating && string.Equals(target, _targetPath, StringComparison.OrdinalIgnoreCase)))
+        if (_navigating && string.Equals(target, _targetPath, StringComparison.OrdinalIgnoreCase))
         {
-            _targetPath = target;
-            _navigating = true;
+            // Navigation completed: the new page (with its own loading
+            // state) is current now, so the transition banner ends.
+            _navigating = false;
+            _targetPath = null;
         }
         _ = InvokeAsync(StateHasChanged);
     }
@@ -344,7 +345,7 @@
     {
         try
         {
-            await Task.Delay(200, token);
+            await Task.Delay(120, token);
             await LoadSuggestionsAsync();
         }
         catch (OperationCanceledException) { }
@@ -358,12 +359,21 @@
             _suggestions = []; _searchOpen = false; _searchLoading = false; _selectedSuggestion = -1;
             return;
         }
+        if (_suggestionCache.TryGetValue(term, out var cached))
+        {
+            _suggestions = cached; _searchOpen = true; _searchLoading = false;
+            _selectedSuggestion = _suggestions.Count == 0 ? -1
+                : ((_pendingArrowDelta % _suggestions.Count) + _suggestions.Count) % _suggestions.Count;
+            _pendingArrowDelta = 0;
+            StateHasChanged();
+            return;
+        }
         _searchOpen = true; _searchLoading = true;
         StateHasChanged();
         try
         {
             var result = await Api.GetAsync<System.Text.Json.JsonElement>(
-                "/api/admin/claims?search=" + Uri.EscapeDataString(term) + "&page=1&pageSize=10");
+                "/api/admin/claims?search=" + Uri.EscapeDataString(term) + "&page=1&pageSize=3");
             if (sequence != _searchSequence) return;
             _suggestions = result.TryGetProperty("items", out var items)
                 ? items.EnumerateArray().Select(x => new ClaimSuggestion(
@@ -376,6 +386,8 @@
             _selectedSuggestion = _suggestions.Count == 0 ? -1
                 : ((_pendingArrowDelta % _suggestions.Count) + _suggestions.Count) % _suggestions.Count;
             _pendingArrowDelta = 0;
+            if (_suggestionCache.Count > 50) _suggestionCache.Clear();
+            _suggestionCache[term] = _suggestions;
         }
         catch { if (sequence == _searchSequence) { _suggestions = []; _selectedSuggestion = -1; _pendingArrowDelta = 0; } }
         finally { if (sequence == _searchSequence) { _searchLoading = false; StateHasChanged(); } }

@@ -306,8 +306,10 @@
         }
         catch (OperationCanceledException)
         {
-            _applications = Array.Empty<MyApplicationSummary>();
-            _loadError = "Loading your applications timed out. Please try again.";
+            // Keep last known applications/counts; only a first load with
+            // nothing cached shows the empty timeout state.
+            if (_applications.Count == 0)
+                _loadError = "Loading your applications timed out. Please try again.";
         }
         catch (SessionExpiredException)
         {
@@ -342,5 +344,5 @@
     }
 
     private string GetStatValue(int value) =>
-        _isLoading || _loadError is not null ? "—" : value.ToString();
+        _applications.Count == 0 && (_isLoading || _loadError is not null) ? "—" : value.ToString();
 }

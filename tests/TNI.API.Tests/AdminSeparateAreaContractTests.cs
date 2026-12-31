@@ -448,6 +448,43 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Page(\"page\")", section);
         Assert.Contains("replaceUrlState", navJs);
         Assert.Contains("history.replaceState", navJs);
+        // Stack entries are normalized to absolute URLs: Admin list-state
+        // sync passes a relative URL, and mixing relative/absolute made
+        // browser Back truncate Forward history.
+        Assert.Contains("function absoluteUrl(url)", navJs);
+        Assert.Contains("state.stack[state.index] = absoluteUrl(url)", navJs);
+        Assert.Contains("state.stack = state.stack.map(absoluteUrl)", navJs);
+        // Notification panel: instant open with skeleton/progress loading
+        // effect, fuller width, rotating gradient border, cached/deduped
+        // loads, optimistic actions, client-side unread filter.
+        var notificationCentre = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
+        Assert.Contains("w-[min(30rem,calc(100vw-1.5rem))]", notificationCentre);
+        Assert.Contains("conic-gradient(from_var(--tni-breadcrumb-angle,0deg)", notificationCentre);
+        Assert.Contains("[animation:tni-breadcrumb-spin_4s_linear_infinite]", notificationCentre);
+        Assert.Contains("tni-notification-loading", notificationCentre);
+        Assert.Contains("animate-pulse", notificationCentre);
+        Assert.Contains("animate-spin", notificationCentre);
+        Assert.Contains("_ = LoadAsync();", notificationCentre);
+        Assert.DoesNotContain("await LoadAsync();\n        }\n    }\n\n    private void Close", notificationCentre);
+        Assert.Contains("VisibleItems", notificationCentre);
+        Assert.Contains("_lastLoadedUtc", notificationCentre);
+        Assert.Contains("ApplyRead(item.Key, read)", notificationCentre);
+        Assert.Contains("registerNotificationCentre", notificationCentre);
+        Assert.Contains("CloseNotifications", notificationCentre);
+        Assert.Contains("registerNotificationCentre", navJs);
+        Assert.Contains("tni-notifications-panel", navJs);
+        Assert.DoesNotContain("admin-notifications-panel", navJs);
+        // Only a real traversal moves the history index; fresh navigation
+        // to a visited page is a new entry (no Back skip).
+        Assert.Contains("} else if (!traversed) {", navJs);
+        // Stale transition: banner cleared on LocationChanged, not render.
+        Assert.Contains("stale", layout);
+        Assert.Contains("clearSearchText", layout);
+        Assert.Contains("_suggestionCache", layout);
+        Assert.Contains("pageSize=3", layout);
+        var myAppsFetch = RepoFile("src", "TNI.Blazor", "Services", "Applications", "MyApplicationsService.cs");
+        Assert.Contains("TimeSpan.FromSeconds(25)", myAppsFetch);
+        Assert.Contains("last known list", myAppsFetch);
         Assert.Contains("SyncUrlStateAsync", identity);
         // Arrows correct during load: background loads, predicted state.
         Assert.Contains("_ = LoadAsync();", section);
@@ -487,7 +524,7 @@ public sealed class AdminSeparateAreaContractTests
         // Employee dashboard: deduped, bounded load.
         var dashboard = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Dashboard.razor");
         Assert.Contains("CancellationTokenSource(TimeSpan.FromSeconds(20))", dashboard);
-        var myApps = RepoFile("src", "TNI.Blazor", "Services", "Applications", "MyApplicationsService.cs");
-        Assert.Contains("_inFlight", myApps);
+        var myAppsService = RepoFile("src", "TNI.Blazor", "Services", "Applications", "MyApplicationsService.cs");
+        Assert.Contains("_inFlight", myAppsService);
     }
 }

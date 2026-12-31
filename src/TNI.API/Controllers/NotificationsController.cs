@@ -82,8 +82,8 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
     {
         if (!TryGetUserId(out var userId)) return Unauthorized();
         var keys = (await DeriveAsync(userId, ct)).Where(x => !x.Dismissed).Select(x => x.Item.Key).ToList();
-        foreach (var key in keys)
-            (await GetOrCreateStateAsync(userId, key, ct)).SetRead(true);
+        foreach (var state in await GetOrCreateStatesAsync(userId, keys, ct))
+            state.SetRead(true);
         await db.SaveChangesAsync(ct);
         return Ok(new { updated = keys.Count, unreadCount = 0 });
     }
@@ -93,8 +93,8 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
     {
         if (!TryGetUserId(out var userId)) return Unauthorized();
         var keys = (await DeriveAsync(userId, ct)).Where(x => !x.Dismissed).Select(x => x.Item.Key).ToList();
-        foreach (var key in keys)
-            (await GetOrCreateStateAsync(userId, key, ct)).Dismiss();
+        foreach (var state in await GetOrCreateStatesAsync(userId, keys, ct))
+            state.Dismiss();
         await db.SaveChangesAsync(ct);
         return Ok(new { cleared = keys.Count, unreadCount = 0, totalCount = 0 });
     }
@@ -113,6 +113,26 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db) : Contr
         state = TniNotificationState.Create(userId, key);
         db.TniNotificationStates.Add(state);
         return state;
+    }
+
+    // One query for all existing states instead of one per key.
+    private async Task<List<TniNotificationState>> GetOrCreateStatesAsync(
+        Guid userId, List<string> keys, CancellationToken ct)
+    {
+        var existing = await db.TniNotificationStates
+            .Where(x => x.UserId == userId && keys.Contains(x.NotificationKey))
+            .ToDictionaryAsync(x => x.NotificationKey, ct);
+        var states = new List<TniNotificationState>(keys.Count);
+        foreach (var key in keys)
+        {
+            if (!existing.TryGetValue(key, out var state))
+            {
+                state = TniNotificationState.Create(userId, key);
+                db.TniNotificationStates.Add(state);
+            }
+            states.Add(state);
+        }
+        return states;
     }
 
     private sealed record Derived(NotificationItem Item, bool Dismissed);

@@ -52,14 +52,31 @@ public sealed class MyApplicationsService
 
     private async Task<IReadOnlyList<MyApplicationSummary>> FetchMyApplicationsAsync()
     {
-        var applications = await _apiClient.GetAsync<List<MyApplicationSummary>>(
-            "api/applications/my-applications",
-            CancellationToken.None);
-        _cachedApplications = applications
-            ?? throw new InvalidDataException(
-                "The applications API returned an empty response.");
-        _cachedAt = DateTimeOffset.UtcNow;
-        return _cachedApplications;
+        try
+        {
+            // Bound the shared fetch itself: with CancellationToken.None a
+            // hung request stayed in-flight forever and every retry joined
+            // the same hung task, so the page timed out empty every time.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+            var applications = await _apiClient.GetAsync<List<MyApplicationSummary>>(
+                "api/applications/my-applications",
+                timeout.Token);
+            _cachedApplications = applications
+                ?? throw new InvalidDataException(
+                    "The applications API returned an empty response.");
+            _cachedAt = DateTimeOffset.UtcNow;
+            return _cachedApplications;
+        }
+        catch (Exception) when (_cachedApplications is not null)
+        {
+            // Serve the last known list instead of an empty page when a
+            // refresh fails or times out.
+            return _cachedApplications;
+        }
+        finally
+        {
+            lock (_inFlightGate) { _inFlight = null; }
+        }
     }
 
     public async Task<ApplicationDetails> GetApplicationDetailsAsync(
