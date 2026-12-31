@@ -47,9 +47,50 @@ window.tniNavigation = (() => {
     // letting native search-input Escape/Enter behaviour fight Blazor).
     document.addEventListener('keydown', event => {
         const target = event.target;
-        if (target && target.matches && target.matches('#admin-claim-search,[data-admin-list-search],#employee-claim-search')
-            && ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key))
-            event.preventDefault();
+        if (!target || !target.matches
+            || !target.matches('#admin-claim-search,[data-admin-list-search],#employee-claim-search')
+            || !['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key))
+            return;
+        event.preventDefault();
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+            target.dataset.tniArrowSelected = 'true';
+        if (event.key === 'Escape')
+            delete target.dataset.tniArrowSelected;
+        // Global-search Enter is handled here, deterministically, and
+        // never reaches the Blazor keydown handler: NavigateTo from
+        // inside that handler repeatedly faulted the circuit live
+        // (unexpected-error UI, dropdown stuck open, Escape/clear/
+        // sidebar dead), while ordinary anchor navigation to the
+        // same URL works. So Enter clicks a real anchor (arrow-
+        // selected suggestion button when the user arrowed to one,
+        // otherwise the typed term), which Blazor intercepts as a
+        // normal SPA navigation. List-page search inputs keep their
+        // in-page Blazor Enter (search in place, no navigation).
+        if (event.key !== 'Enter'
+            || !target.matches('#admin-claim-search,#employee-claim-search'))
+            return;
+        event.stopPropagation();
+        const term = (target.value || '').trim();
+        if (!term) return;
+        if (target.dataset.tniArrowSelected === 'true') {
+            const root = target.closest('#admin-global-search,#employee-global-search');
+            const selected = root?.querySelector('[role="option"][aria-selected="true"]');
+            if (selected) { delete target.dataset.tniArrowSelected; selected.click(); return; }
+        }
+        delete target.dataset.tniArrowSelected;
+        const base = target.id === 'admin-claim-search' ? '/admin/claims' : '/applications';
+        const link = document.createElement('a');
+        link.href = base + '?search=' + encodeURIComponent(term);
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    }, true);
+    document.addEventListener('input', event => {
+        const target = event.target;
+        if (target && target.matches
+            && target.matches('#admin-claim-search,#employee-claim-search'))
+            delete target.dataset.tniArrowSelected;
     }, true);
     function bindAdminSearchKeys() { /* handled by the document listener above */ }
 

@@ -17,7 +17,7 @@
                 && string.Equals(auth.User.FindFirst(ClaimTypes.Email)?.Value,
                     "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase);
             var displayName = auth.User.FindFirst(ClaimTypes.Name)?.Value;
-            var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+            var current = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
             var titlePath = string.IsNullOrWhiteSpace(_targetPath) ? current : _targetPath;
             var currentTitle = NavItems.FirstOrDefault(x => IsActive(x.Href, titlePath))?.Label ?? "Admin";
         }
@@ -258,13 +258,13 @@
     {
         Navigation.LocationChanged += OnLocationChanged;
         _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
-        _currentPath = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        _currentPath = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
     }
 
     private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
     {
-        var target = "/" + Navigation.ToBaseRelativePath(context.TargetLocation).Split('?', '#')[0].Trim('/');
-        var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        var target = "/" + RelativePath(context.TargetLocation).Split('?', '#')[0].Trim('/');
+        var current = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         if (string.Equals(target, current, StringComparison.OrdinalIgnoreCase)) return;
         _mobileOpen = false;
         _searchOpen = false;
@@ -315,7 +315,7 @@
             _overlayReference = DotNetObjectReference.Create(this);
             try { await JS.InvokeVoidAsync("tniNavigation.registerAdminOverlays", _overlayReference); } catch { _overlayRegistered = false; }
         }
-        var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        var current = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         // Do not clear _navigating here: Navigation.Uri already points at
         // the target on the first render, so clearing here hid the loading
         // banner while the previous page body was still showing (stale
@@ -364,7 +364,7 @@
     {
         _mobileOpen = false;
         CancelPendingSearch();
-        var target = "/" + Navigation.ToBaseRelativePath(args.Location).Split('?', '#')[0].Trim('/');
+        var target = "/" + RelativePath(args.Location).Split('?', '#')[0].Trim('/');
         // Query-only changes (e.g. claims search) and navigations already
         // announced by the location-changing handler must not hide or
         // remount the body; only a fresh path change shows the banner.
@@ -600,6 +600,17 @@
         }
         else _overlayReference?.Dispose();
     }
+
+    // NavigateTo("/admin/claims?search=…") (leading slash) makes
+    // LocationChangingContext.TargetLocation relative, and
+    // ToBaseRelativePath throws on a non-absolute URI — that faulted
+    // the circuit on global-search Enter/suggestion click (anchor
+    // clicks send absolute URLs, so sidebar navigation worked).
+    // Accept both absolute and leading-slash relative locations.
+    private string RelativePath(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out _)
+            ? Navigation.ToBaseRelativePath(uri)
+            : uri.TrimStart('/');
 
     private static bool IsActive(string href, string current) =>
         href == "/admin"

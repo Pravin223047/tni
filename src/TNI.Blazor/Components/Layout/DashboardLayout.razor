@@ -23,7 +23,7 @@
                         .Take(2)
                         .Select(part => part[0]))
                     .ToUpperInvariant();
-            var currentPage = Navigation.ToBaseRelativePath(Navigation.Uri)
+            var currentPage = RelativePath(Navigation.Uri)
                 .Split('?', '#')[0]
                 .Trim('/');
             var isDashboardPage = currentPage.Equals("dashboard", StringComparison.OrdinalIgnoreCase);
@@ -400,10 +400,21 @@
         _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
     }
 
+    // NavigateTo("/applications?search=…") (leading slash) makes
+    // LocationChangingContext.TargetLocation relative, and
+    // ToBaseRelativePath throws on a non-absolute URI — that faulted
+    // the circuit on global-search Enter/suggestion click (anchor
+    // clicks send absolute URLs, so sidebar navigation worked).
+    // Accept both absolute and leading-slash relative locations.
+    private string RelativePath(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out _)
+            ? Navigation.ToBaseRelativePath(uri)
+            : uri.TrimStart('/');
+
     private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
     {
-        var target = "/" + Navigation.ToBaseRelativePath(context.TargetLocation).Split('?', '#')[0].Trim('/');
-        var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        var target = "/" + RelativePath(context.TargetLocation).Split('?', '#')[0].Trim('/');
+        var current = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         if (string.Equals(target, current, StringComparison.OrdinalIgnoreCase)) return;
         _navigatingTarget = target;
         _navigating = true;
@@ -492,7 +503,7 @@
     {
         _globalResults = [];
         _searchDropdownDismissed = true;
-        var target = "/" + Navigation.ToBaseRelativePath(args.Location).Split('?', '#')[0].Trim('/');
+        var target = "/" + RelativePath(args.Location).Split('?', '#')[0].Trim('/');
         // Always end the transition (see AdminLayout): a redirect or
         // cancelled Back must not leave the skeleton stuck.
         _navigating = false;

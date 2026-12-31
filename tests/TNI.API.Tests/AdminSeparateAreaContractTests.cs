@@ -508,6 +508,20 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("NavigateToClaimsSearch(term)", layout);
         Assert.Contains("Navigation.NavigateTo(url, forceLoad: true)", layout);
         Assert.Contains("Enter is never a dead end", layout);
+        // Enter is owned by JS (anchor-click SPA navigation) and
+        // never reaches the Blazor keydown handler, whose NavigateTo
+        // repeatedly faulted the circuit live.
+        Assert.Contains("Global-search Enter is handled here, deterministically", navJs);
+        Assert.Contains("event.stopPropagation();", navJs);
+        Assert.Contains("'/admin/claims' : '/applications'", navJs);
+        Assert.Contains("selected.click()", navJs);
+        // Root cause: NavigateTo("/admin/claims?…") leading slash
+        // makes TargetLocation relative and ToBaseRelativePath
+        // throws in the location-changing handler, faulting the
+        // circuit. All layouts parse locations via RelativePath.
+        Assert.Contains("RelativePath(context.TargetLocation)", layout);
+        Assert.Contains("Uri.TryCreate(uri, UriKind.Absolute", layout);
+        Assert.DoesNotContain("ToBaseRelativePath(context.TargetLocation)", layout);
         // Exact Admin full access; stray TniAdmin role never enough.
         var policy = RepoFile("src", "TNI.Domain", "Policies", "TniAdminPolicy.cs");
         Assert.Contains("IsExactAdmin", policy);
@@ -660,6 +674,8 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("employee-global-search", dashboardLayout);
         Assert.Contains("Enter always navigates", dashboardLayout);
         Assert.Contains("MatchGlobalResults", dashboardLayout);
+        Assert.Contains("RelativePath(context.TargetLocation)", dashboardLayout);
+        Assert.DoesNotContain("ToBaseRelativePath(context.TargetLocation)", dashboardLayout);
         Assert.Contains("clearSearchParam", dashboardLayout);
         Assert.Contains("pointer-events-none absolute left-0 top-full", dashboardLayout);
         Assert.DoesNotContain("TimeSpan.FromSeconds(3)", dashboardLayout);

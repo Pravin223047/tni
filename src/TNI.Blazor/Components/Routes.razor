@@ -132,9 +132,16 @@
         _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 
+    // Leading-slash relative locations (NavigateTo("/admin/…"))
+    // make ToBaseRelativePath throw; accept both forms.
+    private string RelativePath(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out _)
+            ? Navigation.ToBaseRelativePath(uri)
+            : uri.TrimStart('/');
+
     private bool IsAdminPath(string uri)
     {
-        var path = Navigation.ToBaseRelativePath(uri).Split('?', '#')[0].Trim('/');
+        var path = RelativePath(uri).Split('?', '#')[0].Trim('/');
         return path.Equals("admin", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("admin/", StringComparison.OrdinalIgnoreCase);
     }
@@ -154,5 +161,5 @@
     }
 
     private string LoginUrl =>
-        $"/login?returnUrl={Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri))}";
+        $"/login?returnUrl={Uri.EscapeDataString("/" + RelativePath(Navigation.Uri))}";
 }
