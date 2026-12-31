@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 
 using TNI.Application.Abstractions.Identity;
+using TNI.Domain.Policies;
 
 namespace TNI.Infrastructure.Identity;
 
@@ -70,7 +71,11 @@ public sealed class CurrentEmployeeService : ICurrentEmployeeService
 
             userId,
 
-            employeeId);
+            employeeId,
+
+            // Full-application access for the exact Admin only
+            // (TniAdmin role + hardcoded admin email).
+            TniAdminPolicy.IsExactAdmin(user));
 
         return Task.FromResult(employee);
 

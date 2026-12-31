@@ -31,7 +31,7 @@ public sealed class GetApplicationDocumentsQueryHandler
            request.ApplicationId,
            cancellationToken);
        if (application is null ||
-           application.EmployeeUserId != currentEmployee.UserId)
+           (!currentEmployee.IsExactAdmin && application.EmployeeUserId != currentEmployee.UserId))
        {
            return null;
        }

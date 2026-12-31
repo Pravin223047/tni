@@ -208,6 +208,37 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.ToTable("TniAdminSettings", (string)null);
                 });
 
+modelBuilder.Entity("TNI.Domain.Entities.TniNotificationState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDismissed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NotificationKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "NotificationKey")
+                        .IsUnique();
+
+                    b.ToTable("TniNotificationStates", (string)null);
+                });
+
             modelBuilder.Entity("TNI.Domain.Entities.TniApplication", b =>
                 {
                     b.Property<Guid>("Id")

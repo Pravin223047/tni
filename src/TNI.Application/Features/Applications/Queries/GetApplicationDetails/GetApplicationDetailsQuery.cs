@@ -6,7 +6,9 @@ public sealed record GetApplicationDetailsQuery(
 
     Guid ApplicationId,
 
-    Guid EmployeeUserId
+    Guid EmployeeUserId,
+
+    bool IsExactAdmin = false
 
 ) : IRequest<ApplicationDetailsResponse?>;
  

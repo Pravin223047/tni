@@ -501,7 +501,7 @@
             await AuthenticationStateProvider.GetAuthenticationStateAsync();
         var user = authenticationState.User;
         _canAccessIdentityAdministration = user.IsInRole("TniAdmin");
-        _isHrReviewer = user.IsInRole("HRReviewer");
+        _isHrReviewer = TNI.Domain.Policies.TniAdminPolicy.HasHrAccess(user);
         var emailClaim = user.FindFirst(ClaimTypes.Email)?.Value
             ?? user.FindFirst("email")?.Value;
         var candidateEmail = MailAddress.TryCreate(emailClaim, out var signedInAddress)

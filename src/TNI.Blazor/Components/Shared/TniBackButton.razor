@@ -27,11 +27,32 @@
     private bool _canBack;
     private bool _canForward;
     private string? _syncedUri;
+    private IDisposable? _locationChangingRegistration;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
 
     private string PageName => string.IsNullOrWhiteSpace(PageNameOverride) ? PageNameFor(Navigation.Uri) : PageNameOverride;
 
-    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        // LocationChanged only fires after the target page finishes
+        // loading, which left the arrows showing the previous page's
+        // disabled/enabled state during load. Predict the target
+        // state as soon as navigation starts instead.
+        _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
+    }
+
+    private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
+    {
+        try
+        {
+            var state = await JS.InvokeAsync<HistoryState>("tniNavigation.historyStateFor", context.TargetLocation);
+            _canBack = state.CanBack;
+            _canForward = state.CanForward;
+            StateHasChanged();
+        }
+        catch { /* Keep last known state; LocationChanged syncs exactly. */ }
+    }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
         InvokeAsync(async () =>
@@ -71,7 +92,11 @@
 
     private sealed record HistoryState(bool CanBack, bool CanForward);
 
-    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        _locationChangingRegistration?.Dispose();
+    }
 
     private static string PageNameFor(string uri)
     {
@@ -116,21 +141,16 @@
 
     private async Task GoBackAsync()
     {
-        if (!_canBack) return;
+        // Do not gate on _canBack: it can be stale while a navigation
+        // is still loading. The JS history stack is authoritative and
+        // returns false when there is nowhere to go.
         try { await JS.InvokeAsync<bool>("tniNavigation.goBack"); }
         catch { /* Stay on the current page. */ }
     }
 
     private async Task GoForwardAsync()
     {
-        if (!_canForward) return;
-        try
-        {
-            await JS.InvokeAsync<bool>("tniNavigation.goForward");
-        }
-        catch
-        {
-            // No forward history available; stay on the current page.
-        }
+        try { await JS.InvokeAsync<bool>("tniNavigation.goForward"); }
+        catch { /* No forward history available; stay on the current page. */ }
     }
 }

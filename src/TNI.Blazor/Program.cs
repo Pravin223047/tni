@@ -52,7 +52,12 @@ if (!string.IsNullOrWhiteSpace(dataProtectionKeyPath))
 }
 
 
-builder.Services.AddAuthorization();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, HrAccessAuthorizationHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(TNI.Domain.Policies.TniAdminPolicy.HrAccessPolicy, policy =>
+        policy.RequireAuthenticatedUser().AddRequirements(new HrAccessRequirement()));
+});
 builder.Services.AddCascadingAuthenticationState();
 
 builder.Services.AddHttpClient("TNI.API");
@@ -63,7 +68,6 @@ builder.Services.AddScoped<MyApplicationsService>();
 builder.Services.AddScoped<HrClaimsService>();
 builder.Services.AddScoped<ToastService>();
 builder.Services.AddScoped<TNI.Blazor.Services.Admin.PublicSettingsService>();
-builder.Services.AddScoped<TNI.Blazor.Services.Admin.AdminNotificationState>();
 
 builder.Services.AddMemoryCache();
 

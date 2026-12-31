@@ -2,7 +2,7 @@
 @page "/hr/claims/{ApplicationId:guid}"
 @implements IDisposable
 @layout TNI.Blazor.Components.Layout.DashboardLayout
-@attribute [Authorize(Roles = "HRReviewer")]
+@attribute [Authorize(Policy = TNI.Domain.Policies.TniAdminPolicy.HrAccessPolicy)]
 
 @using System.Globalization
 @using System.Text.Json

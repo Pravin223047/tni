@@ -39,7 +39,7 @@ public sealed class DownloadApplicationDocumentQueryHandler
         // Do not reveal whether another employee's application exists.
 
         if (application is null ||
-            application.EmployeeUserId != employee.UserId)
+            (!employee.IsExactAdmin && application.EmployeeUserId != employee.UserId))
         {
             return null;
         }

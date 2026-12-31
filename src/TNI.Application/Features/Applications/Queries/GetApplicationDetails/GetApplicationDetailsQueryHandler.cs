@@ -40,7 +40,7 @@ public sealed class GetApplicationDetailsQueryHandler
 
         if (application is null ||
 
-            application.EmployeeUserId != request.EmployeeUserId)
+            (!request.IsExactAdmin && application.EmployeeUserId != request.EmployeeUserId))
 
         {
 

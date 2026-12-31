@@ -21,7 +21,7 @@ namespace TNI.API.Controllers;
 
 [ApiController]
 [Route("api/hr/claims")]
-[Authorize(Roles = "HRReviewer")]
+[Authorize(Policy = TNI.Domain.Policies.TniAdminPolicy.HrAccessPolicy)]
 public sealed class HrClaimsController : ControllerBase
 {
     private readonly TNIIntelligenceDbContext _db;
@@ -39,6 +39,11 @@ public sealed class HrClaimsController : ControllerBase
     { _db = db; _storage = storage; _verification = verification; _analysis = analysis;
       _processingEnqueuer = processingEnqueuer; _logger = logger; _dispatchJobs = dispatchJobs;
       _configuration = configuration; }
+
+    // Exact Admin acts with full-application access; audit/timeline
+    // entries name the real actor role instead of claiming HRReviewer.
+    private string ActorRole => TNI.Domain.Policies.TniAdminPolicy.IsExactAdmin(User)
+        ? "Administrator" : "HRReviewer";
 
     public sealed record DecisionRequest(decimal? HrApprovedAmount, string? Remarks, string? Reason,
         string? Disposition, string? ExpectedRowVersion);
@@ -426,7 +431,7 @@ public sealed class HrClaimsController : ControllerBase
             document.ResolveManualReview(request.Verified, request.Notes);
             _db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.Create(applicationId,
                 "HrDocumentManualReview", fromStatus, document.VerificationStatus.ToString(), actorId,
-                "HRReviewer", $"Document {documentId:D} manually reviewed.", HttpContext.TraceIdentifier));
+                ActorRole, $"Document {documentId:D} manually reviewed.", HttpContext.TraceIdentifier));
             await _db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             var application = await _db.TniApplications.SingleOrDefaultAsync(x => x.Id == applicationId, ct);
@@ -468,7 +473,7 @@ public sealed class HrClaimsController : ControllerBase
             document.UnlockReplacement(actorId.Value, request.Reason);
             _db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.Create(applicationId,
                 "HrDocumentReplacementUnlocked", app.Status.ToString(), app.Status.ToString(), actorId,
-                "HRReviewer", $"Only {document.DocumentType} unlocked for replacement. Reason: {request.Reason.Trim()}", HttpContext.TraceIdentifier));
+                ActorRole, $"Only {document.DocumentType} unlocked for replacement. Reason: {request.Reason.Trim()}", HttpContext.TraceIdentifier));
             await _db.SaveChangesAsync(ct);
             _logger.LogInformation("HR unlocked one claim document for replacement. ApplicationId={ApplicationId} DocumentId={DocumentId} DocumentType={DocumentType} ActorUserId={ActorUserId}",
                 applicationId, documentId, document.DocumentType, actorId);
@@ -506,7 +511,7 @@ public sealed class HrClaimsController : ControllerBase
         if (already) return Conflict(new ProblemDetails { Title = "Finding already overridden.", Status = 409 });
         _db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.Create(applicationId,
             "AssessmentFindingOverridden", app.Status.ToString(), app.Status.ToString(), actorId,
-            "HRReviewer", $"{key} | {request.Label.Trim()} | Reason: {request.Reason.Trim()}", HttpContext.TraceIdentifier));
+            ActorRole, $"{key} | {request.Label.Trim()} | Reason: {request.Reason.Trim()}", HttpContext.TraceIdentifier));
         await _db.SaveChangesAsync(ct);
         _logger.LogInformation("HR overrode assessment finding. ApplicationId={ApplicationId} FindingLabel={FindingLabel} ActorUserId={ActorUserId}",
             applicationId, request.Label.Trim(), actorId);
@@ -809,18 +814,6 @@ public sealed class HrClaimsController : ControllerBase
         return Ok(rows.Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, Remarks = SanitizeTimelineRemarks(x.Remarks), x.OccurredAtUtc }));
     }
 
-    [HttpGet("~/api/applications/{applicationId:guid}/timeline")]
-    [Authorize]
-    public async Task<IActionResult> EmployeeTimeline(Guid applicationId, CancellationToken ct)
-    {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(userId, out var employeeId)) return Unauthorized();
-        if (!await _db.TniApplications.AnyAsync(x => x.Id == applicationId && x.EmployeeUserId == employeeId, ct)) return NotFound();
-        var rows = await _db.TniApplicationWorkflowEvents.AsNoTracking().Where(x => x.ApplicationId == applicationId)
-            .OrderBy(x => x.OccurredAtUtc).Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, x.Remarks, x.OccurredAtUtc }).ToListAsync(ct);
-        return Ok(rows.Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, Remarks = SanitizeTimelineRemarks(x.Remarks), x.OccurredAtUtc }));
-    }
-
     [HttpPost("{applicationId:guid}/approve")]
     public Task<IActionResult> Approve(Guid applicationId, [FromBody] DecisionRequest request, CancellationToken ct) =>
         Decide(applicationId, request, "Approve", ct);
@@ -926,7 +919,7 @@ public sealed class HrClaimsController : ControllerBase
             var response = new { applicationId, status = app.Status.ToString(), app.HrApprovedAmount, app.ReviewerComments };
             var json = JsonSerializer.Serialize(response);
             _db.TniApplicationWorkflowEvents.Add(TniApplicationWorkflowEvent.Create(applicationId, action, from,
-                app.Status.ToString(), actorId, "HRReviewer", request.Reason ?? request.Remarks, HttpContext.TraceIdentifier));
+                app.Status.ToString(), actorId, ActorRole, request.Reason ?? request.Remarks, HttpContext.TraceIdentifier));
             _db.TniFinalDecisionJobs.Add(TniFinalDecisionJob.Create(applicationId, action));
             _db.TniDecisionIdempotencies.Add(TniDecisionIdempotency.Create(applicationId, key, hash, 200, json));
             await _db.SaveChangesAsync(ct);

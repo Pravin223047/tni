@@ -47,6 +47,7 @@ public class TNIIntelligenceDbContext
     public DbSet<TniApplicationProcessingJob> TniApplicationProcessingJobs => Set<TniApplicationProcessingJob>();
     public DbSet<TniAdminSetting> TniAdminSettings => Set<TniAdminSetting>();
     public DbSet<TniAdminAuditLog> TniAdminAuditLogs => Set<TniAdminAuditLog>();
+    public DbSet<TniNotificationState> TniNotificationStates => Set<TniNotificationState>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -548,28 +548,75 @@
     private string? _loadedKey;
     private int _loadSequence;
     private string? _userTimeZoneId;
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync()
     {
         var key = $"{Section}|{HrOnly}|{SettingPrefixesCsv}|{Navigation.Uri}";
-        if (_loadedKey == key) return;
+        if (_loadedKey == key) return Task.CompletedTask;
         _loadedKey = key;
         _page = 1; _total = 0;
         _claimsPage = 1; _auditPage = 1; _workflowPage = 1;
         _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _exportCounts = null; _search = ""; _searchInitial = ""; _searchResetKey++; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
         _loading = true; _error = null; _message = null;
         _dashboard = null; _mail = null; _audit = null; _health = null; _settings = DefaultSettings(); SnapshotSettings(); _users = []; _claims = []; _documents = [];
-        var uri = Navigation.Uri;
-        if (uri.Contains("status=RequiresReview", StringComparison.OrdinalIgnoreCase)) _status = "RequiresReview";
-        if (uri.Contains("status=Failed", StringComparison.OrdinalIgnoreCase)) _status = "Failed";
-        var query = new Uri(uri).Query.TrimStart('?');
-        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        // Restore list state from the URL. Search/filter/page changes
+        // are synced into the current history entry (SyncUrlStateAsync),
+        // so browser/breadcrumb Back and Forward return to the exact
+        // search text, filters and pagination the user left.
+        var query = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in new Uri(Navigation.Uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = pair.Split('=', 2);
-            if (parts.Length == 2 && parts[0].Equals("search", StringComparison.OrdinalIgnoreCase))
-                _search = _searchInitial = Uri.UnescapeDataString(parts[1].Replace("+", " "));
+            if (parts.Length == 2)
+                query[Uri.UnescapeDataString(parts[0])] = Uri.UnescapeDataString(parts[1].Replace("+", " "));
         }
+        string Q(string name) => query.TryGetValue(name, out var value) ? value : "";
+        int Page(string name) => int.TryParse(Q(name), out var page) ? Math.Clamp(page, 1, 10000) : 1;
+        _search = _searchInitial = Q("search");
+        _status = Q("status"); _role = Q("role"); _verified = Q("verified"); _locked = Q("locked");
+        _type = Q("type"); _current = Q("current"); _action = Q("action"); _from = Q("from"); _to = Q("to");
+        _exportDocumentStatus = Q("documentStatus"); _exportAction = Q("exportAction");
+        _page = Page("page"); _claimsPage = Page("claimsPage"); _auditPage = Page("auditPage");
+        _workflowPage = Page("workflowPage"); _processingPage = Page("processingPage");
+        _dispatchPage = Page("dispatchPage"); _finalPage = Page("finalPage");
+        PageSize = int.TryParse(Q("pageSize"), out var size) ? Math.Clamp(size, 10, 50) : 10;
         StateHasChanged();
-        await LoadAsync();
+        // Do not await the API load here: blocking OnParametersSetAsync
+        // delays navigation completion and LocationChanged, so the
+        // Back/Forward arrows stayed in the previous page's state for
+        // the whole load. Load in the background; the loading banner
+        // shows and LoadAsync re-renders when it finishes.
+        _ = LoadAsync();
+        return Task.CompletedTask;
+    }
+
+    // Persist search/filters/pagination into the current history entry
+    // (replaceState, no new entry) so Back/Forward restore them.
+    private async Task SyncUrlStateAsync()
+    {
+        if (Section is not ("dashboard" or "users" or "claims" or "documents" or "mail" or "audit" or "health" or "exports"))
+            return;
+        var parts = new List<string>();
+        void Add(string name, string value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) parts.Add($"{name}={Uri.EscapeDataString(value.Trim())}");
+        }
+        void AddPage(string name, int value) { if (value > 1) parts.Add($"{name}={value}"); }
+        Add("search", _search); Add("status", _status); Add("role", _role); Add("verified", _verified);
+        Add("locked", _locked); Add("type", _type); Add("current", _current); Add("action", _action);
+        Add("from", _from); Add("to", _to);
+        Add("documentStatus", _exportDocumentStatus); Add("exportAction", _exportAction);
+        AddPage("page", _page); AddPage("claimsPage", _claimsPage); AddPage("auditPage", _auditPage);
+        AddPage("workflowPage", _workflowPage); AddPage("processingPage", _processingPage);
+        AddPage("dispatchPage", _dispatchPage); AddPage("finalPage", _finalPage);
+        if (PageSize != 10) parts.Add($"pageSize={PageSize}");
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        var url = parts.Count == 0 ? path : $"{path}?{string.Join("&", parts)}";
+        // Navigation.Uri does not change for replaceState; remember the
+        // synced URL so a later OnParametersSet for this same state
+        // does not reset the restored search/page.
+        _loadedKey = $"{Section}|{HrOnly}|{SettingPrefixesCsv}|{new Uri(new Uri(Navigation.BaseUri), url.TrimStart('/'))}";
+        try { await JS.InvokeVoidAsync("tniNavigation.replaceUrlState", url); }
+        catch { /* State still works in-page; only Back restore is lost. */ }
     }
 
     private async Task LoadAsync()
@@ -647,7 +694,13 @@
             }
         }
         catch (SessionExpiredException) { }
-        finally { if (sequence == _loadSequence) _loading = false; }
+        finally
+        {
+            if (sequence == _loadSequence) _loading = false;
+            // Loads run in the background (navigation must not wait), so
+            // re-render explicitly when data/loading state changes.
+            try { await InvokeAsync(StateHasChanged); } catch { }
+        }
     }
 
     private string UsersUrl() => $"/api/admin/users?search={Esc(_search)}&role={Esc(HrOnly ? "HRReviewer" : _role)}&verified={Esc(_verified)}&locked={Esc(_locked)}&page={_page}&pageSize={PageSize}";
@@ -655,22 +708,23 @@
     private string DocumentsUrl() => $"/api/admin/documents?search={Esc(_search)}&type={Esc(_type)}&status={Esc(_status)}&current={Esc(_current)}&page={_page}&pageSize={PageSize}";
     private static string Esc(string value) => Uri.EscapeDataString(value.Trim());
 
-    private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await LoadAsync(); }
-    private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _exportDocumentStatus=""; _exportAction=""; _page=1; await LoadAsync(); }
-    private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; _claimsPage = 1; _auditPage = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await LoadAsync(); }
+    private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _exportDocumentStatus=""; _exportAction=""; _page=1; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; _claimsPage = 1; _auditPage = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task ChangePageAsync(int page)
     {
         _searchDebounce++;
         var pages = _total <= 0 ? page : Math.Max(1, (int)Math.Ceiling(_total / (double)PageSize));
         _page = Math.Clamp(page, 1, Math.Max(1, pages));
+        await SyncUrlStateAsync();
         await LoadAsync();
     }
-    private async Task ChangeClaimsPageAsync(int page) { _searchDebounce++; _claimsPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeAuditPageAsync(int page) { _searchDebounce++; _auditPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeWorkflowPageAsync(int page) { _searchDebounce++; _workflowPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeProcessingPageAsync(int page) { _searchDebounce++; _processingPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeDispatchPageAsync(int page) { _searchDebounce++; _dispatchPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeFinalPageAsync(int page) { _searchDebounce++; _finalPage = Math.Max(1, page); await LoadAsync(); }
+    private async Task ChangeClaimsPageAsync(int page) { _searchDebounce++; _claimsPage = Math.Max(1, page); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangeAuditPageAsync(int page) { _searchDebounce++; _auditPage = Math.Max(1, page); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangeWorkflowPageAsync(int page) { _searchDebounce++; _workflowPage = Math.Max(1, page); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangeProcessingPageAsync(int page) { _searchDebounce++; _processingPage = Math.Max(1, page); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangeDispatchPageAsync(int page) { _searchDebounce++; _dispatchPage = Math.Max(1, page); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangeFinalPageAsync(int page) { _searchDebounce++; _finalPage = Math.Max(1, page); await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task OnSearchKeyDown(KeyboardEventArgs args) { if (args.Key == "Enter") { _searchDebounce++; await SearchAsync(); } else if (args.Key == "Escape") await ClearSearchOnlyAsync(); }
     private async Task OnSearchInputAsync(ChangeEventArgs e)
     {
@@ -758,14 +812,14 @@
     private Task DownloadUsersAsync() => DownloadAsync($"/api/admin/exports/users.csv?role={Esc(_role)}&verified={Esc(_verified)}", "tni-users.csv");
     private Task DownloadDocumentsAsync() => DownloadAsync($"/api/admin/exports/documents.csv?status={Esc(Section == "exports" ? _exportDocumentStatus : _status)}", "tni-documents.csv");
     private Task DownloadAuditAsync() => DownloadAsync($"/api/admin/exports/audit.csv?action={Esc(Section == "exports" ? _exportAction : _action)}&search={Esc(Section == "exports" ? "" : _search)}", "tni-admin-audit.csv");
-    private async Task OnExportFilterChangedAsync(ChangeEventArgs e) { _status = e.Value?.ToString() ?? ""; await LoadAsync(); }
-    private async Task OnExportRoleChangedAsync(ChangeEventArgs e) { _role = e.Value?.ToString() ?? ""; await LoadAsync(); }
-    private async Task OnExportDocumentStatusChangedAsync(ChangeEventArgs e) { _exportDocumentStatus = e.Value?.ToString() ?? ""; await LoadAsync(); }
-    private async Task OnExportActionChangedAsync(ChangeEventArgs e) { _exportAction = e.Value?.ToString() ?? ""; await LoadAsync(); }
+    private async Task OnExportFilterChangedAsync(ChangeEventArgs e) { _status = e.Value?.ToString() ?? ""; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task OnExportRoleChangedAsync(ChangeEventArgs e) { _role = e.Value?.ToString() ?? ""; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task OnExportDocumentStatusChangedAsync(ChangeEventArgs e) { _exportDocumentStatus = e.Value?.ToString() ?? ""; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task OnExportActionChangedAsync(ChangeEventArgs e) { _exportAction = e.Value?.ToString() ?? ""; await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task OnExportDateChangedAsync(bool from, ChangeEventArgs e)
     {
         if (from) _from = e.Value?.ToString() ?? ""; else _to = e.Value?.ToString() ?? "";
-        await LoadAsync();
+        await SyncUrlStateAsync(); await LoadAsync();
     }
 
     private async Task DownloadAsync(string url, string name)

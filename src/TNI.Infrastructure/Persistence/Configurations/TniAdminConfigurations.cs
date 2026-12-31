@@ -25,3 +25,12 @@ public sealed class TniAdminAuditLogConfiguration : IEntityTypeConfiguration<Tni
         b.HasIndex(x => x.OccurredAtUtc);
     }
 }
+public sealed class TniNotificationStateConfiguration : IEntityTypeConfiguration<TniNotificationState>
+{
+    public void Configure(EntityTypeBuilder<TniNotificationState> b)
+    {
+        b.ToTable("TniNotificationStates"); b.HasKey(x => x.Id);
+        b.Property(x => x.NotificationKey).HasMaxLength(200);
+        b.HasIndex(x => new { x.UserId, x.NotificationKey }).IsUnique();
+    }
+}

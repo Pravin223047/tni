@@ -5,6 +5,8 @@
 @using Microsoft.AspNetCore.Authorization
 @using TNI.Blazor.Services.Authentication
 @inject AuthenticatedApiClient Api
+@inject NavigationManager Navigation
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 <PageTitle>Identity & HR Access | TNI Admin</PageTitle>
 
@@ -137,7 +139,40 @@
     private void AskSetHrRole(IdentityUserRow user) => _confirmUser = user;
     private async Task ConfirmSetHrRoleAsync() { if (_confirmUser is null) return; var user=_confirmUser; _confirmUser=null; await SetHrRoleAsync(user); }
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override void OnInitialized()
+    {
+        // Restore search/filters/page synced into the URL so
+        // Back/Forward return to the exact list state left behind.
+        foreach (var pair in new Uri(Navigation.Uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length != 2) continue;
+            var value = Uri.UnescapeDataString(parts[1].Replace("+", " "));
+            switch (parts[0].ToLowerInvariant())
+            {
+                case "search": _search = _searchInitial = value; break;
+                case "role": _role = value; break;
+                case "verified": _verified = value; break;
+                case "page": _page = int.TryParse(value, out var page) ? Math.Clamp(page, 1, 10000) : 1; break;
+                case "pagesize": _pageSize = int.TryParse(value, out var size) ? Math.Clamp(size, 10, 50) : 10; break;
+            }
+        }
+        // Background load: awaiting here delays navigation completion
+        // and leaves Back/Forward arrows in the previous page's state.
+        _ = LoadAsync();
+    }
+
+    private async Task SyncUrlStateAsync()
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(_search)) parts.Add($"search={Uri.EscapeDataString(_search.Trim())}");
+        if (!string.IsNullOrWhiteSpace(_role)) parts.Add($"role={Uri.EscapeDataString(_role)}");
+        if (!string.IsNullOrWhiteSpace(_verified)) parts.Add($"verified={Uri.EscapeDataString(_verified)}");
+        if (_page > 1) parts.Add($"page={_page}");
+        if (_pageSize != 10) parts.Add($"pageSize={_pageSize}");
+        var url = parts.Count == 0 ? "/admin/identity/users" : $"/admin/identity/users?{string.Join("&", parts)}";
+        try { await JS.InvokeVoidAsync("tniNavigation.replaceUrlState", url); } catch { }
+    }
 
     private async Task LoadAsync()
     {
@@ -153,7 +188,7 @@
             // The API client has already redirected to sign-in; expiry is not an admin-page error.
         }
         catch (Exception ex) { _error = ex.Message; }
-        finally { _loading = false; }
+        finally { _loading = false; try { await InvokeAsync(StateHasChanged); } catch { } }
     }
 
     private async Task SetHrRoleAsync(IdentityUserRow user)
@@ -177,6 +212,7 @@
     {
         _search = string.Empty; _searchInitial = string.Empty; _searchResetKey++; _searchDebounce++; _page = 1;
         _focusSearch = true;
+        await SyncUrlStateAsync();
         await LoadAsync();
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -186,10 +222,10 @@
         try { await _searchInput.FocusAsync(); } catch { }
     }
     private async Task ActivateSearchAsync() { _searchDebounce++; _focusSearch = true; await SearchAsync(); }
-    private async Task SearchAsync() { _page = 1; await LoadAsync(); }
-    private async Task ClearFiltersAsync() { _search = ""; _searchInitial = ""; _searchResetKey++; _searchDebounce++; _role = ""; _verified = ""; _page = 1; await LoadAsync(); }
-    private async Task ChangePageAsync(int page) { _page = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangePageSizeAsync(int size) { _pageSize = Math.Clamp(size, 10, 50); _page = 1; await LoadAsync(); }
+    private async Task SearchAsync() { _page = 1; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ClearFiltersAsync() { _search = ""; _searchInitial = ""; _searchResetKey++; _searchDebounce++; _role = ""; _verified = ""; _page = 1; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangePageAsync(int page) { _page = Math.Max(1, page); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangePageSizeAsync(int size) { _pageSize = Math.Clamp(size, 10, 50); _page = 1; await SyncUrlStateAsync(); await LoadAsync(); }
 
     private int _searchDebounce;
     private async Task OnSearchInput(ChangeEventArgs args)

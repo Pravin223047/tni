@@ -1,0 +1,319 @@
+@using TNI.Blazor.Services.Authentication
+@inject AuthenticatedApiClient Api
+@inject Microsoft.JSInterop.IJSRuntime JS
+@implements IDisposable
+
+@* Enterprise notification centre shared by Employee, HR and Admin.
+   Panel open/close, per-notification detail, mark read/unread,
+   dismiss, mark-all-read, clear-all, All/Unread filter, unread
+   counts, deep links and a mutable notification sound. The API
+   derives items per account/role and persists read/dismiss state. *@
+<div id="tni-notifications" class="relative" @onkeydown="OnKeyDown">
+    <button type="button" title="Notifications"
+            aria-label="@(!_loaded ? "Notifications" : _unread == 0 ? "Notifications, none unread" : _unread == 1 ? "Notifications, 1 unread" : $"Notifications, {_unread} unread")"
+            aria-expanded="@_open" aria-haspopup="true" @onclick="ToggleAsync"
+            class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
+        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
+        @if (_loaded && _unread > 0)
+        {
+            <span aria-hidden="true" class="absolute -right-0.5 -top-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">@(_unread > 99 ? "99+" : _unread.ToString())</span>
+        }
+    </button>
+
+    @if (_open)
+    {
+        <button type="button" aria-label="Close notifications" title="Close notifications"
+                class="fixed inset-0 z-40 cursor-default bg-transparent" @onclick="Close"></button>
+        <div id="tni-notifications-panel" role="region" aria-label="Notifications"
+             class="absolute right-0 top-full z-50 mt-2 flex max-h-[min(36rem,calc(100dvh-6rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-2xl">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                <h2 class="text-sm font-bold text-slate-900">Notifications
+                    @if (_loaded) { <span class="ml-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">@_unread unread · @_total total</span> }
+                </h2>
+                <div class="flex items-center gap-1">
+                    <button type="button" class="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="@(_muted ? "Unmute notification sound" : "Mute notification sound")" aria-label="@(_muted ? "Unmute notification sound" : "Mute notification sound")" aria-pressed="@_muted" @onclick="ToggleMuteAsync">
+                        @if (_muted)
+                        {
+                            <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" /></svg>
+                        }
+                        else
+                        {
+                            <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" /></svg>
+                        }
+                    </button>
+                    <button type="button" class="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="Close notifications" aria-label="Close notifications" @onclick="Close">
+                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg>
+                    </button>
+                </div>
+            </div>
+
+            @if (_selected is not null)
+            {
+                <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+                    <button type="button" class="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:underline" @onclick="() => _selected = null">
+                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 18-6-6 6-6" /></svg>
+                        All notifications
+                    </button>
+                    <p class="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <span class="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700">@_selected.Category</span>
+                        <span>@_selected.OccurredAtUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</span>
+                        <span>@(_selected.IsRead ? "Read" : "Unread")</span>
+                    </p>
+                    <h3 class="mt-2 text-base font-bold text-slate-900">@_selected.Title</h3>
+                    <p class="mt-2 break-words text-sm leading-6 text-slate-600">@_selected.Detail</p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <a href="@_selected.Href" @onclick="Close" class="inline-flex min-h-10 items-center rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">Open</a>
+                        <button type="button" class="inline-flex min-h-10 items-center rounded-xl border border-blue-200 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-50" @onclick="() => SetReadAsync(_selected, !_selected.IsRead)">
+                            @(_selected.IsRead ? "Mark unread" : "Mark read")
+                        </button>
+                        <button type="button" class="inline-flex min-h-10 items-center rounded-xl border border-rose-200 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50" @onclick="() => DismissAsync(_selected)">Dismiss</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2.5">
+                    <button type="button" aria-pressed="@(!_unreadOnly)" class="rounded-full px-3 py-1.5 text-xs font-bold @(!_unreadOnly ? "bg-blue-700 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100")" @onclick="() => SetFilterAsync(false)">All</button>
+                    <button type="button" aria-pressed="@_unreadOnly" class="rounded-full px-3 py-1.5 text-xs font-bold @(_unreadOnly ? "bg-blue-700 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100")" @onclick="() => SetFilterAsync(true)">Unread (@_unread)</button>
+                    <span class="ml-auto flex gap-1">
+                        <button type="button" class="rounded-lg px-2 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50" disabled="@(_busy || _unread == 0)" @onclick="ReadAllAsync">Mark all read</button>
+                        <button type="button" class="rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled="@(_busy || _total == 0)" @onclick="ClearAllAsync">Clear all</button>
+                    </span>
+                </div>
+                <div class="min-h-0 flex-1 overflow-y-auto">
+                    @if (_loading && !_loaded)
+                    {
+                        <p class="px-4 py-6 text-sm text-slate-500" role="status">Loading notifications…</p>
+                    }
+                    else if (_error is not null)
+                    {
+                        <div class="px-4 py-6 text-sm text-slate-600">
+                            <p>@_error</p>
+                            <button type="button" class="mt-2 font-semibold text-blue-700 hover:underline" @onclick="() => LoadAsync()">Retry</button>
+                        </div>
+                    }
+                    else if (_items.Count == 0)
+                    {
+                        <p class="px-4 py-6 text-sm text-slate-500">@(_unreadOnly ? "No unread notifications." : "No notifications.")</p>
+                    }
+                    else
+                    {
+                        @foreach (var item in _items)
+                        {
+                            <div @key="item.Key" class="flex items-start gap-2 border-b border-slate-50 px-3 py-2.5 hover:bg-blue-50/60 @(item.IsRead ? "" : "bg-blue-50/40")">
+                                <span aria-hidden="true" class="mt-2 size-2 shrink-0 rounded-full @(item.IsRead ? "bg-slate-200" : "bg-blue-600")"></span>
+                                <button type="button" class="min-w-0 flex-1 text-left" @onclick="() => OpenDetailAsync(item)"
+                                        aria-label="@($"Open notification: {item.Title}")">
+                                    <span class="block truncate text-sm @(item.IsRead ? "font-medium text-slate-700" : "font-bold text-slate-900")">@item.Title</span>
+                                    <span class="mt-0.5 block truncate text-xs text-slate-500">@item.Detail</span>
+                                    <span class="mt-0.5 block text-[11px] font-medium text-slate-400">@item.Category · @item.OccurredAtUtc.ToLocalTime().ToString("dd MMM, hh:mm tt")</span>
+                                </button>
+                                <button type="button" class="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-700"
+                                        title="@(item.IsRead ? "Mark unread" : "Mark read")" aria-label="@(item.IsRead ? $"Mark unread: {item.Title}" : $"Mark read: {item.Title}")"
+                                        @onclick="() => SetReadAsync(item, !item.IsRead)">
+                                    @if (item.IsRead)
+                                    {
+                                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke-width="1.8" /></svg>
+                                    }
+                                    else
+                                    {
+                                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 13 4 4L19 7" /></svg>
+                                    }
+                                </button>
+                                <button type="button" class="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                                        title="Dismiss" aria-label="@($"Dismiss: {item.Title}")" @onclick="() => DismissAsync(item)">
+                                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg>
+                                </button>
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private sealed record NotificationItem(
+        string Key, string Category, string Title, string Detail, string Href,
+        string Severity, DateTime OccurredAtUtc, bool IsRead);
+    private sealed record NotificationList(int UnreadCount, int TotalCount, List<NotificationItem> Items);
+
+    private List<NotificationItem> _items = [];
+    private NotificationItem? _selected;
+    private int _unread;
+    private int _total;
+    private bool _open;
+    private bool _unreadOnly;
+    private bool _loaded;
+    private bool _loading;
+    private bool _busy;
+    private bool _muted;
+    private string? _error;
+    private readonly CancellationTokenSource _pollCts = new();
+
+    protected override void OnInitialized()
+    {
+        _ = LoadAsync();
+        _ = PollAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { _muted = await JS.InvokeAsync<bool>("tniNavigation.notificationSound.isMuted"); StateHasChanged(); }
+        catch { }
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(60));
+            while (await timer.WaitForNextTickAsync(_pollCts.Token))
+                await LoadAsync();
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            var filter = _unreadOnly ? "unread" : "all";
+            var result = await Api.GetAsync<NotificationList>($"/api/notifications?filter={filter}&take=50");
+            if (result is null) return;
+            var previousUnread = _unread;
+            var firstLoad = !_loaded;
+            _items = result.Items ?? [];
+            _unread = result.UnreadCount;
+            _total = result.TotalCount;
+            _loaded = true;
+            _error = null;
+            if (_selected is not null)
+                _selected = _items.FirstOrDefault(x => x.Key == _selected.Key) ?? _selected;
+            // New unread notifications chime (gesture-safe, mutable).
+            if (!firstLoad && _unread > previousUnread)
+            {
+                try { await JS.InvokeVoidAsync("tniNavigation.notificationSound.play"); } catch { }
+            }
+        }
+        catch (SessionExpiredException) { }
+        catch
+        {
+            // Keep the last known count/items; never flash back to zero.
+            if (!_loaded) _error = "Notifications could not be loaded.";
+        }
+        finally
+        {
+            _loading = false;
+            try { await InvokeAsync(StateHasChanged); } catch { }
+        }
+    }
+
+    private async Task ToggleAsync()
+    {
+        _open = !_open;
+        if (_open)
+        {
+            _selected = null;
+            await LoadAsync();
+        }
+    }
+
+    private void Close()
+    {
+        _open = false;
+        _selected = null;
+    }
+
+    private void OnKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") Close();
+    }
+
+    private async Task SetFilterAsync(bool unreadOnly)
+    {
+        _unreadOnly = unreadOnly;
+        await LoadAsync();
+    }
+
+    private async Task OpenDetailAsync(NotificationItem item)
+    {
+        _selected = item;
+        if (!item.IsRead) await SetReadAsync(item, true);
+    }
+
+    private async Task SetReadAsync(NotificationItem item, bool read)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await Api.PostAsync<object, object>(
+                $"/api/notifications/{Uri.EscapeDataString(item.Key)}/read", new { read });
+            await LoadAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch { _error = "Notification could not be updated."; }
+        finally { _busy = false; }
+    }
+
+    private async Task DismissAsync(NotificationItem item)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await Api.PostAsync<object, object>(
+                $"/api/notifications/{Uri.EscapeDataString(item.Key)}/dismiss", new { });
+            if (_selected?.Key == item.Key) _selected = null;
+            await LoadAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch { _error = "Notification could not be dismissed."; }
+        finally { _busy = false; }
+    }
+
+    private async Task ReadAllAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await Api.PostAsync<object, object>("/api/notifications/read-all", new { });
+            await LoadAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch { _error = "Notifications could not be updated."; }
+        finally { _busy = false; }
+    }
+
+    private async Task ClearAllAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await Api.PostAsync<object, object>("/api/notifications/clear", new { });
+            _selected = null;
+            await LoadAsync();
+        }
+        catch (SessionExpiredException) { }
+        catch { _error = "Notifications could not be cleared."; }
+        finally { _busy = false; }
+    }
+
+    private async Task ToggleMuteAsync()
+    {
+        try { _muted = await JS.InvokeAsync<bool>("tniNavigation.notificationSound.setMuted", !_muted); }
+        catch { _muted = !_muted; }
+    }
+
+    public void Dispose()
+    {
+        _pollCts.Cancel();
+        _pollCts.Dispose();
+    }
+}

@@ -193,10 +193,13 @@ builder.Services
     });
 
 builder.Services.AddSingleton<IAuthorizationHandler, TniAdminAuthorizationHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, HrAccessAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(TniAdminPolicy.AuthorizationPolicy, policy =>
         policy.RequireAuthenticatedUser().AddRequirements(new TniAdminRequirement()));
+    options.AddPolicy(TniAdminPolicy.HrAccessPolicy, policy =>
+        policy.RequireAuthenticatedUser().AddRequirements(new HrAccessRequirement()));
     // Default-deny: every endpoint requires authentication unless it
     // explicitly opts out with AllowAnonymous (auth + support ask/chat).
     options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()

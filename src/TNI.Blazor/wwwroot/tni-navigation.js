@@ -395,6 +395,56 @@ window.tniNavigation = (() => {
         };
     }
 
+
+    // Professional notification sound: a soft two-tone chime generated
+    // with WebAudio (no audio file to load). Browsers block audio
+    // before a user gesture, so the context is created/resumed only
+    // after the first pointer/key interaction; play() before that is
+    // a silent no-op. Mute choice persists in localStorage.
+    const notificationSound = (() => {
+        let context = null;
+        let unlocked = false;
+        const mutedKey = 'tni-notification-sound-muted';
+        const isMuted = () => { try { return localStorage.getItem(mutedKey) === '1'; } catch { return false; } };
+        function unlock() {
+            unlocked = true;
+            if (!context) {
+                const AudioCtor = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtor) context = new AudioCtor();
+            }
+            if (context && context.state === 'suspended') context.resume().catch(() => { });
+        }
+        window.addEventListener('pointerdown', unlock, { passive: true });
+        window.addEventListener('keydown', unlock);
+        function tone(frequency, start, duration) {
+            const oscillator = context.createOscillator();
+            const gain = context.createGain();
+            oscillator.type = 'sine';
+            oscillator.frequency.value = frequency;
+            gain.gain.setValueAtTime(0, start);
+            gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+            oscillator.connect(gain).connect(context.destination);
+            oscillator.start(start);
+            oscillator.stop(start + duration + 0.05);
+        }
+        function play() {
+            if (!unlocked || isMuted()) return false;
+            unlock();
+            if (!context || context.state !== 'running') return false;
+            const now = context.currentTime;
+            tone(1318.5, now, 0.35);        // E6
+            tone(1760, now + 0.12, 0.45);   // A6
+            return true;
+        }
+        function setMuted(muted) {
+            try { localStorage.setItem(mutedKey, muted ? '1' : '0'); } catch { }
+            if (!muted) { unlock(); play(); }
+            return isMuted();
+        }
+        return { play, isMuted, setMuted };
+    })();
+
     function focusDrawer(drawer) {
         if (!drawer) return;
         previousFocus = document.activeElement;
@@ -613,6 +663,43 @@ window.tniNavigation = (() => {
             return state && Array.isArray(state.stack) && typeof state.index === 'number' ? state : null;
         } catch { return null; }
     }
+    function samePath(a, b) {
+        try { return new URL(a, location.origin).pathname === new URL(b, location.origin).pathname; }
+        catch { return a === b; }
+    }
+    function saveHistoryState(state) {
+        try { sessionStorage.setItem('tni-breadcrumb-history', JSON.stringify(state)); } catch { }
+    }
+    // Admin list state (search/filters/page) is written into the current
+    // history entry with replaceState: no new entry is created, Back
+    // returns to this exact URL, and the breadcrumb stack entry is kept
+    // in sync so Forward matching still works after the query changes.
+    function replaceUrlState(url) {
+        try { history.replaceState(history.state, '', url); } catch { return false; }
+        const state = readHistoryState();
+        if (state && samePath(state.stack[state.index], url)) {
+            state.stack[state.index] = url;
+            saveHistoryState(state);
+        }
+        return true;
+    }
+    // Predicted Back/Forward availability for a navigation that has
+    // started but not finished loading, so the breadcrumb arrows show
+    // the target page's state during load instead of the previous
+    // page's stale disabled/enabled state.
+    function historyStateFor(url) {
+        const state = readHistoryState();
+        if (!state) return { canBack: false, canForward: false };
+        const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
+        if (state.stack[base - 1] === url || (pendingTraversalIndex !== null && base < state.index))
+            return { canBack: base - 1 > 0, canForward: true };
+        if (state.stack[base + 1] === url || (pendingTraversalIndex !== null && base > state.index))
+            return { canBack: true, canForward: base + 1 < state.stack.length - 1 };
+        if (samePath(state.stack[state.index], url))
+            return { canBack: state.index > 0, canForward: state.index < state.stack.length - 1 };
+        // A fresh entry: Back becomes available, Forward is truncated.
+        return { canBack: true, canForward: false };
+    }
     function syncHistory(url, isNewNavigation) {
         const traversed = historyTraversal;
         historyTraversal = false;
@@ -622,9 +709,18 @@ window.tniNavigation = (() => {
         if (!state || !Array.isArray(state.stack) || typeof state.index !== 'number') {
             state = { stack: [url], index: 0 };
         } else if (traversed && pendingTraversalIndex !== null
-                && state.stack[pendingTraversalIndex] === url) {
-            // Breadcrumb arrow traversal to a known exact entry.
+                && samePath(state.stack[pendingTraversalIndex], url)) {
+            // Breadcrumb arrow traversal to a known exact entry. The URL
+            // may carry restored search/page query state, so match the
+            // entry by path and refresh it to the full URL.
             state.index = pendingTraversalIndex;
+            state.stack[state.index] = url;
+        } else if (!traversed && !isNewNavigation
+                && samePath(state.stack[state.index], url)) {
+            // Query-only change (search/page state sync or programmatic
+            // navigation to the same page): replace the current entry
+            // instead of truncating Forward and pushing a duplicate.
+            state.stack[state.index] = url;
         } else if (state.stack[state.index] === url && !traversed) {
             // Same page re-render; keep position. A traversal landing on
             // the same URL (duplicate entry) must still move the index,
@@ -659,15 +755,22 @@ window.tniNavigation = (() => {
     }
     function goBack() {
         const state = readHistoryState();
-        if (!state || state.index <= 0) return false;
-        pendingTraversalIndex = state.index - 1;
+        if (!state) return false;
+        // While a traversal is still loading, the stack index has not
+        // been synced yet; base the next move on the pending target so
+        // rapid Back clicks during load keep moving instead of no-ops.
+        const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
+        if (base <= 0) return false;
+        pendingTraversalIndex = base - 1;
         window.history.back();
         return true;
     }
     function goForward() {
         const state = readHistoryState();
-        if (!state || state.index >= state.stack.length - 1) return false;
-        pendingTraversalIndex = state.index + 1;
+        if (!state) return false;
+        const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
+        if (base >= state.stack.length - 1) return false;
+        pendingTraversalIndex = base + 1;
         window.history.forward();
         return true;
     }
@@ -743,6 +846,8 @@ window.tniNavigation = (() => {
         goBack,
         syncHistory,
         goForward,
+        replaceUrlState,
+        historyStateFor,
         setDocumentTitle,
         keepCaretAtEnd,
         userTimeZone,
@@ -763,6 +868,7 @@ window.tniNavigation = (() => {
         updateScrollPercent,
         scrollAdminNavActive,
         registerAdminOverlays,
-        unregisterAdminOverlays
+        unregisterAdminOverlays,
+        notificationSound
     };
 })();

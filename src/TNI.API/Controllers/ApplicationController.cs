@@ -166,7 +166,7 @@ public sealed class ApplicationsController : ControllerBase
         }
 
         var result = await _sender.Send(
-            new GetApplicationDetailsQuery(applicationId, userId),
+            new GetApplicationDetailsQuery(applicationId, userId, TNI.Domain.Policies.TniAdminPolicy.IsExactAdmin(User)),
             cancellationToken);
 
         if (result is null)
@@ -179,6 +179,25 @@ public sealed class ApplicationsController : ControllerBase
 
         return Ok(result);
 
+    }
+
+    [HttpGet("{applicationId:guid}/timeline")]
+    public async Task<IActionResult> GetTimeline(Guid applicationId, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employeeId))
+            return Unauthorized();
+        // Owner, or the exact Admin with full-application access.
+        var isExactAdmin = TNI.Domain.Policies.TniAdminPolicy.IsExactAdmin(User);
+        if (!await _db.TniApplications.AnyAsync(
+                x => x.Id == applicationId && (isExactAdmin || x.EmployeeUserId == employeeId),
+                cancellationToken))
+            return NotFound();
+        var rows = await _db.TniApplicationWorkflowEvents.AsNoTracking()
+            .Where(x => x.ApplicationId == applicationId)
+            .OrderBy(x => x.OccurredAtUtc)
+            .Select(x => new { x.EventType, x.FromStatus, x.ToStatus, x.ActorRole, x.Remarks, x.OccurredAtUtc })
+            .ToListAsync(cancellationToken);
+        return Ok(rows);
     }
 
     [HttpPost("{applicationId:guid}/documents")]

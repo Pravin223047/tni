@@ -74,12 +74,12 @@
                     </div>
                 </section>
 
-                <section id="certifications" aria-label="Application statistics" class="tni-stat-grid grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <section id="certifications" aria-label="Application statistics" aria-busy="@_isLoading" class="tni-stat-grid grid grid-cols-2 gap-3 sm:grid-cols-4">
                     @foreach (var statistic in ApplicationStatistics)
                     {
                         <article class="tni-stat-card min-w-0 rounded-2xl border border-blue-100/90 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:p-5">
                             <p class="tni-stat-label break-words text-xs font-semibold text-slate-700 sm:text-sm">@statistic.Label</p>
-                            <p class="mt-2 text-2xl font-bold text-slate-900">@GetStatValue(statistic.Count)</p>
+                            <p class="mt-2 text-2xl font-bold text-slate-900 @(_isLoading ? "animate-pulse text-slate-400" : "")">@GetStatValue(statistic.Count)</p>
                             <p class="tni-stat-description mt-2 text-xs text-slate-500">@statistic.Description</p>
                         </article>
                     }
@@ -298,8 +298,16 @@
 
         try
         {
+            // Bounded load: a hung API must end in the retry error
+            // state instead of leaving the dashboard loading forever.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             _applications =
-                await MyApplicationsService.GetMyApplicationsAsync();
+                await MyApplicationsService.GetMyApplicationsAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            _applications = Array.Empty<MyApplicationSummary>();
+            _loadError = "Loading your applications timed out. Please try again.";
         }
         catch (SessionExpiredException)
         {

@@ -38,7 +38,7 @@
             var isResourcesPage = currentPage.Equals("resources", StringComparison.OrdinalIgnoreCase);
             var isHrClaimsPage = currentPage.Equals("hr/claims", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("hr/claims/", StringComparison.OrdinalIgnoreCase);
             var isIdentityAdministrationPage = currentPage.Equals("admin", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("admin/", StringComparison.OrdinalIgnoreCase);
-            var isHrReviewer = auth.User.IsInRole("HRReviewer");
+            var isHrReviewer = TNI.Domain.Policies.TniAdminPolicy.HasHrAccess(auth.User);
             var isTniAdmin = auth.User.IsInRole("TniAdmin") && string.Equals(auth.User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value, "admin.tni@yash.com", StringComparison.OrdinalIgnoreCase);
             var isSystemAdmin = isTniAdmin;
         }
@@ -311,13 +311,7 @@
                         </label>
 
                         <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
-                            <a href="/dashboard#notifications"
-                               aria-label="View notifications"
-                               class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
-                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
-                                </svg>
-                            </a>
+                            <TniNotificationCenter />
                             <a href="/dashboard#employee-profile"
                                aria-label="@(string.IsNullOrWhiteSpace(displayName) ? "Account profile" : $"Account profile for {displayName}")"
                                aria-describedby="account-profile-tooltip"

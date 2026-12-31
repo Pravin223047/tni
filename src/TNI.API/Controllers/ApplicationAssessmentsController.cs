@@ -158,7 +158,7 @@ public sealed class ApplicationAssessmentsController : ControllerBase
 
         if (application is null ||
 
-            application.EmployeeUserId != employeeUserId.Value)
+            (!TNI.Domain.Policies.TniAdminPolicy.IsExactAdmin(User) && application.EmployeeUserId != employeeUserId.Value))
 
         {
 
@@ -238,7 +238,7 @@ public sealed class ApplicationAssessmentsController : ControllerBase
 
         if (application is null ||
 
-            application.EmployeeUserId != employeeUserId.Value)
+            (!TNI.Domain.Policies.TniAdminPolicy.IsExactAdmin(User) && application.EmployeeUserId != employeeUserId.Value))
 
         {
 

@@ -376,23 +376,22 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("await _searchLoadTask", layout);
         Assert.Contains("@onmousedown:preventDefault", layout);
         Assert.DoesNotContain("await LoadSuggestionsAsync();\n    }\n    private static string Text", layout);
-        // Bell: newest response wins, cached across layout remounts,
-        // refreshed on open, never reset to zero on failure.
-        Assert.Contains("_notificationSequence", layout);
-        Assert.Contains("AdminNotificationState", layout);
-        Assert.Contains("ToggleNotificationsAsync", layout);
-        var state = RepoFile("src", "TNI.Blazor", "Services", "Admin", "AdminNotificationState.cs");
-        Assert.Contains("HasLoaded", state);
-        // Notifications/search close on Escape and outside click anywhere.
+        // Bell: shared enterprise notification centre; count only
+        // after load (no zero flash), last known kept on failure.
+        Assert.Contains("<TniNotificationCenter />", layout);
+        var centre = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
+        Assert.Contains("_loaded && _unread > 0", centre);
+        Assert.Contains("never flash back to zero", centre);
+        // Search dropdown closes on Escape and outside click anywhere.
         Assert.Contains("CloseAdminOverlays", layout);
-        Assert.Contains("admin-notifications-panel", layout);
+        Assert.Contains("tni-notifications-panel", centre);
         var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
         Assert.Contains("registerAdminOverlays", navJs);
         Assert.Contains("adminOverlayPointerDown", navJs);
         // Forward after Back: exact pending traversal index, duplicate
         // URLs still move, Back disabled only at the stack start.
         Assert.Contains("pendingTraversalIndex", navJs);
-        Assert.Contains("state.stack[pendingTraversalIndex] === url", navJs);
+        Assert.Contains("samePath(state.stack[pendingTraversalIndex], url)", navJs);
         Assert.DoesNotContain("window.history.length > 1", navJs);
         var back = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniBackButton.razor");
         Assert.Contains("args.Location", back);
@@ -413,12 +412,70 @@ public sealed class AdminSeparateAreaContractTests
         // aria matches the badge; Reset disabled when pristine/default.
         Assert.Contains("text-[13px] tracking-tight", layout);
         Assert.Contains("whitespace-nowrap rounded-lg border border-white/20", layout);
-        Assert.Contains("none requiring attention", layout);
-        Assert.Contains("aria-hidden=\"true\" class=\"absolute -right-0.5", layout);
+        Assert.Contains("none unread", centre);
+        Assert.Contains("aria-hidden=\"true\" class=\"absolute -right-0.5", centre);
         Assert.Contains("SettingValuesEqual", section);
         Assert.Contains("already at application defaults", section);
         var footer = RepoFile("src", "TNI.Blazor", "Components", "Layout", "TniEnterpriseFooter.razor");
         Assert.Contains("Policy & Configuration", footer);
         Assert.DoesNotContain("truncate whitespace-nowrap underline-offset-4", footer);
+    }
+
+    [Fact]
+    public void AdminBackForwardStateArrowsSearchNotificationsAccess_AreGuarded()
+    {
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        var identity = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "IdentityUsers.razor");
+        var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
+        var back = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniBackButton.razor");
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        // Back/Forward preserve search/filters/pagination via URL state.
+        Assert.Contains("SyncUrlStateAsync", section);
+        Assert.Contains("tniNavigation.replaceUrlState", section);
+        Assert.Contains("Q(\"search\")", section);
+        Assert.Contains("Page(\"page\")", section);
+        Assert.Contains("replaceUrlState", navJs);
+        Assert.Contains("history.replaceState", navJs);
+        Assert.Contains("SyncUrlStateAsync", identity);
+        // Arrows correct during load: background loads, predicted state.
+        Assert.Contains("_ = LoadAsync();", section);
+        Assert.Contains("historyStateFor", navJs);
+        Assert.Contains("RegisterLocationChangingHandler", back);
+        Assert.Contains("tniNavigation.historyStateFor", back);
+        Assert.DoesNotContain("if (!_canBack) return;", back);
+        Assert.DoesNotContain("if (!_canForward) return;", back);
+        // Global Enter always navigates; Escape cancels pending loads.
+        Assert.Contains("CancelPendingSearch", layout);
+        Assert.Contains("Enter must always navigate", layout);
+        // Exact Admin full access; stray TniAdmin role never enough.
+        var policy = RepoFile("src", "TNI.Domain", "Policies", "TniAdminPolicy.cs");
+        Assert.Contains("IsExactAdmin", policy);
+        Assert.Contains("HasHrAccess", policy);
+        Assert.Contains("HrReviewerOrExactAdmin", policy);
+        var hrApi = RepoFile("src", "TNI.API", "Controllers", "HrClaimsController.cs");
+        Assert.Contains("TniAdminPolicy.HrAccessPolicy", hrApi);
+        Assert.DoesNotContain("[Authorize(Roles = \"HRReviewer\")]", hrApi);
+        var hrPage = RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaims.razor");
+        Assert.Contains("TniAdminPolicy.HrAccessPolicy", hrPage);
+        // Enterprise notifications API + centre + sound.
+        var notifications = RepoFile("src", "TNI.API", "Controllers", "NotificationsController.cs");
+        Assert.Contains("api/notifications", notifications);
+        Assert.Contains("read-all", notifications);
+        Assert.Contains("\"clear\"", notifications);
+        Assert.Contains("IsDerivedForCallerAsync", notifications);
+        var centre = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
+        Assert.Contains("Mark all read", centre);
+        Assert.Contains("Clear all", centre);
+        Assert.Contains("OpenDetailAsync", centre);
+        Assert.Contains("DismissAsync", centre);
+        Assert.Contains("notificationSound", navJs);
+        Assert.Contains("tni-notification-sound-muted", navJs);
+        var toasts = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniToasts.razor");
+        Assert.Contains("notificationSound.play", toasts);
+        // Employee dashboard: deduped, bounded load.
+        var dashboard = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Dashboard.razor");
+        Assert.Contains("CancellationTokenSource(TimeSpan.FromSeconds(20))", dashboard);
+        var myApps = RepoFile("src", "TNI.Blazor", "Services", "Applications", "MyApplicationsService.cs");
+        Assert.Contains("_inFlight", myApps);
     }
 }

@@ -1,0 +1,230 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TNI.Domain.Entities;
+using TNI.Domain.Enums;
+using TNI.Domain.Policies;
+using TNI.Infrastructure.Persistence.Context;
+
+namespace TNI.API.Controllers;
+
+/// <summary>
+/// Enterprise notification centre for Employee, HR and Admin.
+/// Notifications are derived from live data (own claim workflow events,
+/// HR review queue, Admin alerts) so they never go stale; per-user
+/// read/dismissed state is persisted in TniNotificationStates.
+/// A caller can only see or act on notifications derived for their own
+/// account/role — the exact Admin additionally receives Admin alerts
+/// and HR queue items. Marking read/dismiss/detail validate the key
+/// against the caller's current derived set.
+/// </summary>
+[ApiController]
+[Authorize]
+[Route("api/notifications")]
+public sealed class NotificationsController(TNIIntelligenceDbContext db) : ControllerBase
+{
+    public sealed record NotificationItem(
+        string Key, string Category, string Title, string Detail, string Href,
+        string Severity, DateTime OccurredAtUtc, bool IsRead);
+    public sealed record NotificationList(
+        int UnreadCount, int TotalCount, IReadOnlyList<NotificationItem> Items);
+    public sealed record SetReadRequest(bool Read);
+
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] string? filter = "all", [FromQuery] int take = 50, CancellationToken ct = default)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var items = await DeriveAsync(userId, ct);
+        var visible = items.Where(x => !x.Dismissed).ToList();
+        var unread = visible.Count(x => !x.Item.IsRead);
+        var selected = string.Equals(filter, "unread", StringComparison.OrdinalIgnoreCase)
+            ? visible.Where(x => !x.Item.IsRead)
+            : visible;
+        return Ok(new NotificationList(unread, visible.Count,
+            selected.Take(Math.Clamp(take, 1, 100)).Select(x => x.Item).ToList()));
+    }
+
+    [HttpGet("{key}")]
+    public async Task<IActionResult> Detail(string key, CancellationToken ct = default)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var match = (await DeriveAsync(userId, ct))
+            .FirstOrDefault(x => !x.Dismissed && x.Item.Key == key);
+        return match is null ? NotFound() : Ok(match.Item);
+    }
+
+    [HttpPost("{key}/read")]
+    public async Task<IActionResult> SetRead(string key, [FromBody] SetReadRequest request, CancellationToken ct = default)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        if (!await IsDerivedForCallerAsync(userId, key, ct)) return NotFound();
+        var state = await GetOrCreateStateAsync(userId, key, ct);
+        state.SetRead(request.Read);
+        await db.SaveChangesAsync(ct);
+        return Ok(new { key, isRead = state.IsRead });
+    }
+
+    [HttpPost("{key}/dismiss")]
+    public async Task<IActionResult> Dismiss(string key, CancellationToken ct = default)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        if (!await IsDerivedForCallerAsync(userId, key, ct)) return NotFound();
+        var state = await GetOrCreateStateAsync(userId, key, ct);
+        state.Dismiss();
+        await db.SaveChangesAsync(ct);
+        return Ok(new { key, dismissed = true });
+    }
+
+    [HttpPost("read-all")]
+    public async Task<IActionResult> ReadAll(CancellationToken ct = default)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var keys = (await DeriveAsync(userId, ct)).Where(x => !x.Dismissed).Select(x => x.Item.Key).ToList();
+        foreach (var key in keys)
+            (await GetOrCreateStateAsync(userId, key, ct)).SetRead(true);
+        await db.SaveChangesAsync(ct);
+        return Ok(new { updated = keys.Count, unreadCount = 0 });
+    }
+
+    [HttpPost("clear")]
+    public async Task<IActionResult> Clear(CancellationToken ct = default)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var keys = (await DeriveAsync(userId, ct)).Where(x => !x.Dismissed).Select(x => x.Item.Key).ToList();
+        foreach (var key in keys)
+            (await GetOrCreateStateAsync(userId, key, ct)).Dismiss();
+        await db.SaveChangesAsync(ct);
+        return Ok(new { cleared = keys.Count, unreadCount = 0, totalCount = 0 });
+    }
+
+    private bool TryGetUserId(out Guid userId) =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
+
+    private async Task<bool> IsDerivedForCallerAsync(Guid userId, string key, CancellationToken ct) =>
+        (await DeriveAsync(userId, ct)).Any(x => x.Item.Key == key);
+
+    private async Task<TniNotificationState> GetOrCreateStateAsync(Guid userId, string key, CancellationToken ct)
+    {
+        var state = await db.TniNotificationStates
+            .FirstOrDefaultAsync(x => x.UserId == userId && x.NotificationKey == key, ct);
+        if (state is not null) return state;
+        state = TniNotificationState.Create(userId, key);
+        db.TniNotificationStates.Add(state);
+        return state;
+    }
+
+    private sealed record Derived(NotificationItem Item, bool Dismissed);
+
+    private async Task<List<Derived>> DeriveAsync(Guid userId, CancellationToken ct)
+    {
+        var raw = new List<(string Key, string Category, string Title, string Detail, string Href, string Severity, DateTime At)>();
+        var isExactAdmin = TniAdminPolicy.IsExactAdmin(User);
+        var hasHrAccess = TniAdminPolicy.HasHrAccess(User);
+
+        // Employee: workflow events on own claims (not own actions).
+        var ownEvents = await db.TniApplicationWorkflowEvents.AsNoTracking()
+            .Join(db.TniApplications.AsNoTracking(),
+                e => e.ApplicationId, a => a.Id,
+                (e, a) => new { Event = e, App = a })
+            .Where(x => x.App.EmployeeUserId == userId && x.Event.ActorUserId != userId)
+            .OrderByDescending(x => x.Event.OccurredAtUtc)
+            .Take(50)
+            .Select(x => new
+            {
+                x.Event.Id, x.Event.EventType, x.Event.ToStatus, x.Event.Remarks, x.Event.OccurredAtUtc,
+                x.App.ApplicationNumber, x.App.CertificationName, x.App.ExamCode, ApplicationId = x.App.Id
+            })
+            .ToListAsync(ct);
+        foreach (var e in ownEvents)
+        {
+            raw.Add((
+                $"wf:{e.Id:D}", "Employee",
+                $"{Humanize(e.EventType)} — {e.CertificationName}",
+                $"{e.ApplicationNumber} · {e.ExamCode} · Status: {Humanize(e.ToStatus)}" +
+                    (string.IsNullOrWhiteSpace(e.Remarks) ? "" : $" · {e.Remarks.Trim()}"),
+                $"/applications/{e.ApplicationId:D}",
+                e.ToStatus is "Rejected" or "InformationRequested" ? "warning" : "info",
+                e.OccurredAtUtc));
+        }
+
+        // HR (and exact Admin): claims awaiting review/decision.
+        if (hasHrAccess)
+        {
+            var queue = await db.TniApplications.AsNoTracking()
+                .Where(a => a.EmployeeUserId != userId
+                    && (a.Status == TniApplicationStatus.Submitted
+                        || a.Status == TniApplicationStatus.UnderReview
+                        || a.Status == TniApplicationStatus.DocumentReviewRequired))
+                .OrderByDescending(a => a.UpdatedAt)
+                .Take(20)
+                .Select(a => new { a.Id, a.ApplicationNumber, a.CertificationName, a.ExamCode, a.Status, a.UpdatedAt })
+                .ToListAsync(ct);
+            foreach (var a in queue)
+            {
+                raw.Add((
+                    $"hr:claim:{a.Id:D}:{a.Status}", "HR",
+                    $"Claim awaiting HR review — {a.CertificationName}",
+                    $"{a.ApplicationNumber} · {a.ExamCode} · Status: {Humanize(a.Status.ToString())}",
+                    $"/hr/claims/{a.Id:D}", "info", a.UpdatedAt));
+            }
+        }
+
+        // Exact Admin only: operational alerts. The count is part of
+        // the key, so a changed count surfaces as a fresh notification
+        // even after the previous one was read or dismissed.
+        if (isExactAdmin)
+        {
+            var now = DateTime.UtcNow;
+            var docsAwaiting = await db.TniApplicationDocuments.CountAsync(
+                x => x.IsCurrent && x.VerificationStatus == DocumentVerificationStatus.RequiresReview, ct);
+            var failedJobs = await db.TniApplicationProcessingJobs.CountAsync(x => x.Status.ToString() == "Failed", ct)
+                + await db.TniReportDispatchJobs.CountAsync(x => x.Status.ToString() == "Failed", ct)
+                + await db.TniFinalDecisionJobs.CountAsync(x => x.Status == "Failed", ct);
+            var failedMail = await db.TniReportEmailDeliveries.CountAsync(x => x.Status.ToString() == "Failed", ct);
+            var pendingClaims = await db.TniApplications.CountAsync(
+                a => a.Status != TniApplicationStatus.Approved
+                    && a.Status != TniApplicationStatus.Rejected
+                    && a.Status != TniApplicationStatus.Draft, ct);
+            void Alert(string name, string title, int count, string href, string severity)
+            {
+                if (count > 0)
+                    raw.Add(($"admin:{name}:{count}", "Admin", title,
+                        $"{count} item(s) require attention.", href, severity, now));
+            }
+            Alert("documents-awaiting", "Documents awaiting HR review", docsAwaiting, "/admin/documents?status=RequiresReview", "warning");
+            Alert("failed-jobs", "Failed background jobs", failedJobs, "/admin/health", "error");
+            Alert("failed-mail", "Failed report emails", failedMail, "/admin/notifications?status=Failed", "error");
+            Alert("pending-claims", "Claims awaiting decision", pendingClaims, "/admin/claims", "info");
+        }
+
+        var keys = raw.Select(x => x.Key).ToList();
+        var states = await db.TniNotificationStates.AsNoTracking()
+            .Where(x => x.UserId == userId && keys.Contains(x.NotificationKey))
+            .ToDictionaryAsync(x => x.NotificationKey, ct);
+        return raw
+            .OrderByDescending(x => x.At)
+            .Select(x =>
+            {
+                states.TryGetValue(x.Key, out var state);
+                return new Derived(
+                    new NotificationItem(x.Key, x.Category, x.Title, x.Detail, x.Href,
+                        x.Severity, x.At, state?.IsRead ?? false),
+                    state?.IsDismissed ?? false);
+            })
+            .ToList();
+    }
+
+    private static string Humanize(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return value;
+        var chars = new List<char> { value[0] };
+        for (var i = 1; i < value.Length; i++)
+        {
+            if (char.IsUpper(value[i]) && !char.IsUpper(value[i - 1])) chars.Add(' ');
+            chars.Add(value[i]);
+        }
+        return new string(chars.ToArray());
+    }
+}

@@ -5,7 +5,6 @@
 @inject NavigationManager Navigation
 @inject TNI.Blazor.Services.Authentication.AuthenticatedApiClient Api
 @inject Microsoft.JSInterop.IJSRuntime JS
-@inject TNI.Blazor.Services.Admin.AdminNotificationState NotificationState
 
 @* Separate enterprise Admin application area: its own header, sidebar,
    navigation, footer and page shell. Employee/HR pages keep DashboardLayout.
@@ -105,7 +104,7 @@
                             <div id="admin-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                                 <span class="sr-only">Search claims</span>
                                 <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="ActivateAdminSearchAsync" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
-                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" value="@_adminSearchInitial" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results" @onfocus="() => _notificationsOpen = false" @onclick="() => _notificationsOpen = false"
+                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" value="@_adminSearchInitial" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results" 
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
                                            placeholder="Search claims, Application ID or employee..."
@@ -148,25 +147,7 @@
                                 }
                             </div>
                             <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
-                                <div id="admin-notifications" class="relative" @onkeydown="OnNotificationsKeyDown">
-                                    <button type="button" title="Notifications" aria-label="@(_notificationCount == 0 ? "Notifications, none requiring attention" : _notificationCount == 1 ? "Notifications, 1 requiring attention" : $"Notifications, {_notificationCount} requiring attention")" aria-expanded="@_notificationsOpen" @onclick="ToggleNotificationsAsync" class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
-                                        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
-                                        @if (_notificationCount > 0) { <span aria-hidden="true" class="absolute -right-0.5 -top-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">@_notificationCount</span> }
-                                    </button>
-                                    @if (_notificationsOpen)
-                                    {
-                                        <button type="button" aria-label="Close notifications" title="Close notifications" @onclick="() => _notificationsOpen = false" class="fixed inset-x-0 bottom-0 top-16 z-40 cursor-default bg-transparent"></button>
-                                        <div id="admin-notifications-panel" class="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl" role="region" aria-label="Notifications">
-                                            <div class="border-b border-slate-100 px-4 py-3"><h2 class="text-sm font-bold text-slate-900">Admin notifications</h2></div>
-                                            @if (_adminNotifications.Count == 0) { <p class="px-4 py-3 text-sm text-slate-500">No Admin notifications requiring attention.</p> }
-                                            else { @foreach (var item in _adminNotifications) { <a href="@item.Href" @onclick="() => _notificationsOpen = false" class="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-blue-50/60"><span class="font-medium text-slate-700">@item.Label</span><span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">@item.Count</span></a> } }
-                                            <div class="border-y border-slate-100 px-4 py-3"><h2 class="text-sm font-bold text-slate-900">Employee notifications</h2></div>
-                                            @if (_employeeNotifications.Count == 0) { <p class="px-4 py-3 text-sm text-slate-500">No recent employee claim notifications.</p> }
-                                            else { @foreach (var item in _employeeNotifications) { <a href="@item.Href" @onclick="() => _notificationsOpen = false" class="block px-4 py-3 text-sm hover:bg-blue-50/60"><span class="block truncate font-semibold text-slate-800">@item.Label</span><span class="mt-0.5 block truncate text-xs text-slate-500">@item.Detail</span></a> } }
-                                            <a href="/admin/notifications" @onclick="() => _notificationsOpen = false" class="block border-t border-slate-100 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">Open Notifications &amp; Email</a>
-                                        </div>
-                                    }
-                                </div>
+                                <TniNotificationCenter />
 
                                 <div id="tni-scroll-percent" aria-label="Page scroll percentage" class="absolute bottom-0 right-4 z-40 grid size-11 translate-y-1/2 sm:right-6 lg:right-8 shrink-0 place-items-center rounded-full text-[11px] font-bold text-blue-600 transition-colors duration-200"><span class="absolute inset-[3px] rounded-full bg-white"></span><span id="tni-scroll-percent-value" class="relative">0%</span></div>
                                 <span class="flex min-w-0 max-w-[min(24rem,32vw)] items-center gap-2 rounded-xl px-2 py-1.5" aria-label="Administrator account">
@@ -239,11 +220,6 @@
     private bool _focusSearch;
     private string? _currentPath;
     private IDisposable? _locationChangingRegistration;
-    private bool _notificationsOpen;
-    private int _notificationCount;
-    private int _notificationSequence;
-    private List<TNI.Blazor.Services.Admin.AdminNotificationItem> _adminNotifications = [];
-    private List<TNI.Blazor.Services.Admin.EmployeeNotificationItem> _employeeNotifications = [];
     private DotNetObjectReference<AdminLayout>? _overlayReference;
     private bool _overlayRegistered;
     private string _adminSearchInitial = "";
@@ -273,12 +249,6 @@
         Navigation.LocationChanged += OnLocationChanged;
         _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
         _currentPath = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        // Restore the last known bell state immediately on remount instead
-        // of flashing zero, then refresh it in the background.
-        _adminNotifications = NotificationState.AdminNotifications;
-        _employeeNotifications = NotificationState.EmployeeNotifications;
-        _notificationCount = NotificationState.Count;
-        _ = LoadNotificationsAsync();
     }
 
     private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
@@ -326,46 +296,11 @@
         }
     }
 
-    private async Task LoadNotificationsAsync()
-    {
-        // Location changes can start overlapping loads; only the newest
-        // response may update the bell, otherwise a slow older response
-        // overwrote the fresh count with a stale one.
-        var sequence = ++_notificationSequence;
-        try
-        {
-            var result = await Api.GetAsync<System.Text.Json.JsonElement>("/api/admin/dashboard?claimsPage=1&auditPage=1&pageSize=10");
-            if (sequence != _notificationSequence) return;
-            var admin = result.TryGetProperty("alerts", out var alerts)
-                ? alerts.EnumerateArray()
-                    .Select(x => new TNI.Blazor.Services.Admin.AdminNotificationItem(Text(x, "label"),
-                        x.TryGetProperty("count", out var c) ? c.GetInt32() : 0, Text(x, "href")))
-                    .Where(x => x.Count > 0).ToList()
-                : [];
-            var employee = result.TryGetProperty("recentClaims", out var claims)
-                ? claims.EnumerateArray().Take(5)
-                    .Select(x => new TNI.Blazor.Services.Admin.EmployeeNotificationItem(
-                        $"{Text(x, "certificationName")} ({Text(x, "examCode")})",
-                        $"{Text(x, "applicationNumber")} · {Text(x, "status")}",
-                        $"/hr/claims/{Text(x, "id")}")).ToList()
-                : [];
-            _adminNotifications = admin;
-            _employeeNotifications = employee;
-            _notificationCount = admin.Sum(x => x.Count);
-            NotificationState.AdminNotifications = admin;
-            NotificationState.EmployeeNotifications = employee;
-            NotificationState.Count = _notificationCount;
-            NotificationState.HasLoaded = true;
-            StateHasChanged();
-        }
-        catch { /* Keep the last known bell state; never reset it to zero. */ }
-    }
-
     [Microsoft.JSInterop.JSInvokable]
     public Task CloseAdminOverlays(bool closeSearch, bool closeNotifications)
     {
         if (closeSearch) { _searchOpen = false; _selectedSuggestion = -1; }
-        if (closeNotifications) _notificationsOpen = false;
+        _ = closeNotifications; // Notification centre owns its panel now.
         StateHasChanged();
         return Task.CompletedTask;
     }
@@ -373,8 +308,7 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
         _mobileOpen = false;
-        _searchOpen = false;
-        _notificationsOpen = false;
+        CancelPendingSearch();
         var target = "/" + Navigation.ToBaseRelativePath(args.Location).Split('?', '#')[0].Trim('/');
         // Query-only changes (e.g. claims search) and navigations already
         // announced by the location-changing handler must not hide or
@@ -385,27 +319,11 @@
             _targetPath = target;
             _navigating = true;
         }
-        _ = LoadNotificationsAsync();
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private async Task ToggleNotificationsAsync()
-    {
-        _notificationsOpen = !_notificationsOpen;
-        if (_notificationsOpen)
-        {
-            _searchOpen = false;
-            // Refresh on open so the panel/bell never show stale counts.
-            await LoadNotificationsAsync();
-        }
-    }
-    private void OnNotificationsKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape") _notificationsOpen = false;
-    }
     private async Task ActivateAdminSearchAsync()
     {
-        _notificationsOpen = false;
         _focusSearch = true;
         StateHasChanged();
         if (_adminSearch.Trim().Length >= 2)
@@ -464,25 +382,36 @@
     }
     private static string Text(System.Text.Json.JsonElement item, string name) =>
         item.TryGetProperty(name, out var value) ? value.GetString() ?? "" : "";
+    private void CancelPendingSearch()
+    {
+        // Invalidate any in-flight/debounced suggestion load so it
+        // cannot reopen the dropdown after Escape or navigation.
+        _searchDebounceCts?.Cancel();
+        _searchSequence++;
+        _pendingArrowDelta = 0;
+        _searchLoading = false;
+        _searchOpen = false;
+        _selectedSuggestion = -1;
+    }
     private void SearchAdmin()
     {
         if (string.IsNullOrWhiteSpace(_adminSearch)) return;
-        _searchOpen = false;
-        Navigation.NavigateTo("/admin/claims?search=" + Uri.EscapeDataString(_adminSearch.Trim()));
+        var term = _adminSearch.Trim();
+        CancelPendingSearch();
+        Navigation.NavigateTo("/admin/claims?search=" + Uri.EscapeDataString(term));
     }
     private void OpenSuggestion(ClaimSuggestion suggestion)
     {
         _adminSearch = suggestion.ApplicationNumber;
         _adminSearchInitial = suggestion.ApplicationNumber;
         _searchResetKey++;
-        _searchOpen = false;
+        CancelPendingSearch();
         Navigation.NavigateTo("/admin/claims?search=" + Uri.EscapeDataString(suggestion.ApplicationNumber));
     }
     private void ClearAdminSearch()
     {
-        _searchDebounceCts?.Cancel();
-        _adminSearch = ""; _adminSearchInitial = ""; _suggestions = []; _searchOpen = false; _searchResetKey++;
-        _searchLoading = false; _selectedSuggestion = -1; _searchSequence++; _pendingArrowDelta = 0;
+        CancelPendingSearch();
+        _adminSearch = ""; _adminSearchInitial = ""; _suggestions = []; _searchResetKey++;
         _focusSearch = true;
         StateHasChanged();
     }
@@ -492,7 +421,6 @@
         // input handler interleave with Arrow/Enter/Escape key handlers,
         // which then acted on an empty or stale suggestion list.
         _adminSearch = e.Value?.ToString() ?? string.Empty;
-        _notificationsOpen = false;
         _pendingArrowDelta = 0;
         if (_adminSearch.Trim().Length < 2)
         {
@@ -529,21 +457,30 @@
         else if (args.Key == "Enter")
         {
             if (_adminSearch.Trim().Length == 0) return;
-            if (_searchLoading && _searchLoadTask is not null)
-                await _searchLoadTask;
-            else if (_suggestions.Count == 0 && _adminSearch.Trim().Length >= 2)
+            try
             {
-                _searchLoadTask = LoadSuggestionsAsync();
-                await _searchLoadTask;
+                if (_searchLoading && _searchLoadTask is not null)
+                    await _searchLoadTask;
+                else if (_suggestions.Count == 0 && _adminSearch.Trim().Length >= 2)
+                {
+                    _searchLoadTask = LoadSuggestionsAsync();
+                    await _searchLoadTask;
+                }
+                if (_suggestions.Count > 0)
+                    OpenSuggestion(_suggestions[Math.Clamp(_selectedSuggestion, 0, _suggestions.Count - 1)]);
+                else SearchAdmin();
             }
-            if (_suggestions.Count > 0)
-                OpenSuggestion(_suggestions[Math.Clamp(_selectedSuggestion, 0, _suggestions.Count - 1)]);
-            else SearchAdmin();
+            catch
+            {
+                // Enter must always navigate to the claims search; a
+                // failed suggestion load must not surface the
+                // unexpected-error UI or leave the dropdown open.
+                SearchAdmin();
+            }
         }
         else if (args.Key == "Escape")
         {
-            _notificationsOpen = false;
-            ClearAdminSearch();
+                ClearAdminSearch();
         }
     }
 

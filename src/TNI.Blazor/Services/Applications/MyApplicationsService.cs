@@ -10,6 +10,8 @@ public sealed class MyApplicationsService
     private readonly AuthenticatedApiClient _apiClient;
     private IReadOnlyList<MyApplicationSummary>? _cachedApplications;
     private DateTimeOffset _cachedAt;
+    private Task<IReadOnlyList<MyApplicationSummary>>? _inFlight;
+    private readonly object _inFlightGate = new();
 
     public MyApplicationsService(AuthenticatedApiClient apiClient)
     {
@@ -21,10 +23,38 @@ public sealed class MyApplicationsService
     {
         if (_cachedApplications is not null && DateTimeOffset.UtcNow - _cachedAt < TimeSpan.FromSeconds(30))
             return _cachedApplications;
+        // Dashboard and header search request the same list at the
+        // same time; share one in-flight request instead of doubling
+        // the API load and racing the cache. A caller's timeout (the
+        // header search gives up after 3s) must not cancel the shared
+        // request the dashboard is still waiting on.
+        Task<IReadOnlyList<MyApplicationSummary>> inFlight;
+        lock (_inFlightGate)
+        {
+            _inFlight ??= FetchMyApplicationsAsync();
+            inFlight = _inFlight;
+        }
+        try
+        {
+            return await inFlight.WaitAsync(cancellationToken);
+        }
+        finally
+        {
+            if (inFlight.IsCompleted)
+            {
+                lock (_inFlightGate)
+                {
+                    if (ReferenceEquals(_inFlight, inFlight)) _inFlight = null;
+                }
+            }
+        }
+    }
+
+    private async Task<IReadOnlyList<MyApplicationSummary>> FetchMyApplicationsAsync()
+    {
         var applications = await _apiClient.GetAsync<List<MyApplicationSummary>>(
             "api/applications/my-applications",
-            cancellationToken);
-
+            CancellationToken.None);
         _cachedApplications = applications
             ?? throw new InvalidDataException(
                 "The applications API returned an empty response.");

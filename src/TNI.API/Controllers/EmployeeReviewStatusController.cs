@@ -47,7 +47,7 @@ public sealed class EmployeeReviewStatusController(
 
         var application = await db.TniApplications
             .SingleOrDefaultAsync(x => x.Id == applicationId, ct);
-        if (application is null || application.EmployeeUserId != actorId) return NotFound();
+        if (application is null || (!TNI.Domain.Policies.TniAdminPolicy.IsExactAdmin(User) && application.EmployeeUserId != actorId)) return NotFound();
 
         // A pending replacement or a document awaiting HR/invalid state
         // means the latest assessment (if any) is stale: refresh must

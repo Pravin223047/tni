@@ -29,7 +29,7 @@ public sealed class GetEmployeeReviewStatusQueryHandler(
         if (request.ApplicationId == Guid.Empty) return null;
         var employee = await currentEmployee.GetCurrentEmployeeAsync(cancellationToken);
         var application = await applications.GetByIdAsync(request.ApplicationId, cancellationToken);
-        if (application is null || application.EmployeeUserId != employee.UserId) return null;
+        if (application is null || (!employee.IsExactAdmin && application.EmployeeUserId != employee.UserId)) return null;
 
         var documentEntities = await documents.GetByApplicationIdAsync(request.ApplicationId, cancellationToken);
         var currentDocuments = ApplicationDocumentSelection.SelectVisible(documentEntities).ToArray();
