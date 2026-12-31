@@ -167,7 +167,10 @@
                         <div id="tni-header-gradient-border" aria-hidden="true" class="pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500 bg-[length:200%_100%]"></div>
                     </header>
 
-                    <main id="page-content" aria-busy="@(_navigating || _shellTransition)" class="mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+                    @* flex-1: main fills the column so the footer stays at the
+                       bottom instead of jumping up under (and being covered
+                       by) the transition skeleton when the body is hidden. *@
+                    <main id="page-content" aria-busy="@(_navigating || _shellTransition)" class="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
                         <TniBackButton FallbackUrl="/admin" PageNameOverride="@($"Admin - {currentTitle}")" />
                         @if (_navigating || _shellTransition)
                         {

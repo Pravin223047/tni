@@ -73,7 +73,7 @@
             // navigation/Back landed: applying it showed the previous
             // page's Forward state on the current page.
             if (sequence != _historyRequestSequence
-                || !string.Equals(PathOf(targetLocation), PathOf(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
+                || !string.Equals(UrlKey(targetLocation), UrlKey(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
                 return;
             _canBack = state.CanBack;
             _canForward = state.CanForward;
@@ -83,10 +83,16 @@
         catch { /* Stay unknown (arrows usable); LocationChanged syncs. */ }
     }
 
-    private static string PathOf(string uri) =>
-        Uri.TryCreate(uri, UriKind.Absolute, out var absolute)
-            ? absolute.AbsolutePath
-            : uri.Split('?', '#')[0];
+    // Full path+query key, not path only: rapid Back/Forward through
+    // the same page with different search/page query state applied
+    // the intermediate entry's arrow state on the final entry.
+    private static string UrlKey(string uri)
+    {
+        if (Uri.TryCreate(uri, UriKind.Absolute, out var absolute))
+            return absolute.AbsolutePath + absolute.Query;
+        var relative = uri.Split('#')[0];
+        return relative.StartsWith('/') ? relative : "/" + relative;
+    }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
         _ = InvokeAsync(async () =>
@@ -126,7 +132,7 @@
             // Back during load) must not mark that page synced or apply
             // its arrow state here; the current page syncs itself.
             if (sequence != _historyRequestSequence
-                || !string.Equals(PathOf(url), PathOf(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
+                || !string.Equals(UrlKey(url), UrlKey(Navigation.Uri), StringComparison.OrdinalIgnoreCase))
                 return;
             _syncedUri = url;
             _canBack = state.CanBack;
@@ -192,14 +198,35 @@
     {
         // Do not gate on _canBack: it can be stale while a navigation
         // is still loading. The JS history stack is authoritative and
-        // returns false when there is nowhere to go.
-        try { await JS.InvokeAsync<bool>("tniNavigation.goBack"); }
+        // returns false when there is nowhere to go; honour that
+        // result so the arrow does not stay enabled-but-dead (rapid
+        // traversal already at the start, or a known stack start).
+        try
+        {
+            if (!await JS.InvokeAsync<bool>("tniNavigation.goBack"))
+            {
+                _canBack = false;
+                _historyKnown = true;
+                StateHasChanged();
+            }
+        }
         catch { /* Stay on the current page. */ }
     }
 
     private async Task GoForwardAsync()
     {
-        try { await JS.InvokeAsync<bool>("tniNavigation.goForward"); }
+        try
+        {
+            // Honour a false result (rapid Forward already traversing
+            // to the end, or the employee 404 entry is the stack end):
+            // Forward must not stay enabled-but-dead.
+            if (!await JS.InvokeAsync<bool>("tniNavigation.goForward"))
+            {
+                _canForward = false;
+                _historyKnown = true;
+                StateHasChanged();
+            }
+        }
         catch { /* No forward history available; stay on the current page. */ }
     }
 }

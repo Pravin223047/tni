@@ -771,11 +771,29 @@ public sealed class AdminSeparateAreaContractTests
         // stack, browser availability wins for the current entry,
         // and Forward falls back to browser traversal.
         Assert.Contains("_historyRequestSequence", back);
-        Assert.Contains("PathOf(targetLocation)", back);
-        Assert.Contains("PathOf(url)", back);
+        Assert.Contains("UrlKey(targetLocation)", back);
+        Assert.Contains("UrlKey(url)", back);
         Assert.Contains("Stale async sync guard", navJs);
         Assert.Contains("browserHistoryState", navJs);
         Assert.Contains("window.navigation?.canGoForward === false", navJs);
+        // Rapid Forward/Back + employee 404 Forward enabled: an
+        // intermediate landing wiped the pending traversal target,
+        // same-path intermediate entries overwrote the final query
+        // entry, extra rapid clicks at the stack end/start called
+        // browser traversal again, and the pill ignored a false
+        // goForward/goBack result, leaving Forward enabled-but-dead
+        // at the 404 stack end. Pending target is preserved until
+        // reached, overshoot clicks return false, and the pill
+        // honours false by disabling the arrow. Stale guard is
+        // full path+query, not path only.
+        Assert.Contains("Rapid Back/Forward: an intermediate landing must not wipe", navJs);
+        Assert.Contains("pendingAfterCap", navJs);
+        Assert.Contains("Rapid Forward already traversing to the stack end", navJs);
+        Assert.Contains("Rapid Back already traversing to the stack start", navJs);
+        Assert.Contains("Full path+query key, not path only", back);
+        Assert.Contains("employee 404 entry is the stack end", back);
+        Assert.Contains("_canForward = false;", back);
+        Assert.Contains("_canBack = false;", back);
         // Footer width/copyright: inner cap matches the main content
         // box (1600px incl. lg:px-8 = 1536px) inside the same padding,
         // and a balanced grid centres the copyright in the full
@@ -786,6 +804,27 @@ public sealed class AdminSeparateAreaContractTests
         Assert.DoesNotContain("lg:px-10", enterpriseFooter);
         Assert.Contains("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]", enterpriseFooter);
         Assert.Contains("id=\"tni-footer-copyright\"", enterpriseFooter);
+        // Blank transitions / active sidebar lag / footer hidden:
+        // scrolled into the footer, main-bounded overlay height was
+        // zero and the layout skeleton off-viewport (blank); scroll
+        // to top on click with guard-dialog scroll restore, never
+        // cover the footer, mark the sidebar item active
+        // optimistically in JS, employee active follows the
+        // navigation target, mains flex-1 so the footer does not
+        // jump under the skeleton, and the boot shell represents
+        // the footer instead of covering it on initial load.
+        Assert.Contains("Blank-transition root cause", navJs);
+        Assert.Contains("mainRect.bottom < headerBottom + 320", navJs);
+        Assert.Contains("restoreScrollY", navJs);
+        Assert.Contains("Never cover the footer", navJs);
+        Assert.Contains("markSidebarActive", navJs);
+        Assert.Contains("Optimistic sidebar active state", navJs);
+        Assert.Contains("Active sidebar item follows the navigation target", dashboardLayout);
+        Assert.Contains("_navigatingTarget\n                    ?? RelativePath(Navigation.Uri)", dashboardLayout);
+        Assert.Contains("max-w-[1600px] flex-1", layout);
+        Assert.Contains("max-w-[1600px] flex-1", dashboardLayout);
+        Assert.Contains("boot-foot", app);
+        Assert.Contains("Footer placeholder", app);
         // QA search terms: Aditya (name), AWS/Google (provider),
         // AB101 compact exam-code match, Users multi-word search and
         // verified=false = NOT(both) incl. mixed Admin state.

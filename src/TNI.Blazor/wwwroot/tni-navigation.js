@@ -874,10 +874,21 @@ window.tniNavigation = (() => {
         let state;
         try { state = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { state = null; }
         if (state && Array.isArray(state.stack)) state.stack = state.stack.map(absoluteUrl);
+        const previousIndex = state && typeof state.index === 'number' ? state.index : 0;
+        const pendingBefore = pendingTraversalIndex;
         if (!state || !Array.isArray(state.stack) || typeof state.index !== 'number') {
             state = { stack: [url], index: 0 };
         } else if (traversed && pendingTraversalIndex !== null
-                && samePath(state.stack[pendingTraversalIndex], url)) {
+                && samePath(state.stack[pendingTraversalIndex], url)
+                // Rapid traversal: an intermediate landing whose exact
+                // URL is the next entry is not the pending target,
+                // even when it shares the target's path (same page,
+                // different search/page query). Taking the pending
+                // branch here overwrote the final entry with the
+                // intermediate URL and lost the exact target index.
+                && !(state.stack[pendingTraversalIndex] !== url
+                    && (state.stack[previousIndex + 1] === url
+                        || state.stack[previousIndex - 1] === url))) {
             // Breadcrumb arrow traversal to a known exact entry. The URL
             // may carry restored search/page query state, so match the
             // entry by path and refresh it to the full URL.
@@ -913,12 +924,32 @@ window.tniNavigation = (() => {
             state.stack.push(url);
             state.index = state.stack.length - 1;
         }
+        let pendingAfterCap = pendingBefore;
         if (state.stack.length > 50) {
             const drop = state.stack.length - 50;
             state.stack = state.stack.slice(drop);
             state.index = Math.max(0, state.index - drop);
+            if (pendingAfterCap !== null)
+                pendingAfterCap = Math.max(0, pendingAfterCap - drop);
         }
-        pendingTraversalIndex = null;
+        // Rapid Back/Forward: an intermediate landing must not wipe
+        // the pending target. Clearing it here made the next rapid
+        // click base itself on the intermediate index (duplicate /
+        // same-path entries then matched the wrong exact entry and
+        // Forward state went stale). Keep the pending target until
+        // the landing index actually reaches it.
+        if (pendingAfterCap !== null && state.index !== pendingAfterCap
+                && ((pendingAfterCap > previousIndex && state.index < pendingAfterCap)
+                    || (pendingAfterCap < previousIndex && state.index > pendingAfterCap))) {
+            pendingTraversalIndex = pendingAfterCap;
+            armPendingTraversalReset();
+        } else {
+            pendingTraversalIndex = null;
+            if (pendingTraversalTimer) {
+                window.clearTimeout(pendingTraversalTimer);
+                pendingTraversalTimer = 0;
+            }
+        }
         try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { }
         return currentHistoryState(state);
     }
@@ -938,6 +969,10 @@ window.tniNavigation = (() => {
         // rapid Back clicks during load keep moving instead of no-ops.
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
         if (base <= 0) {
+            // Rapid Back already traversing to the stack start: an
+            // extra click must not overshoot into older browser
+            // entries outside the modelled stack.
+            if (pendingTraversalIndex !== null) return false;
             // Stack desynced (fresh load/deep link reset it to index 0)
             // but the browser still has history: Back must not be a
             // dead button.
@@ -954,6 +989,11 @@ window.tniNavigation = (() => {
         if (!state) { window.history.forward(); return true; }
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
         if (base >= state.stack.length - 1) {
+            // Rapid Forward already traversing to the stack end (e.g.
+            // the employee 404 entry): an extra click must not call
+            // browser Forward again or report success, which left
+            // Forward enabled-but-dead at the end.
+            if (pendingTraversalIndex !== null) return false;
             // Custom stack at its end is not proof the browser has no
             // forward entry (desync after reload/deep link/stale sync
             // made Forward a dead button). Only a definite browser
@@ -1058,13 +1098,32 @@ window.tniNavigation = (() => {
         // clipped below the sticky header when scrolled, and the
         // bottom ends where main ends, before the footer.
         const main = document.getElementById('page-content');
-        const mainRect = main?.getBoundingClientRect();
         const headerRect = document.querySelector('header')?.getBoundingClientRect();
         const headerBottom = headerRect && headerRect.bottom > 0 ? headerRect.bottom : 0;
+        let mainRect = main?.getBoundingClientRect();
+        // Blank-transition root cause: scrolled into the footer, main's
+        // bottom is at/above the sticky header, so bounding the overlay
+        // to main gave it zero/sliver height and the layout skeleton
+        // (top of main) was off-viewport — the transition looked blank.
+        // A page navigation lands at the top anyway (FocusOnNavigate),
+        // so scroll there on click when main is essentially out of
+        // view; if a Leave/Stay guard then pauses navigation, the
+        // watcher below restores the exact scroll position.
+        let restoreScrollY = null;
+        if (mainRect && window.scrollY > 0 && mainRect.bottom < headerBottom + 320) {
+            restoreScrollY = window.scrollY;
+            window.scrollTo(0, 0);
+            mainRect = main.getBoundingClientRect();
+        }
         const left = mainRect ? Math.max(0, mainRect.left) : 0;
         const top = mainRect ? Math.max(mainRect.top, headerBottom) : headerBottom;
         const width = mainRect ? mainRect.width : window.innerWidth;
-        const bottom = mainRect ? mainRect.bottom : window.innerHeight;
+        // Never cover the footer: end at main's bottom, and in any
+        // case above the footer top when the footer is in view.
+        const footerRect = document.querySelector('footer')?.getBoundingClientRect();
+        let bottom = mainRect ? mainRect.bottom : window.innerHeight;
+        if (footerRect && footerRect.top > top)
+            bottom = Math.min(bottom, footerRect.top);
         const height = Math.max(0, bottom - top);
         const mainStyle = main ? window.getComputedStyle(main) : null;
         const padLeft = mainStyle?.paddingLeft || '1rem';
@@ -1079,6 +1138,23 @@ window.tniNavigation = (() => {
             + row.repeat(6)
             + '</div><style>@keyframes tni-nav-pulse{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#tni-nav-skeleton div{animation:none!important}}</style>';
         document.body.appendChild(overlay);
+        // If we scrolled to the top for the skeleton and a Leave/Stay
+        // guard then pauses navigation, restore the scroll position.
+        // The guard can appear after the aria-busy hand-off removed
+        // this overlay, so watch independently until the path changes
+        // (navigation succeeded) or a short timeout passes.
+        if (restoreScrollY !== null) {
+            const restoreY = restoreScrollY;
+            const guardObserver = new MutationObserver(() => {
+                if (window.location.pathname !== startPath) { guardObserver.disconnect(); return; }
+                if (document.querySelector('[role="alertdialog"],[data-tni-leave-dialog]')) {
+                    guardObserver.disconnect();
+                    window.scrollTo(0, restoreY);
+                }
+            });
+            guardObserver.observe(document.body, { childList: true, subtree: true });
+            window.setTimeout(() => guardObserver.disconnect(), 6000);
+        }
         const done = () => { observer.disconnect(); hideNavigationSkeleton(); };
         const check = () => {
             // Guard dialog (Leave/Stay) means navigation was paused:
@@ -1115,10 +1191,34 @@ window.tniNavigation = (() => {
         if (backForward && !backForward.disabled) return '';
         return null;
     }
+    // Optimistic sidebar active state: the server active item only
+    // updates after the SignalR LocationChanging round-trip (Admin)
+    // or the router swap (employee), so the clicked item lagged
+    // behind the click. Mark it active synchronously; the layout
+    // re-render (target path / current URI) then confirms the same
+    // state, and a guard-cancelled navigation re-renders the old
+    // active item over this.
+    function markSidebarActive(link) {
+        const nav = link.closest('aside nav, aside[data-admin-nav], nav[data-admin-nav]');
+        if (!nav) return;
+        const activeClasses = ['bg-blue-600', 'font-semibold', 'shadow-lg', 'shadow-blue-950/20', 'tni-sidebar-link-active'];
+        nav.querySelectorAll('a[href]').forEach(item => {
+            item.classList.remove(...activeClasses);
+            item.removeAttribute('aria-current');
+            if (item !== link) item.classList.add('font-medium', 'text-slate-200');
+        });
+        link.classList.remove('font-medium', 'text-slate-200');
+        link.classList.add(...activeClasses);
+        link.setAttribute('aria-current', 'page');
+    }
     document.addEventListener('click', event => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const target = navigationTargetPath(event);
-        if (target !== null) showNavigationSkeleton(target || null);
+        if (target !== null) {
+            const link = event.target?.closest?.('a[href]');
+            if (link) markSidebarActive(link);
+            showNavigationSkeleton(target || null);
+        }
     }, true);
     // No JS skeleton on search Enter: Enter navigates synchronously
     // in Blazor, and mutating the DOM from a capture-phase keydown

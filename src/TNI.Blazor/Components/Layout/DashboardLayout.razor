@@ -23,8 +23,14 @@
                         .Take(2)
                         .Select(part => part[0]))
                     .ToUpperInvariant();
-            var currentPage = RelativePath(Navigation.Uri)
-                .Split('?', '#')[0]
+            // Active sidebar item follows the navigation target, not
+            // only the current URI: computing it from Navigation.Uri
+            // alone left the previous item active for the whole
+            // transition (active sidebar lag). _navigatingTarget is
+            // set in the location-changing handler and cleared on
+            // LocationChanged/cancel, when the URI is current again.
+            var currentPage = (_navigatingTarget
+                    ?? RelativePath(Navigation.Uri).Split('?', '#')[0])
                 .Trim('/');
             var isDashboardPage = currentPage.Equals("dashboard", StringComparison.OrdinalIgnoreCase);
             var isApplicationsPage = currentPage.Equals("applications", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("applications/", StringComparison.OrdinalIgnoreCase);
@@ -345,7 +351,10 @@
                 <div id="tni-header-gradient-border" aria-hidden="true" class="pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500 bg-[length:200%_100%]"></div>
                 </header>
 
-                <main id="page-content" aria-busy="@(_navigating || _shellTransition)" class="relative mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+                @* flex-1: main fills the column so the footer stays at the
+                       bottom during transitions/short pages instead of
+                       jumping up under the skeleton overlay. *@
+                <main id="page-content" aria-busy="@(_navigating || _shellTransition)" class="relative mx-auto w-full max-w-[1600px] flex-1 px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
                     <TniBackButton />
                     @if (_navigating || _shellTransition)
                     {

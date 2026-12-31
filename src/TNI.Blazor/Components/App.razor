@@ -15,9 +15,12 @@
     <style>:root{--tni-font:"Segoe UI",system-ui,-apple-system,Arial,sans-serif}html,body,button,input,select,textarea,optgroup{font-family:var(--tni-font)}@@keyframes tni-row-hue{0%{background-image:linear-gradient(90deg,#2563eb,#7c3aed,#06b6d4,#2563eb)}50%{background-image:linear-gradient(90deg,#06b6d4,#2563eb,#7c3aed,#06b6d4)}100%{background-image:linear-gradient(90deg,#7c3aed,#06b6d4,#2563eb,#7c3aed)}}@@property --tni-breadcrumb-angle{syntax:"\3C angle\3E ";initial-value:0deg;inherits:false}@@keyframes tni-breadcrumb-spin{to{--tni-breadcrumb-angle:360deg}}@@keyframes tni-toast-timer{from{transform:scaleX(1);background-position:0% 0}to{transform:scaleX(0);background-position:200% 0}}
 #tni-boot-shell{position:fixed;inset:0;z-index:900;pointer-events:none;background:#eef4fb;color:#0f2a5c;overflow:hidden}
 #tni-boot-shell .boot-side{position:absolute;inset:0 auto 0 0;width:15rem;background:#071b45;padding:1.25rem 1rem;display:none}
-#tni-boot-shell .boot-main{margin-left:0;padding:0}
+#tni-boot-shell .boot-main{margin-left:0;padding:0;display:flex;flex-direction:column;min-height:100dvh}
 #tni-boot-shell .boot-head{height:4rem;background:#fff;border-bottom:3px solid #2563eb;display:flex;align-items:center;gap:1rem;padding:0 1.5rem}
-#tni-boot-shell .boot-body{max-width:1600px;margin:0 auto;padding:1.75rem 1rem}
+#tni-boot-shell .boot-body{flex:1;min-height:0;overflow:hidden;width:100%;max-width:1600px;margin:0 auto;padding:1.75rem 1rem;box-sizing:border-box}
+#tni-boot-shell .boot-foot{margin-top:auto;border-top:3px solid #2563eb;background:linear-gradient(135deg,#fff,#eff6ff,#e0e7ff);padding:1.25rem 1.5rem}
+#tni-boot-shell .boot-foot-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;max-width:1536px;margin:0 auto}
+#tni-boot-shell .boot-foot-card{height:3.5rem;border-radius:1rem;background:rgba(255,255,255,.8);border:1px solid #dbeafe}
 #tni-boot-shell .boot-hero{height:9rem;border-radius:1.5rem;background:linear-gradient(115deg,#0b4a8f,#1673c4,#2f97dd)}
 #tni-boot-shell .boot-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;margin-top:1.25rem}
 #tni-boot-shell .boot-card{height:6.5rem;border-radius:1rem;background:#fff;border:1px solid #dbeafe}
@@ -25,7 +28,7 @@
 #tni-boot-shell .boot-line.dark{background:#dbeafe}
 #tni-boot-shell .boot-pulse{animation:tni-boot-pulse 1.2s ease-in-out infinite}
 @@keyframes tni-boot-pulse{0%,100%{opacity:.55}50%{opacity:1}}
-@@media(min-width:1024px){#tni-boot-shell .boot-side{display:block}#tni-boot-shell .boot-main{margin-left:15rem}#tni-boot-shell .boot-grid{grid-template-columns:repeat(4,1fr)}}
+@@media(min-width:1024px){#tni-boot-shell .boot-side{display:block}#tni-boot-shell .boot-main{margin-left:15rem}#tni-boot-shell .boot-grid{grid-template-columns:repeat(4,1fr)}#tni-boot-shell .boot-foot-grid{grid-template-columns:repeat(4,1fr)}}
 @@media(prefers-reduced-motion:reduce){#tni-boot-shell .boot-pulse{animation:none}}
 </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=13bc803" />
@@ -71,6 +74,18 @@
                     <div class="boot-card boot-pulse"></div>
                 </div>
                 <p style="margin-top:1.25rem;font-size:.875rem;font-weight:600">Loading TNI Intelligence…</p>
+            </div>
+            @* Footer placeholder: the fixed boot shell covered the
+               real footer for the whole initial load, so the footer
+               was hidden until the circuit rendered. Represent it
+               pinned at the bottom of the shell instead. *@
+            <div class="boot-foot">
+                <div class="boot-foot-grid">
+                    <div class="boot-foot-card boot-pulse"></div>
+                    <div class="boot-foot-card boot-pulse"></div>
+                    <div class="boot-foot-card boot-pulse"></div>
+                    <div class="boot-foot-card boot-pulse"></div>
+                </div>
             </div>
         </div>
     </div>
