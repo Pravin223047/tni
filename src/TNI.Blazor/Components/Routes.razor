@@ -129,7 +129,7 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
         _isAdminPath = IsAdminPath(args.Location);
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 
     private bool IsAdminPath(string uri)

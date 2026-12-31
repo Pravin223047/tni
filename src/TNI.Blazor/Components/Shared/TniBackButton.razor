@@ -72,14 +72,19 @@
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
-        InvokeAsync(async () =>
+        _ = InvokeAsync(async () =>
         {
             // Intercepted link clicks are new entries; history traversal
             // (Back/Forward) is not, so the stack index can move both ways.
             // Sync the event's own location (not Navigation.Uri, which may
-            // already point at a later rapid navigation).
-            await RefreshHistoryStateAsync(args.Location, args.IsNavigationIntercepted);
-            StateHasChanged();
+            // already point at a later rapid navigation). Guarded: a
+            // render after disposal must not fault the circuit.
+            try
+            {
+                await RefreshHistoryStateAsync(args.Location, args.IsNavigationIntercepted);
+                StateHasChanged();
+            }
+            catch { }
         });
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -60,15 +60,15 @@ window.tniNavigation = (() => {
     let adminOverlayRef = null;
     function adminOverlayKeyDown(event) {
         if (event.key !== 'Escape' || !adminOverlayRef) return;
-        const inSearchInput = event.target?.id === 'admin-claim-search';
         const searchOpen = !!document.getElementById('admin-claim-results');
         const notificationsOpen = !!document.getElementById('tni-notifications-panel');
         if (!searchOpen && !notificationsOpen) return;
-        // The search input's own Escape handler clears text/dropdown;
-        // invoking the overlay close too double-cleared and raced the
-        // recreated input's focus.
+        // Always close deterministically, even when focus is in the
+        // search input: relying on the input's own Escape handler
+        // alone left the dropdown open live. The server clear is
+        // idempotent, so the input handler firing too is harmless.
         adminOverlayRef.invokeMethodAsync('CloseAdminOverlays',
-            searchOpen && !inSearchInput, notificationsOpen, true).catch(() => { });
+            searchOpen, notificationsOpen, true).catch(() => { });
     }
     function adminOverlayPointerDown(event) {
         if (!adminOverlayRef) return;
@@ -126,9 +126,9 @@ window.tniNavigation = (() => {
     }
     function employeeSearchKeyDown(event) {
         if (event.key !== 'Escape' || !employeeSearchRef) return;
-        // The input's own Escape handler clears text/dropdown; only
-        // handle Escape pressed outside the input here.
-        if (event.target?.id === 'employee-claim-search') return;
+        // Always dismiss deterministically, even inside the input
+        // (the input handler clears the text; this guarantees the
+        // dropdown itself closes).
         if (employeeSearchDropdownOpen())
             employeeSearchRef.invokeMethodAsync('CloseEmployeeGlobalSearch').catch(() => { });
     }
@@ -832,6 +832,14 @@ window.tniNavigation = (() => {
         try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { }
         return { canBack: state.index > 0, canForward: state.index < state.stack.length - 1 };
     }
+    let pendingTraversalTimer = 0;
+    function armPendingTraversalReset() {
+        // If the traversal is cancelled (guard dialog) syncHistory
+        // never runs and the pending index would poison the next
+        // Back/Forward click. Reset it if nothing syncs shortly.
+        if (pendingTraversalTimer) window.clearTimeout(pendingTraversalTimer);
+        pendingTraversalTimer = window.setTimeout(() => { pendingTraversalIndex = null; }, 4000);
+    }
     function goBack() {
         const state = readHistoryState();
         if (!state) { window.history.back(); return true; }
@@ -839,8 +847,15 @@ window.tniNavigation = (() => {
         // been synced yet; base the next move on the pending target so
         // rapid Back clicks during load keep moving instead of no-ops.
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
-        if (base <= 0) return false;
+        if (base <= 0) {
+            // Stack desynced (fresh load/deep link reset it to index 0)
+            // but the browser still has history: Back must not be a
+            // dead button.
+            if (window.history.length > 1) { window.history.back(); return true; }
+            return false;
+        }
         pendingTraversalIndex = base - 1;
+        armPendingTraversalReset();
         window.history.back();
         return true;
     }
@@ -850,6 +865,7 @@ window.tniNavigation = (() => {
         const base = pendingTraversalIndex !== null ? pendingTraversalIndex : state.index;
         if (base >= state.stack.length - 1) return false;
         pendingTraversalIndex = base + 1;
+        armPendingTraversalReset();
         window.history.forward();
         return true;
     }
@@ -932,9 +948,9 @@ window.tniNavigation = (() => {
         overlay.id = 'tni-nav-skeleton';
         overlay.setAttribute('role', 'status');
         overlay.setAttribute('aria-label', 'Loading page');
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:35;pointer-events:none;background:linear-gradient(180deg,rgba(239,246,255,.92),rgba(255,255,255,.94));padding:5.5rem 1rem 1rem';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:35;pointer-events:none;background:linear-gradient(180deg,#eff6ff,#ffffff);padding:5.5rem 1rem 1rem';
         const row = '<div aria-hidden="true" style="display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.75rem;animation:tni-nav-pulse 1.4s ease-in-out infinite"><span style="width:1.75rem;height:1.75rem;border-radius:.5rem;background:#dbeafe;flex-shrink:0"></span><span style="flex:1;min-width:0"><span style="display:block;height:.875rem;width:66%;border-radius:.25rem;background:#e2e8f0"></span><span style="display:block;height:.75rem;width:50%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span><span style="display:block;height:.75rem;width:33%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span></span></div>';
-        overlay.innerHTML = '<div style="max-width:100rem;margin:0 auto;border:1px solid rgba(255,255,255,.8);border-radius:1.5rem;background:rgba(255,255,255,.92);box-shadow:0 1px 2px rgba(15,23,42,.06);padding:1rem">'
+        overlay.innerHTML = '<div style="max-width:100rem;margin:0 auto;border:1px solid rgba(255,255,255,.8);border-radius:1.5rem;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,.06);padding:1rem">'
             + row.repeat(6)
             + '</div><style>@keyframes tni-nav-pulse{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#tni-nav-skeleton div{animation:none!important}}</style>';
         document.body.appendChild(overlay);
@@ -953,7 +969,7 @@ window.tniNavigation = (() => {
         };
         const observer = new MutationObserver(check);
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
-        navSkeletonTimer = window.setTimeout(done, 12000);
+        navSkeletonTimer = window.setTimeout(done, 6000);
         return overlay;
     }
     function navigationTargetPath(event) {
@@ -979,11 +995,10 @@ window.tniNavigation = (() => {
         const target = navigationTargetPath(event);
         if (target !== null) showNavigationSkeleton(target || null);
     }, true);
-    document.addEventListener('keydown', event => {
-        if (event.key !== 'Enter') return;
-        const input = event.target?.closest?.('#admin-claim-search,#employee-claim-search');
-        if (input && input.value.trim().length > 0) showNavigationSkeleton(null);
-    }, true);
+    // No JS skeleton on search Enter: Enter navigates synchronously
+    // in Blazor, and mutating the DOM from a capture-phase keydown
+    // during that navigation is an unnecessary race. The layout
+    // skeleton covers the transition.
     document.addEventListener('pointerover', event => { if (isClaimLink(event.target)) prefetchClaim(); }, { passive: true });
     document.addEventListener('focusin', event => { if (isClaimLink(event.target)) prefetchClaim(); });
     document.addEventListener('click', event => {

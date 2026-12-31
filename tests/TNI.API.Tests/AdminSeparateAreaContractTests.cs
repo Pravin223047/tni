@@ -656,10 +656,34 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("pointer-events-none absolute left-0 top-full", dashboardLayout);
         Assert.DoesNotContain("TimeSpan.FromSeconds(3)", dashboardLayout);
         Assert.Contains("clearSearchParam", navJs);
-        // Admin global search Enter wait is bounded; overlay Escape is
-        // not double-handled with the input's own Escape.
-        Assert.Contains("WaitAsync(TimeSpan.FromSeconds(3))", layout);
-        Assert.Contains("inSearchInput", navJs);
+        // Admin/employee global search Enter is synchronous direct
+        // NavigationManager navigation: no awaited suggestion load,
+        // no JS/history interop, no input recreation racing the
+        // navigation (the async Enter path faulted the circuit live
+        // with the unexpected-error UI and a dead dropdown). Escape
+        // closes deterministically from the document handler too,
+        // and JS shows no skeleton mutation on search Enter.
+        Assert.Contains("private void OnAdminSearchKeyDown", layout);
+        Assert.Contains("NavigateToClaimsSearch", layout);
+        Assert.DoesNotContain("WaitAsync", layout);
+        Assert.Contains("private void HandleSearchKeyDown", dashboardLayout);
+        Assert.Contains("NavigateToApplicationsSearch", dashboardLayout);
+        Assert.DoesNotContain("replaceUrlState\", target", dashboardLayout);
+        Assert.Contains("Always close deterministically", navJs);
+        Assert.Contains("Always dismiss deterministically", navJs);
+        Assert.Contains("No JS skeleton on search Enter", navJs);
+        // Bell panel must not block Settings/sidebar navigation, nav
+        // skeleton is opaque (no faded stale page), Back falls back
+        // to browser history when the breadcrumb stack desyncs, and
+        // the transition skeleton always ends on LocationChanged.
+        Assert.Contains("No click-blocking backdrop", centre);
+        Assert.Contains("pointer-events-none fixed inset-0", centre);
+        Assert.Contains("background:linear-gradient(180deg,#eff6ff,#ffffff)", navJs);
+        Assert.DoesNotContain("rgba(239,246,255,.92)", navJs);
+        Assert.Contains("Back must not be a", navJs);
+        Assert.Contains("armPendingTraversalReset", navJs);
+        Assert.Contains("Always end the transition on LocationChanged", layout);
+        Assert.Contains("Always end the transition (see AdminLayout)", dashboardLayout);
         // Global search Enter/dropdown-block root causes: outside
         // close cancels the pending debounce (it reopened the
         // dropdown over navigation), status text inside the

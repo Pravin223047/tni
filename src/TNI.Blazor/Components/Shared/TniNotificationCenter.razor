@@ -29,8 +29,11 @@
 
     @if (_open)
     {
-        <button type="button" aria-label="Close notifications" title="Close notifications"
-                class="fixed inset-0 z-40 cursor-default bg-transparent" @onclick="Close"></button>
+        @* No click-blocking backdrop: the fixed overlay swallowed
+           the first Settings/sidebar click while the panel was open
+           (navigation looked stuck). Outside-click/Escape close is
+           handled by the document-level JS handlers. *@
+        <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-40 bg-transparent"></div>
         <div id="tni-notifications-panel" role="region" aria-label="Notifications"
              class="absolute right-0 top-full z-50 mt-2 flex max-h-[min(38rem,calc(100dvh-6rem))] w-[min(30rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border-2 border-transparent bg-white shadow-2xl [background:linear-gradient(#fff,#fff)_padding-box,conic-gradient(from_var(--tni-breadcrumb-angle,0deg),#2563eb,#7c3aed,#06b6d4,#2563eb)_border-box] [animation:tni-breadcrumb-spin_4s_linear_infinite] motion-reduce:[animation:none]">
             <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
@@ -317,8 +320,7 @@
     [Microsoft.JSInterop.JSInvokable]
     public Task CloseNotifications()
     {
-        Close();
-        StateHasChanged();
+        try { Close(); StateHasChanged(); } catch { }
         return Task.CompletedTask;
     }
 

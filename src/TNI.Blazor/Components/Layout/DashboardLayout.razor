@@ -381,6 +381,7 @@
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalApplications = [];
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalResults = [];
     private int _globalSelectedIndex;
+    private bool _arrowSelected;
     private bool _searchDropdownDismissed;
     private bool _navigating;
     // Skeleton transition when this shell first mounts (e.g. "Open
@@ -426,12 +427,12 @@
 
     private async Task ClearNavigatingAfterTimeoutAsync(string target)
     {
-        await Task.Delay(TimeSpan.FromSeconds(15));
+        await Task.Delay(TimeSpan.FromSeconds(6));
         if (_navigating && string.Equals(_navigatingTarget, target, StringComparison.OrdinalIgnoreCase))
         {
             _navigating = false;
             _navigatingTarget = null;
-            await InvokeAsync(StateHasChanged);
+            try { await InvokeAsync(StateHasChanged); } catch { }
         }
     }
 
@@ -492,24 +493,27 @@
         _globalResults = [];
         _searchDropdownDismissed = true;
         var target = "/" + Navigation.ToBaseRelativePath(args.Location).Split('?', '#')[0].Trim('/');
-        if (_navigating && string.Equals(target, _navigatingTarget, StringComparison.OrdinalIgnoreCase))
-        {
-            _navigating = false;
-            _navigatingTarget = null;
-        }
-        InvokeAsync(StateHasChanged);
+        // Always end the transition (see AdminLayout): a redirect or
+        // cancelled Back must not leave the skeleton stuck.
+        _navigating = false;
+        _navigatingTarget = null;
+        _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 
     [Microsoft.JSInterop.JSInvokable]
     public Task CloseEmployeeGlobalSearch()
     {
         // Outside click / Escape anywhere dismisses the dropdown (text
-        // is kept; typing again reopens it). Without this the open
-        // dropdown stayed over the page and its result buttons blocked
-        // navigation clicks underneath.
-        _globalResults = [];
-        _searchDropdownDismissed = true;
-        StateHasChanged();
+        // is kept; typing again reopens it). JS-invoked, so guard it:
+        // an overlay close must never fault the circuit and leave
+        // Escape/clear/navigation dead under an open dropdown.
+        try
+        {
+            _globalResults = [];
+            _searchDropdownDismissed = true;
+            StateHasChanged();
+        }
+        catch { }
         return Task.CompletedTask;
     }
 
@@ -558,7 +562,7 @@
             _ = Task.Delay(350).ContinueWith(async _ =>
             {
                 _shellTransition = false;
-                await InvokeAsync(StateHasChanged);
+                try { await InvokeAsync(StateHasChanged); } catch { }
             }, TaskScheduler.Default).Unwrap();
         }
         if (firstRender) _ = LoadGlobalApplicationsAsync();
@@ -604,10 +608,13 @@
         }
     }
 
-    private async Task ClearHeaderSearchAsync()
+    private void ClearHeaderSearch()
     {
-        // Clear/Escape fully reset the search and close the dropdown so
-        // it can never stay open over (and block) page navigation.
+        // Clear/Escape fully reset the search and close the dropdown
+        // synchronously so it can never stay open over (and block)
+        // page navigation. Idempotent: Escape reaches here from both
+        // the input handler and the document overlay handler.
+        if (string.IsNullOrEmpty(_headerTerm) && _globalResults.Count == 0 && _searchDropdownDismissed) return;
         _searchDebounceCts?.Cancel();
         _headerTerm = string.Empty;
         _headerInitial = string.Empty;
@@ -615,13 +622,17 @@
         _globalResults = [];
         _searchDropdownDismissed = true;
         _globalSelectedIndex = 0;
+        _arrowSelected = false;
         _searchInputKey++;
         _focusHeaderSearchAfterRender = true;
         StateHasChanged();
         // Remove only the search parameter, preserving any other query
-        // state the current page relies on.
-        try { await JS.InvokeVoidAsync("tniNavigation.clearSearchParam"); } catch { }
+        // state the current page relies on. Fire-and-forget: clearing
+        // must not wait on JS interop.
+        _ = JS.InvokeVoidAsync("tniNavigation.clearSearchParam").AsTask()
+            .ContinueWith(_ => { }, TaskScheduler.Default);
     }
+    private Task ClearHeaderSearchAsync() { ClearHeaderSearch(); return Task.CompletedTask; }
 
     private async Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
     {
@@ -632,6 +643,7 @@
         if (!_globalSearchLoaded) _ = LoadGlobalApplicationsAsync();
         _globalResults = MatchGlobalResults(term);
         _globalSelectedIndex = 0;
+        _arrowSelected = false;
         _searchDebounceCts?.Cancel();
         _searchDebounceCts = new CancellationTokenSource();
         var token = _searchDebounceCts.Token;
@@ -643,91 +655,67 @@
         }
         catch (OperationCanceledException) { }
     }
-    private async Task OpenGlobalResult(TNI.Blazor.Models.Applications.MyApplicationSummary result)
+    private void NavigateToApplicationsSearch(string term)
+    {
+        // Enter/click navigation is synchronous and direct: no
+        // awaited suggestion load, no JS replaceUrlState/history
+        // interop, no input recreation racing the navigation (the
+        // async Enter path faulted the circuit live, leaving the
+        // unexpected-error UI and a dead dropdown). Close first,
+        // then navigate once; force-load fallback guarantees Enter
+        // is never a dead end.
+        _searchDebounceCts?.Cancel();
+        _globalResults = [];
+        _searchDropdownDismissed = true;
+        _searchTerm = term;
+        var url = $"/applications?search={Uri.EscapeDataString(term)}";
+        try { Navigation.NavigateTo(url); }
+        catch { try { Navigation.NavigateTo(url, forceLoad: true); } catch { } }
+    }
+    private void OpenGlobalResult(TNI.Blazor.Models.Applications.MyApplicationSummary result)
     {
         // ApprovalReference can be empty; falling back to the
         // Application ID keeps Enter/click navigation working instead
         // of throwing into the unexpected-error UI.
         var term = string.IsNullOrWhiteSpace(result.ApprovalReference)
             ? result.ApplicationNumber : result.ApprovalReference;
-        _searchDebounceCts?.Cancel();
-        _globalResults = [];
-        _searchDropdownDismissed = true;
         _headerTerm = term;
-        _headerInitial = term;
-        _searchInputKey++;
-        _searchTerm = term;
-        var target = $"/applications?search={Uri.EscapeDataString(term)}";
-        if (Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/').Equals("applications", StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                await JS.InvokeVoidAsync("tniNavigation.replaceUrlState", target);
-            }
-            catch
-            {
-                Navigation.NavigateTo(target);
-                return;
-            }
-            await InvokeAsync(StateHasChanged);
-        }
-        else
-        {
-            Navigation.NavigateTo(target);
-        }
+        NavigateToApplicationsSearch(term);
     }
-    private async Task HandleSearchKeyDown(KeyboardEventArgs args)
+    private void HandleSearchKeyDown(KeyboardEventArgs args)
     {
+        // Synchronous only. Enter always navigates directly to the
+        // applications search (arrow-selected suggestion when the
+        // user arrowed to one, otherwise the typed term).
         try
         {
-            if (args.Key == "ArrowDown" && _globalResults.Count > 0) _globalSelectedIndex = Math.Min(_globalSelectedIndex + 1, _globalResults.Count - 1);
-            else if (args.Key == "ArrowUp") _globalSelectedIndex = Math.Max(_globalSelectedIndex - 1, 0);
+            if (args.Key == "ArrowDown" && _globalResults.Count > 0) { _globalSelectedIndex = Math.Min(_globalSelectedIndex + 1, _globalResults.Count - 1); _arrowSelected = true; }
+            else if (args.Key == "ArrowUp") { _globalSelectedIndex = Math.Max(_globalSelectedIndex - 1, 0); _arrowSelected = true; }
             else if (args.Key == "Enter")
             {
-                // Enter always navigates: selected suggestion when one
-                // is showing, otherwise the applications search for the
-                // typed term. Awaiting (not fire-and-forget) keeps any
-                // failure inside this handler instead of surfacing the
-                // unexpected-error UI.
                 var term = (_headerTerm ?? string.Empty).Trim();
                 if (term.Length == 0) return;
-                if (!_globalSearchLoaded)
-                {
-                    await LoadGlobalApplicationsAsync();
-                    if (!_searchDropdownDismissed)
-                        _globalResults = MatchGlobalResults(term);
-                }
-                if (SelectedGlobalResult is not null)
-                    await OpenGlobalResult(SelectedGlobalResult);
+                if (_arrowSelected && SelectedGlobalResult is not null)
+                    OpenGlobalResult(SelectedGlobalResult);
                 else
-                {
-                    _searchDebounceCts?.Cancel();
-                    _globalResults = [];
-                    _searchDropdownDismissed = true;
-                    _searchTerm = term;
-                    Navigation.NavigateTo($"/applications?search={Uri.EscapeDataString(term)}");
-                }
+                    NavigateToApplicationsSearch(term);
             }
-            else if (args.Key == "Escape") await ClearHeaderSearchAsync();
+            else if (args.Key == "Escape") ClearHeaderSearch();
         }
         catch (Exception exception)
         {
             Logger.LogWarning(exception, "Global search key handling failed.");
             _globalResults = [];
             _searchDropdownDismissed = true;
-            // Enter must still navigate even if suggestion handling
-            // failed; never leave the user on a dead dropdown or the
-            // unexpected-error UI.
             var fallbackTerm = (_headerTerm ?? string.Empty).Trim();
             if (args.Key == "Enter" && fallbackTerm.Length > 0)
-            {
-                try { Navigation.NavigateTo($"/applications?search={Uri.EscapeDataString(fallbackTerm)}"); }
-                catch { }
-            }
+                NavigateToApplicationsSearch(fallbackTerm);
         }
         if ((args.Key == "ArrowUp" || args.Key == "ArrowDown") && _globalResults.Count > 0)
         {
-            try { await JS.InvokeVoidAsync("tniNavigation.keepCaretAtEnd", _headerSearchInput); } catch { }
+            _ = JS.InvokeVoidAsync("tniNavigation.keepCaretAtEnd", _headerSearchInput).AsTask()
+                .ContinueWith(_ => { }, TaskScheduler.Default);
         }
     }
+
 }
