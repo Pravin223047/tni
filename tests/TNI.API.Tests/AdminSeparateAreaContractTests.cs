@@ -384,7 +384,8 @@ public sealed class AdminSeparateAreaContractTests
     {
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         // Global search: synchronous input + background debounce, arrow
-        // moves during loading are remembered, Enter waits for the load,
+        // moves during loading are remembered, Enter navigates
+        // synchronously and directly (never waits on the load),
         // clear/Escape cancel pending work, buttons are not label content.
         Assert.Contains("id=\"admin-global-search\"", layout);
         Assert.Contains("ScheduleSuggestions", layout);
@@ -405,10 +406,12 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("registerAdminOverlays", navJs);
         Assert.Contains("adminOverlayPointerDown", navJs);
         // Forward after Back: exact pending traversal index, duplicate
-        // URLs still move, Back disabled only at the stack start.
+        // URLs still move. Back fallback: when the stack desyncs to
+        // index 0 (fresh load/deep link) but the browser still has
+        // history, Back uses browser history instead of being dead.
         Assert.Contains("pendingTraversalIndex", navJs);
         Assert.Contains("samePath(state.stack[pendingTraversalIndex], url)", navJs);
-        Assert.DoesNotContain("window.history.length > 1", navJs);
+        Assert.Contains("if (window.history.length > 1) { window.history.back(); return true; }", navJs);
         var back = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniBackButton.razor");
         Assert.Contains("args.Location", back);
         Assert.Contains("_syncGate", back);
@@ -497,9 +500,14 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("tniNavigation.historyStateFor", back);
         Assert.DoesNotContain("if (!_canBack) return;", back);
         Assert.DoesNotContain("if (!_canForward) return;", back);
-        // Global Enter always navigates; Escape cancels pending loads.
+        // Global Enter always navigates synchronously and directly
+        // (no awaited suggestion load or JS interop in the Enter
+        // path, force-load fallback); Escape cancels pending loads.
         Assert.Contains("CancelPendingSearch", layout);
-        Assert.Contains("Enter must always navigate", layout);
+        Assert.Contains("Enter always navigates directly", layout);
+        Assert.Contains("NavigateToClaimsSearch(term)", layout);
+        Assert.Contains("Navigation.NavigateTo(url, forceLoad: true)", layout);
+        Assert.Contains("Enter is never a dead end", layout);
         // Exact Admin full access; stray TniAdmin role never enough.
         var policy = RepoFile("src", "TNI.Domain", "Policies", "TniAdminPolicy.cs");
         Assert.Contains("IsExactAdmin", policy);
