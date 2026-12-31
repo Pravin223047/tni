@@ -133,7 +133,7 @@
     private int _total;
     private ElementReference _searchInput;
     private List<IdentityUserRow> _users = [];
-    private bool _loading;
+    private bool _loading = true;
     private Guid? _busyUserId;
     private string? _message;
     private string? _error;
@@ -179,6 +179,7 @@
     private async Task LoadAsync()
     {
         _loading = true; _error = null; _message = null;
+        try { await InvokeAsync(StateHasChanged); } catch { }
         try
         {
             var uri = $"/api/admin/identity/users?search={Uri.EscapeDataString(_search.Trim())}&role={Uri.EscapeDataString(_role)}&verified={Uri.EscapeDataString(_verified)}&page={_page}&pageSize={_pageSize}";

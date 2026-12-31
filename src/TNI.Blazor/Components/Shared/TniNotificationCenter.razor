@@ -21,10 +21,10 @@
         {
             <span aria-hidden="true" class="pointer-events-none absolute inset-0 animate-spin rounded-xl border-2 border-transparent border-t-blue-600 motion-reduce:animate-none"></span>
         }
-        @if (_loaded && _unread > 0)
-        {
-            <span aria-hidden="true" class="absolute -right-0.5 -top-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">@(_unread > 99 ? "99+" : _unread.ToString())</span>
-        }
+        @* Badge slot is always rendered at a fixed size (invisible when
+           zero/not loaded yet) so the bell never shifts or flashes as
+           the count loads, polls, or changes. *@
+        <span aria-hidden="true" class="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold tabular-nums text-white transition-opacity duration-200 @(_loaded && _unread > 0 ? "opacity-100" : "pointer-events-none opacity-0")">@(_unread > 99 ? "99+" : _unread.ToString())</span>
     </button>
 
     @if (_open)
@@ -98,10 +98,6 @@
                     @if (_loading && !_loaded)
                     {
                         <div class="px-4 py-4" role="status" aria-label="Loading notifications">
-                            <p class="mb-3 flex items-center gap-2 text-sm font-medium text-slate-500">
-                                <span aria-hidden="true" class="size-4 shrink-0 animate-spin rounded-full border-2 border-blue-200 border-t-blue-700 motion-reduce:animate-none"></span>
-                                Loading notifications…
-                            </p>
                             @for (var i = 0; i < 4; i++)
                             {
                                 <div aria-hidden="true" class="mb-3 flex animate-pulse items-start gap-3 motion-reduce:animate-none">
@@ -272,7 +268,7 @@
         try { await InvokeAsync(StateHasChanged); } catch { }
         try
         {
-            var result = await Api.GetAsync<NotificationList>("/api/notifications?filter=all&take=50");
+            var result = await Api.GetAsync<NotificationList>("/api/notifications?filter=all&take=100");
             if (result is null) return;
             var previousUnread = _unread;
             var firstLoad = !_loaded;
@@ -338,10 +334,11 @@
 
     private void SetFilterAsync(bool unreadOnly) => _unreadOnly = unreadOnly;
 
-    private async Task OpenDetailAsync(NotificationCenterState.Item item)
+    private void OpenDetailAsync(NotificationCenterState.Item item)
     {
+        // Opening a notification must not auto-mark it read: the badge
+        // count dropped before the user chose Mark read / Open.
         _selected = item;
-        if (!item.IsRead) await SetReadAsync(item, true);
     }
 
     private async Task SetReadAsync(NotificationCenterState.Item item, bool read)

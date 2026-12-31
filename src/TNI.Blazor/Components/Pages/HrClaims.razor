@@ -421,7 +421,7 @@
     [SupplyParameterFromQuery(Name = "page")] public int? PageQuery { get; set; }
     [SupplyParameterFromQuery(Name = "pageSize")] public int? PageSizeQuery { get; set; }
 
-    protected override Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         _search = SearchQuery ?? string.Empty;
         _searchInitial = _search;
@@ -430,19 +430,22 @@
         _direction = string.Equals(DirectionQuery, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
         _page = Math.Max(1, PageQuery ?? 1);
         _pageSize = Math.Clamp(PageSizeQuery ?? 5, 5, 50);
-        return LoadQueueAsync();
+        // Background load so the skeleton renders immediately instead
+        // of the previous page staying up until the queue arrives.
+        _ = LoadQueueAsync();
     }
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync()
     {
         var querySearch = SearchQuery ?? string.Empty;
-        if (string.Equals(_search, querySearch, StringComparison.Ordinal)) return;
+        if (string.Equals(_search, querySearch, StringComparison.Ordinal)) return Task.CompletedTask;
         CancelPendingSearch();
         _search = querySearch;
         _searchInitial = querySearch;
         _searchInputKey++;
         _page = Math.Max(1, PageQuery ?? 1);
-        await LoadQueueAsync();
+        _ = LoadQueueAsync();
+        return Task.CompletedTask;
     }
 
     private string BuildQueueUrl()

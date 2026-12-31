@@ -594,5 +594,45 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("GetByReportIdsAsync", review);
         Assert.DoesNotContain("GetLatestByDocumentIdAsync(document.Id", review);
         Assert.DoesNotContain("GetByReportIdAsync(report.Id", review);
+        // Bell interactive during dashboard load: no prerender holding
+        // the page dead until slow API loads finish.
+        var app = RepoFile("src", "TNI.Blazor", "Components", "App.razor");
+        Assert.Contains("InteractiveServerRenderMode(prerender: false)", app);
+        Assert.DoesNotContain("RenderMode.InteractiveServer\" />", app);
+        // Dashboard speed: short server cache for aggregates.
+        Assert.Contains("admin:dashboard:", admin);
+        Assert.Contains("TimeSpan.FromSeconds(15)", admin);
+        // Stale Back content: previous body hidden/covered behind a
+        // skeleton while navigating, cleared on cancel/timeout.
+        Assert.Contains("ClearNavigatingAfterTimeoutAsync", layout);
+        Assert.Contains("context.CancellationToken.Register", layout);
+        var dashboardLayout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "DashboardLayout.razor");
+        Assert.Contains("ClearNavigatingAfterTimeoutAsync", dashboardLayout);
+        Assert.Contains("context.CancellationToken.Register", dashboardLayout);
+        Assert.Contains("TniSkeleton", dashboardLayout);
+        // Skeleton only, no plain loading banners/text; shell
+        // transition skeleton on Admin<->employee open; stable badge.
+        Assert.Contains("_shellTransition", layout);
+        Assert.Contains("_shellTransition", dashboardLayout);
+        Assert.DoesNotContain("Loading @currentTitle", layout);
+        Assert.Contains("sr-only", skeleton);
+        Assert.Contains("tabular-nums", centre);
+        Assert.Contains("opacity-0", centre);
+        Assert.DoesNotContain("Loading notifications…", centre);
+        // QA: claims pager keeps total on error, global search never
+        // caches empty/no-claims, opening a notification is not
+        // auto-read, pending counts match HR queue, HR/Identity/
+        // Documents skeletons render immediately (background load).
+        Assert.Contains("Keep last _total", section);
+        Assert.Contains("Never cache an empty result", layout);
+        Assert.Contains("ApprovalReference.Contains(term)", admin);
+        Assert.Contains("must not auto-mark it read", centre);
+        Assert.Contains("take=100", centre);
+        Assert.Contains("DocumentReviewRequired\").Sum", admin);
+        var hrClaims = RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaims.razor");
+        Assert.Contains("_ = LoadQueueAsync();", hrClaims);
+        var documentsPage = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Documents.razor");
+        Assert.Contains("_ = LoadWorkspaceAsync();", documentsPage);
+        Assert.Contains("private bool _loading = true;", identityPage);
     }
 }

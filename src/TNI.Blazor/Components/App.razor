@@ -17,12 +17,16 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=13bc803" />
     <link rel="icon" type="image/webp" sizes="192x192" href="/tni-intelligence-logo.webp" />
     <link rel="apple-touch-icon" sizes="192x192" href="/tni-intelligence-logo.webp" />
-    <HeadOutlet @rendermode="RenderMode.InteractiveServer" />
+    @* No prerender: prerendering held the page non-interactive until
+       slow dashboard/notification API loads finished (bell and links
+       dead for seconds). The circuit connects immediately and pages
+       show their skeleton/loading states instead. *@
+    <HeadOutlet @rendermode="new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode(prerender: false)" />
 </head>
 
 <body>
     <a class="tni-skip-link" href="#page-content">Skip to main content</a>
-    <Routes @rendermode="RenderMode.InteractiveServer" />
+    <Routes @rendermode="new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode(prerender: false)" />
     <script>
         window.downloadTniDocument = (fileName, base64) => {
             const link = document.createElement("a");

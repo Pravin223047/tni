@@ -345,8 +345,18 @@
                 <div id="tni-header-gradient-border" aria-hidden="true" class="pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500 bg-[length:200%_100%]"></div>
                 </header>
 
-                <main id="page-content" class="mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+                <main id="page-content" aria-busy="@(_navigating || _shellTransition)" class="mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
                     <TniBackButton />
+                    @if (_navigating || _shellTransition)
+                    {
+                        @* Back/Forward must not keep showing the previous
+                           page's content while the target loads. Overlay
+                           (not display:none) so a Leave/Stay dialog from
+                           the current page stays visible above it. *@
+                        <section class="relative z-20 -mb-[100dvh] min-h-[70dvh] overflow-hidden rounded-3xl border border-white/80 bg-white shadow-sm" aria-hidden="true">
+                            <TniSkeleton Label="Loading…" Rows="6" />
+                        </section>
+                    }
                     <CascadingValue Name="HeaderApplicationSearch" Value="_searchTerm">
                         @Body
                     </CascadingValue>
@@ -372,6 +382,12 @@
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalResults = [];
     private int _globalSelectedIndex;
     private bool _searchDropdownDismissed;
+    private bool _navigating;
+    // Skeleton transition when this shell first mounts (e.g. "Open
+    // employee application" from Admin) instead of a plain flash.
+    private bool _shellTransition = true;
+    private string? _navigatingTarget;
+    private IDisposable? _locationChangingRegistration;
     private TNI.Blazor.Models.Applications.MyApplicationSummary? SelectedGlobalResult => _globalResults.Count == 0 ? null : _globalResults[Math.Clamp(_globalSelectedIndex, 0, _globalResults.Count - 1)];
     protected override void OnInitialized()
     {
@@ -380,6 +396,43 @@
         // prerendered dashboard changed the URL while the dashboard stayed
         // on screen until reload. Load search data after first render.
         Navigation.LocationChanged += OnLocationChanged;
+        _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
+    }
+
+    private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
+    {
+        var target = "/" + Navigation.ToBaseRelativePath(context.TargetLocation).Split('?', '#')[0].Trim('/');
+        var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        if (string.Equals(target, current, StringComparison.OrdinalIgnoreCase)) return;
+        _navigatingTarget = target;
+        _navigating = true;
+        // If a page guard (Leave/Stay) prevents this navigation, clear
+        // the overlay immediately instead of covering the stayed page.
+        context.CancellationToken.Register(() =>
+        {
+            if (_navigating && string.Equals(_navigatingTarget, target, StringComparison.OrdinalIgnoreCase))
+            {
+                _navigating = false;
+                _navigatingTarget = null;
+                _ = InvokeAsync(StateHasChanged);
+            }
+        });
+        StateHasChanged();
+        // Render the skeleton before the router swaps the body so the
+        // previous page never looks like the Back/Forward target.
+        await Task.Delay(60);
+        _ = ClearNavigatingAfterTimeoutAsync(target);
+    }
+
+    private async Task ClearNavigatingAfterTimeoutAsync(string target)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(15));
+        if (_navigating && string.Equals(_navigatingTarget, target, StringComparison.OrdinalIgnoreCase))
+        {
+            _navigating = false;
+            _navigatingTarget = null;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private async Task LoadGlobalApplicationsAsync()
@@ -397,10 +450,22 @@
         }
     }
 
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        var target = "/" + Navigation.ToBaseRelativePath(args.Location).Split('?', '#')[0].Trim('/');
+        if (_navigating && string.Equals(target, _navigatingTarget, StringComparison.OrdinalIgnoreCase))
+        {
+            _navigating = false;
+            _navigatingTarget = null;
+        }
         InvokeAsync(StateHasChanged);
+    }
 
-    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        _locationChangingRegistration?.Dispose();
+    }
     private ElementReference _headerSearchInput;
     private bool _focusHeaderSearchAfterRender;
     private int _searchInputKey;
@@ -423,6 +488,14 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender && _shellTransition)
+        {
+            _ = Task.Delay(350).ContinueWith(async _ =>
+            {
+                _shellTransition = false;
+                await InvokeAsync(StateHasChanged);
+            }, TaskScheduler.Default).Unwrap();
+        }
         if (firstRender) _ = LoadGlobalApplicationsAsync();
 
         if (_focusDrawerAfterRender && _isMobileNavigationOpen)

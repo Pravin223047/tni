@@ -75,6 +75,12 @@ public sealed class AdminController : ControllerBase
     {
         claimsPage = Math.Max(1, claimsPage); auditPage = Math.Max(1, auditPage);
         pageSize = Math.Clamp(pageSize, 10, 50);
+        // Dashboard aggregates are read-heavy and change slowly; a short
+        // cache makes repeat/back navigation instant instead of re-running
+        // every aggregate query (the 12s dashboard load over the tunnel).
+        var cacheKey = $"admin:dashboard:{claimsPage}:{auditPage}:{pageSize}";
+        if (_cache.TryGetValue(cacheKey, out object? cachedDashboard) && cachedDashboard is not null)
+            return Ok(cachedDashboard);
         var claims = _db.TniApplications.AsNoTracking();
         var since = DateTime.UtcNow.AddDays(-30);
         var trendStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
@@ -129,8 +135,11 @@ public sealed class AdminController : ControllerBase
                 + _db.TniFinalDecisionJobs.Count(x => x.Status == "Failed"),
             RecentAuditTotal = _db.TniAdminAuditLogs.Count()
         }).FirstOrDefaultAsync(ct);
-        var pendingClaims = byStatus.Where(x => x.status is not ("Approved" or "Rejected" or "Draft")).Sum(x => x.count);
-        return Ok(new
+        // Awaiting decision = HR queue statuses only; InformationRequested
+        // waits on the employee, so counting it made dashboard/alert
+        // counts disagree with the HR queue and notification items.
+        var pendingClaims = byStatus.Where(x => x.status is "Submitted" or "UnderReview" or "DocumentReviewRequired").Sum(x => x.count);
+        var payload = new
         {
             users = counts?.Users ?? 0,
             hrReviewers = counts?.HrReviewers ?? 0,
@@ -161,7 +170,9 @@ public sealed class AdminController : ControllerBase
                 .Select(x => new { x.Id, x.ApplicationNumber, x.CertificationName, x.ExamCode, status = x.Status.ToString(), x.ActualAmountPaid, x.CreatedAt }).ToListAsync(ct),
             recentAudit = await _db.TniAdminAuditLogs.AsNoTracking().OrderByDescending(x => x.OccurredAtUtc).Skip((auditPage - 1) * pageSize).Take(pageSize)
                 .Select(x => new { x.Action, x.Details, x.ActorEmail, x.OccurredAtUtc }).ToListAsync(ct)
-        });
+        };
+        _cache.Set(cacheKey, payload, TimeSpan.FromSeconds(15));
+        return Ok(payload);
     }
 
     // ---------- Users / HR roles ----------
@@ -279,7 +290,7 @@ public sealed class AdminController : ControllerBase
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            query = query.Where(x => x.a.ApplicationNumber.Contains(term) || x.a.CertificationName.Contains(term)
+            query = query.Where(x => x.a.ApplicationNumber.Contains(term) || x.a.ApprovalReference.Contains(term) || x.a.CertificationName.Contains(term)
                 || x.a.ExamCode.Contains(term) || x.a.EmployeeId.Contains(term)
                 || (x.u != null && ((x.u.Email != null && x.u.Email.Contains(term))
                     || x.u.FullName.Contains(term) || x.u.EmployeeId.Contains(term))));

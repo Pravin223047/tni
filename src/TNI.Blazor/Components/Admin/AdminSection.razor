@@ -10,7 +10,6 @@
     <AdminPageHero Title="@Title" Description="@Description" Loading="@_loading" OnRefresh="LoadAsync" Actions="@HeroActions" />
     @if (!string.IsNullOrWhiteSpace(_message)) { <div class="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900" role="status">@_message</div> }
     @if (!string.IsNullOrWhiteSpace(_error)) { <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert"><span>@_error</span><button type="button" class="font-bold text-blue-700 hover:underline" @onclick="LoadAsync">Retry</button></div> }
-    @if (_loading) { <div class="flex items-center gap-3 rounded-2xl border border-blue-100 bg-white/90 px-4 py-3 text-sm font-semibold text-blue-900" role="status"><span class="h-5 w-5 animate-spin rounded-full border-[3px] border-blue-100 border-t-blue-600" aria-hidden="true"></span>@($"Loading {Title}…")</div> }
 
     @if (Section == "dashboard")
     {
@@ -553,7 +552,8 @@
         var key = $"{Section}|{HrOnly}|{SettingPrefixesCsv}|{Navigation.Uri}";
         if (_loadedKey == key) return Task.CompletedTask;
         _loadedKey = key;
-        _page = 1; _total = 0;
+        _page = 1; // Keep last _total: resetting it made the pager
+        // collapse to 1 page (Next/Last disabled) during load/error.
         _claimsPage = 1; _auditPage = 1; _workflowPage = 1;
         _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _exportCounts = null; _search = ""; _searchInitial = ""; _searchResetKey++; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
         _loading = true; _error = null; _message = null;

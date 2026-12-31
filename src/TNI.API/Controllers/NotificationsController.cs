@@ -246,9 +246,9 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
                 FailedMail = db.TniReportEmailDeliveries.Count(
                     x => x.Status == TniReportEmailDeliveryStatus.Failed),
                 PendingClaims = db.TniApplications.Count(
-                    a => a.Status != TniApplicationStatus.Approved
-                        && a.Status != TniApplicationStatus.Rejected
-                        && a.Status != TniApplicationStatus.Draft)
+                    a => a.Status == TniApplicationStatus.Submitted
+                        || a.Status == TniApplicationStatus.UnderReview
+                        || a.Status == TniApplicationStatus.DocumentReviewRequired)
             }).FirstOrDefaultAsync(ct);
             var docsAwaiting = counts?.DocsAwaiting ?? 0;
             var failedJobs = counts?.FailedJobs ?? 0;

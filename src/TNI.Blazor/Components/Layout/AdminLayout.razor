@@ -167,16 +167,20 @@
                         <div id="tni-header-gradient-border" aria-hidden="true" class="pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-gradient-to-r from-blue-600 via-violet-600 to-cyan-500 bg-[length:200%_100%]"></div>
                     </header>
 
-                    <main id="page-content" aria-busy="@_navigating" class="mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+                    <main id="page-content" aria-busy="@(_navigating || _shellTransition)" class="mx-auto w-full max-w-[1600px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8">
                         <TniBackButton FallbackUrl="/admin" PageNameOverride="@($"Admin - {currentTitle}")" />
-                        @if (_navigating)
+                        @if (_navigating || _shellTransition)
                         {
-                            <div class="mb-4 flex items-center gap-3 rounded-2xl border border-blue-100 bg-white/95 px-4 py-3 text-sm font-semibold text-blue-900 shadow-sm" role="status" aria-live="polite">
-                                <span class="h-5 w-5 animate-spin rounded-full border-[3px] border-blue-100 border-t-blue-600" aria-hidden="true"></span>
-                                Loading @currentTitle…
-                            </div>
+                            @* Never show the previous page's content under the
+                               new title while Back/Forward/navigation loads:
+                               stale content looked like the target page. The
+                               body stays mounted (hidden) so page state and
+                               guards are preserved. *@
+                            <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm" aria-hidden="true">
+                                <TniSkeleton Label="@($"Loading {currentTitle}…")" Rows="6" />
+                            </section>
                         }
-                        <div @key="current" class="min-w-0">
+                        <div @key="current" class="min-w-0 @(_navigating || _shellTransition ? "hidden" : "")" aria-hidden="@(_navigating || _shellTransition)">
                             @Body
                         </div>
                     </main>
@@ -208,6 +212,9 @@
     private sealed record ClaimSuggestion(string ApplicationNumber, string CertificationName, string ExamCode, string Status, string EmployeeName, string EmployeeEmail);
     private bool _mobileOpen;
     private bool _navigating;
+    // Skeleton transition when this shell first mounts (e.g. opening
+    // Admin from the employee application) instead of a plain flash.
+    private bool _shellTransition = true;
     private string? _targetPath;
     private string _adminSearch = "";
     private List<ClaimSuggestion> _suggestions = [];
@@ -261,14 +268,45 @@
         _searchOpen = false;
         _targetPath = target;
         _navigating = true;
+        context.CancellationToken.Register(() =>
+        {
+            if (_navigating && string.Equals(_targetPath, target, StringComparison.OrdinalIgnoreCase))
+            {
+                _navigating = false;
+                _targetPath = null;
+                _ = InvokeAsync(StateHasChanged);
+            }
+        });
         StateHasChanged();
         // Let the loading state, target title and active sidebar item render
         // before the router swaps the body, so old content never looks current.
         await Task.Delay(60);
+        // Safety: if LocationChanged is ever missed (cancelled/failed
+        // navigation), never leave the body hidden behind the skeleton.
+        _ = ClearNavigatingAfterTimeoutAsync(target);
+    }
+
+    private async Task ClearNavigatingAfterTimeoutAsync(string target)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(15));
+        if (_navigating && string.Equals(_targetPath, target, StringComparison.OrdinalIgnoreCase))
+        {
+            _navigating = false;
+            _targetPath = null;
+            await InvokeAsync(StateHasChanged);
+        }
     }
     private string? _navScrolledFor;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender && _shellTransition)
+        {
+            _ = Task.Delay(350).ContinueWith(async _ =>
+            {
+                _shellTransition = false;
+                await InvokeAsync(StateHasChanged);
+            }, TaskScheduler.Default).Unwrap();
+        }
         if (!_overlayRegistered)
         {
             _overlayRegistered = true;
@@ -327,7 +365,7 @@
     {
         _focusSearch = true;
         StateHasChanged();
-        if (_adminSearch.Trim().Length >= 2)
+        if (_adminSearch.Trim().Length >= 1)
         {
             _searchLoadTask = LoadSuggestionsAsync();
             await _searchLoadTask;
@@ -354,7 +392,7 @@
     {
         var term = _adminSearch.Trim();
         var sequence = ++_searchSequence;
-        if (term.Length < 2)
+        if (term.Length < 1)
         {
             _suggestions = []; _searchOpen = false; _searchLoading = false; _selectedSuggestion = -1;
             return;
@@ -386,8 +424,14 @@
             _selectedSuggestion = _suggestions.Count == 0 ? -1
                 : ((_pendingArrowDelta % _suggestions.Count) + _suggestions.Count) % _suggestions.Count;
             _pendingArrowDelta = 0;
-            if (_suggestionCache.Count > 50) _suggestionCache.Clear();
-            _suggestionCache[term] = _suggestions;
+            // Never cache an empty result: a transient API error or a
+            // claim created after the first search left global search
+            // permanently showing "no claims" for that term.
+            if (_suggestions.Count > 0)
+            {
+                if (_suggestionCache.Count > 50) _suggestionCache.Clear();
+                _suggestionCache[term] = _suggestions;
+            }
         }
         catch { if (sequence == _searchSequence) { _suggestions = []; _selectedSuggestion = -1; _pendingArrowDelta = 0; } }
         finally { if (sequence == _searchSequence) { _searchLoading = false; StateHasChanged(); } }
@@ -434,7 +478,7 @@
         // which then acted on an empty or stale suggestion list.
         _adminSearch = e.Value?.ToString() ?? string.Empty;
         _pendingArrowDelta = 0;
-        if (_adminSearch.Trim().Length < 2)
+        if (_adminSearch.Trim().Length < 1)
         {
             _searchDebounceCts?.Cancel();
             _searchSequence++;
@@ -454,8 +498,8 @@
             {
                 // Remember the move; LoadSuggestionsAsync applies it when
                 // the fresh list arrives.
-                if (_adminSearch.Trim().Length >= 2) _pendingArrowDelta += delta;
-                if (!_searchLoading && _adminSearch.Trim().Length >= 2)
+                if (_adminSearch.Trim().Length >= 1) _pendingArrowDelta += delta;
+                if (!_searchLoading && _adminSearch.Trim().Length >= 1)
                 {
                     _searchLoadTask = LoadSuggestionsAsync();
                     await _searchLoadTask;
@@ -473,7 +517,7 @@
             {
                 if (_searchLoading && _searchLoadTask is not null)
                     await _searchLoadTask;
-                else if (_suggestions.Count == 0 && _adminSearch.Trim().Length >= 2)
+                else if (_suggestions.Count == 0 && _adminSearch.Trim().Length >= 1)
                 {
                     _searchLoadTask = LoadSuggestionsAsync();
                     await _searchLoadTask;

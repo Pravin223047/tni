@@ -1,11 +1,8 @@
 @* Shared skeleton loading effect for every page: pulsing placeholder
-   rows/cards with a spinner label, so no page sits blank or shows only
-   plain "Loading…" text while its data loads. *@
+   rows/cards only (label is screen-reader only), so no page sits blank
+   or shows plain "Loading…" text while its data loads. *@
 <div class="space-y-3 p-5" role="status" aria-label="@Label" aria-busy="true">
-    <p class="flex items-center gap-2 text-sm font-medium text-slate-500">
-        <span aria-hidden="true" class="size-4 shrink-0 animate-spin rounded-full border-2 border-blue-200 border-t-blue-700 motion-reduce:animate-none"></span>
-        @Label
-    </p>
+    <span class="sr-only">@Label</span>
     @for (var i = 0; i < Rows; i++)
     {
         <div aria-hidden="true" class="flex animate-pulse items-start gap-3 motion-reduce:animate-none">

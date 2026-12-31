@@ -199,7 +199,13 @@
     private string? _message;
     private string? _loadError;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
+    {
+        // Background load: skeleton shows immediately.
+        _ = LoadWorkspaceAsync();
+    }
+
+    private async Task LoadWorkspaceAsync()
     {
         try
         {
@@ -243,6 +249,7 @@
         finally
         {
             _isLoading = false;
+            await InvokeAsync(StateHasChanged);
         }
     }
 
