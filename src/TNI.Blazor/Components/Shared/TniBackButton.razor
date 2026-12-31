@@ -27,6 +27,7 @@
     private bool _canBack;
     private bool _canForward;
     private string? _syncedUri;
+    private readonly SemaphoreSlim _syncGate = new(1, 1);
 
     private string PageName => string.IsNullOrWhiteSpace(PageNameOverride) ? PageNameFor(Navigation.Uri) : PageNameOverride;
 
@@ -37,7 +38,9 @@
         {
             // Intercepted link clicks are new entries; history traversal
             // (Back/Forward) is not, so the stack index can move both ways.
-            await RefreshHistoryStateAsync(args.IsNavigationIntercepted);
+            // Sync the event's own location (not Navigation.Uri, which may
+            // already point at a later rapid navigation).
+            await RefreshHistoryStateAsync(args.Location, args.IsNavigationIntercepted);
             StateHasChanged();
         });
 
@@ -46,20 +49,24 @@
         // Only seed on first render. LocationChanged owns later syncs;
         // syncing again here raced it and could truncate forward history.
         if (firstRender)
-            await RefreshHistoryStateAsync(false);
+            await RefreshHistoryStateAsync(Navigation.Uri, false);
     }
 
-    private async Task RefreshHistoryStateAsync(bool isNewNavigation)
+    private async Task RefreshHistoryStateAsync(string url, bool isNewNavigation)
     {
+        // Serialize syncs: overlapping LocationChanged handlers could call
+        // syncHistory out of order and truncate the forward stack.
+        await _syncGate.WaitAsync();
         try
         {
-            var state = await JS.InvokeAsync<HistoryState>("tniNavigation.syncHistory", Navigation.Uri, isNewNavigation);
-            _syncedUri = Navigation.Uri;
+            var state = await JS.InvokeAsync<HistoryState>("tniNavigation.syncHistory", url, isNewNavigation);
+            _syncedUri = url;
             _canBack = state.CanBack;
             _canForward = state.CanForward;
             StateHasChanged();
         }
-        catch { _canBack = false; _canForward = false; }
+        catch { /* Keep last known Back/Forward state on a JS hiccup. */ }
+        finally { _syncGate.Release(); }
     }
 
     private sealed record HistoryState(bool CanBack, bool CanForward);

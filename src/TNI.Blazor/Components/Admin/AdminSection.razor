@@ -33,7 +33,7 @@
                     {
                         <a href="@item.Href" title="Open @item.Label" class="group flex h-full min-h-[4.5rem] w-full min-w-0 items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3 transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-lg hover:shadow-blue-900/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100">
                             <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700 transition group-hover:bg-blue-700 group-hover:text-white">@Icon(item.Icon)</span>
-                            <span class="min-w-0"><span class="block text-sm font-bold leading-tight text-slate-900">@item.Label</span><span class="mt-0.5 block text-[11px] leading-4 text-slate-500">@item.Hint</span></span>
+                            <span class="min-w-0"><span class="block break-words text-sm font-bold leading-tight text-slate-900">@item.Label</span><span class="mt-0.5 block text-[11px] leading-4 text-slate-500">@item.Hint</span></span>
                         </a>
                     }
                 </div>
@@ -359,8 +359,14 @@
                 <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Report charts">
                     <article class="rounded-2xl border border-slate-200 bg-white p-4">
                         <h3 class="text-sm font-bold text-slate-900">Claims by status</h3>
-                        <div class="mt-4 flex h-44 items-stretch gap-1.5 sm:gap-2" role="img" aria-label="Bar chart of claims by status">
-                            @foreach (var row in _reportDashboard.ByStatus) { <div class="flex min-w-0 flex-1 flex-col items-center gap-1" title="@($"{StatusLabel(row.Status)}: {row.Count}")"><span class="text-xs font-bold text-blue-700">@row.Count</span><span class="flex w-full min-w-0 flex-1 items-end"><span class="block w-full rounded-t-xl bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="@($"height:{Math.Max(6, BarPercent(row.Count, Math.Max(1, _reportDashboard.ByStatus.Max(x => x.Count))))}%")"></span></span><span class="flex min-h-7 w-full items-start justify-center break-words text-center text-[10px] leading-tight text-slate-500" title="@StatusLabel(row.Status)">@ShortStatusLabel(row.Status)</span></div> }
+                        <div class="mt-4 space-y-2.5" role="img" aria-label="Bar chart of claims by status">
+                            @foreach (var row in _reportDashboard.ByStatus)
+                            {
+                                <div title="@($"{StatusLabel(row.Status)}: {row.Count}")">
+                                    <div class="flex items-baseline justify-between gap-2 text-xs"><span class="min-w-0 break-words font-medium leading-tight text-slate-600">@StatusLabel(row.Status)</span><strong class="shrink-0 text-blue-700">@row.Count</strong></div>
+                                    <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-gradient-to-r from-blue-700 via-violet-600 to-cyan-500" style="@($"width:{BarPercent(row.Count, Math.Max(1, _reportDashboard.ByStatus.Max(x => x.Count)))}%")"></div></div>
+                                </div>
+                            }
                         </div>
                     </article>
                     <article class="rounded-2xl border border-slate-200 bg-white p-4">
@@ -376,7 +382,7 @@
                             <polyline fill="none" stroke="#2563eb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="@TrendPoints()" />
                             @foreach (var point in TrendPointList()) { <circle cx="@point.X" cy="@point.Y" r="5" fill="#7c3aed"><title>@($"{point.Label}: {point.Count} claims")</title></circle> }
                         </svg>
-                        <div class="grid grid-cols-6 gap-1 text-center text-[10px] text-slate-500">@foreach (var month in _reportDashboard.MonthlyTrend) { <span class="min-w-0 truncate" title="@month.Month">@month.Month.Split(' ')[0]</span> }</div>
+                        <div class="grid grid-cols-6 gap-1 text-center text-[10px] text-slate-500">@foreach (var month in _reportDashboard.MonthlyTrend) { <span class="min-w-0 break-words leading-tight" title="@month.Month">@month.Month</span> }</div>
                     </article>
                     <article class="rounded-2xl border border-slate-200 bg-white p-4">
                         <h3 class="text-sm font-bold text-slate-900">Mail &amp; approval circles</h3>
@@ -403,7 +409,7 @@
         <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div><h2 class="text-lg font-bold text-slate-900">@SettingsTitle</h2><p class="mt-1 text-sm text-slate-600">Validated values are saved together and every change is recorded in the audit log.</p></div>
-                <button type="button" class="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-rose-200 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled="@(_busy || _loading || SettingsAtDefaults)" @onclick="AskResetSettings" title="Reset to defaults" aria-label="Reset to defaults">@Icon("M4 12a8 8 0 1 0 2.34-5.66M4 4v5h5")Reset to defaults</button>
+                <button type="button" class="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-rose-200 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50" disabled="@(_busy || _loading || SettingsAtDefaults)" @onclick="AskResetSettings" title="@(SettingsAtDefaults ? "Settings are already at application defaults" : "Reset to defaults")" aria-label="Reset to defaults">@Icon("M4 12a8 8 0 1 0 2.34-5.66M4 4v5h5")Reset to defaults</button>
             </div>
             @if (Section == "branding")
             {
@@ -540,6 +546,7 @@
     private Func<Task>? _confirmAction;
 
     private string? _loadedKey;
+    private int _loadSequence;
     private string? _userTimeZoneId;
     protected override async Task OnParametersSetAsync()
     {
@@ -567,6 +574,10 @@
 
     private async Task LoadAsync()
     {
+        // Only the newest load may apply its result. Rapid paging/searching
+        // starts overlapping loads; without this an older slow response
+        // overwrote the current page (First/Previous looked broken).
+        var sequence = ++_loadSequence;
         _error = null; _message = null; _loading = true;
         try
         {
@@ -577,30 +588,50 @@
             {
                 switch (Section)
                 {
-                    case "dashboard": _dashboard = await Api.GetAsync<AdminDashboardModel>($"/api/admin/dashboard?claimsPage={_claimsPage}&auditPage={_auditPage}&pageSize={PageSize}"); break;
+                    case "dashboard":
+                        var dashboard = await Api.GetAsync<AdminDashboardModel>($"/api/admin/dashboard?claimsPage={_claimsPage}&auditPage={_auditPage}&pageSize={PageSize}");
+                        if (sequence == _loadSequence) _dashboard = dashboard;
+                        break;
                     case "users":
                         var users = await Api.GetAsync<AdminPagedResult<AdminUserRow>>(UsersUrl());
-                        _users = users?.Items ?? []; _total = users?.Total ?? 0; break;
+                        if (sequence == _loadSequence) { _users = users?.Items ?? []; _total = users?.Total ?? 0; }
+                        break;
                     case "claims":
                         var claims = await Api.GetAsync<AdminPagedResult<AdminClaimRow>>(ClaimsUrl());
-                        _claims = claims?.Items ?? []; _total = claims?.Total ?? 0; break;
+                        if (sequence == _loadSequence) { _claims = claims?.Items ?? []; _total = claims?.Total ?? 0; }
+                        break;
                     case "documents":
                         var docs = await Api.GetAsync<AdminPagedResult<AdminDocumentRow>>(DocumentsUrl());
-                        _documents = docs?.Items ?? []; _total = docs?.Total ?? 0; break;
-                    case "mail": _mail = await Api.GetAsync<AdminMailModel>($"/api/admin/mail?status={Esc(_status)}&page={_page}&pageSize={PageSize}&dispatchPage={_dispatchPage}&finalPage={_finalPage}"); break;
-                    case "audit": _audit = await Api.GetAsync<AdminAuditModel>($"/api/admin/audit?search={Esc(_search)}&action={Esc(_action)}&page={_page}&pageSize={PageSize}&workflowPage={_workflowPage}"); break;
-                    case "health": _health = await Api.GetAsync<AdminHealthModel>($"/api/admin/health?status={Esc(_status)}&processingPage={_processingPage}&dispatchPage={_dispatchPage}&finalPage={_finalPage}&pageSize={PageSize}"); break;
-                    case "exports": _exportCounts = await Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}&documentStatus={Esc(_exportDocumentStatus)}&action={Esc(_exportAction)}"); _reportDashboard = await Api.GetAsync<AdminDashboardModel>("/api/admin/dashboard?claimsPage=1&auditPage=1&pageSize=10"); break;
+                        if (sequence == _loadSequence) { _documents = docs?.Items ?? []; _total = docs?.Total ?? 0; }
+                        break;
+                    case "mail":
+                        var mail = await Api.GetAsync<AdminMailModel>($"/api/admin/mail?status={Esc(_status)}&page={_page}&pageSize={PageSize}&dispatchPage={_dispatchPage}&finalPage={_finalPage}");
+                        if (sequence == _loadSequence) _mail = mail;
+                        break;
+                    case "audit":
+                        var audit = await Api.GetAsync<AdminAuditModel>($"/api/admin/audit?search={Esc(_search)}&action={Esc(_action)}&page={_page}&pageSize={PageSize}&workflowPage={_workflowPage}");
+                        if (sequence == _loadSequence) _audit = audit;
+                        break;
+                    case "health":
+                        var health = await Api.GetAsync<AdminHealthModel>($"/api/admin/health?status={Esc(_status)}&processingPage={_processingPage}&dispatchPage={_dispatchPage}&finalPage={_finalPage}&pageSize={PageSize}");
+                        if (sequence == _loadSequence) _health = health;
+                        break;
+                    case "exports":
+                        var counts = await Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}&documentStatus={Esc(_exportDocumentStatus)}&action={Esc(_exportAction)}");
+                        var report = await Api.GetAsync<AdminDashboardModel>("/api/admin/dashboard?claimsPage=1&auditPage=1&pageSize=10");
+                        if (sequence == _loadSequence) { _exportCounts = counts; _reportDashboard = report; }
+                        break;
                 }
             }
             catch (SessionExpiredException) { throw; }
-            catch (Exception) { _error = "Admin data could not be loaded. Confirm you are signed in as admin.tni@yash.com, then refresh."; }
+            catch (Exception) { if (sequence == _loadSequence) _error = "Admin data could not be loaded. Confirm you are signed in as admin.tni@yash.com, then refresh."; }
 
-            if (SettingPrefixes.Length > 0)
+            if (SettingPrefixes.Length > 0 && sequence == _loadSequence)
             {
                 try
                 {
                     var all = await Api.GetAsync<List<AdminSettingRow>>("/api/admin/settings") ?? [];
+                    if (sequence != _loadSequence) return;
                     var saved = all.ToDictionary(x => x.Key, x => x.Value ?? "", StringComparer.OrdinalIgnoreCase);
                     // Unsaved settings come back blank; never let a blank
                     // overwrite the application default shown in the form.
@@ -612,11 +643,11 @@
                     SnapshotSettings();
                 }
                 catch (SessionExpiredException) { throw; }
-                catch (Exception) { _settings = DefaultSettings(); SnapshotSettings(); _error ??= "Saved settings could not be loaded; application defaults are shown."; }
+                catch (Exception) { if (sequence == _loadSequence) { _settings = DefaultSettings(); SnapshotSettings(); _error ??= "Saved settings could not be loaded; application defaults are shown."; } }
             }
         }
         catch (SessionExpiredException) { }
-        finally { _loading = false; }
+        finally { if (sequence == _loadSequence) _loading = false; }
     }
 
     private string UsersUrl() => $"/api/admin/users?search={Esc(_search)}&role={Esc(HrOnly ? "HRReviewer" : _role)}&verified={Esc(_verified)}&locked={Esc(_locked)}&page={_page}&pageSize={PageSize}";
@@ -627,13 +658,19 @@
     private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await LoadAsync(); }
     private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _exportDocumentStatus=""; _exportAction=""; _page=1; await LoadAsync(); }
     private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; _claimsPage = 1; _auditPage = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await LoadAsync(); }
-    private async Task ChangePageAsync(int page) { _page = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeClaimsPageAsync(int page) { _claimsPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeAuditPageAsync(int page) { _auditPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeWorkflowPageAsync(int page) { _workflowPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeProcessingPageAsync(int page) { _processingPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeDispatchPageAsync(int page) { _dispatchPage = Math.Max(1, page); await LoadAsync(); }
-    private async Task ChangeFinalPageAsync(int page) { _finalPage = Math.Max(1, page); await LoadAsync(); }
+    private async Task ChangePageAsync(int page)
+    {
+        _searchDebounce++;
+        var pages = _total <= 0 ? page : Math.Max(1, (int)Math.Ceiling(_total / (double)PageSize));
+        _page = Math.Clamp(page, 1, Math.Max(1, pages));
+        await LoadAsync();
+    }
+    private async Task ChangeClaimsPageAsync(int page) { _searchDebounce++; _claimsPage = Math.Max(1, page); await LoadAsync(); }
+    private async Task ChangeAuditPageAsync(int page) { _searchDebounce++; _auditPage = Math.Max(1, page); await LoadAsync(); }
+    private async Task ChangeWorkflowPageAsync(int page) { _searchDebounce++; _workflowPage = Math.Max(1, page); await LoadAsync(); }
+    private async Task ChangeProcessingPageAsync(int page) { _searchDebounce++; _processingPage = Math.Max(1, page); await LoadAsync(); }
+    private async Task ChangeDispatchPageAsync(int page) { _searchDebounce++; _dispatchPage = Math.Max(1, page); await LoadAsync(); }
+    private async Task ChangeFinalPageAsync(int page) { _searchDebounce++; _finalPage = Math.Max(1, page); await LoadAsync(); }
     private async Task OnSearchKeyDown(KeyboardEventArgs args) { if (args.Key == "Enter") { _searchDebounce++; await SearchAsync(); } else if (args.Key == "Escape") await ClearSearchOnlyAsync(); }
     private async Task OnSearchInputAsync(ChangeEventArgs e)
     {
@@ -841,25 +878,29 @@
         _settingsOriginal = _settings.ToDictionary(x => x.Key, x => x.Value ?? "", StringComparer.OrdinalIgnoreCase);
     private bool SettingsDirty => _settings.Any(x =>
         !_settingsOriginal.TryGetValue(x.Key, out var original)
-        || !string.Equals(original, x.Value ?? "", StringComparison.Ordinal));
+        || !SettingValuesEqual(original, x.Value));
     private bool SettingsAtDefaults
     {
         get
         {
             var defaults = DefaultSettings().ToDictionary(x => x.Key, x => x.Value ?? "", StringComparer.OrdinalIgnoreCase);
             return _settings.All(x => defaults.TryGetValue(x.Key, out var value)
-                && string.Equals(value, x.Value ?? "", StringComparison.OrdinalIgnoreCase));
+                && SettingValuesEqual(value, x.Value));
         }
     }
-    private static string ShortStatusLabel(string status) => status switch
+    // Saved defaults can come back formatted differently ("True",
+    // "300000.00", padded/cased emails). Compare meaning, not raw text,
+    // otherwise Reset stayed enabled on a pristine Settings page.
+    private static bool SettingValuesEqual(string? left, string? right)
     {
-        "DocumentReviewRequired" => "Doc review",
-        "InformationRequested" => "Info requested",
-        "UnderReview" => "Under review",
-        "Approved" => "Approved",
-        "Rejected" => "Rejected",
-        _ => StatusLabel(status)
-    };
+        var a = (left ?? "").Trim();
+        var b = (right ?? "").Trim();
+        if (bool.TryParse(a, out var boolA) && bool.TryParse(b, out var boolB)) return boolA == boolB;
+        if (decimal.TryParse(a, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var numA)
+            && decimal.TryParse(b, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var numB))
+            return numA == numB;
+        return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
     private void Notify(string message) { _message = message; Toasts.Success(message); }
     private string SettingValue(string key) => _settings.FirstOrDefault(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
     private static void OnSettingValueChanged(AdminSettingRow setting, ChangeEventArgs args) =>

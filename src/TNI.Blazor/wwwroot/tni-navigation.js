@@ -52,6 +52,41 @@ window.tniNavigation = (() => {
             event.preventDefault();
     }, true);
     function bindAdminSearchKeys() { /* handled by the document listener above */ }
+
+    // Admin overlays (global-search dropdown + notifications panel) must
+    // close on Escape / outside click wherever focus currently is. The
+    // panel's own @onkeydown only fired while focus stayed inside it, so
+    // Escape after clicking panel text (focus on body) did nothing.
+    let adminOverlayRef = null;
+    function adminOverlayKeyDown(event) {
+        if (event.key !== 'Escape' || !adminOverlayRef) return;
+        if (document.getElementById('admin-notifications-panel')
+            || document.getElementById('admin-claim-results'))
+            adminOverlayRef.invokeMethodAsync('CloseAdminOverlays', true, true).catch(() => { });
+    }
+    function adminOverlayPointerDown(event) {
+        if (!adminOverlayRef) return;
+        const searchOpen = !!document.getElementById('admin-claim-results');
+        const notificationsOpen = !!document.getElementById('admin-notifications-panel');
+        if (!searchOpen && !notificationsOpen) return;
+        const inSearch = !!event.target.closest?.('#admin-global-search');
+        const inNotifications = !!event.target.closest?.('#admin-notifications');
+        const closeSearch = searchOpen && !inSearch;
+        const closeNotifications = notificationsOpen && !inNotifications;
+        if (closeSearch || closeNotifications)
+            adminOverlayRef.invokeMethodAsync('CloseAdminOverlays', closeSearch, closeNotifications).catch(() => { });
+    }
+    function registerAdminOverlays(dotNetRef) {
+        unregisterAdminOverlays();
+        adminOverlayRef = dotNetRef;
+        document.addEventListener('keydown', adminOverlayKeyDown, true);
+        document.addEventListener('pointerdown', adminOverlayPointerDown, true);
+    }
+    function unregisterAdminOverlays() {
+        document.removeEventListener('keydown', adminOverlayKeyDown, true);
+        document.removeEventListener('pointerdown', adminOverlayPointerDown, true);
+        adminOverlayRef = null;
+    }
     function scrollAdminNavActive() {
         bindAdminSearchKeys();
         document.querySelectorAll('[data-admin-nav] a[aria-current="page"]').forEach(link => {
@@ -567,7 +602,17 @@ window.tniNavigation = (() => {
     // Back was treated as a brand-new entry and the forward stack was
     // truncated — Forward stayed disabled after Back.
     let historyTraversal = false;
+    // Exact stack index the breadcrumb Back/Forward arrows are moving to.
+    // URL-only matching is ambiguous when the same page appears twice in
+    // the stack, which left Forward disabled after Back.
+    let pendingTraversalIndex = null;
     window.addEventListener('popstate', () => { historyTraversal = true; });
+    function readHistoryState() {
+        try {
+            const state = JSON.parse(sessionStorage.getItem('tni-breadcrumb-history') || 'null');
+            return state && Array.isArray(state.stack) && typeof state.index === 'number' ? state : null;
+        } catch { return null; }
+    }
     function syncHistory(url, isNewNavigation) {
         const traversed = historyTraversal;
         historyTraversal = false;
@@ -576,8 +621,14 @@ window.tniNavigation = (() => {
         try { state = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { state = null; }
         if (!state || !Array.isArray(state.stack) || typeof state.index !== 'number') {
             state = { stack: [url], index: 0 };
-        } else if (state.stack[state.index] === url) {
-            // Same page re-render; keep position.
+        } else if (traversed && pendingTraversalIndex !== null
+                && state.stack[pendingTraversalIndex] === url) {
+            // Breadcrumb arrow traversal to a known exact entry.
+            state.index = pendingTraversalIndex;
+        } else if (state.stack[state.index] === url && !traversed) {
+            // Same page re-render; keep position. A traversal landing on
+            // the same URL (duplicate entry) must still move the index,
+            // so it falls through to the Back/Forward matching below.
         } else if (isNewNavigation && !traversed) {
             // Link/programmatic navigation is always a new entry, even when
             // the target already exists earlier in the stack (sidebar click
@@ -602,14 +653,21 @@ window.tniNavigation = (() => {
             state.stack = state.stack.slice(drop);
             state.index = Math.max(0, state.index - drop);
         }
+        pendingTraversalIndex = null;
         try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { }
-        return { canBack: state.index > 0 || window.history.length > 1, canForward: state.index < state.stack.length - 1 };
+        return { canBack: state.index > 0, canForward: state.index < state.stack.length - 1 };
     }
     function goBack() {
-        if (window.history.length > 1) { window.history.back(); return true; }
-        return false;
+        const state = readHistoryState();
+        if (!state || state.index <= 0) return false;
+        pendingTraversalIndex = state.index - 1;
+        window.history.back();
+        return true;
     }
     function goForward() {
+        const state = readHistoryState();
+        if (!state || state.index >= state.stack.length - 1) return false;
+        pendingTraversalIndex = state.index + 1;
         window.history.forward();
         return true;
     }
@@ -703,6 +761,8 @@ window.tniNavigation = (() => {
         bindFooterDock,
         unbindFooterDock,
         updateScrollPercent,
-        scrollAdminNavActive
+        scrollAdminNavActive,
+        registerAdminOverlays,
+        unregisterAdminOverlays
     };
 })();

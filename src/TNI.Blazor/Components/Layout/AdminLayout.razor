@@ -5,6 +5,7 @@
 @inject NavigationManager Navigation
 @inject TNI.Blazor.Services.Authentication.AuthenticatedApiClient Api
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject TNI.Blazor.Services.Admin.AdminNotificationState NotificationState
 
 @* Separate enterprise Admin application area: its own header, sidebar,
    navigation, footer and page shell. Employee/HR pages keep DashboardLayout.
@@ -48,8 +49,8 @@
                         @foreach (var item in NavItems)
                         {
                             <a href="@item.Href" aria-current="@(IsActive(item.Href, titlePath) ? "page" : null)"
-                               title="@item.Label" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition @(IsActive(item.Href, titlePath) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")" >
-                                <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg><span class="min-w-0 truncate whitespace-nowrap">@item.Label</span>
+                               title="@item.Label" class="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-[13px] tracking-tight transition @(IsActive(item.Href, titlePath) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")" >
+                                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg><span class="min-w-0 whitespace-nowrap">@item.Label</span>
                             </a>
                         }
                     </nav>
@@ -57,7 +58,7 @@
                         <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName)</p>
                         <p class="mt-1 truncate text-xs text-slate-400">admin.tni@yash.com</p>
                         <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[11px] font-semibold text-blue-100"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5 17 4v5.1c0 4.2-2.9 7.7-7 9.4-4.1-1.7-7-5.2-7-9.4V4l7-2.5Zm3.1 6.1a.75.75 0 0 0-1.2-.9L9.2 10.3 8 9.1a.75.75 0 0 0-1.1 1l1.8 1.8a.75.75 0 0 0 1.1-.1l3.3-4.2Z" clip-rule="evenodd"/></svg>System Administrator</p>
-                        <a href="/dashboard" title="Open employee application" class="mt-4 block w-full rounded-lg border border-white/20 px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Open employee application</a>
+                        <a href="/dashboard" title="Open employee application" class="mt-4 block w-full whitespace-nowrap rounded-lg border border-white/20 px-2.5 py-2.5 text-left text-[13px] font-semibold tracking-tight text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Open employee application</a>
                         <form method="post" action="/auth/session/logout" class="mt-3">
                             <AntiforgeryToken />
                             <button type="submit" title="Sign out" class="w-full rounded-lg border border-white/20 px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Sign out</button>
@@ -80,15 +81,15 @@
                             <nav data-admin-nav aria-label="Admin navigation" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain">
                                 @foreach (var item in NavItems)
                                 {
-                                    <a href="@item.Href" @onclick="() => _mobileOpen = false" aria-current="@(IsActive(item.Href, titlePath) ? "page" : null)" title="@item.Label" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition @(IsActive(item.Href, titlePath) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")" >
-                                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg><span class="min-w-0 truncate whitespace-nowrap">@item.Label</span>
+                                    <a href="@item.Href" @onclick="() => _mobileOpen = false" aria-current="@(IsActive(item.Href, titlePath) ? "page" : null)" title="@item.Label" class="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-[13px] tracking-tight transition @(IsActive(item.Href, titlePath) ? "bg-blue-600 font-semibold text-white shadow-lg shadow-blue-950/20" : "font-medium text-slate-200 hover:bg-white/10 hover:text-white")" >
+                                        <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="@item.Icon" /></svg><span class="min-w-0 whitespace-nowrap">@item.Label</span>
                                     </a>
                                 }
                             </nav>
                             <div class="mt-6 shrink-0 border-t border-white/10 px-2 pt-5">
                                 <p class="truncate text-sm font-semibold">@(string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName)</p>
                                 <p class="mt-1 truncate text-xs text-slate-400">admin.tni@yash.com</p>
-                                <a href="/dashboard" title="Open employee application" class="mt-4 block w-full rounded-lg border border-white/20 px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Open employee application</a>
+                                <a href="/dashboard" title="Open employee application" class="mt-4 block w-full whitespace-nowrap rounded-lg border border-white/20 px-2.5 py-2.5 text-left text-[13px] font-semibold tracking-tight text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Open employee application</a>
                                 <form method="post" action="/auth/session/logout" class="mt-3">
                                     <AntiforgeryToken />
                                     <button type="submit" title="Sign out" class="w-full rounded-lg border border-white/20 px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Sign out</button>
@@ -101,10 +102,10 @@
                         <div class="mx-auto flex min-h-16 w-full max-w-[1600px] min-w-0 flex-wrap items-center gap-3 px-3 py-2 sm:px-6 lg:px-8">
                             <button type="button" class="rounded-xl p-2 text-slate-700 hover:bg-blue-50 lg:hidden" aria-label="Open Admin navigation" @onclick="() => _mobileOpen = true"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16" /></svg></button>
                             <img width="320" height="191" decoding="async" src="/yash-logo.webp" alt="YASH Technologies logo" class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
-                            <label class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
+                            <div id="admin-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                                 <span class="sr-only">Search claims</span>
-                                <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="ActivateAdminSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
-                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results" @onfocus="() => _notificationsOpen = false" @onclick="() => _notificationsOpen = false"
+                                <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="ActivateAdminSearchAsync" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
+                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" value="@_adminSearchInitial" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results" @onfocus="() => _notificationsOpen = false" @onclick="() => _notificationsOpen = false"
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
                                            placeholder="Search claims, Application ID or employee..."
@@ -112,7 +113,7 @@
                                            class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                                     @if (_adminSearch.Length > 0)
                                     {
-                                        <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearAdminSearch" class="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"><span aria-hidden="true" class="text-xl leading-none">×</span></button>
+                                        <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearAdminSearch" @onmousedown:preventDefault class="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"><span aria-hidden="true" class="text-xl leading-none">×</span></button>
                                     }
                                 @if (_searchOpen)
                                 {
@@ -135,7 +136,7 @@
                                                 <button type="button" id="admin-claim-result-@index" role="option"
                                                         aria-selected="@(index == _selectedSuggestion)"
                                                         class="block w-full border-l-4 px-4 py-3 text-left @(index == _selectedSuggestion ? "border-blue-600 bg-blue-100 ring-1 ring-inset ring-blue-300" : "border-transparent hover:bg-blue-50/60")"
-                                                        @onmouseenter="() => _selectedSuggestion = index"
+                                                        @onmouseenter="() => _selectedSuggestion = index" @onmousedown:preventDefault
                                                         @onclick="() => OpenSuggestion(suggestion)">
                                                     <span class="block truncate text-sm font-semibold text-slate-900">@suggestion.ApplicationNumber</span>
                                                     <span class="mt-0.5 block truncate text-xs text-slate-500">@($"{suggestion.CertificationName} · {suggestion.ExamCode} · {suggestion.Status}")</span>
@@ -145,17 +146,17 @@
                                         }
                                     </div>
                                 }
-                            </label>
+                            </div>
                             <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
-                                <div class="relative" @onkeydown="OnNotificationsKeyDown">
-                                    <button type="button" title="Notifications" aria-label="@($"Notifications, {_notificationCount} requiring attention")" aria-expanded="@_notificationsOpen" @onclick="ToggleNotifications" class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                                <div id="admin-notifications" class="relative" @onkeydown="OnNotificationsKeyDown">
+                                    <button type="button" title="Notifications" aria-label="@(_notificationCount == 0 ? "Notifications, none requiring attention" : _notificationCount == 1 ? "Notifications, 1 requiring attention" : $"Notifications, {_notificationCount} requiring attention")" aria-expanded="@_notificationsOpen" @onclick="ToggleNotificationsAsync" class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
                                         <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
-                                        @if (_notificationCount > 0) { <span class="absolute -right-0.5 -top-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">@_notificationCount</span> }
+                                        @if (_notificationCount > 0) { <span aria-hidden="true" class="absolute -right-0.5 -top-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">@_notificationCount</span> }
                                     </button>
                                     @if (_notificationsOpen)
                                     {
                                         <button type="button" aria-label="Close notifications" title="Close notifications" @onclick="() => _notificationsOpen = false" class="fixed inset-x-0 bottom-0 top-16 z-40 cursor-default bg-transparent"></button>
-                                        <div class="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl" role="region" aria-label="Notifications">
+                                        <div id="admin-notifications-panel" class="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl" role="region" aria-label="Notifications">
                                             <div class="border-b border-slate-100 px-4 py-3"><h2 class="text-sm font-bold text-slate-900">Admin notifications</h2></div>
                                             @if (_adminNotifications.Count == 0) { <p class="px-4 py-3 text-sm text-slate-500">No Admin notifications requiring attention.</p> }
                                             else { @foreach (var item in _adminNotifications) { <a href="@item.Href" @onclick="() => _notificationsOpen = false" class="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-blue-50/60"><span class="font-medium text-slate-700">@item.Label</span><span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">@item.Count</span></a> } }
@@ -239,11 +240,16 @@
     private string? _currentPath;
     private IDisposable? _locationChangingRegistration;
     private bool _notificationsOpen;
-        private int _notificationCount;
-    private List<AdminNotification> _adminNotifications = [];
-    private List<EmployeeNotification> _employeeNotifications = [];
-    private sealed record AdminNotification(string Label, int Count, string Href);
-    private sealed record EmployeeNotification(string Label, string Detail, string Href);
+    private int _notificationCount;
+    private int _notificationSequence;
+    private List<TNI.Blazor.Services.Admin.AdminNotificationItem> _adminNotifications = [];
+    private List<TNI.Blazor.Services.Admin.EmployeeNotificationItem> _employeeNotifications = [];
+    private DotNetObjectReference<AdminLayout>? _overlayReference;
+    private bool _overlayRegistered;
+    private string _adminSearchInitial = "";
+    private CancellationTokenSource? _searchDebounceCts;
+    private Task? _searchLoadTask;
+    private int _pendingArrowDelta;
 
     private static readonly NavItem[] NavItems =
     [
@@ -267,6 +273,11 @@
         Navigation.LocationChanged += OnLocationChanged;
         _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
         _currentPath = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        // Restore the last known bell state immediately on remount instead
+        // of flashing zero, then refresh it in the background.
+        _adminNotifications = NotificationState.AdminNotifications;
+        _employeeNotifications = NotificationState.EmployeeNotifications;
+        _notificationCount = NotificationState.Count;
         _ = LoadNotificationsAsync();
     }
 
@@ -287,6 +298,12 @@
     private string? _navScrolledFor;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!_overlayRegistered)
+        {
+            _overlayRegistered = true;
+            _overlayReference = DotNetObjectReference.Create(this);
+            try { await JS.InvokeVoidAsync("tniNavigation.registerAdminOverlays", _overlayReference); } catch { _overlayRegistered = false; }
+        }
         var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         if (_navigating && string.Equals(_targetPath, current, StringComparison.OrdinalIgnoreCase))
         {
@@ -311,24 +328,46 @@
 
     private async Task LoadNotificationsAsync()
     {
+        // Location changes can start overlapping loads; only the newest
+        // response may update the bell, otherwise a slow older response
+        // overwrote the fresh count with a stale one.
+        var sequence = ++_notificationSequence;
         try
         {
             var result = await Api.GetAsync<System.Text.Json.JsonElement>("/api/admin/dashboard?claimsPage=1&auditPage=1&pageSize=10");
-            if (result.TryGetProperty("alerts", out var alerts))
-                _adminNotifications = alerts.EnumerateArray()
-                    .Select(x => new AdminNotification(Text(x, "label"),
+            if (sequence != _notificationSequence) return;
+            var admin = result.TryGetProperty("alerts", out var alerts)
+                ? alerts.EnumerateArray()
+                    .Select(x => new TNI.Blazor.Services.Admin.AdminNotificationItem(Text(x, "label"),
                         x.TryGetProperty("count", out var c) ? c.GetInt32() : 0, Text(x, "href")))
-                    .Where(x => x.Count > 0).ToList();
-            if (result.TryGetProperty("recentClaims", out var claims))
-                _employeeNotifications = claims.EnumerateArray().Take(5)
-                    .Select(x => new EmployeeNotification(
+                    .Where(x => x.Count > 0).ToList()
+                : [];
+            var employee = result.TryGetProperty("recentClaims", out var claims)
+                ? claims.EnumerateArray().Take(5)
+                    .Select(x => new TNI.Blazor.Services.Admin.EmployeeNotificationItem(
                         $"{Text(x, "certificationName")} ({Text(x, "examCode")})",
                         $"{Text(x, "applicationNumber")} · {Text(x, "status")}",
-                        $"/hr/claims/{Text(x, "id")}")).ToList();
-            _notificationCount = _adminNotifications.Sum(x => x.Count);
+                        $"/hr/claims/{Text(x, "id")}")).ToList()
+                : [];
+            _adminNotifications = admin;
+            _employeeNotifications = employee;
+            _notificationCount = admin.Sum(x => x.Count);
+            NotificationState.AdminNotifications = admin;
+            NotificationState.EmployeeNotifications = employee;
+            NotificationState.Count = _notificationCount;
+            NotificationState.HasLoaded = true;
             StateHasChanged();
         }
-        catch { }
+        catch { /* Keep the last known bell state; never reset it to zero. */ }
+    }
+
+    [Microsoft.JSInterop.JSInvokable]
+    public Task CloseAdminOverlays(bool closeSearch, bool closeNotifications)
+    {
+        if (closeSearch) { _searchOpen = false; _selectedSuggestion = -1; }
+        if (closeNotifications) _notificationsOpen = false;
+        StateHasChanged();
+        return Task.CompletedTask;
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
@@ -350,10 +389,15 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private void ToggleNotifications()
+    private async Task ToggleNotificationsAsync()
     {
         _notificationsOpen = !_notificationsOpen;
-        if (_notificationsOpen) _searchOpen = false;
+        if (_notificationsOpen)
+        {
+            _searchOpen = false;
+            // Refresh on open so the panel/bell never show stale counts.
+            await LoadNotificationsAsync();
+        }
     }
     private void OnNotificationsKeyDown(KeyboardEventArgs args)
     {
@@ -365,7 +409,27 @@
         _focusSearch = true;
         StateHasChanged();
         if (_adminSearch.Trim().Length >= 2)
+        {
+            _searchLoadTask = LoadSuggestionsAsync();
+            await _searchLoadTask;
+        }
+    }
+    private void ScheduleSuggestions()
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = new CancellationTokenSource();
+        var token = _searchDebounceCts.Token;
+        _searchLoadTask = DebouncedLoadAsync(token);
+    }
+    private async Task DebouncedLoadAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(200, token);
             await LoadSuggestionsAsync();
+        }
+        catch (OperationCanceledException) { }
     }
     private async Task LoadSuggestionsAsync()
     {
@@ -376,12 +440,10 @@
             _suggestions = []; _searchOpen = false; _searchLoading = false; _selectedSuggestion = -1;
             return;
         }
-        _searchOpen = true; _searchLoading = true; _selectedSuggestion = -1;
+        _searchOpen = true; _searchLoading = true;
         StateHasChanged();
         try
         {
-            await Task.Delay(200);
-            if (sequence != _searchSequence) return;
             var result = await Api.GetAsync<System.Text.Json.JsonElement>(
                 "/api/admin/claims?search=" + Uri.EscapeDataString(term) + "&page=1&pageSize=10");
             if (sequence != _searchSequence) return;
@@ -391,9 +453,13 @@
                     Text(x, "examCode"), Text(x, "status"), Text(x, "employeeName"), Text(x, "employeeEmail")))
                     .Where(x => x.ApplicationNumber.Length > 0).Take(3).ToList()
                 : [];
-            _selectedSuggestion = _suggestions.Count > 0 ? 0 : -1;
+            // Arrow keys pressed while suggestions were loading are applied
+            // now instead of being lost against the empty/stale list.
+            _selectedSuggestion = _suggestions.Count == 0 ? -1
+                : ((_pendingArrowDelta % _suggestions.Count) + _suggestions.Count) % _suggestions.Count;
+            _pendingArrowDelta = 0;
         }
-        catch { if (sequence == _searchSequence) { _suggestions = []; _selectedSuggestion = -1; } }
+        catch { if (sequence == _searchSequence) { _suggestions = []; _selectedSuggestion = -1; _pendingArrowDelta = 0; } }
         finally { if (sequence == _searchSequence) { _searchLoading = false; StateHasChanged(); } }
     }
     private static string Text(System.Text.Json.JsonElement item, string name) =>
@@ -407,37 +473,69 @@
     private void OpenSuggestion(ClaimSuggestion suggestion)
     {
         _adminSearch = suggestion.ApplicationNumber;
+        _adminSearchInitial = suggestion.ApplicationNumber;
+        _searchResetKey++;
         _searchOpen = false;
         Navigation.NavigateTo("/admin/claims?search=" + Uri.EscapeDataString(suggestion.ApplicationNumber));
     }
     private void ClearAdminSearch()
     {
-        _adminSearch = ""; _suggestions = []; _searchOpen = false; _searchResetKey++;
-        _searchLoading = false; _selectedSuggestion = -1; _searchSequence++;
+        _searchDebounceCts?.Cancel();
+        _adminSearch = ""; _adminSearchInitial = ""; _suggestions = []; _searchOpen = false; _searchResetKey++;
+        _searchLoading = false; _selectedSuggestion = -1; _searchSequence++; _pendingArrowDelta = 0;
         _focusSearch = true;
+        StateHasChanged();
     }
-    private async Task OnAdminSearchChanged(ChangeEventArgs e)
+    private void OnAdminSearchChanged(ChangeEventArgs e)
     {
+        // Synchronous update + background debounce: awaiting here let the
+        // input handler interleave with Arrow/Enter/Escape key handlers,
+        // which then acted on an empty or stale suggestion list.
         _adminSearch = e.Value?.ToString() ?? string.Empty;
         _notificationsOpen = false;
-        await LoadSuggestionsAsync();
+        _pendingArrowDelta = 0;
+        if (_adminSearch.Trim().Length < 2)
+        {
+            _searchDebounceCts?.Cancel();
+            _searchSequence++;
+            _suggestions = []; _searchOpen = false; _searchLoading = false; _selectedSuggestion = -1;
+            return;
+        }
+        _searchOpen = true; _searchLoading = true;
+        ScheduleSuggestions();
     }
     private async Task OnAdminSearchKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "ArrowDown" && _suggestions.Count > 0)
+        if (args.Key is "ArrowDown" or "ArrowUp")
         {
+            var delta = args.Key == "ArrowDown" ? 1 : -1;
             _searchOpen = true;
-            _selectedSuggestion = (_selectedSuggestion + 1) % _suggestions.Count;
-        }
-        else if (args.Key == "ArrowUp" && _suggestions.Count > 0)
-        {
-            _searchOpen = true;
-            _selectedSuggestion = (_selectedSuggestion - 1 + _suggestions.Count) % _suggestions.Count;
+            if (_searchLoading || _suggestions.Count == 0)
+            {
+                // Remember the move; LoadSuggestionsAsync applies it when
+                // the fresh list arrives.
+                if (_adminSearch.Trim().Length >= 2) _pendingArrowDelta += delta;
+                if (!_searchLoading && _adminSearch.Trim().Length >= 2)
+                {
+                    _searchLoadTask = LoadSuggestionsAsync();
+                    await _searchLoadTask;
+                }
+            }
+            else
+            {
+                _selectedSuggestion = ((_selectedSuggestion + delta) % _suggestions.Count + _suggestions.Count) % _suggestions.Count;
+            }
         }
         else if (args.Key == "Enter")
         {
-            if (_searchLoading || (_suggestions.Count == 0 && _adminSearch.Trim().Length >= 2))
-                await LoadSuggestionsAsync();
+            if (_adminSearch.Trim().Length == 0) return;
+            if (_searchLoading && _searchLoadTask is not null)
+                await _searchLoadTask;
+            else if (_suggestions.Count == 0 && _adminSearch.Trim().Length >= 2)
+            {
+                _searchLoadTask = LoadSuggestionsAsync();
+                await _searchLoadTask;
+            }
             if (_suggestions.Count > 0)
                 OpenSuggestion(_suggestions[Math.Clamp(_selectedSuggestion, 0, _suggestions.Count - 1)]);
             else SearchAdmin();
@@ -453,6 +551,19 @@
     {
         Navigation.LocationChanged -= OnLocationChanged;
         _locationChangingRegistration?.Dispose();
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        if (_overlayRegistered)
+        {
+            _overlayRegistered = false;
+            try
+            {
+                _ = JS.InvokeVoidAsync("tniNavigation.unregisterAdminOverlays").AsTask()
+                    .ContinueWith(_ => _overlayReference?.Dispose(), TaskScheduler.Default);
+            }
+            catch { _overlayReference?.Dispose(); }
+        }
+        else _overlayReference?.Dispose();
     }
 
     private static bool IsActive(string href, string current) =>

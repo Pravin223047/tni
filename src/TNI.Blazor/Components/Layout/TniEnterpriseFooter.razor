@@ -18,7 +18,7 @@
             </p>
             @if (IsAdmin)
             {
-                <a href="/dashboard" class="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">
+                <a href="/dashboard" class="mt-4 inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">
                     <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h15m-6-6 6 6-6 6" /></svg>
                     Open employee application
                 </a>
@@ -27,16 +27,16 @@
 
         @foreach (var column in Columns)
         {
-            <nav aria-label="@column.Title" class="min-w-0 rounded-3xl border border-blue-100/80 bg-white/60 p-5 shadow-lg shadow-blue-900/5">
+            <nav aria-label="@column.Title" class="min-w-0 rounded-3xl border border-blue-100/80 bg-white/60 @(IsAdmin ? "p-4" : "p-5") shadow-lg shadow-blue-900/5">
                 <h3 class="whitespace-nowrap text-xs font-extrabold uppercase leading-6 tracking-[0.12em] text-blue-950 sm:text-sm sm:tracking-[0.18em]">@column.Title</h3>
                 <div class="mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" aria-hidden="true"></div>
                 <ul class="mt-4 space-y-1">
                     @foreach (var link in column.Links)
                     {
                         <li>
-                            <a href="@link.Href" title="@link.Label" class="group flex min-h-9 w-full items-center gap-2.5 rounded-lg px-1 text-sm font-semibold text-slate-700 transition hover:translate-x-1 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                            <a href="@link.Href" title="@link.Label" class="group flex min-h-9 w-full items-center gap-2 rounded-lg px-1 @(IsAdmin ? "text-[13px] tracking-tight" : "text-sm") font-semibold text-slate-700 transition hover:translate-x-1 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
                                 <span class="size-2 shrink-0 rounded-full @link.Dot shadow-sm transition group-hover:scale-125" aria-hidden="true"></span>
-                                <span class="min-w-0 truncate whitespace-nowrap underline-offset-4 group-hover:underline">@link.Label</span>
+                                <span class="min-w-0 @(IsAdmin ? "whitespace-nowrap" : "truncate whitespace-nowrap") underline-offset-4 group-hover:underline">@link.Label</span>
                             </a>
                         </li>
                     }

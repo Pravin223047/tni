@@ -246,7 +246,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("isNewNavigation", js);
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         Assert.Contains("data-admin-nav", layout);
-        Assert.Contains("truncate whitespace-nowrap", layout);
+        Assert.Contains("whitespace-nowrap", layout);
         Assert.Contains("tni-scroll-percent", layout);
         Assert.DoesNotContain("-bottom-5", layout);
         Assert.Contains("@key=\"current\"", layout);
@@ -356,10 +356,69 @@ public sealed class AdminSeparateAreaContractTests
         // audit export button actually downloads.
         Assert.Contains("SettingsDirty", section);
         Assert.Contains("SettingsAtDefaults", section);
-        Assert.Contains("ShortStatusLabel", section);
+        Assert.Contains("break-words font-medium leading-tight", section);
         Assert.Contains("@onclick=\"DownloadAuditAsync\"", section);
         var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
         Assert.Contains("aria-label=\"Last page\"", pager);
         Assert.DoesNotContain(">Last<", pager);
+    }
+
+    [Fact]
+    public void AdminQaSearchPagerForwardBellReports_AreGuarded()
+    {
+        var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        // Global search: synchronous input + background debounce, arrow
+        // moves during loading are remembered, Enter waits for the load,
+        // clear/Escape cancel pending work, buttons are not label content.
+        Assert.Contains("id=\"admin-global-search\"", layout);
+        Assert.Contains("ScheduleSuggestions", layout);
+        Assert.Contains("_pendingArrowDelta", layout);
+        Assert.Contains("await _searchLoadTask", layout);
+        Assert.Contains("@onmousedown:preventDefault", layout);
+        Assert.DoesNotContain("await LoadSuggestionsAsync();\n    }\n    private static string Text", layout);
+        // Bell: newest response wins, cached across layout remounts,
+        // refreshed on open, never reset to zero on failure.
+        Assert.Contains("_notificationSequence", layout);
+        Assert.Contains("AdminNotificationState", layout);
+        Assert.Contains("ToggleNotificationsAsync", layout);
+        var state = RepoFile("src", "TNI.Blazor", "Services", "Admin", "AdminNotificationState.cs");
+        Assert.Contains("HasLoaded", state);
+        // Notifications/search close on Escape and outside click anywhere.
+        Assert.Contains("CloseAdminOverlays", layout);
+        Assert.Contains("admin-notifications-panel", layout);
+        var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
+        Assert.Contains("registerAdminOverlays", navJs);
+        Assert.Contains("adminOverlayPointerDown", navJs);
+        // Forward after Back: exact pending traversal index, duplicate
+        // URLs still move, Back disabled only at the stack start.
+        Assert.Contains("pendingTraversalIndex", navJs);
+        Assert.Contains("state.stack[pendingTraversalIndex] === url", navJs);
+        Assert.DoesNotContain("window.history.length > 1", navJs);
+        var back = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniBackButton.razor");
+        Assert.Contains("args.Location", back);
+        Assert.Contains("_syncGate", back);
+        // Claims pager: First/Previous usable while loading, responses
+        // sequence-guarded, pending search debounce cannot reset paging.
+        var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
+        Assert.DoesNotContain("|| Loading", pager);
+        var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("_loadSequence", section);
+        Assert.Contains("sequence == _loadSequence", section);
+        // Reports labels: full status labels on horizontal bars, month
+        // labels wrap instead of truncating.
+        Assert.Contains("StatusLabel(row.Status)</span><strong", section);
+        Assert.DoesNotContain("ShortStatusLabel", section);
+        Assert.Contains("break-words leading-tight\" title=\"@month.Month\"", section);
+        // Policy label fits one line; Open employee never wraps; bell
+        // aria matches the badge; Reset disabled when pristine/default.
+        Assert.Contains("text-[13px] tracking-tight", layout);
+        Assert.Contains("whitespace-nowrap rounded-lg border border-white/20", layout);
+        Assert.Contains("none requiring attention", layout);
+        Assert.Contains("aria-hidden=\"true\" class=\"absolute -right-0.5", layout);
+        Assert.Contains("SettingValuesEqual", section);
+        Assert.Contains("already at application defaults", section);
+        var footer = RepoFile("src", "TNI.Blazor", "Components", "Layout", "TniEnterpriseFooter.razor");
+        Assert.Contains("Policy & Configuration", footer);
+        Assert.DoesNotContain("truncate whitespace-nowrap underline-offset-4", footer);
     }
 }
