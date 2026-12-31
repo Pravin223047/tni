@@ -674,6 +674,21 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("employee-global-search", dashboardLayout);
         Assert.Contains("Enter always navigates", dashboardLayout);
         Assert.Contains("MatchGlobalResults", dashboardLayout);
+        // Employee Forward after a typed 404 URL: the full-load
+        // Back reloads the document, so popstate/pending index are
+        // gone and syncHistory truncated Forward + pushed a
+        // duplicate. The back_forward navigation type identifies
+        // that first sync exactly once.
+        Assert.Contains("back_forward", navJs);
+        Assert.Contains("fullLoadTraversal", navJs);
+        Assert.Contains("initialHistorySyncDone", navJs);
+        // Employee filtered list must not stay empty for partial /
+        // multi-field / category / status terms that Admin, HR and
+        // global search already match (e.g. "Azur Microsoft").
+        var myApplicationsList = RepoFile("src", "TNI.Blazor", "Components", "Applications", "MyApplicationsList.razor");
+        Assert.Contains("tokens.All(token =>", myApplicationsList);
+        Assert.Contains("x.Category", myApplicationsList);
+        Assert.Contains("x.Category", dashboardLayout);
         Assert.Contains("RelativePath(context.TargetLocation)", dashboardLayout);
         Assert.DoesNotContain("ToBaseRelativePath(context.TargetLocation)", dashboardLayout);
         Assert.Contains("clearSearchParam", dashboardLayout);

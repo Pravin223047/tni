@@ -750,17 +750,31 @@
 
             if (term.Length > 0)
             {
-                var isApplicationId =
-                    Guid.TryParseExact(term, "D", out var applicationId);
-
-                query = query.Where(x =>
-                    (isApplicationId && x.Id == applicationId)
-                    || x.Id.ToString("D").Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || x.ApplicationNumber.Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || x.CertificationName.Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || x.Provider.Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || (x.ExamCode ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || (x.ApprovalReference ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase));
+                // Token-by-token like Admin/HR/global search: the old
+                // single-phrase match over a field subset left the
+                // filtered list empty for terms such as a partial
+                // certification word plus another field ("Azur
+                // Microsoft"), a category, or a status word, even
+                // though the same term found the claim elsewhere.
+                var tokens = term.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6).ToArray();
+                query = query.Where(x => tokens.All(token =>
+                {
+                    var compact = token.Replace("-", "").Replace("_", "");
+                    var isApplicationId = Guid.TryParseExact(token, "D", out var applicationId);
+                    return (isApplicationId && x.Id == applicationId)
+                        || x.Id.ToString("D").Contains(token, StringComparison.OrdinalIgnoreCase)
+                        || x.ApplicationNumber.Contains(token, StringComparison.OrdinalIgnoreCase)
+                        || x.ApplicationNumber.Replace("-", "").Contains(compact, StringComparison.OrdinalIgnoreCase)
+                        || x.CertificationName.Contains(token, StringComparison.OrdinalIgnoreCase)
+                        || x.Provider.Contains(token, StringComparison.OrdinalIgnoreCase)
+                        || (x.Category ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase)
+                        || x.Status.Replace("-", "").Contains(compact, StringComparison.OrdinalIgnoreCase)
+                        || StatusLabel(Normalize(x.Status)).Contains(token, StringComparison.OrdinalIgnoreCase)
+                        || (x.ExamCode ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase)
+                        || (x.ExamCode ?? string.Empty).Replace("-", "").Contains(compact, StringComparison.OrdinalIgnoreCase)
+                        || (x.ApprovalReference ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase)
+                        || (x.ApprovalReference ?? string.Empty).Replace("-", "").Contains(compact, StringComparison.OrdinalIgnoreCase);
+                }));
             }
 
             if (!string.IsNullOrWhiteSpace(_statusFilter))

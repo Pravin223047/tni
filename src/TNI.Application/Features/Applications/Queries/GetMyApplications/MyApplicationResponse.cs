@@ -10,4 +10,5 @@ public sealed record MyApplicationResponse(
     string Status,
     decimal ApprovedAmount,
     decimal ActualAmountPaid,
-    string ApprovalReference);
+    string ApprovalReference,
+    string Category = "");

@@ -490,6 +490,7 @@
             (x.ApprovalReference ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase) ||
             x.CertificationName.Contains(token, StringComparison.OrdinalIgnoreCase) ||
             x.Provider.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+            (x.Category ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase) ||
             x.Status.Contains(token.Replace("-", ""), StringComparison.OrdinalIgnoreCase) ||
             (x.ExamCode ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase) ||
             // AB101 finds AB-101; hyphenless ID/reference too.

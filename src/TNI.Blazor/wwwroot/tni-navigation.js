@@ -817,9 +817,22 @@ window.tniNavigation = (() => {
         // A fresh entry: Back becomes available, Forward is truncated.
         return { canBack: true, canForward: false };
     }
+    let initialHistorySyncDone = false;
     function syncHistory(url, isNewNavigation) {
         url = absoluteUrl(url);
-        const traversed = historyTraversal;
+        // Full-load traversal (typed 404 URL, then Back/Forward):
+        // the document reloads, so popstate never fires and the
+        // pending index is lost. Without this the landing sync was
+        // treated as a brand-new entry: Forward was truncated, a
+        // duplicate entry pushed, and the Forward pill stayed
+        // disabled. The navigation entry type identifies exactly
+        // that first sync; later SPA syncs in this document must
+        // not reuse it, so it is consumed once.
+        const navigationType = performance.getEntriesByType?.('navigation')?.[0]?.type;
+        const fullLoadTraversal = !initialHistorySyncDone
+            && navigationType === 'back_forward';
+        initialHistorySyncDone = true;
+        const traversed = historyTraversal || fullLoadTraversal;
         historyTraversal = false;
         const key = 'tni-breadcrumb-history';
         let state;
