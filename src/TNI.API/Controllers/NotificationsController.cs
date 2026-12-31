@@ -234,8 +234,8 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
             var now = DateTime.UtcNow;
             // One SQL round trip for all Admin counts, with typed enum
             // predicates so the Status indexes are used. The previous
-            // Status.ToString() == "Failed" predicates could not seek an
-            // index and each count was its own sequential query.
+            // stringified-status predicates could not seek an index and
+            // each count was its own sequential query.
             var counts = await db.Users.AsNoTracking().Take(1).Select(_ => new
             {
                 DocsAwaiting = db.TniApplicationDocuments.Count(
