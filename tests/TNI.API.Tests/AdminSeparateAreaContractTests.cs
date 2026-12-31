@@ -363,7 +363,11 @@ public sealed class AdminSeparateAreaContractTests
         var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
         Assert.Contains("historyTraversal", navJs);
         Assert.Contains("addEventListener('popstate'", navJs);
-        Assert.Contains("isNewNavigation && !traversed", navJs);
+        // Only a non-traversal (link/programmatic) navigation truncates
+        // Forward and pushes a new entry; popstate traversal moves the
+        // index within the existing stack instead.
+        Assert.Contains("} else if (!traversed) {", navJs);
+        Assert.Contains("state.stack = state.stack.slice(0, state.index + 1);", navJs);
         // Save/Reset disabled while pristine; chart labels short/wrapped;
         // audit export button actually downloads.
         Assert.Contains("SettingsDirty", section);
