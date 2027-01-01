@@ -85,15 +85,53 @@ window.tniNavigation = (() => {
         event.stopPropagation();
         const term = (target.value || '').trim();
         if (!term) return;
-        if (target.dataset.tniArrowSelected === 'true') {
-            const root = target.closest('#admin-global-search,#employee-global-search');
-            const selected = root?.querySelector('[role="option"][aria-selected="true"]');
-            if (selected) { delete target.dataset.tniArrowSelected; selected.click(); return; }
+        // Close the suggestions immediately on Enter submit, not
+        // after the navigation/render round-trip: hide the listbox
+        // synchronously and sync the server state (cancel pending
+        // suggestion work, keep the typed text) so Blazor does not
+        // resurrect the dropdown under the applied search.
+        const root = target.closest('#admin-global-search,#employee-global-search');
+        const listbox = root?.querySelector('[role="listbox"]');
+        if (listbox) listbox.style.display = 'none';
+        target.setAttribute('aria-expanded', 'false');
+        const selected = target.dataset.tniArrowSelected === 'true'
+            ? root?.querySelector('[role="option"][aria-selected="true"]')
+            : null;
+        // Server-sync the close only on the typed-term path: on
+        // the arrow-selected path the suggestion click handler
+        // itself cancels/closes, and closing server-side first
+        // could re-render the button away before its queued click
+        // event is processed, losing the Enter.
+        if (!selected) {
+            if (target.id === 'admin-claim-search')
+                adminOverlayRef?.invokeMethodAsync('CloseAdminOverlays', true, false, false).catch(() => { });
+            else
+                employeeSearchRef?.invokeMethodAsync('CloseEmployeeGlobalSearch').catch(() => { });
         }
+        if (selected) { delete target.dataset.tniArrowSelected; selected.click(); return; }
         delete target.dataset.tniArrowSelected;
         const base = target.id === 'admin-claim-search' ? '/admin/claims' : '/applications';
+        // Typed Enter never reaches the Blazor handler (capture +
+        // stopPropagation above), so this anchor URL must preserve
+        // the filters already applied on the target page exactly
+        // like the icon/suggestion Blazor path (TryClaimsQuery):
+        // building a bare ?search= URL reset the Claims status
+        // and from/to dates while the icon kept them. Carry every
+        // current query pair except the old search and page (page
+        // resets); from another page the search starts clean.
+        const url = new URL(base, window.location.href);
+        url.searchParams.set('search', term);
+        const currentPath = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+        if (currentPath === base) {
+            for (const [name, value] of new URLSearchParams(window.location.search)) {
+                const key = name.toLowerCase();
+                if (key !== 'search' && key !== 'page')
+                    url.searchParams.append(name, value);
+            }
+            url.hash = window.location.hash;
+        }
         const link = document.createElement('a');
-        link.href = base + '?search=' + encodeURIComponent(term);
+        link.href = url.pathname + url.search + url.hash;
         link.style.display = 'none';
         document.body.appendChild(link);
         link.click();

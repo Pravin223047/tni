@@ -1284,6 +1284,18 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("TryClaimsQuery", adminLayout);
         Assert.Contains("existing Claims", adminLayout);
         Assert.Contains("status/from/to filters", adminLayout);
+        // Typed Enter is owned by the JS capture handler and never
+        // reaches that Blazor path: its anchor URL must preserve
+        // the applied Claims filters the same way (the icon kept
+        // status/from/to, Enter reset them), and the suggestions
+        // must close immediately on Enter submit.
+        Assert.Contains("Typed Enter never reaches the Blazor handler", navJs);
+        Assert.Contains("url.searchParams.append(name, value)", navJs);
+        Assert.Contains("key !== 'search' && key !== 'page'", navJs);
+        Assert.DoesNotContain("base + '?search='", navJs);
+        Assert.Contains("Close the suggestions immediately on Enter submit", navJs);
+        Assert.Contains("listbox.style.display = 'none'", navJs);
+        Assert.Contains("CloseAdminOverlays', true, false, false", navJs);
         var notificationCenter = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
         var notificationState = RepoFile("src", "TNI.Blazor", "Services", "Notifications", "NotificationCenterState.cs");
         Assert.Contains("State.MutationVersion", notificationCenter);
