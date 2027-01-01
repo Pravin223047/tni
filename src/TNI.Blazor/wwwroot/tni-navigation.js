@@ -17,6 +17,67 @@ window.tniNavigation = (() => {
     }
     const focusTrapBindings = new WeakMap();
 
+    // Employee global-search submit suppression. The server
+    // dismissed state alone could not keep the dropdown closed
+    // after a rapid icon/Enter submit: a queued oninput from
+    // the submitted typing reaches the server after the submit
+    // navigation (seconds later on a slow circuit, and not
+    // reliably a prefix of the submitted term), reset the
+    // dismissed flag, and the re-rendered listbox/status node
+    // reopened under the applied search. Enter's server mark
+    // could also race the anchor navigation, or be lost while
+    // the DotNet reference was not registered yet. So the
+    // submit is stamped here, synchronously in the capture
+    // phase, and any dropdown node Blazor re-renders while
+    // stamped is hidden again until genuine typing resumes:
+    // the capture-phase input listener below reports that
+    // resume to the server (clearing its late-input guard)
+    // before the Blazor oninput dispatch that follows it.
+    let employeeSearchSubmitted = false;
+    let employeeSearchSuppressObserver = null;
+    let pendingEmployeeSearchState = null;
+    function hideEmployeeSearchDropdown() {
+        const root = document.getElementById('employee-global-search');
+        root?.querySelectorAll('[role="listbox"],[role="status"]')
+            .forEach(node => node.style.display = 'none');
+        document.getElementById('employee-claim-search')
+            ?.setAttribute('aria-expanded', 'false');
+    }
+    function suppressEmployeeSearchDropdown() {
+        employeeSearchSubmitted = true;
+        hideEmployeeSearchDropdown();
+        if (!employeeSearchSuppressObserver) {
+            employeeSearchSuppressObserver = new MutationObserver(() => {
+                if (employeeSearchSubmitted) hideEmployeeSearchDropdown();
+            });
+            employeeSearchSuppressObserver.observe(document.documentElement,
+                { childList: true, subtree: true });
+        }
+    }
+    function reportEmployeeSearchSubmitted(term) {
+        if (employeeSearchRef)
+            employeeSearchRef.invokeMethodAsync('MarkEmployeeSearchSubmitted', term).catch(() => { });
+        else
+            pendingEmployeeSearchState = { submitted: term };
+    }
+    function resumeEmployeeSearchDropdown() {
+        if (!employeeSearchSubmitted) return;
+        employeeSearchSubmitted = false;
+        // Unhide any node the suppression hid: Blazor may reuse
+        // that exact listbox/status element for the genuine
+        // typing results, and a leftover inline display:none
+        // would keep the reopened suggestions invisible.
+        const root = document.getElementById('employee-global-search');
+        root?.querySelectorAll('[role="listbox"],[role="status"]')
+            .forEach(node => node.style.display = '');
+        document.getElementById('employee-claim-search')
+            ?.removeAttribute('aria-expanded');
+        if (employeeSearchRef)
+            employeeSearchRef.invokeMethodAsync('ResumeEmployeeSearchTyping').catch(() => { });
+        else
+            pendingEmployeeSearchState = { resumed: true };
+    }
+
 
     let footerDockController = null;
 
@@ -99,9 +160,13 @@ window.tniNavigation = (() => {
         // suggestion work, keep the typed text) so Blazor does not
         // resurrect the dropdown under the applied search.
         const root = target.closest('#admin-global-search,#employee-global-search');
-        const listbox = root?.querySelector('[role="listbox"]');
-        if (listbox) listbox.style.display = 'none';
-        target.setAttribute('aria-expanded', 'false');
+        if (target.id === 'employee-claim-search')
+            suppressEmployeeSearchDropdown();
+        else {
+            const listbox = root?.querySelector('[role="listbox"]');
+            if (listbox) listbox.style.display = 'none';
+            target.setAttribute('aria-expanded', 'false');
+        }
         const selected = target.dataset.tniArrowSelected === 'true'
             ? root?.querySelector('[role="option"][aria-selected="true"]')
             : null;
@@ -114,7 +179,7 @@ window.tniNavigation = (() => {
             if (target.id === 'admin-claim-search')
                 adminOverlayRef?.invokeMethodAsync('CloseAdminOverlays', true, false, false).catch(() => { });
             else
-                employeeSearchRef?.invokeMethodAsync('MarkEmployeeSearchSubmitted', term).catch(() => { });
+                reportEmployeeSearchSubmitted(term);
         }
         if (selected) { delete target.dataset.tniArrowSelected; selected.click(); return; }
         delete target.dataset.tniArrowSelected;
@@ -159,6 +224,13 @@ window.tniNavigation = (() => {
         if (target.matches('input')) target.dataset.tniLastInputAt = String(Date.now());
         if (target.matches('#admin-claim-search,#employee-claim-search'))
             delete target.dataset.tniArrowSelected;
+        // Genuine typing after an employee submit ends the
+        // suppression and clears the server late-input guard;
+        // capture phase runs before the Blazor oninput dispatch,
+        // so the resume reaches the server first and only this
+        // genuine input reopens suggestions.
+        if (target.id === 'employee-claim-search')
+            resumeEmployeeSearchDropdown();
     }, true);
     // Intentional Admin global-search clear (x button) empties the
     // box synchronously and stamps the clear, so the typing guard
@@ -174,11 +246,16 @@ window.tniNavigation = (() => {
         // processed, and its handler cancels/closes server-side.
         const option = event.target?.closest?.('#employee-global-search [role="option"]');
         if (option) {
-            const root = option.closest('#employee-global-search');
-            const listbox = root?.querySelector('[role="listbox"]');
-            if (listbox) listbox.style.display = 'none';
-            document.getElementById('employee-claim-search')
-                ?.setAttribute('aria-expanded', 'false');
+            suppressEmployeeSearchDropdown();
+            return;
+        }
+        // Employee magnifying-glass icon submit: stamp the
+        // suppression synchronously, before the Blazor click
+        // handler navigates, so a late queued oninput cannot
+        // reopen the dropdown on the landed page. Visual only:
+        // the queued Blazor click still submits server-side.
+        if (event.target?.closest?.('[data-employee-search-icon]')) {
+            suppressEmployeeSearchDropdown();
             return;
         }
         const button = event.target?.closest?.('#admin-global-search button[title="Clear search"]');
@@ -276,6 +353,17 @@ window.tniNavigation = (() => {
     function registerEmployeeSearch(dotNetRef) {
         unregisterEmployeeSearch();
         employeeSearchRef = dotNetRef;
+        // A submit/resume that happened before registration
+        // (rapid typing + Enter while the shell was still
+        // mounting) was kept as the latest pending state;
+        // deliver it now so the server guard matches the
+        // client suppression instead of the mark being lost.
+        if (pendingEmployeeSearchState?.submitted)
+            employeeSearchRef.invokeMethodAsync('MarkEmployeeSearchSubmitted',
+                pendingEmployeeSearchState.submitted).catch(() => { });
+        else if (pendingEmployeeSearchState?.resumed)
+            employeeSearchRef.invokeMethodAsync('ResumeEmployeeSearchTyping').catch(() => { });
+        pendingEmployeeSearchState = null;
         document.addEventListener('pointerdown', employeeSearchPointerDown, true);
         document.addEventListener('keydown', employeeSearchKeyDown, true);
     }

@@ -747,10 +747,25 @@ public sealed class AdminSeparateAreaContractTests
         // and a late queued oninput from the submitted typing
         // is ignored instead of resetting the dismissed state.
         Assert.Contains("CancelPendingGlobalSearch", dashboardLayout);
-        Assert.Contains("MarkGlobalSearchSubmitted(term, typedTerm ?? _headerTerm)", dashboardLayout);
+        Assert.Contains("MarkGlobalSearchSubmitted(term)", dashboardLayout);
         Assert.Contains("MarkEmployeeSearchSubmitted", dashboardLayout);
         Assert.Contains("MarkEmployeeSearchSubmitted', term", navJs);
-        Assert.Contains("IsLateSubmittedInput(incoming.Trim())", dashboardLayout);
+        // Rapid icon/Enter still reopened it: the late queued
+        // oninput can arrive seconds later with a non-prefix
+        // value, so the server ignores every oninput while a
+        // submit is recorded and only genuine post-submit
+        // typing (JS capture-phase resume, dispatched before
+        // the Blazor oninput) clears the guard. Client-side
+        // suppression stamps the submit synchronously on
+        // Enter/icon/suggestion and re-hides any re-rendered
+        // dropdown node until that resume.
+        Assert.Contains("IsLateSubmittedInput()", dashboardLayout);
+        Assert.DoesNotContain("IsSubmittedPrefix", dashboardLayout);
+        Assert.Contains("ResumeEmployeeSearchTyping", dashboardLayout);
+        Assert.Contains("suppressEmployeeSearchDropdown", navJs);
+        Assert.Contains("resumeEmployeeSearchDropdown", navJs);
+        Assert.Contains("[data-employee-search-icon]", navJs);
+        Assert.Contains("pendingEmployeeSearchState", navJs);
         Assert.Contains("@if (!_searchDropdownDismissed && _globalResults.Count > 0)", dashboardLayout);
         var hrQueueController = RepoFile("src", "TNI.API", "Controllers", "HrClaimsController.cs");
         Assert.Contains("explicit search", hrQueueController);

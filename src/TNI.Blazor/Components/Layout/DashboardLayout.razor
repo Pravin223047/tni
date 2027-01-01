@@ -391,8 +391,6 @@
     private bool _arrowSelected;
     private bool _searchDropdownDismissed;
     private string? _submittedSearchTerm;
-    private string? _submittedTypedTerm;
-    private DateTimeOffset _submittedSearchAt;
     private bool _navigating;
     // Skeleton transition when this shell first mounts (e.g. "Open
     // employee application" from Admin) instead of a plain flash.
@@ -658,32 +656,28 @@
         _arrowSelected = false;
     }
 
-    private void MarkGlobalSearchSubmitted(string term, string? typedTerm)
+    private void MarkGlobalSearchSubmitted(string term)
     {
         _submittedSearchTerm = term;
-        _submittedTypedTerm = string.IsNullOrWhiteSpace(typedTerm) ? term : typedTerm.Trim();
-        _submittedSearchAt = DateTimeOffset.UtcNow;
         CancelPendingGlobalSearch();
     }
 
-    // A queued oninput from the last keystrokes can arrive after
-    // the submit navigation (fast typing + Enter/icon/suggestion
-    // over a slow circuit): it reset _searchDropdownDismissed
-    // and recomputed results, reopening the dropdown under the
-    // applied search. Ignore input that is still just a prefix
-    // of the submitted/typed term shortly after submit; the
-    // first divergent keystroke clears the guard and reopens
-    // suggestions normally.
-    private bool IsLateSubmittedInput(string term) =>
-        _submittedSearchTerm is not null
-        && term.Length > 0
-        && DateTimeOffset.UtcNow - _submittedSearchAt < TimeSpan.FromSeconds(2)
-        && (IsSubmittedPrefix(term, _submittedSearchTerm)
-            || IsSubmittedPrefix(term, _submittedTypedTerm));
-
-    private static bool IsSubmittedPrefix(string term, string? submitted) =>
-        !string.IsNullOrEmpty(submitted)
-        && submitted.StartsWith(term, StringComparison.OrdinalIgnoreCase);
+    // A queued oninput from the submitted typing can reach the
+    // server seconds after the submit navigation (rapid typing +
+    // icon/Enter over a slow circuit), and its value is not
+    // reliably a prefix of the submitted term: corrections,
+    // extra characters later deleted, or an icon submit that
+    // read a still-catching-up _headerTerm all produce
+    // non-prefix late values. The previous prefix + 2-second
+    // guard let those through, resetting
+    // _searchDropdownDismissed and reopening the dropdown under
+    // the applied search. So while a submit is recorded, every
+    // oninput is late by definition: genuine typing after the
+    // submit is reported first by the JS capture-phase input
+    // listener (ResumeEmployeeSearchTyping, sent before the
+    // Blazor oninput dispatch), which clears this guard, and
+    // only then does the genuine oninput reopen suggestions.
+    private bool IsLateSubmittedInput() => _submittedSearchTerm is not null;
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
@@ -724,9 +718,23 @@
         // pending suggestion work before the anchor navigation.
         try
         {
-            MarkGlobalSearchSubmitted(term, term);
+            MarkGlobalSearchSubmitted(term);
             StateHasChanged();
         }
+        catch { }
+        return Task.CompletedTask;
+    }
+
+    [Microsoft.JSInterop.JSInvokable]
+    public Task ResumeEmployeeSearchTyping()
+    {
+        // Genuine typing after a submit (JS capture-phase input
+        // listener, dispatched before the Blazor oninput that
+        // follows it): clear only the late-input guard. The
+        // dropdown itself stays dismissed until that oninput
+        // recomputes suggestions, so resuming never reopens it
+        // on its own.
+        try { _submittedSearchTerm = null; }
         catch { }
         return Task.CompletedTask;
     }
@@ -846,7 +854,6 @@
         // page navigation. Idempotent: Escape reaches here from both
         // the input handler and the document overlay handler.
         _submittedSearchTerm = null;
-        _submittedTypedTerm = null;
         if (string.IsNullOrEmpty(_headerTerm) && _globalResults.Count == 0 && _searchDropdownDismissed) return;
         _globalSearchSequence++;
         _searchDebounceCts?.Cancel();
@@ -872,14 +879,12 @@
     private async Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
     {
         var incoming = args.Value?.ToString() ?? string.Empty;
-        if (IsLateSubmittedInput(incoming.Trim()))
+        if (IsLateSubmittedInput())
         {
             _globalResults = [];
             _searchDropdownDismissed = true;
             return;
         }
-        _submittedSearchTerm = null;
-        _submittedTypedTerm = null;
         _headerTerm = incoming;
         _searchDropdownDismissed = false;
         var term = _headerTerm.Trim();
@@ -920,7 +925,7 @@
             cts.Dispose();
         }
     }
-    private void NavigateToGlobalSearch(string term, string? typedTerm = null)
+    private void NavigateToGlobalSearch(string term)
     {
         // Enter/click navigation is synchronous and direct: no
         // awaited suggestion load, no JS replaceUrlState/history
@@ -929,7 +934,7 @@
         // unexpected-error UI and a dead dropdown). Close first,
         // then navigate once; force-load fallback guarantees Enter
         // is never a dead end.
-        MarkGlobalSearchSubmitted(term, typedTerm ?? _headerTerm);
+        MarkGlobalSearchSubmitted(term);
         _searchTerm = term;
         // HR/Admin land on the HR queue (all claims, closed
         // included on explicit search); employees on their own list.
@@ -1000,9 +1005,8 @@
         // of throwing into the unexpected-error UI.
         var term = string.IsNullOrWhiteSpace(result.ApprovalReference)
             ? result.ApplicationNumber : result.ApprovalReference;
-        var typedTerm = _headerTerm;
         _headerTerm = term;
-        NavigateToGlobalSearch(term, typedTerm);
+        NavigateToGlobalSearch(term);
     }
     private void HandleSearchKeyDown(KeyboardEventArgs args)
     {
