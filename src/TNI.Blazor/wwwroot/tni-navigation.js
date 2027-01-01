@@ -782,6 +782,14 @@ window.tniNavigation = (() => {
     // same page with different search/page query: an intermediate
     // landing must not be taken for the final target.
     let pendingTraversalUrl = null;
+    // Rapid pill traversals are a desired final index, not one
+    // browser traversal per click: history.forward() calls made
+    // while Blazor is still processing the first popstate can
+    // coalesce into a single step, so the final Forward click
+    // never navigated. Queue the desired index and drive one
+    // further step after each intermediate landing.
+    let pendingTraversalBrowserIndex = null;
+    let traversalInFlight = false;
     // Lost-click watchdog navigation (below) dispatches popstate for
     // a fresh entry it pushed itself: that is a new navigation, not
     // a traversal, so the stack must push/truncate, not move index.
@@ -802,17 +810,23 @@ window.tniNavigation = (() => {
         lastKnownPathname = landedPathname;
         if (watchdogNavigation) { watchdogNavigation = false; return; }
         historyTraversal = true;
+        traversalInFlight = false;
+        continuePendingTraversal();
         // Same-path query traversal restores in-page state (timeline
         // range/drill, list search/page): the section re-renders its
         // own local skeleton. Covering it with the whole-page
         // navigation skeleton also scrolled the dashboard to the
-        // top, losing the timeline position.
-        if (samePathQueryTraversal) return;
+        // top, losing the timeline position. Preserve the scroll
+        // position explicitly: clearing the timeline/drill while
+        // it reloads collapses the page height and the browser
+        // clamps scroll to 0 before the content returns.
+        if (samePathQueryTraversal) { preserveScrollPosition(); return; }
+        cancelScrollPreserve();
         // No click exists to mark the sidebar optimistically on
         // browser Back/Forward, so the previous item stayed active
         // under the new URL for the whole transition. Mark by the
         // landed path synchronously (function declarations hoist).
-        markSidebarActiveForPath(window.location.pathname);
+        markNavigationTarget(window.location.pathname);
         // Browser Back/Forward (keyboard, mouse buttons, swipe) has
         // no click for the capture handler to cover, and the layout
         // skeleton needs a SignalR round-trip: without this the
@@ -1107,6 +1121,7 @@ window.tniNavigation = (() => {
         } else {
             pendingTraversalIndex = null;
             pendingTraversalUrl = null;
+            pendingTraversalBrowserIndex = null;
             if (pendingTraversalTimer) {
                 window.clearTimeout(pendingTraversalTimer);
                 pendingTraversalTimer = 0;
@@ -1125,7 +1140,94 @@ window.tniNavigation = (() => {
         pendingTraversalTimer = window.setTimeout(() => {
             pendingTraversalIndex = null;
             pendingTraversalUrl = null;
+            pendingTraversalBrowserIndex = null;
+            traversalInFlight = false;
         }, 4000);
+    }
+    function startTraversalStep(direction) {
+        traversalInFlight = true;
+        if (direction < 0) window.history.back();
+        else window.history.forward();
+    }
+    // After an intermediate rapid landing, drive the next step
+    // toward the desired final index. Calling history.forward()
+    // once per rapid click coalesced into one browser step while
+    // Blazor processed the first popstate, so the final Forward
+    // click never navigated.
+    function continuePendingTraversal() {
+        if (pendingTraversalIndex === null || traversalInFlight) return;
+        let direction = 0;
+        const entryIndex = browserEntryIndex();
+        if (pendingTraversalBrowserIndex !== null && entryIndex !== null) {
+            direction = Math.sign(pendingTraversalBrowserIndex - entryIndex);
+        } else if (pendingTraversalUrl
+                && !sameUrl(pendingTraversalUrl, window.location.href)) {
+            const state = readHistoryState();
+            if (state) {
+                let landed = -1, best = Infinity;
+                state.stack.forEach((entry, index) => {
+                    if (sameUrl(entry, window.location.href)
+                            && Math.abs(index - pendingTraversalIndex) < best) {
+                        best = Math.abs(index - pendingTraversalIndex);
+                        landed = index;
+                    }
+                });
+                if (landed >= 0) direction = Math.sign(pendingTraversalIndex - landed);
+            }
+        }
+        if (direction !== 0) {
+            armPendingTraversalReset();
+            window.setTimeout(() => {
+                if (pendingTraversalIndex !== null && !traversalInFlight)
+                    startTraversalStep(direction);
+            }, 0);
+        }
+    }
+    let scrollPreserveTimer = 0;
+    function cancelScrollPreserve() {
+        if (scrollPreserveTimer) window.clearInterval(scrollPreserveTimer);
+        scrollPreserveTimer = 0;
+    }
+    function preserveScrollPosition() {
+        const targetY = window.scrollY || document.documentElement?.scrollTop || 0;
+        if (targetY <= 0) return;
+        cancelScrollPreserve();
+        let userScrolled = false;
+        const cancel = () => { userScrolled = true; };
+        window.addEventListener('wheel', cancel, { passive: true, once: true });
+        window.addEventListener('touchstart', cancel, { passive: true, once: true });
+        window.addEventListener('keydown', cancel, { once: true });
+        const startedAt = Date.now();
+        scrollPreserveTimer = window.setInterval(() => {
+            if (userScrolled || Date.now() - startedAt > 2500) {
+                window.clearInterval(scrollPreserveTimer);
+                scrollPreserveTimer = 0;
+                return;
+            }
+            // Only restore a collapse clamp (scroll dropped toward
+            // 0 while content reloads), never fight a deliberate
+            // position the browser restored for this entry.
+            if ((window.scrollY || 0) < targetY - 4)
+                window.scrollTo(0, targetY);
+        }, 100);
+    }
+    function queueTraversal(state, base, target, direction) {
+        const previousBrowserIndex = pendingTraversalBrowserIndex;
+        pendingTraversalIndex = target;
+        pendingTraversalUrl = state.stack[target] || null;
+        pendingTraversalBrowserIndex = previousBrowserIndex !== null
+            ? previousBrowserIndex + direction
+            : (typeof state.browserIndex === 'number'
+                ? state.browserIndex + (target - state.index) : null);
+        armPendingTraversalReset();
+        if (pendingTraversalUrl) {
+            try { markNavigationTarget(new URL(pendingTraversalUrl, location.origin).pathname); } catch { }
+        }
+        // A traversal step is already in flight: this click only
+        // extends the desired final index; continuePendingTraversal
+        // drives the next step after the intermediate landing.
+        if (!traversalInFlight) startTraversalStep(direction);
+        return true;
     }
     function goBack() {
         const state = readHistoryState();
@@ -1144,14 +1246,7 @@ window.tniNavigation = (() => {
             // login/external entry before a deep link.
             return false;
         }
-        pendingTraversalIndex = base - 1;
-        pendingTraversalUrl = state.stack[pendingTraversalIndex] || null;
-        armPendingTraversalReset();
-        if (pendingTraversalUrl) {
-            try { markSidebarActiveForPath(new URL(pendingTraversalUrl, location.origin).pathname); } catch { }
-        }
-        window.history.back();
-        return true;
+        return queueTraversal(state, base, base - 1, -1);
     }
     function goForward() {
         const state = readHistoryState();
@@ -1171,18 +1266,12 @@ window.tniNavigation = (() => {
             if (window.navigation?.canGoForward === false) return false;
             pendingTraversalIndex = null;
             pendingTraversalUrl = null;
+            pendingTraversalBrowserIndex = null;
             armPendingTraversalReset();
-            window.history.forward();
+            startTraversalStep(1);
             return true;
         }
-        pendingTraversalIndex = base + 1;
-        pendingTraversalUrl = state.stack[pendingTraversalIndex] || null;
-        armPendingTraversalReset();
-        if (pendingTraversalUrl) {
-            try { markSidebarActiveForPath(new URL(pendingTraversalUrl, location.origin).pathname); } catch { }
-        }
-        window.history.forward();
-        return true;
+        return queueTraversal(state, base, base + 1, 1);
     }
     function setDocumentTitle(title) {
         if (title) document.title = title;
@@ -1258,6 +1347,37 @@ window.tniNavigation = (() => {
     let navSkeletonCleanup = null;
     let navSkeletonTargetPath = null;
     let navSkeletonStartPath = null;
+    let navSkeletonStartSignature = null;
+    let pendingFocusPathname = null;
+    function bodySignature() {
+        // Body only, never the whole main: the Back/Next pill
+        // title and the layout skeleton label inside main change
+        // to the target section before the router swaps the
+        // body, so a main-wide signature reported "content
+        // changed" while the previous section was still the
+        // body (immediate previous frame). The layouts wrap
+        // @Body in #tni-page-body; its text only changes when
+        // the target page actually renders.
+        const body = document.getElementById('tni-page-body')
+            || document.getElementById('page-content');
+        if (!body) return '';
+        const text = (body.innerText || body.textContent || '')
+            .replace(/\s+/g, ' ').trim().slice(0, 4000);
+        return `${body.childElementCount}|${text}`;
+    }
+    function aliasPair(a, b) {
+        return (a === '/admin' && b === '/admin/dashboard')
+            || (a === '/admin/dashboard' && b === '/admin')
+            || (['/admin/identity', '/admin/identity-access', '/admin/identity/users'].includes(a)
+                && ['/admin/identity', '/admin/identity-access', '/admin/identity/users'].includes(b));
+    }
+    function focusMain() {
+        const main = document.getElementById('page-content');
+        if (!main) return;
+        if (!main.hasAttribute('tabindex'))
+            main.setAttribute('tabindex', '-1');
+        try { main.focus({ preventScroll: false }); } catch { main.focus(); }
+    }
     function hideNavigationSkeleton(generation) {
         // Generation guard: a superseded overlay's observer/poll used
         // to call done() after a rapid second click and remove the
@@ -1267,35 +1387,58 @@ window.tniNavigation = (() => {
         if (generation !== undefined && generation !== navSkeletonGeneration) return;
         navSkeletonTargetPath = null;
         navSkeletonStartPath = null;
+        navSkeletonStartSignature = null;
         if (navSkeletonCleanup) {
             const cleanup = navSkeletonCleanup;
             navSkeletonCleanup = null;
             cleanup();
         }
         document.getElementById('tni-nav-skeleton')?.remove();
+        if (pendingFocusPathname
+                && pendingFocusPathname === window.location.pathname) {
+            pendingFocusPathname = null;
+            focusMain();
+        } else if (pendingFocusPathname
+                && pendingFocusPathname !== window.location.pathname) {
+            pendingFocusPathname = null;
+        }
     }
-    // Exact page-render proof from the router (TniNavigationFocus
-    // OnAfterRender for the new RouteData): the target page's DOM
-    // has rendered, so the overlay may go even when its body text
-    // matches the previous page (alias/identical content), where
-    // the signature proof below can never pass. Focus moves to
-    // main only on a pathname change: FocusOnNavigate focused
-    // #page-content on every RouteData change, so a same-path
-    // query traversal (timeline range Back) scrolled the
-    // dashboard to the top and lost the timeline position.
+    // TniNavigationFocus OnAfterRender for the new RouteData is
+    // NOT proof the target page DOM rendered: it is a sibling of
+    // AuthorizeRouteView and renders as soon as RouteData changes,
+    // while the layout is still busy with the previous section
+    // hidden underneath. Hiding the overlay on that signal left
+    // the blank/layout skeleton with previous DOM/title/highlight.
+    // Only hide when busy has cleared, the body is visible, and
+    // its content actually changed (or an alias route renders
+    // identical content). Focus likewise waits for that proof;
+    // focusing main early scrolled to the top over the old page.
+    // Same-path query traversal never focuses (range Back scroll).
     let lastRenderedPathname = null;
     function pageRendered(pathname) {
         const path = pathname || window.location.pathname;
         lastKnownPathname = window.location.pathname;
-        if (!navSkeletonTargetPath || navSkeletonTargetPath === path)
-            hideNavigationSkeleton();
-        if (path !== lastRenderedPathname) {
-            const main = document.getElementById('page-content');
-            if (main) {
-                if (!main.hasAttribute('tabindex'))
-                    main.setAttribute('tabindex', '-1');
-                try { main.focus({ preventScroll: false }); } catch { main.focus(); }
+        const main = document.getElementById('page-content');
+        const busyValue = main?.getAttribute('aria-busy');
+        const busy = busyValue !== null && busyValue !== undefined
+            && busyValue.toLowerCase() !== 'false';
+        const body = document.getElementById('tni-page-body');
+        const bodyHidden = body?.getAttribute('aria-hidden') === 'true'
+            || body?.classList?.contains('hidden');
+        const contentProof = navSkeletonStartSignature === null
+            || bodySignature() !== navSkeletonStartSignature
+            || aliasPair(path, navSkeletonStartPath);
+        const proof = !busy && !bodyHidden && contentProof
+            && main?.getAttribute('data-current-path') === path;
+        if (path !== lastRenderedPathname)
+            pendingFocusPathname = path;
+        if (!navSkeletonTargetPath) {
+            if (proof && pendingFocusPathname === path) {
+                pendingFocusPathname = null;
+                focusMain();
             }
+        } else if (navSkeletonTargetPath === path && proof) {
+            hideNavigationSkeleton();
         }
         lastRenderedPathname = path;
     }
@@ -1330,23 +1473,9 @@ window.tniNavigation = (() => {
             return value !== null && value !== undefined
                 && value.toLowerCase() !== 'false';
         })();
-        const contentSignature = () => {
-            // Body only, never the whole main: the Back/Next pill
-            // title and the layout skeleton label inside main change
-            // to the target section before the router swaps the
-            // body, so a main-wide signature reported "content
-            // changed" while the previous section was still the
-            // body (immediate previous frame). The layouts wrap
-            // @Body in #tni-page-body; its text only changes when
-            // the target page actually renders.
-            const body = document.getElementById('tni-page-body')
-                || document.getElementById('page-content');
-            if (!body) return '';
-            const text = (body.innerText || body.textContent || '')
-                .replace(/\s+/g, ' ').trim().slice(0, 4000);
-            return `${body.childElementCount}|${text}`;
-        };
+        const contentSignature = bodySignature;
         const startSignature = contentSignature();
+        navSkeletonStartSignature = startSignature;
         let restoreScrollY = null;
         // Bound the skeleton to the main content column only. The old
         // full-viewport overlay (inset:0) ran underneath the fixed
@@ -1480,11 +1609,17 @@ window.tniNavigation = (() => {
             // overwrite the JS active marking for the final target
             // (stale/double active). Re-mark the final target while
             // this overlay is alive.
-            if (targetPath) markSidebarActiveForPath(targetPath);
-            else if (urlAlreadyChanged) markSidebarActiveForPath(window.location.pathname);
+            if (targetPath) markNavigationTarget(targetPath);
+            else if (urlAlreadyChanged) markNavigationTarget(window.location.pathname);
             // Guard dialog (Leave/Stay) means navigation was paused:
             // never keep the skeleton over it.
-            if (document.querySelector('[role="alertdialog"],[data-tni-leave-dialog]')) { done(); return; }
+            if (document.querySelector('[role="alertdialog"],[data-tni-leave-dialog]')) {
+                // Guard paused navigation: restore highlight/title
+                // to the page the user stayed on.
+                pendingFocusPathname = null;
+                markNavigationTarget(window.location.pathname);
+                done(); return;
+            }
             const main = document.getElementById('page-content');
             // Open-employee blank root cause: the layouts rendered
             // the bool aria-busy value, which is not the lowercase
@@ -1545,11 +1680,6 @@ window.tniNavigation = (() => {
             // previous section (immediate previous frame). Require
             // the visible content to have actually changed, except
             // exact alias routes that render identical content.
-            const aliasPair = (a, b) =>
-                (a === '/admin' && b === '/admin/dashboard')
-                || (a === '/admin/dashboard' && b === '/admin')
-                || (['/admin/identity', '/admin/identity-access', '/admin/identity/users'].includes(a)
-                    && ['/admin/identity', '/admin/identity-access', '/admin/identity/users'].includes(b));
             const contentProof = contentChanged
                 || (!!targetPath && aliasPair(targetPath, startPath));
             if (arrived && !busy && ((sawBusyCycle && contentProof)
@@ -1696,6 +1826,52 @@ window.tniNavigation = (() => {
             }
         });
     }
+    // Document title follows the navigation target synchronously:
+    // PageTitle only updates when the target page renders, so the
+    // immediate transition frame kept the previous section's title
+    // (and, for search-suggestion buttons with no anchor click, the
+    // previous sidebar highlight too).
+    function documentTitleForPath(pathname) {
+        const path = (pathname || '').toLowerCase().replace(/\/$/, '') || '/';
+        const admin = {
+            '/admin': 'Admin Dashboard | TNI Admin',
+            '/admin/dashboard': 'Admin Dashboard | TNI Admin',
+            '/admin/users': 'User Management | TNI Admin',
+            '/admin/hr': 'HR Management | TNI Admin',
+            '/admin/identity/users': 'Identity & HR Access | TNI Admin',
+            '/admin/identity': 'Identity & HR Access | TNI Admin',
+            '/admin/identity-access': 'Identity & HR Access | TNI Admin',
+            '/admin/claims': 'Claim Management | TNI Admin',
+            '/admin/documents': 'Document Management | TNI Admin',
+            '/admin/notifications': 'Notifications & Email | TNI Admin',
+            '/admin/branding': 'Branding & Logo | TNI Admin',
+            '/admin/policy': 'Policy & Configuration | TNI Admin',
+            '/admin/audit': 'Audit & Security | TNI Admin',
+            '/admin/health': 'System Health & Jobs | TNI Admin',
+            '/admin/reports': 'Reports & Exports | TNI Admin',
+            '/admin/settings': 'Admin Settings | TNI Admin'
+        };
+        if (admin[path]) return admin[path];
+        if (path.startsWith('/hr/claims/')) return 'HR Claim Details | TNI Intelligence';
+        if (path.startsWith('/applications/')) return 'Application Details | TNI Intelligence';
+        const employee = {
+            '/dashboard': 'Dashboard | TNI Intelligence',
+            '/applications': 'My Applications | TNI Intelligence',
+            '/new-application': 'Claim Reimbursement | TNI Intelligence',
+            '/claim-reimbursement': 'Claim Reimbursement | TNI Intelligence',
+            '/documents': 'Documents | TNI Intelligence',
+            '/hr/claims': 'HR Claim Review | TNI Intelligence',
+            '/support': 'Help & Support | TNI Intelligence',
+            '/policy': 'Policy | TNI Intelligence',
+            '/resources': 'Resources | TNI Intelligence'
+        };
+        return employee[path] || null;
+    }
+    function markNavigationTarget(pathname) {
+        markSidebarActiveForPath(pathname);
+        const title = documentTitleForPath(pathname);
+        if (title) document.title = title;
+    }
     // Programmatic navigation (NavigationManager.NavigateTo from a
     // button handler, search Enter fallback, redirect) has no anchor
     // click for the capture handler below, so the URL changed while
@@ -1725,7 +1901,7 @@ window.tniNavigation = (() => {
         if (!target) return false;
         if (navSkeletonCleanup && navSkeletonTargetPath === target
                 && navSkeletonStartPath === window.location.pathname) return false;
-        markSidebarActiveForPath(target);
+        markNavigationTarget(target);
         showNavigationSkeleton(target);
         return true;
     }
@@ -1752,7 +1928,11 @@ window.tniNavigation = (() => {
         const target = navigationTargetPath(event);
         if (target !== null) {
             const link = event.target?.closest?.('a[href]');
-            if (link) markSidebarActive(link);
+            // Suggestion buttons and Back/Forward pill have no
+            // anchor: mark highlight/title from the resolved
+            // target for every navigation start.
+            if (target) markNavigationTarget(target);
+            else if (link) markSidebarActive(link);
             showNavigationSkeleton(target || null);
             // Lost-click watchdog: a sidebar click (Audit from
             // Policy) was sometimes swallowed with no URL change,
@@ -1782,7 +1962,7 @@ window.tniNavigation = (() => {
                     try {
                         watchdogNavigation = true;
                         history.pushState(null, '', href);
-                        markSidebarActiveForPath(target);
+                        markNavigationTarget(target);
                         showNavigationSkeleton(target);
                         window.dispatchEvent(new PopStateEvent('popstate'));
                     } catch { watchdogNavigation = false; }

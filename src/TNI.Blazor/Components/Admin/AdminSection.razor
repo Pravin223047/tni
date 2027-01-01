@@ -733,7 +733,13 @@
     {
         get
         {
-            if (_timeline is not null)
+            // Retained timeline during a range Back/Forward restore
+            // is stale-while-revalidate under its local skeleton:
+            // subtitle must name the target range, never the
+            // previous range still on screen underneath.
+            if (_timeline is not null && !_timelineLoading
+                    && string.Equals(_timeline.Range, _timelineRange, StringComparison.OrdinalIgnoreCase)
+                    && _timelineRange != "custom")
                 return $"{_timeline.Label} · {TimeZoneLabel(_timeline.TzOffsetMinutes)}";
             // Bare/invalid custom reload: never label the empty
             // custom state with the previous/default Last 6 months
@@ -745,6 +751,7 @@
                     && string.IsNullOrWhiteSpace(_timelineError)
                     && ValidateCustomTimeline(_timelineFrom, _timelineTo, UserToday()) is null
                     ? $"{_timelineFrom} – {_timelineTo}"
+                        + (_timeline is not null ? $" · {TimeZoneLabel(_timeline.TzOffsetMinutes)}" : "")
                     : "Custom range";
             return TimelineRanges.FirstOrDefault(x => x.Value == _timelineRange).Label ?? "Last 6 months";
         }
@@ -784,18 +791,27 @@
     private Func<Task>? _confirmAction;
 
     private string? _loadedKey;
+    private string? _lastSection;
     private int _loadSequence;
     private string? _userTimeZoneId;
     protected override Task OnParametersSetAsync()
     {
         var key = $"{Section}|{HrOnly}|{SettingPrefixesCsv}|{Navigation.Uri}";
         if (_loadedKey == key) return Task.CompletedTask;
+        // Same-section query restore (timeline range/drill browser
+        // Back/Forward): keep dashboard + timeline mounted under a
+        // local timeline skeleton. Clearing them collapsed the
+        // page height, clamped scroll to 0 and showed whole-page
+        // Loading for an in-page state restore.
+        var sameDashboardRestore = Section == "dashboard"
+            && _lastSection == "dashboard" && _dashboard is not null;
+        _lastSection = Section;
         _loadedKey = key;
         _page = 1; // Keep last _total: resetting it made the pager
         // collapse to 1 page (Next/Last disabled) during load/error.
         _claimsPage = 1; _auditPage = 1; _workflowPage = 1;
         _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _search = ""; _searchInitial = ""; _searchResetKey++; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
-        _loading = true; _error = null; _message = null;
+        _loading = !sameDashboardRestore; _error = null; _message = null;
         if (SettingPrefixes.Length > 0
                 && (_settings.Count == 0
                     || !string.Equals(_settingsPrefixesKey, SettingPrefixesCsv, StringComparison.OrdinalIgnoreCase)))
@@ -850,14 +866,15 @@
             System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
             out var bucketEnd) ? bucketEnd : null;
         _pendingBucketLabel = Q("bucketLabel");
-        _timeline = null; _selectedBucket = null; _timelineDrill = null; _timelineError = null;
+        if (!sameDashboardRestore) _timeline = null;
+        _selectedBucket = null; _timelineDrill = null; _timelineError = null;
         StateHasChanged();
         // Do not await the API load here: blocking OnParametersSetAsync
         // delays navigation completion and LocationChanged, so the
         // Back/Forward arrows stayed in the previous page's state for
         // the whole load. Load in the background; the loading banner
         // shows and LoadAsync re-renders when it finishes.
-        _ = LoadAsync();
+        _ = LoadCoreAsync(sameDashboardRestore);
         return Task.CompletedTask;
     }
 
@@ -906,13 +923,18 @@
         catch { /* State still works in-page; only Back restore is lost. */ }
     }
 
-    private async Task LoadAsync()
+    private Task LoadAsync() => LoadCoreAsync(preserveDashboard: false);
+
+    private async Task LoadCoreAsync(bool preserveDashboard)
     {
         // Only the newest load may apply its result. Rapid paging/searching
         // starts overlapping loads; without this an older slow response
         // overwrote the current page (First/Previous looked broken).
         var sequence = ++_loadSequence;
-        _error = null; _message = null; _loading = true;
+        _error = null; _message = null;
+        // Range/drill restore: dashboard stays visible, only the
+        // timeline shows its local skeleton (no whole Loading).
+        _loading = !(preserveDashboard && _dashboard is not null);
         // Bounded loads: a hung API/tunnel must end in the retry error
         // state, not a permanently stuck skeleton/blank page.
         using var loadTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -935,7 +957,7 @@
                         // the dashboard aggregate: on reload the
                         // custom range sat stale/blank behind the
                         // slow dashboard request.
-                        var timelineTask = _timeline is null && CanLoadTimeline ? LoadTimelineAsync() : Task.CompletedTask;
+                        var timelineTask = CanLoadTimeline && (_timeline is null || preserveDashboard) ? LoadTimelineAsync() : Task.CompletedTask;
                         var dashboard = await Api.GetAsync<AdminDashboardModel>($"/api/admin/dashboard?claimsPage={_claimsPage}&auditPage={_auditPage}&pageSize={PageSize}", ct);
                         if (sequence == _loadSequence) _dashboard = dashboard;
                         await timelineTask;

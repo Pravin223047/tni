@@ -501,7 +501,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("last known list", myAppsFetch);
         Assert.Contains("SyncUrlStateAsync", identity);
         // Arrows correct during load: background loads, predicted state.
-        Assert.Contains("_ = LoadAsync();", section);
+        Assert.Contains("_ = LoadCoreAsync(sameDashboardRestore);", section);
         Assert.Contains("historyStateFor", navJs);
         Assert.Contains("RegisterLocationChangingHandler", back);
         Assert.Contains("tniNavigation.historyStateFor", back);
@@ -887,8 +887,8 @@ public sealed class AdminSeparateAreaContractTests
         Assert.DoesNotContain("await Task.Delay(30)", layout);
         Assert.DoesNotContain("await Task.Delay(30)", dashboardLayout);
         Assert.Contains("Never block navigation here", layout);
-        Assert.Contains("markSidebarActiveForPath(window.location.pathname)", navJs);
-        Assert.Contains("markSidebarActiveForPath(new URL(pendingTraversalUrl", navJs);
+        Assert.Contains("markNavigationTarget(window.location.pathname)", navJs);
+        Assert.Contains("markNavigationTarget(new URL(pendingTraversalUrl", navJs);
         // Superseded by the b775071 frame-timing fix below: handing
         // off on the busy frame left the layout's premature busy
         // clear onto the previous section uncovered.
@@ -1100,11 +1100,39 @@ public sealed class AdminSeparateAreaContractTests
         Assert.DoesNotContain("FocusOnNavigate", routesFile);
         var navigationFocus = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNavigationFocus.razor");
         Assert.Contains("tniNavigation.pageRendered", navigationFocus);
-        Assert.Contains("exact proof the target page's DOM rendered", navigationFocus);
+        Assert.Contains("NOT proof the target page DOM rendered", navigationFocus);
         Assert.Contains("same-path", navJs);
         Assert.Contains("range Back whole skeleton, scroll 0", navJs);
         Assert.Contains("entryPath === window.location.pathname", navJs);
         Assert.Contains("never present invalid dates", section);
         Assert.Contains("ValidateCustomTimeline(_timelineFrom, _timelineTo, UserToday()) is null", section);
+        // c4c816e QA vs UI PASS (timing): suggestion buttons had no
+        // anchor click so highlight/document title stayed on the
+        // previous section; pageRendered fired on RouteData render
+        // (sibling of AuthorizeRouteView) and hid the overlay onto
+        // the blank/layout skeleton with previous DOM underneath;
+        // range browser Back cleared dashboard/timeline, collapsing
+        // height (whole Loading, scroll clamped to 0); rapid final
+        // Forward coalesced into one browser step and never
+        // navigated; search suggestions showed raw concatenated
+        // status enum text.
+        Assert.Contains("function markNavigationTarget(pathname)", navJs);
+        Assert.Contains("documentTitleForPath", navJs);
+        Assert.Contains("if (target) markNavigationTarget(target);", navJs);
+        Assert.Contains("NOT proof the target page DOM rendered", navJs);
+        Assert.Contains("navSkeletonStartSignature", navJs);
+        Assert.Contains("bodyHidden", navJs);
+        Assert.Contains("pendingFocusPathname", navJs);
+        Assert.Contains("function preserveScrollPosition()", navJs);
+        Assert.Contains("collapse clamp", navJs);
+        Assert.Contains("sameDashboardRestore", section);
+        Assert.Contains("LoadCoreAsync(sameDashboardRestore)", section);
+        Assert.Contains("stale-while-revalidate under its local skeleton", section);
+        Assert.Contains("function continuePendingTraversal()", navJs);
+        Assert.Contains("pendingTraversalBrowserIndex", navJs);
+        Assert.Contains("traversalInFlight", navJs);
+        Assert.Contains("desired final index", navJs);
+        Assert.Contains("StatusLabel(suggestion.Status)", layout);
+        Assert.Contains("DocumentReviewRequired", layout);
     }
 }
