@@ -402,7 +402,8 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("id=\"admin-global-search\"", layout);
         Assert.Contains("ScheduleSuggestions", layout);
         Assert.Contains("_pendingArrowDelta", layout);
-        Assert.Contains("await _searchLoadTask", layout);
+        Assert.Contains("_searchLoadTask = DebouncedLoadAsync(cts);", layout);
+        Assert.DoesNotContain("await _searchLoadTask", layout);
         Assert.Contains("@onmousedown:preventDefault", layout);
         Assert.DoesNotContain("await LoadSuggestionsAsync();\n    }\n    private static string Text", layout);
         // Bell: shared enterprise notification centre; count only
