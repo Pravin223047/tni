@@ -61,7 +61,7 @@
                     <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Search claims</span>
                     <div class="relative min-w-0">
                         <input @key="_searchInputKey" @ref="_searchInput" id="hr-claims-search" type="text" role="searchbox"
-                               @oninput="OnSearchInput"
+                               @oninput="OnSearchInput" value="@_searchInitial"
                                autocomplete="off" spellcheck="false" aria-label="Search claims"
                                placeholder="Application ID, employee ID or name, approval reference, exam"
                                class="box-border h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
@@ -389,8 +389,8 @@
         {
             try
             {
-                await JS.InvokeVoidAsync("tniNavigation.setElementValue", _searchInput, _searchInitial);
-                _appliedSearchInitial = _searchInitial;
+                if (await JS.InvokeAsync<bool>("tniNavigation.setElementValue", _searchInput, _searchInitial))
+                    _appliedSearchInitial = _searchInitial;
             }
             catch { }
         }

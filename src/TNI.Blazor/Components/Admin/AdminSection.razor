@@ -87,11 +87,11 @@
                     <div class="mt-4 flex flex-wrap items-end gap-3">
                         <label class="min-w-0 flex-1 sm:min-w-40 sm:flex-none">
                             <span class="@LabelClass">From date</span>
-                            <input @ref="_timelineFromInput" id="timeline-from-date" type="date" min="2000-01-01" max="@TimelineMaxDate" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(true, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline from date" />
+                            <input @ref="_timelineFromInput" id="timeline-from-date" type="date" value="@_timelineFromInitial" min="2000-01-01" max="@TimelineMaxDate" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(true, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline from date" />
                         </label>
                         <label class="min-w-0 flex-1 sm:min-w-40 sm:flex-none">
                             <span class="@LabelClass">To date</span>
-                            <input @ref="_timelineToInput" id="timeline-to-date" type="date" min="2000-01-01" max="@TimelineMaxDate" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(false, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline to date" />
+                            <input @ref="_timelineToInput" id="timeline-to-date" type="date" value="@_timelineToInitial" min="2000-01-01" max="@TimelineMaxDate" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(false, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline to date" />
                         </label>
                         <button type="button" class="@PrimaryButton" @onclick="ApplyCustomTimelineAsync">Apply range</button>
                     </div>
@@ -284,7 +284,7 @@
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="User filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
                 <label class="xl:col-span-2"><span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">@(HrOnly ? "Search HR reviewers" : "Search users")</span>
-                    <span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Name, company email or employee ID" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
+                    <span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Name, company email or employee ID" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 @if (!HrOnly)
                 {
                     <label><span class="@LabelClass">Role</span><select value="@_role" @onchange="OnRoleFilterChangedAsync" class="@InputClass"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
@@ -337,10 +337,10 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Claim filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                <label class="xl:col-span-2"><span class="@LabelClass">Search claims</span><span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Application ID, certification, exam code, employee or email" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
+                <label class="xl:col-span-2"><span class="@LabelClass">Search claims</span><span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Application ID, certification, exam code, employee or email" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 <label><span class="@LabelClass">Status</span><select value="@_status" @onchange="OnStatusFilterChangedAsync" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
-                <label><span class="@LabelClass">From</span><input @ref="_fromInput" type="date" @onchange="OnFromFilterChangedAsync" class="@InputClass" /></label>
-                <label><span class="@LabelClass">To</span><input @ref="_toInput" type="date" @onchange="OnToFilterChangedAsync" class="@InputClass" /></label>
+                <label><span class="@LabelClass">From</span><input @ref="_fromInput" id="admin-from-date" type="date" value="@_fromInitial" @onkeydown="e => OnDateFilterKeyDownAsync(true, e)" @onblur="() => OnDateFilterBlurAsync(true)" @onchange="OnFromFilterChangedAsync" class="@InputClass" /></label>
+                <label><span class="@LabelClass">To</span><input @ref="_toInput" id="admin-to-date" type="date" value="@_toInitial" @onkeydown="e => OnDateFilterKeyDownAsync(false, e)" @onblur="() => OnDateFilterBlurAsync(false)" @onchange="OnToFilterChangedAsync" class="@InputClass" /></label>
                 <div class="flex flex-wrap items-end gap-2"></div>
             </div>
         </section>
@@ -376,7 +376,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5" aria-label="Document filters">
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                <label class="xl:col-span-2"><span class="@LabelClass">Search documents</span><span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="File, Application ID, employee or certification" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
+                <label class="xl:col-span-2"><span class="@LabelClass">Search documents</span><span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="File, Application ID, employee or certification" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 <label><span class="@LabelClass">Document type</span><select value="@_type" @onchange="OnTypeFilterChangedAsync" class="@InputClass"><option value="">All types</option>@foreach (var type in DocumentTypes) { <option value="@type">@Humanize(type)</option> }</select></label>
                 <label><span class="@LabelClass">Verification</span><select value="@_status" @onchange="OnStatusFilterChangedAsync" class="@InputClass"><option value="">All</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
                 <label><span class="@LabelClass">Version</span><select value="@_current" @onchange="OnCurrentFilterChangedAsync" class="@InputClass"><option value="">All versions</option><option value="true">Current only</option><option value="false">Superseded only</option></select></label>
@@ -453,7 +453,7 @@
     {
         <section class="rounded-3xl border border-white/80 bg-white/90 p-4 shadow-sm sm:p-5">
             <div class="grid gap-3 md:grid-cols-3">
-                <label><span class="@LabelClass">Search audit</span><span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
+                <label><span class="@LabelClass">Search audit</span><span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 <label><span class="@LabelClass">Action</span><select value="@_action" @onchange="OnActionFilterChangedAsync" class="@InputClass"><option value="">All actions</option>@foreach (var action in _audit?.Actions ?? []) { <option value="@action">@Humanize(action)</option> }</select></label>
                 <div class="flex flex-wrap items-end gap-2"><button type="button" class="@SecondaryButton" disabled="@(_busy || _loading || ListQueryPending || _audit is null || _audit.Total == 0)" title="@(_audit is not null && _audit.Total == 0 ? "No matching audit records to export" : "Export CSV")" aria-label="Export CSV" @onclick="DownloadAuditAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Export CSV ({(ListQueryPending ? "…" : _audit?.Total.ToString() ?? "…")})")</button></div>
             </div>
@@ -528,8 +528,8 @@
             <p class="mt-1 text-sm text-slate-600">Claim status and dates apply to Claims CSV; user role to Users CSV; document status to Documents CSV; audit action to Audit CSV. Counts update when filters change and show rows in each download (maximum 5,000). Every export is recorded in Audit.</p>
             <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 <label><span class="@LabelClass">Claim status (Claims CSV)</span><select value="@_status" @onchange="OnExportFilterChangedAsync" data-export-filter="status" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
-                <label><span class="@LabelClass">From (Claims CSV)</span><input @ref="_fromInput" type="date" @onchange="e => OnExportDateChangedAsync(true, e)" class="@InputClass" /></label>
-                <label><span class="@LabelClass">To (Claims CSV)</span><input @ref="_toInput" type="date" @onchange="e => OnExportDateChangedAsync(false, e)" class="@InputClass" /></label>
+                <label><span class="@LabelClass">From (Claims CSV)</span><input @ref="_fromInput" id="admin-from-date" type="date" value="@_fromInitial" @onkeydown="e => OnDateFilterKeyDownAsync(true, e)" @onblur="() => OnDateFilterBlurAsync(true)" @onchange="e => OnExportDateChangedAsync(true, e)" class="@InputClass" /></label>
+                <label><span class="@LabelClass">To (Claims CSV)</span><input @ref="_toInput" id="admin-to-date" type="date" value="@_toInitial" @onkeydown="e => OnDateFilterKeyDownAsync(false, e)" @onblur="() => OnDateFilterBlurAsync(false)" @onchange="e => OnExportDateChangedAsync(false, e)" class="@InputClass" /></label>
                 <label><span class="@LabelClass">User role (Users CSV)</span><select value="@_role" @onchange="OnExportRoleChangedAsync" class="@InputClass"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
                 <label><span class="@LabelClass">Document status (Documents CSV)</span><select value="@_exportDocumentStatus" @onchange="OnExportDocumentStatusChangedAsync" class="@InputClass"><option value="">All statuses</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
                 <label><span class="@LabelClass">Audit action (Audit CSV)</span><select value="@_exportAction" @onchange="OnExportActionChangedAsync" class="@InputClass"><option value="">All actions</option><option value="GrantHrReviewer">Grant HR Reviewer</option><option value="RevokeHrReviewer">Revoke HR Reviewer</option><option value="LockUser">Lock User</option><option value="UnlockUser">Unlock User</option><option value="UpdateSettings">Update Settings</option><option value="ResetSettings">Reset Settings</option><option value="AdministratorBootstrap">Administrator Bootstrap</option><option value="RequeueClaimProcessing">Requeue Claim Processing</option><option value="RetryReportDispatch">Retry Report Dispatch</option><option value="RetryFinalDecisionMail">Retry Final-Decision Mail</option><option value="ExportClaimsCsv">Export Claims CSV</option><option value="ExportAuditCsv">Export Audit CSV</option></select></label>
@@ -795,10 +795,26 @@
     private ElementReference _timelineToInput;
     private string? _appliedTimelineFrom;
     private string? _appliedTimelineTo;
+    // Rendered as the date inputs' initial value only: unchanged
+    // while typing (so native segments are never reset), but a
+    // reload/Back restore shows the dates in the first frame
+    // instead of blank inputs filled in after render.
+    private string _timelineFromInitial = "";
+    private string _timelineToInitial = "";
     private ElementReference _fromInput;
     private ElementReference _toInput;
     private string? _appliedFrom;
     private string? _appliedTo;
+    private string _fromInitial = "";
+    private string _toInitial = "";
+    // Manual (keyboard) date entry: onchange can fire mid-entry
+    // (a complete-looking segment date) and SearchAsync then
+    // navigated/synced the URL while the user was still typing
+    // the year, interrupting entry. Defer applying a keyboard-
+    // edited date until blur/Enter; picker changes apply at once.
+    private bool _fromKeyboardEditing, _toKeyboardEditing;
+    private bool _fromDatePending, _toDatePending;
+    private string? _appliedFilterFrom, _appliedFilterTo;
     private ElementReference _searchInput;
     private bool _focusSearch;
     private List<AdminSettingRow> _settings = [];
@@ -884,7 +900,7 @@
         _page = 1; // Keep last _total: resetting it made the pager
         // collapse to 1 page (Next/Last disabled) during load/error.
         _claimsPage = 1; _auditPage = 1; _workflowPage = 1;
-        _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _search = ""; _searchInitial = ""; _searchResetKey++; _appliedSearchInitial = null; _appliedTimelineFrom = null; _appliedTimelineTo = null; _appliedFrom = null; _appliedTo = null; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
+        _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _search = ""; _searchInitial = ""; _searchResetKey++; _appliedSearchInitial = null; _appliedTimelineFrom = null; _appliedTimelineTo = null; _timelineFromInitial = ""; _timelineToInitial = ""; _appliedFrom = null; _appliedTo = null; _fromInitial = ""; _toInitial = ""; _fromKeyboardEditing = _toKeyboardEditing = _fromDatePending = _toDatePending = false; _appliedFilterFrom = _appliedFilterTo = null; _status = ""; _role = ""; _verified = ""; _locked = ""; _type = ""; _current = ""; _action = ""; _from = ""; _to = ""; _exportDocumentStatus = ""; _exportAction = "";
         _loading = !sameDashboardRestore; _error = null; _message = null;
         if (SettingPrefixes.Length > 0
                 && (_settings.Count == 0
@@ -929,7 +945,8 @@
         PageSize = int.TryParse(Q("pageSize"), out var size) ? Math.Clamp(size, 10, 50) : 10;
         var trendRange = Q("trendRange").ToLowerInvariant();
         _timelineRange = TimelineRanges.Any(x => x.Value == trendRange) ? trendRange : "6m";
-        _timelineFrom = Q("trendFrom"); _timelineTo = Q("trendTo");
+        _timelineFrom = _timelineFromInitial = Q("trendFrom"); _timelineTo = _timelineToInitial = Q("trendTo");
+        _fromInitial = _from; _toInitial = _to; _appliedFilterFrom = _from; _appliedFilterTo = _to;
         _drillClaimsPage = Page("drillClaimsPage"); _drillUsersPage = Page("drillUsersPage");
         _drillDocumentsPage = Page("drillDocumentsPage");
         _drillPageSize = int.TryParse(Q("drillPageSize"), out var drillSize) ? Math.Clamp(drillSize, 10, 50) : 10;
@@ -1156,7 +1173,7 @@
         var from = _timelineFrom;
         var to = _timelineTo;
         _timelineRange = range;
-        if (range == "custom") { _appliedTimelineFrom = null; _appliedTimelineTo = null; }
+        if (range == "custom") { _appliedTimelineFrom = null; _appliedTimelineTo = null; _timelineFromInitial = from; _timelineToInitial = to; }
         _timelineError = null;
         _timeline = null; // never show the previous range as current
         // Cancel any in-flight timeline load and forget the selected
@@ -1290,6 +1307,7 @@
         catch { /* Bound state remains the fallback. */ }
         var appliedFrom = _timelineFrom;
         var appliedTo = _timelineTo;
+        _timelineFromInitial = appliedFrom; _timelineToInitial = appliedTo;
         _timelineError = ValidateCustomTimeline(appliedFrom, appliedTo, UserToday());
         _timelineLoading = _timelineError is null;
         PreserveTimelineScroll();
@@ -1467,7 +1485,7 @@
     }
 
     private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
-    private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _appliedSearchInitial=null; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _appliedFrom=null; _appliedTo=null; _exportDocumentStatus=""; _exportAction=""; _page=1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _appliedSearchInitial=null; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _fromInitial=""; _toInitial=""; _appliedFrom=null; _appliedTo=null; _fromDatePending=_toDatePending=false; _appliedFilterFrom=""; _appliedFilterTo=""; _exportDocumentStatus=""; _exportAction=""; _page=1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; _claimsPage = 1; _auditPage = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task ChangePageAsync(int page)
     {
@@ -1507,8 +1525,64 @@
     private async Task OnCurrentFilterChangedAsync(ChangeEventArgs e) { _current = e.Value?.ToString() ?? ""; await SearchAsync(); }
     private async Task OnActionFilterChangedAsync(ChangeEventArgs e) { _action = e.Value?.ToString() ?? ""; await SearchAsync(); }
     private async Task OnStatusFilterChangedAsync(ChangeEventArgs e) { _status = e.Value?.ToString() ?? ""; await SearchAsync(); }
-    private async Task OnFromFilterChangedAsync(ChangeEventArgs e) { _from = e.Value?.ToString() ?? ""; _appliedFrom = _from; await SearchAsync(); }
-    private async Task OnToFilterChangedAsync(ChangeEventArgs e) { _to = e.Value?.ToString() ?? ""; _appliedTo = _to; await SearchAsync(); }
+    private async Task OnFromFilterChangedAsync(ChangeEventArgs e)
+    {
+        _from = e.Value?.ToString() ?? ""; _appliedFrom = _from;
+        if (_fromKeyboardEditing) { _fromDatePending = true; return; }
+        if (_appliedFilterFrom == _from) return;
+        _appliedFilterFrom = _from; await SearchAsync();
+    }
+    private async Task OnToFilterChangedAsync(ChangeEventArgs e)
+    {
+        _to = e.Value?.ToString() ?? ""; _appliedTo = _to;
+        if (_toKeyboardEditing) { _toDatePending = true; return; }
+        if (_appliedFilterTo == _to) return;
+        _appliedFilterTo = _to; await SearchAsync();
+    }
+    private async Task OnDateFilterKeyDownAsync(bool isFrom, KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") { await ApplyPendingDateFilterAsync(isFrom); return; }
+        // Segment digits/arrows/Delete mark manual entry; Tab/Escape
+        // leave it (blur applies or abandons the pending value).
+        if (args.Key.Length == 1 || args.Key.StartsWith("Arrow") || args.Key is "Backspace" or "Delete")
+        {
+            if (isFrom) _fromKeyboardEditing = true; else _toKeyboardEditing = true;
+        }
+    }
+    private async Task OnDateFilterBlurAsync(bool isFrom)
+    {
+        if (isFrom) _fromKeyboardEditing = false; else _toKeyboardEditing = false;
+        await ApplyPendingDateFilterAsync(isFrom);
+    }
+    private async Task ApplyPendingDateFilterAsync(bool isFrom)
+    {
+        if (isFrom) _fromKeyboardEditing = false; else _toKeyboardEditing = false;
+        var pending = isFrom ? _fromDatePending : _toDatePending;
+        if (!pending) return;
+        if (isFrom) _fromDatePending = false; else _toDatePending = false;
+        // Read the DOM value: an incomplete/invalid typed date
+        // never fired onchange, so _from/_to may hold a stale
+        // segment date that must not be applied on blur.
+        try
+        {
+            var dom = await JS.InvokeAsync<string?>("tniNavigation.inputValue", isFrom ? "admin-from-date" : "admin-to-date");
+            if (isFrom) { _from = dom ?? ""; _appliedFrom = _from; }
+            else { _to = dom ?? ""; _appliedTo = _to; }
+        }
+        catch { }
+        if (isFrom)
+        {
+            if (_appliedFilterFrom == _from) return;
+            _appliedFilterFrom = _from;
+        }
+        else
+        {
+            if (_appliedFilterTo == _to) return;
+            _appliedFilterTo = _to;
+        }
+        if (Section == "exports") await RefreshExportCountsAsync();
+        else await SearchAsync();
+    }
     private static int DonutPercent(int value, int total) => total <= 0 ? 0 : (int)Math.Round(value * 100.0 / total);
     private static int CirclePercent(int value, int total) => DonutPercent(value, total);
     private int ApprovedPercent() => _reportDashboard is null || _reportDashboard.TotalClaimed <= 0 ? 0 : Math.Clamp((int)Math.Round(_reportDashboard.TotalApproved * 100m / _reportDashboard.TotalClaimed), 0, 100);
@@ -1588,8 +1662,20 @@
     private async Task OnExportActionChangedAsync(ChangeEventArgs e) { _exportAction = e.Value?.ToString() ?? ""; await RefreshExportCountsAsync(); }
     private async Task OnExportDateChangedAsync(bool from, ChangeEventArgs e)
     {
-        if (from) { _from = e.Value?.ToString() ?? ""; _appliedFrom = _from; }
-        else { _to = e.Value?.ToString() ?? ""; _appliedTo = _to; }
+        if (from)
+        {
+            _from = e.Value?.ToString() ?? ""; _appliedFrom = _from;
+            if (_fromKeyboardEditing) { _fromDatePending = true; return; }
+            if (_appliedFilterFrom == _from) return;
+            _appliedFilterFrom = _from;
+        }
+        else
+        {
+            _to = e.Value?.ToString() ?? ""; _appliedTo = _to;
+            if (_toKeyboardEditing) { _toDatePending = true; return; }
+            if (_appliedFilterTo == _to) return;
+            _appliedFilterTo = _to;
+        }
         await RefreshExportCountsAsync();
     }
 
@@ -1680,17 +1766,22 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // Search and custom-date inputs are DOM-owned while typing:
-        // bound stale values re-rendered mid-entry truncated rapid
-        // search text and reset native date segments during manual
-        // date entry. Apply only restored/cleared initial values.
+        // Search and date inputs are DOM-owned while typing: their
+        // rendered value is the restored initial only (unchanged
+        // during entry, so the first frame already shows it — no
+        // transient placeholder/blank date — and typing is never
+        // overwritten). This sync covers restores that change the
+        // initial after mount; mark applied only when the element
+        // actually existed (the dashboard skeleton render has no
+        // date inputs yet, and marking FROM applied there left it
+        // blank on reload).
         if (Section is "users" or "claims" or "documents" or "audit"
                 && !string.Equals(_appliedSearchInitial, _searchInitial, StringComparison.Ordinal))
         {
             try
             {
-                await JS.InvokeVoidAsync("tniNavigation.setElementValue", _searchInput, _searchInitial);
-                _appliedSearchInitial = _searchInitial;
+                if (await JS.InvokeAsync<bool>("tniNavigation.setElementValue", _searchInput, _searchInitial))
+                    _appliedSearchInitial = _searchInitial;
             }
             catch { }
         }
@@ -1700,8 +1791,8 @@
             {
                 try
                 {
-                    await JS.InvokeVoidAsync("tniNavigation.setElementValue", _timelineFromInput, _timelineFrom);
-                    _appliedTimelineFrom = _timelineFrom;
+                    if (await JS.InvokeAsync<bool>("tniNavigation.setElementValue", _timelineFromInput, _timelineFrom))
+                        _appliedTimelineFrom = _timelineFrom;
                 }
                 catch { }
             }
@@ -1709,8 +1800,8 @@
             {
                 try
                 {
-                    await JS.InvokeVoidAsync("tniNavigation.setElementValue", _timelineToInput, _timelineTo);
-                    _appliedTimelineTo = _timelineTo;
+                    if (await JS.InvokeAsync<bool>("tniNavigation.setElementValue", _timelineToInput, _timelineTo))
+                        _appliedTimelineTo = _timelineTo;
                 }
                 catch { }
             }
@@ -1721,8 +1812,8 @@
             {
                 try
                 {
-                    await JS.InvokeVoidAsync("tniNavigation.setElementValue", _fromInput, _from);
-                    _appliedFrom = _from;
+                    if (await JS.InvokeAsync<bool>("tniNavigation.setElementValue", _fromInput, _from))
+                        _appliedFrom = _from;
                 }
                 catch { }
             }
@@ -1730,8 +1821,8 @@
             {
                 try
                 {
-                    await JS.InvokeVoidAsync("tniNavigation.setElementValue", _toInput, _to);
-                    _appliedTo = _to;
+                    if (await JS.InvokeAsync<bool>("tniNavigation.setElementValue", _toInput, _to))
+                        _appliedTo = _to;
                 }
                 catch { }
             }

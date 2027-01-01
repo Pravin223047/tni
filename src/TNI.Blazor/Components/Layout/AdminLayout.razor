@@ -104,7 +104,7 @@
                             <div id="admin-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                                 <span class="sr-only">Search claims</span>
                                 <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="ActivateAdminSearchAsync" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
-                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results"
+                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" value="@_adminSearchInitial" aria-expanded="@_searchOpen.ToString().ToLowerInvariant()" aria-controls="admin-claim-results"
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
                                            placeholder="Search claims, Application ID or employee..."
@@ -133,7 +133,7 @@
                                                 var index = i;
                                                 var suggestion = _suggestions[index];
                                                 <button type="button" id="admin-claim-result-@index" role="option"
-                                                        aria-selected="@(index == _selectedSuggestion)"
+                                                        aria-selected="@((index == _selectedSuggestion).ToString().ToLowerInvariant())"
                                                         class="block w-full border-l-4 px-4 py-3 text-left @(index == _selectedSuggestion ? "border-blue-600 bg-blue-100 ring-1 ring-inset ring-blue-300" : "border-transparent hover:bg-blue-50/60")"
                                                         @onmouseenter="() => _selectedSuggestion = index" @onmousedown:preventDefault
                                                         @onclick="() => OpenSuggestion(suggestion)">
@@ -266,6 +266,31 @@
         Navigation.LocationChanged += OnLocationChanged;
         _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
         _currentPath = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        RestoreAdminSearchInitial(Navigation.Uri);
+    }
+
+    // Header search initial value comes from the claims URL so a
+    // reload / Back restore / Enter landing shows the term in the
+    // first frame instead of a transient placeholder filled in
+    // after render. Typing never changes the initial, so rapid
+    // entry is not overwritten.
+    private void RestoreAdminSearchInitial(string uri)
+    {
+        var relative = RelativePath(uri);
+        var path = "/" + relative.Split('?', '#')[0].Trim('/');
+        if (!path.Equals("/admin/claims", StringComparison.OrdinalIgnoreCase)) return;
+        var query = relative.Contains('?') ? relative.Split('?', 2)[1].Split('#')[0] : "";
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length == 2 && parts[0].Equals("search", StringComparison.OrdinalIgnoreCase))
+            {
+                _adminSearch = _adminSearchInitial =
+                    Uri.UnescapeDataString(parts[1].Replace("+", " "));
+                return;
+            }
+        }
+        _adminSearch = _adminSearchInitial = "";
     }
 
     protected override void OnParametersSet()
@@ -374,8 +399,8 @@
         {
             try
             {
-                await JS.InvokeVoidAsync("tniNavigation.setElementValue", _searchInput, _adminSearchInitial);
-                _appliedAdminSearchInitial = _adminSearchInitial;
+                if (await JS.InvokeAsync<bool>("tniNavigation.setElementValue", _searchInput, _adminSearchInitial))
+                    _appliedAdminSearchInitial = _adminSearchInitial;
             }
             catch { }
         }
@@ -422,6 +447,7 @@
     {
         _mobileOpen = false;
         CancelPendingSearch();
+        RestoreAdminSearchInitial(args.Location);
         // Never end the transition here: LocationChanged fires when
         // navigation starts (URL already changed, previous section
         // still in the body), so clearing _navigating here revealed

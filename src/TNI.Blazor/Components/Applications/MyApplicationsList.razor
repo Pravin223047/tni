@@ -57,7 +57,7 @@
                            role="searchbox"
                            autocomplete="off"
                            spellcheck="false"
-                           placeholder="Application ID, application reference, certification or provider"
+                           placeholder="Application ID, application reference, certification or provider" value="@_searchInitial"
                            @oninput="OnSearchInput" />
 
                     @if (!string.IsNullOrEmpty(_search))
@@ -939,8 +939,8 @@
         {
             try
             {
-                await JS.InvokeVoidAsync("tniNavigation.setElementValue", _searchInput, _searchInitial);
-                _appliedSearchInitial = _searchInitial;
+                if (await JS.InvokeAsync<bool>("tniNavigation.setElementValue", _searchInput, _searchInitial))
+                    _appliedSearchInitial = _searchInitial;
             }
             catch { }
         }

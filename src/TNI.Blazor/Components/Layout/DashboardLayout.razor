@@ -277,7 +277,7 @@
                                 <circle cx="11" cy="11" r="7" stroke-width="1.8" />
                                 <path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" />
                             </svg>
-                            <input id="employee-claim-search" data-employee-global-search="true" @key="_searchInputKey" @ref="_headerSearchInput"
+                            <input id="employee-claim-search" data-employee-global-search="true" value="@(_headerInitial ?? string.Empty)" @key="_searchInputKey" @ref="_headerSearchInput"
                                    type="text" role="searchbox"
                                    autocomplete="off"
                                    placeholder="Search application ID, reference or certification..."
@@ -413,6 +413,29 @@
         // on screen until reload. Load search data after first render.
         Navigation.LocationChanged += OnLocationChanged;
         _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
+        RestoreHeaderSearchInitial(Navigation.Uri);
+    }
+
+    // See AdminLayout: header initial from the applications URL so
+    // reload/Back/Enter landings show the term in the first frame,
+    // not a transient placeholder. Typing never changes it.
+    private void RestoreHeaderSearchInitial(string uri)
+    {
+        var relative = RelativePath(uri);
+        var path = "/" + relative.Split('?', '#')[0].Trim('/');
+        if (!path.Equals("/applications", StringComparison.OrdinalIgnoreCase)) return;
+        var query = relative.Contains('?') ? relative.Split('?', 2)[1].Split('#')[0] : "";
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length == 2 && parts[0].Equals("search", StringComparison.OrdinalIgnoreCase))
+            {
+                _headerTerm = _headerInitial =
+                    Uri.UnescapeDataString(parts[1].Replace("+", " "));
+                return;
+            }
+        }
+        _headerTerm = _headerInitial = "";
     }
 
     protected override void OnParametersSet()
@@ -566,6 +589,7 @@
     {
         _globalResults = [];
         _searchDropdownDismissed = true;
+        RestoreHeaderSearchInitial(args.Location);
         // Never end the transition here (see AdminLayout):
         // LocationChanged fires when navigation starts, before the
         // router swaps the body. OnParametersSet ends it on the new
@@ -668,8 +692,8 @@
         {
             try
             {
-                await JS.InvokeVoidAsync("tniNavigation.setElementValue", _headerSearchInput, _headerInitial ?? string.Empty);
-                _appliedHeaderInitial = _headerInitial ?? string.Empty;
+                if (await JS.InvokeAsync<bool>("tniNavigation.setElementValue", _headerSearchInput, _headerInitial ?? string.Empty))
+                    _appliedHeaderInitial = _headerInitial ?? string.Empty;
             }
             catch { }
         }

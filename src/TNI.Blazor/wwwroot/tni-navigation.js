@@ -1380,10 +1380,13 @@ window.tniNavigation = (() => {
         }
         return values;
     }
-    // Search/date inputs are DOM-owned while typing (no Blazor value
-    // attribute): a stale bound value re-rendered mid-entry truncated
-    // rapid search text and reset native date segments. Components
-    // call this only when the restored/cleared initial value changes.
+    // Search/date inputs are DOM-owned while typing: their rendered
+    // value is the restored initial only (unchanged during entry, so
+    // no transient placeholder/blank first frame and typing is never
+    // overwritten). Components call this for restores after mount;
+    // it returns false when the element is not rendered yet so the
+    // caller does not mark the value applied against a missing node
+    // (custom FROM date blank on reload).
     function setElementValue(element, value) {
         if (!element) return false;
         const next = value ?? '';

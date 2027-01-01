@@ -292,9 +292,11 @@ public sealed class AdminSeparateAreaContractTests
         // body never unmounts while navigating, shared notification
         // centre loads immediately and polls so bell counts refresh.
         Assert.Contains("data-admin-list-search", section);
-        // DOM-owned while typing: no Blazor value binding to overwrite
-        // rapid input; URL/restore sync goes through setElementValue.
-        Assert.DoesNotContain("value=\"@_searchInitial\"", section);
+        // DOM-owned while typing: rendered value is the restored
+        // initial only (unchanged during entry, so rapid input is
+        // never overwritten and no transient placeholder shows);
+        // later restores sync through setElementValue.
+        Assert.Contains("value=\"@_searchInitial\"", section);
         Assert.Contains("setElementValue", section);
         Assert.Contains("aria-label=\"Clear search\"", section);
         Assert.DoesNotContain("@if (!_navigating)", layout);
@@ -1240,14 +1242,27 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("documentTypes.Contains(x.d.DocumentType)", adminClaimsController);
         Assert.Contains("setElementValue", navJs);
         Assert.Contains("DOM-owned while typing", section);
-        Assert.DoesNotContain("value=\"@_searchInitial\"", section);
+        // 4302af3 QA residuals: initial-only rendered values (first
+        // frame, no transient placeholder/blank custom FROM),
+        // applied flag only when the element existed, manual
+        // Claims date entry deferred to blur/Enter, and lowercase
+        // aria-selected so JS Arrow+Enter finds the suggestion.
+        Assert.Contains("value=\"@_searchInitial\"", section);
+        Assert.Contains("value=\"@_timelineFromInitial\"", section);
+        Assert.Contains("value=\"@_timelineToInitial\"", section);
         Assert.DoesNotContain("value=\"@_timelineFrom\"", section);
         Assert.DoesNotContain("value=\"@_timelineTo\"", section);
+        Assert.Contains("InvokeAsync<bool>(\"tniNavigation.setElementValue\"", section);
+        Assert.Contains("_fromKeyboardEditing", section);
+        Assert.Contains("ApplyPendingDateFilterAsync", section);
+        Assert.Contains("manual", section);
         Assert.Contains("GlobalStatusLabel(x.Status).Contains(token", dashboardLayout);
         Assert.Contains("Approved — Closed", dashboardLayout);
-        Assert.DoesNotContain("value=\"@_headerInitial\"", dashboardLayout);
+        Assert.Contains("value=\"@(_headerInitial", dashboardLayout);
         var adminLayout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
-        Assert.DoesNotContain("value=\"@_adminSearchInitial\"", adminLayout);
+        Assert.Contains("value=\"@_adminSearchInitial\"", adminLayout);
+        Assert.Contains("aria-selected=\"@((index == _selectedSuggestion).ToString().ToLowerInvariant())\"", adminLayout);
+        Assert.Contains("RestoreAdminSearchInitial", adminLayout);
         var notificationCenter = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
         var notificationState = RepoFile("src", "TNI.Blazor", "Services", "Notifications", "NotificationCenterState.cs");
         Assert.Contains("State.MutationVersion", notificationCenter);
@@ -1257,6 +1272,6 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("blank page + Rejoining", hrClaims);
         Assert.Contains("blank page + Rejoining", hrDetails);
         Assert.Contains("_detailsCancellation?.Cancel()", hrDetails);
-        Assert.DoesNotContain("value=\"@_searchInitial\"", hrClaims);
+        Assert.Contains("value=\"@_searchInitial\"", hrClaims);
     }
 }
