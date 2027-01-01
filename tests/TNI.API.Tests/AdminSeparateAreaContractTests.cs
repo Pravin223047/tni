@@ -740,6 +740,18 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("TryTargetQuery(target, out var kept, out var fragment)", dashboardLayout);
         Assert.Contains("#employee-global-search [role=\"option\"]", navJs);
         Assert.DoesNotContain("pointer-events-none absolute left-3 top-1/2 h-4 w-4", dashboardLayout);
+        // Dropdown must not reopen after icon/Enter/suggestion
+        // submit: every close path cancels pending suggestion
+        // work and bumps the sequence (Admin CancelPendingSearch
+        // mirror), the listbox never renders while dismissed,
+        // and a late queued oninput from the submitted typing
+        // is ignored instead of resetting the dismissed state.
+        Assert.Contains("CancelPendingGlobalSearch", dashboardLayout);
+        Assert.Contains("MarkGlobalSearchSubmitted(term, typedTerm ?? _headerTerm)", dashboardLayout);
+        Assert.Contains("MarkEmployeeSearchSubmitted", dashboardLayout);
+        Assert.Contains("MarkEmployeeSearchSubmitted', term", navJs);
+        Assert.Contains("IsLateSubmittedInput(incoming.Trim())", dashboardLayout);
+        Assert.Contains("@if (!_searchDropdownDismissed && _globalResults.Count > 0)", dashboardLayout);
         var hrQueueController = RepoFile("src", "TNI.API", "Controllers", "HrClaimsController.cs");
         Assert.Contains("explicit search", hrQueueController);
         Assert.Contains("ApprovalReference", hrQueueController);

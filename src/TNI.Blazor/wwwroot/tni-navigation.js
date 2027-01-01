@@ -114,7 +114,7 @@ window.tniNavigation = (() => {
             if (target.id === 'admin-claim-search')
                 adminOverlayRef?.invokeMethodAsync('CloseAdminOverlays', true, false, false).catch(() => { });
             else
-                employeeSearchRef?.invokeMethodAsync('CloseEmployeeGlobalSearch').catch(() => { });
+                employeeSearchRef?.invokeMethodAsync('MarkEmployeeSearchSubmitted', term).catch(() => { });
         }
         if (selected) { delete target.dataset.tniArrowSelected; selected.click(); return; }
         delete target.dataset.tniArrowSelected;

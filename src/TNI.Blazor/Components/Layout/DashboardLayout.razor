@@ -296,7 +296,7 @@
                                     <p class="pointer-events-none mt-0.5 text-xs text-slate-500">No application matches “@_headerTerm.Trim()”. Check the Application ID, reference or certification.</p>
                                 </div>
                             }
-                        @if (_globalResults.Count > 0)
+                        @if (!_searchDropdownDismissed && _globalResults.Count > 0)
                             {
                                 <div role="listbox" aria-label="Global search results" class="pointer-events-none absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl [&>button]:pointer-events-auto">
                                     @foreach (var result in _globalResults)
@@ -390,6 +390,9 @@
     private int _globalSelectedIndex;
     private bool _arrowSelected;
     private bool _searchDropdownDismissed;
+    private string? _submittedSearchTerm;
+    private string? _submittedTypedTerm;
+    private DateTimeOffset _submittedSearchAt;
     private bool _navigating;
     // Skeleton transition when this shell first mounts (e.g. "Open
     // employee application" from Admin) instead of a plain flash.
@@ -638,11 +641,53 @@
         _ => status
     };
 
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    // Mirror Admin CancelPendingSearch: invalidate pending
+    // suggestion work on every close path. Submit previously
+    // cancelled the debounce without bumping the sequence
+    // (icon/suggestion) and bumped the sequence without
+    // cancelling the debounce (Enter close / location change),
+    // so pending/late suggestion work could repopulate results
+    // after submit and reopen the dropdown on the landed page.
+    private void CancelPendingGlobalSearch()
     {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts = null;
         _globalSearchSequence++;
         _globalResults = [];
         _searchDropdownDismissed = true;
+        _arrowSelected = false;
+    }
+
+    private void MarkGlobalSearchSubmitted(string term, string? typedTerm)
+    {
+        _submittedSearchTerm = term;
+        _submittedTypedTerm = string.IsNullOrWhiteSpace(typedTerm) ? term : typedTerm.Trim();
+        _submittedSearchAt = DateTimeOffset.UtcNow;
+        CancelPendingGlobalSearch();
+    }
+
+    // A queued oninput from the last keystrokes can arrive after
+    // the submit navigation (fast typing + Enter/icon/suggestion
+    // over a slow circuit): it reset _searchDropdownDismissed
+    // and recomputed results, reopening the dropdown under the
+    // applied search. Ignore input that is still just a prefix
+    // of the submitted/typed term shortly after submit; the
+    // first divergent keystroke clears the guard and reopens
+    // suggestions normally.
+    private bool IsLateSubmittedInput(string term) =>
+        _submittedSearchTerm is not null
+        && term.Length > 0
+        && DateTimeOffset.UtcNow - _submittedSearchAt < TimeSpan.FromSeconds(2)
+        && (IsSubmittedPrefix(term, _submittedSearchTerm)
+            || IsSubmittedPrefix(term, _submittedTypedTerm));
+
+    private static bool IsSubmittedPrefix(string term, string? submitted) =>
+        !string.IsNullOrEmpty(submitted)
+        && submitted.StartsWith(term, StringComparison.OrdinalIgnoreCase);
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        CancelPendingGlobalSearch();
         RestoreHeaderSearchInitial(args.Location);
         // Never end the transition here (see AdminLayout):
         // LocationChanged fires when navigation starts, before the
@@ -663,9 +708,23 @@
         // Escape/clear/navigation dead under an open dropdown.
         try
         {
-            _globalSearchSequence++;
-            _globalResults = [];
-            _searchDropdownDismissed = true;
+            CancelPendingGlobalSearch();
+            StateHasChanged();
+        }
+        catch { }
+        return Task.CompletedTask;
+    }
+
+    [Microsoft.JSInterop.JSInvokable]
+    public Task MarkEmployeeSearchSubmitted(string term)
+    {
+        // Typed Enter navigates via a JS anchor click and never
+        // reaches NavigateToGlobalSearch, so JS reports the
+        // submit here: record it (late-input guard) and cancel
+        // pending suggestion work before the anchor navigation.
+        try
+        {
+            MarkGlobalSearchSubmitted(term, term);
             StateHasChanged();
         }
         catch { }
@@ -786,6 +845,8 @@
         // synchronously so it can never stay open over (and block)
         // page navigation. Idempotent: Escape reaches here from both
         // the input handler and the document overlay handler.
+        _submittedSearchTerm = null;
+        _submittedTypedTerm = null;
         if (string.IsNullOrEmpty(_headerTerm) && _globalResults.Count == 0 && _searchDropdownDismissed) return;
         _globalSearchSequence++;
         _searchDebounceCts?.Cancel();
@@ -810,7 +871,16 @@
 
     private async Task HandleGlobalSearchInputAsync(ChangeEventArgs args)
     {
-        _headerTerm = args.Value?.ToString() ?? string.Empty;
+        var incoming = args.Value?.ToString() ?? string.Empty;
+        if (IsLateSubmittedInput(incoming.Trim()))
+        {
+            _globalResults = [];
+            _searchDropdownDismissed = true;
+            return;
+        }
+        _submittedSearchTerm = null;
+        _submittedTypedTerm = null;
+        _headerTerm = incoming;
         _searchDropdownDismissed = false;
         var term = _headerTerm.Trim();
         if (term.Length == 0) { _globalSearchSequence++; _globalResults = []; _searchTerm = string.Empty; return; }
@@ -850,7 +920,7 @@
             cts.Dispose();
         }
     }
-    private void NavigateToGlobalSearch(string term)
+    private void NavigateToGlobalSearch(string term, string? typedTerm = null)
     {
         // Enter/click navigation is synchronous and direct: no
         // awaited suggestion load, no JS replaceUrlState/history
@@ -859,10 +929,7 @@
         // unexpected-error UI and a dead dropdown). Close first,
         // then navigate once; force-load fallback guarantees Enter
         // is never a dead end.
-        _searchDebounceCts?.Cancel();
-        _searchDebounceCts = null;
-        _globalResults = [];
-        _searchDropdownDismissed = true;
+        MarkGlobalSearchSubmitted(term, typedTerm ?? _headerTerm);
         _searchTerm = term;
         // HR/Admin land on the HR queue (all claims, closed
         // included on explicit search); employees on their own list.
@@ -933,8 +1000,9 @@
         // of throwing into the unexpected-error UI.
         var term = string.IsNullOrWhiteSpace(result.ApprovalReference)
             ? result.ApplicationNumber : result.ApprovalReference;
+        var typedTerm = _headerTerm;
         _headerTerm = term;
-        NavigateToGlobalSearch(term);
+        NavigateToGlobalSearch(term, typedTerm);
     }
     private void HandleSearchKeyDown(KeyboardEventArgs args)
     {
