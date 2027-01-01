@@ -707,8 +707,9 @@ public sealed class AdminSeparateAreaContractTests
         // no JS/history interop, no input recreation racing the
         // navigation (the async Enter path faulted the circuit live
         // with the unexpected-error UI and a dead dropdown). Escape
-        // closes deterministically from the document handler too,
-        // and JS shows no skeleton mutation on search Enter.
+        // closes deterministically from the document handler too.
+        // Search Enter needs no keydown skeleton: the anchor click
+        // and the pushState wrapper cover the transition.
         Assert.Contains("private void OnAdminSearchKeyDown", layout);
         Assert.Contains("NavigateToClaimsSearch", layout);
         Assert.DoesNotContain("WaitAsync", layout);
@@ -717,7 +718,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.DoesNotContain("replaceUrlState\", target", dashboardLayout);
         Assert.Contains("Always close deterministically", navJs);
         Assert.Contains("Always dismiss deterministically", navJs);
-        Assert.Contains("No JS skeleton on search Enter", navJs);
+        Assert.Contains("no keydown skeleton is needed", navJs);
         // Bell panel must not block Settings/sidebar navigation, nav
         // skeleton is opaque (no faded stale page), Back falls back
         // to browser history when the breadcrumb stack desyncs, and
