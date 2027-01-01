@@ -237,6 +237,7 @@
     private bool _overlayRegistered;
     private string _adminSearchInitial = "";
     private string? _appliedAdminSearchInitial;
+    private string? _clearedClaimsUrl;
     private CancellationTokenSource? _searchDebounceCts;
     private readonly Dictionary<string, List<ClaimSuggestion>> _suggestionCache = new(StringComparer.OrdinalIgnoreCase);
     private Task? _searchLoadTask;
@@ -287,10 +288,12 @@
             {
                 _adminSearch = _adminSearchInitial =
                     Uri.UnescapeDataString(parts[1].Replace("+", " "));
+                _clearedClaimsUrl = null;
                 return;
             }
         }
         _adminSearch = _adminSearchInitial = "";
+        _clearedClaimsUrl = null;
     }
 
     protected override void OnParametersSet()
@@ -590,6 +593,7 @@
         // Escape/clear/sidebar. Close first, then navigate once; a
         // force-load fallback guarantees Enter is never a dead end.
         CancelPendingSearch();
+        _clearedClaimsUrl = null;
         var url = "/admin/claims?search=" + Uri.EscapeDataString(term);
         try { Navigation.NavigateTo(url); }
         catch { try { Navigation.NavigateTo(url, forceLoad: true); } catch { } }
@@ -604,17 +608,56 @@
         _adminSearch = suggestion.ApplicationNumber;
         NavigateToClaimsSearch(suggestion.ApplicationNumber);
     }
+    // Applied global search lives in the Claims URL (?search=…)
+    // after Enter/suggestion click, and AdminSection filters from
+    // that query. Clearing only the header text left the URL and
+    // the filtered result applied under an empty search box.
+    // Return the same Claims URL without search (page reset,
+    // other filters preserved) so clear can navigate to it and
+    // the section reloads unfiltered; null when no search is
+    // applied on the current page.
+    private string? AppliedClaimsUrlWithoutSearch()
+    {
+        var relative = RelativePath(Navigation.Uri);
+        var path = "/" + relative.Split('?', '#')[0].Trim('/');
+        if (!path.Equals("/admin/claims", StringComparison.OrdinalIgnoreCase)) return null;
+        var query = relative.Contains('?') ? relative.Split('?', 2)[1].Split('#')[0] : "";
+        var kept = new List<string>();
+        var applied = false;
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var name = pair.Split('=', 2)[0];
+            if (name.Equals("search", StringComparison.OrdinalIgnoreCase)) { applied = true; continue; }
+            if (name.Equals("page", StringComparison.OrdinalIgnoreCase)) continue;
+            kept.Add(pair);
+        }
+        if (!applied) return null;
+        var fragment = relative.Contains('#') ? "#" + relative.Split('#', 2)[1] : "";
+        return kept.Count == 0 ? "/admin/claims" + fragment
+            : $"/admin/claims?{string.Join("&", kept)}{fragment}";
+    }
     private void ClearAdminSearch()
     {
         // Idempotent: Escape reaches here from both the input handler
         // and the document-level overlay handler; the second call
-        // must not recreate the input again or steal focus.
-        if (_adminSearch.Length == 0 && !_searchOpen && _suggestions.Count == 0) return;
+        // must not recreate the input again, steal focus, or repeat
+        // the cleared-URL navigation while it is still landing.
+        var clearedUrl = AppliedClaimsUrlWithoutSearch();
+        if (_adminSearch.Length == 0 && !_searchOpen && _suggestions.Count == 0
+                && (clearedUrl is null || clearedUrl == _clearedClaimsUrl)) return;
         CancelPendingSearch();
         _adminSearch = ""; _adminSearchInitial = ""; _suggestions = []; _searchResetKey++;
         _arrowSelected = false;
         _focusSearch = true;
         StateHasChanged();
+        if (clearedUrl is null) return;
+        _clearedClaimsUrl = clearedUrl;
+        // Replace, not push: clearing is state sync like the list
+        // clear, so Back does not return to the cleared search.
+        // Same-path query navigation reloads AdminSection from the
+        // new query (local skeleton, no whole-page transition).
+        try { Navigation.NavigateTo(clearedUrl, replace: true); }
+        catch { try { Navigation.NavigateTo(clearedUrl, forceLoad: true); } catch { } }
     }
     private void OnAdminSearchChanged(ChangeEventArgs e)
     {

@@ -1263,6 +1263,12 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("value=\"@_adminSearchInitial\"", adminLayout);
         Assert.Contains("aria-selected=\"@((index == _selectedSuggestion).ToString().ToLowerInvariant())\"", adminLayout);
         Assert.Contains("RestoreAdminSearchInitial", adminLayout);
+        // Top global clear after Enter/click emptied the header but
+        // left the applied Claims ?search= URL/result filtered:
+        // clear must navigate (replace) to the Claims URL without
+        // search so the section reloads unfiltered.
+        Assert.Contains("AppliedClaimsUrlWithoutSearch", adminLayout);
+        Assert.Contains("Navigation.NavigateTo(clearedUrl, replace: true)", adminLayout);
         var notificationCenter = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
         var notificationState = RepoFile("src", "TNI.Blazor", "Services", "Notifications", "NotificationCenterState.cs");
         Assert.Contains("State.MutationVersion", notificationCenter);
