@@ -1380,6 +1380,16 @@ window.tniNavigation = (() => {
         }
         return values;
     }
+    // Search/date inputs are DOM-owned while typing (no Blazor value
+    // attribute): a stale bound value re-rendered mid-entry truncated
+    // rapid search text and reset native date segments. Components
+    // call this only when the restored/cleared initial value changes.
+    function setElementValue(element, value) {
+        if (!element) return false;
+        const next = value ?? '';
+        if (element.value !== next) element.value = next;
+        return true;
+    }
     function userTimeZone() {
         try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; }
         catch { return null; }
@@ -2112,6 +2122,7 @@ window.tniNavigation = (() => {
         userTimeZoneOffsetMinutes,
         inputValue,
         inputValues,
+        setElementValue,
         datePickerOpensUp,
         clearGlobalSearch,
         clearSearchParam,

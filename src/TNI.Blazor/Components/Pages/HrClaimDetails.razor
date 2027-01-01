@@ -612,6 +612,8 @@
     private string? _copyApplicationIdStatus;
     private CancellationTokenSource? _copyApplicationIdFeedbackCts;
     private int _detailsLoadVersion;
+    private bool _disposed;
+    private CancellationTokenSource? _detailsCancellation;
 
     protected override Task OnParametersSetAsync() => LoadDetailsAsync();
 
@@ -637,13 +639,20 @@
         _copyApplicationIdStatus = null;
         _copyApplicationReferenceStatus = null;
         var requestVersion = Interlocked.Increment(ref _detailsLoadVersion);
+        var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var previousCancellation = _detailsCancellation;
+        _detailsCancellation = cancellation;
+        previousCancellation?.Cancel();
         _isLoading = true;
         _error = null;
         _details = null;
-        await InvokeAsync(StateHasChanged);
+        if (!_disposed)
+        {
+            try { await InvokeAsync(StateHasChanged); } catch { }
+        }
         try
         {
-            var details = await HrClaimsService.GetDetailsAsync(ApplicationId);
+            var details = await HrClaimsService.GetDetailsAsync(ApplicationId, cancellation.Token);
             if (requestVersion != Volatile.Read(ref _detailsLoadVersion)) return;
             _details = details;
             if (_details is null) _error = "The HR service returned no claim details.";
@@ -651,6 +660,7 @@
                 _details.Assessment is not null && !HasAdverseFinding(_details.Assessment.AssessmentJson))
                 _approvedAmount = _details.Application.ActualAmountPaid;
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (SessionExpiredException) { }
         catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
         {
@@ -668,6 +678,9 @@
         finally
         {
             if (requestVersion == Volatile.Read(ref _detailsLoadVersion)) _isLoading = false;
+            if (ReferenceEquals(_detailsCancellation, cancellation))
+                _detailsCancellation = null;
+            cancellation.Dispose();
         }
     }
 
@@ -1261,7 +1274,7 @@
             _copyApplicationIdStatus = "Failed";
         }
 
-        await InvokeAsync(StateHasChanged);
+        if (!_disposed) { try { await InvokeAsync(StateHasChanged); } catch { } }
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(3), feedbackCts.Token);
@@ -1269,7 +1282,7 @@
             {
                 _copyApplicationIdStatus = null;
                 _copyApplicationIdFeedbackCts = null;
-                await InvokeAsync(StateHasChanged);
+                if (!_disposed) { try { await InvokeAsync(StateHasChanged); } catch { } }
             }
         }
         catch (OperationCanceledException) { }
@@ -1299,7 +1312,7 @@
             if (!ReferenceEquals(_copyApplicationReferenceFeedbackCts, feedbackCts)) return;
             _copyApplicationReferenceStatus = "Failed";
         }
-        await InvokeAsync(StateHasChanged);
+        if (!_disposed) { try { await InvokeAsync(StateHasChanged); } catch { } }
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(3), feedbackCts.Token);
@@ -1307,7 +1320,7 @@
             {
                 _copyApplicationReferenceStatus = null;
                 _copyApplicationReferenceFeedbackCts = null;
-                await InvokeAsync(StateHasChanged);
+                if (!_disposed) { try { await InvokeAsync(StateHasChanged); } catch { } }
             }
         }
         catch (OperationCanceledException) { }
@@ -1316,6 +1329,12 @@
 
     public void Dispose()
     {
+        // Back during the details load disposed this page while
+        // its continuation still completed/rendered, faulting the
+        // circuit (blank page + Rejoining on return to the queue).
+        _disposed = true;
+        Interlocked.Increment(ref _detailsLoadVersion);
+        _detailsCancellation?.Cancel();
         _copyApplicationReferenceFeedbackCts?.Cancel();
         _copyApplicationReferenceFeedbackCts?.Dispose();
         _copyApplicationReferenceFeedbackCts = null;

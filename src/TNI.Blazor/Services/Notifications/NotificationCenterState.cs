@@ -19,6 +19,10 @@ public sealed class NotificationCenterState
     public bool Loaded { get; set; }
     public DateTime LastLoadedUtc { get; set; } = DateTime.MinValue;
     public Task? LoadTask { get; set; }
+    // Shared across Employee/Admin centres: a load started by one
+    // layout before Mark read/dismiss in the other must not apply
+    // its pre-mutation snapshot and auto-change the badge back.
+    public int MutationVersion { get; set; }
     public event Action? Changed;
     public void NotifyChanged() => Changed?.Invoke();
 

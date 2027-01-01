@@ -180,7 +180,7 @@
     private bool _muted;
     private string? _error;
     private Task? _loadTask;
-    private int _mutationVersion;
+    private bool _disposed;
     private int _loadSequence;
     private Microsoft.JSInterop.DotNetObjectReference<TniNotificationCenter>? _selfReference;
     private DateTime _lastLoadedUtc = DateTime.MinValue;
@@ -188,10 +188,18 @@
 
     protected override void OnInitialized()
     {
+        State.Changed += OnSharedStateChanged;
         RestoreFromState();
         _loading = !_loaded;
         _ = LoadAsync();
         _ = PollAsync();
+    }
+
+    private void OnSharedStateChanged()
+    {
+        if (_disposed) return;
+        RestoreFromState();
+        _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 
     private void RestoreFromState()
@@ -249,9 +257,14 @@
             // loading effect and restore its result instead of a second
             // API request.
             _loading = true;
+            var sharedMutationVersion = State.MutationVersion;
             _loadTask = shared.ContinueWith(_ => InvokeAsync(() =>
             {
-                RestoreFromState();
+                // A mutation during the shared load makes its
+                // snapshot stale; restoring it auto-changed the
+                // badge. The owner discards and reloads instead.
+                if (sharedMutationVersion == State.MutationVersion)
+                    RestoreFromState();
                 _loading = false;
                 StateHasChanged();
             }), TaskScheduler.Default).Unwrap();
@@ -270,7 +283,7 @@
 
     private async Task LoadCoreAsync()
     {
-        var mutationVersion = _mutationVersion;
+        var mutationVersion = State.MutationVersion;
         var loadSequence = ++_loadSequence;
         _loading = true;
         try { await InvokeAsync(StateHasChanged); } catch { }
@@ -278,7 +291,7 @@
         {
             var result = await Api.GetAsync<NotificationList>("/api/notifications?filter=all&take=100");
             if (result is null) return;
-            if (mutationVersion != _mutationVersion)
+            if (mutationVersion != State.MutationVersion)
             {
                 // Mark read/dismiss happened while this load was in
                 // flight: its snapshot predates the mutation, so
@@ -298,7 +311,7 @@
             _error = null;
             SaveToState();
             if (_selected is not null)
-                _selected = _items.FirstOrDefault(x => x.Key == _selected.Key) ?? _selected;
+                _selected = _items.FirstOrDefault(x => x.Key == _selected.Key);
             // New unread notifications chime (gesture-safe, mutable).
             if (!firstLoad && _unread > previousUnread)
             {
@@ -360,7 +373,7 @@
 
     private async Task SetReadAsync(NotificationCenterState.Item item, bool read)
     {
-        _mutationVersion++;
+        State.MutationVersion++;
         ApplyRead(item.Key, read);
         try
         {
@@ -384,7 +397,7 @@
 
     private async Task DismissAsync(NotificationCenterState.Item item)
     {
-        _mutationVersion++;
+        State.MutationVersion++;
         // Optimistic: remove now, persist, then reconcile in background.
         if (_items.RemoveAll(x => x.Key == item.Key) > 0)
         {
@@ -405,7 +418,7 @@
 
     private async Task ReadAllAsync()
     {
-        _mutationVersion++;
+        State.MutationVersion++;
         _items = _items.Select(x => x with { IsRead = true }).ToList();
         _unread = 0;
         if (_selected is not null) _selected = _selected with { IsRead = true };
@@ -421,7 +434,7 @@
 
     private async Task ClearAllAsync()
     {
-        _mutationVersion++;
+        State.MutationVersion++;
         _items = [];
         _unread = 0;
         _total = 0;
@@ -444,6 +457,8 @@
 
     public void Dispose()
     {
+        _disposed = true;
+        State.Changed -= OnSharedStateChanged;
         _pollCts.Cancel();
         _pollCts.Dispose();
         if (_selfReference is not null)

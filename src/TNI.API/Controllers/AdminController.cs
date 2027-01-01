@@ -637,16 +637,47 @@ public sealed class AdminController : ControllerBase
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 100);
         var query = from d in _db.TniApplicationDocuments.AsNoTracking()
                     join a in _db.TniApplications.AsNoTracking() on d.ApplicationId equals a.Id
-                    select new { d, a };
+                    join u in _db.Users.AsNoTracking() on a.EmployeeUserId equals u.Id into owners
+                    from u in owners.DefaultIfEmpty()
+                    select new { d, a, u };
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            var compact = term.Replace("-", "").Replace("_", "").Replace(" ", "");
-            query = query.Where(x => x.d.OriginalFileName.Contains(term) || x.a.ApplicationNumber.Contains(term)
-                || x.a.ApplicationNumber.Replace("-", "").Contains(compact)
-                || x.a.EmployeeId.Contains(term) || x.a.CertificationName.Contains(term)
-                || x.a.Provider.Contains(term) || x.a.ExamCode.Contains(term)
-                || x.a.ExamCode.Replace("-", "").Contains(compact));
+            // Token-by-token like Claims, including the visible claim
+            // status label: Documents "Closed" returned 0 because
+            // this endpoint never matched application status at all,
+            // while its rows belong to Approved — Closed /
+            // Rejected — Closed claims. Document type/verification
+            // labels are searchable for the same reason.
+            foreach (var token in search.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6))
+            {
+                var term = token;
+                var compact = term.Replace("-", "").Replace("_", "");
+                var isId = Guid.TryParse(term, out var claimId);
+                var statuses = Enum.GetValues<TniApplicationStatus>()
+                    .Where(st => st.MatchesSearchToken(term))
+                    .ToArray();
+                var documentTypes = Enum.GetValues<TniDocumentType>()
+                    .Where(type => type.ToString().Contains(compact, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                var verificationStatuses = Enum.GetValues<DocumentVerificationStatus>()
+                    .Where(status => status.ToString().Contains(compact, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                query = query.Where(x => (isId && x.a.Id == claimId)
+                    || statuses.Contains(x.a.Status)
+                    || documentTypes.Contains(x.d.DocumentType)
+                    || verificationStatuses.Contains(x.d.VerificationStatus)
+                    || x.d.OriginalFileName.Contains(term)
+                    || x.a.ApplicationNumber.Contains(term)
+                    || x.a.ApplicationNumber.Replace("-", "").Contains(compact)
+                    || x.a.ApprovalReference.Contains(term)
+                    || x.a.ApprovalReference.Replace("-", "").Contains(compact)
+                    || x.a.EmployeeId.Contains(term) || x.a.CertificationName.Contains(term)
+                    || x.a.Provider.Contains(term) || x.a.Category.Contains(term)
+                    || x.a.Result.Contains(term) || x.a.ExamCode.Contains(term)
+                    || x.a.ExamCode.Replace("-", "").Contains(compact)
+                    || (x.u != null && ((x.u.Email != null && x.u.Email.Contains(term))
+                        || x.u.FullName.Contains(term) || x.u.EmployeeId.Contains(term))));
+            }
         }
         if (ParseEnum<TniDocumentType>(type) is { } documentType)
             query = query.Where(x => x.d.DocumentType == documentType);

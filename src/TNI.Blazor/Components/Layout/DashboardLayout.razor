@@ -280,7 +280,6 @@
                             <input id="employee-claim-search" data-employee-global-search="true" @key="_searchInputKey" @ref="_headerSearchInput"
                                    type="text" role="searchbox"
                                    autocomplete="off"
-                                   value="@_headerInitial"
                                    placeholder="Search application ID, reference or certification..."
                                    @oninput="HandleGlobalSearchInputAsync"
                                    @onkeydown="HandleSearchKeyDown"
@@ -309,7 +308,7 @@
                                     {
                                         <button type="button" role="option" aria-selected="@((result == SelectedGlobalResult).ToString().ToLowerInvariant())" @onmousedown:preventDefault @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 @(result == SelectedGlobalResult ? "bg-blue-100" : "")">
                                             <span class="block truncate text-sm font-semibold text-slate-800">@result.CertificationName</span>
-                                            <span class="block truncate text-xs text-slate-500">@result.ApplicationNumber · Ref: @result.ApprovalReference</span>
+                                            <span class="block truncate text-xs text-slate-500">@result.ApplicationNumber · Ref: @result.ApprovalReference · @GlobalStatusLabel(result.Status)</span>
                                         </button>
                                     }
                                 </div>
@@ -388,6 +387,7 @@
     private string? _searchTerm;
     private string? _headerTerm;
     private string? _headerInitial;
+    private string? _appliedHeaderInitial;
     private CancellationTokenSource? _searchDebounceCts;
     private bool _disposed;
     private IReadOnlyList<TNI.Blazor.Models.Applications.MyApplicationSummary> _globalApplications = [];
@@ -538,6 +538,7 @@
             x.Provider.Contains(token, StringComparison.OrdinalIgnoreCase) ||
             (x.Category ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase) ||
             x.Status.Contains(token.Replace("-", ""), StringComparison.OrdinalIgnoreCase) ||
+            GlobalStatusLabel(x.Status).Contains(token, StringComparison.OrdinalIgnoreCase) ||
             (x.ExamCode ?? string.Empty).Contains(token, StringComparison.OrdinalIgnoreCase) ||
             // AB101 finds AB-101; hyphenless ID/reference too.
             (x.ExamCode ?? string.Empty).Replace("-", "").Contains(token.Replace("-", ""), StringComparison.OrdinalIgnoreCase) ||
@@ -546,6 +547,20 @@
             .Take(3)
             .ToList();
     }
+
+    // Global suggestions must match the visible status label:
+    // "Closed" found nothing because only the raw Approved/Rejected
+    // enum names were searched, while rows/badges read
+    // Approved — Closed / Rejected — Closed.
+    private static string GlobalStatusLabel(string status) => status switch
+    {
+        "Approved" => "Approved — Closed",
+        "Rejected" => "Rejected — Closed",
+        "UnderReview" => "Under Review",
+        "DocumentReviewRequired" => "Document Review Required",
+        "InformationRequested" => "Information Requested",
+        _ => status
+    };
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
@@ -647,6 +662,17 @@
             await JS.InvokeVoidAsync("tniNavigation.focusDrawer", _mobileDrawer);
         }
 
+        // DOM-owned while typing (see AdminLayout): only a
+        // restored/cleared initial value is applied to the input.
+        if (!string.Equals(_appliedHeaderInitial, _headerInitial ?? string.Empty, StringComparison.Ordinal))
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("tniNavigation.setElementValue", _headerSearchInput, _headerInitial ?? string.Empty);
+                _appliedHeaderInitial = _headerInitial ?? string.Empty;
+            }
+            catch { }
+        }
         if (_focusHeaderSearchAfterRender)
         {
             _focusHeaderSearchAfterRender = false;

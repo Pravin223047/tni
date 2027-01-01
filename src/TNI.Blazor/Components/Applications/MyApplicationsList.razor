@@ -58,7 +58,7 @@
                            autocomplete="off"
                            spellcheck="false"
                            placeholder="Application ID, application reference, certification or provider"
-                           value="@_searchInitial" @oninput="OnSearchInput" />
+                           @oninput="OnSearchInput" />
 
                     @if (!string.IsNullOrEmpty(_search))
                     {
@@ -713,6 +713,7 @@
 
     private string _search = string.Empty;
     private string _searchInitial = string.Empty;
+    private string? _appliedSearchInitial;
     private int _searchInputKey;
     private string? _lastSearchTextParameter;
     private string? _lastHeaderSearchText;
@@ -846,6 +847,7 @@
             {
                 _search = incomingSearch;
                 _searchInitial = incomingSearch;
+                _appliedSearchInitial = null;
                 _searchInputKey++;
                 _page = 1;
             }
@@ -860,6 +862,7 @@
 
             _search = HeaderSearchText ?? string.Empty;
             _searchInitial = _search;
+            _appliedSearchInitial = null;
             _searchInputKey++;
             _page = 1;
         }
@@ -931,6 +934,16 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // DOM-owned while typing; apply restored/cleared value only.
+        if (!string.Equals(_appliedSearchInitial, _searchInitial, StringComparison.Ordinal))
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("tniNavigation.setElementValue", _searchInput, _searchInitial);
+                _appliedSearchInitial = _searchInitial;
+            }
+            catch { }
+        }
         if (_focusSearchAfterRender)
         {
             _focusSearchAfterRender = false;

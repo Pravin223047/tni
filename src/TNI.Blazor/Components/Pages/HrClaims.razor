@@ -61,7 +61,7 @@
                     <span class="mb-1.5 block uppercase tracking-wide text-slate-500">Search claims</span>
                     <div class="relative min-w-0">
                         <input @key="_searchInputKey" @ref="_searchInput" id="hr-claims-search" type="text" role="searchbox"
-                               value="@_searchInitial" @oninput="OnSearchInput"
+                               @oninput="OnSearchInput"
                                autocomplete="off" spellcheck="false" aria-label="Search claims"
                                placeholder="Application ID, employee ID or name, approval reference, exam"
                                class="box-border h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
@@ -352,7 +352,7 @@
             if (!ReferenceEquals(_copyFeedbackCts, cts)) return;
             _copyReferenceStatus = "Failed";
         }
-        await InvokeAsync(StateHasChanged);
+        if (!_disposed) { try { await InvokeAsync(StateHasChanged); } catch { } }
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(3), cts.Token);
@@ -362,7 +362,7 @@
                 _copyFeedbackApplicationId = null;
                 _copyFeedbackTarget = null;
                 _copyFeedbackCts = null;
-                await InvokeAsync(StateHasChanged);
+                if (!_disposed) { try { await InvokeAsync(StateHasChanged); } catch { } }
             }
         }
         catch (OperationCanceledException) { }
@@ -371,6 +371,12 @@
 
     public void Dispose()
     {
+        // Back during a queue load disposed this page while the
+        // load continuation still rendered into it, faulting the
+        // circuit (blank page + Rejoining). Invalidate + cancel
+        // every in-flight continuation before disposal completes.
+        _disposed = true;
+        Interlocked.Increment(ref _loadVersion);
         _copyFeedbackCts?.Cancel();
         _searchDebounceCts?.Cancel();
         _loadCancellation?.Cancel();
@@ -378,10 +384,20 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_focusSearchAfterRender)
+        // DOM-owned while typing; apply restored/cleared value only.
+        if (!string.Equals(_appliedSearchInitial, _searchInitial, StringComparison.Ordinal))
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("tniNavigation.setElementValue", _searchInput, _searchInitial);
+                _appliedSearchInitial = _searchInitial;
+            }
+            catch { }
+        }
+        if (_focusSearchAfterRender && !_disposed)
         {
             _focusSearchAfterRender = false;
-            await _searchInput.FocusAsync();
+            try { await _searchInput.FocusAsync(); } catch { }
         }
     }
 
@@ -394,6 +410,7 @@
     private IReadOnlyList<HrClaimQueueItem> _items = Array.Empty<HrClaimQueueItem>();
     private string _search = string.Empty;
     private string _searchInitial = string.Empty;
+    private string? _appliedSearchInitial;
     private int _searchInputKey;
     private ElementReference _searchInput;
     private CancellationTokenSource? _searchDebounceCts;
@@ -410,6 +427,7 @@
     private bool _isLoading = true;
     private bool _queueCountsLoaded;
     private int _loadVersion;
+    private bool _disposed;
     private CancellationTokenSource? _loadCancellation;
     private string? _error;
     private string? _accessDenied;
@@ -445,6 +463,7 @@
         CancelPendingSearch();
         _search = querySearch;
         _searchInitial = querySearch;
+        _appliedSearchInitial = null;
         _searchInputKey++;
         _page = Math.Max(1, PageQuery ?? 1);
         _ = LoadQueueAsync();
@@ -489,7 +508,10 @@
         _isLoading = true;
         _error = null;
         _accessDenied = null;
-        await InvokeAsync(StateHasChanged);
+        if (!_disposed)
+        {
+            try { await InvokeAsync(StateHasChanged); } catch { }
+        }
         try
         {
             var resultTask = HrClaimsService.GetQueueAsync(searchSnapshot, statusSnapshot, sortSnapshot, directionSnapshot, pageSnapshot, pageSizeSnapshot, cancellation.Token);
@@ -549,7 +571,10 @@
             {
                 _loadCancellation = null;
                 _isLoading = false;
-                await InvokeAsync(StateHasChanged);
+                if (!_disposed)
+                {
+                    try { await InvokeAsync(StateHasChanged); } catch { }
+                }
             }
             cancellation.Dispose();
         }

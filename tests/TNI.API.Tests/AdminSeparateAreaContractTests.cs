@@ -1224,5 +1224,34 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("(transient blank/zero", section);
         Assert.Contains("(_loading && _documents.Count == 0)", section);
         Assert.DoesNotContain("_users.Count == 0 && _claims.Count == 0 && _documents.Count == 0", section);
+        // b2b49c4 QA residuals: Documents "Closed" search never
+        // matched claim status; bound stale search/date values
+        // truncated rapid typing and reset manual date segments;
+        // employee global suggestions matched only raw status;
+        // a pre-mutation notification load from another layout
+        // auto-changed the badge; HR Back during a load rendered
+        // into the disposed page (blank + Rejoining).
+        Assert.Contains("Documents \"Closed\" returned 0", adminClaimsController);
+        Assert.Contains("documentTypes.Contains(x.d.DocumentType)", adminClaimsController);
+        Assert.Contains("setElementValue", navJs);
+        Assert.Contains("DOM-owned while typing", section);
+        Assert.DoesNotContain("value=\"@_searchInitial\"", section);
+        Assert.DoesNotContain("value=\"@_timelineFrom\"", section);
+        Assert.DoesNotContain("value=\"@_timelineTo\"", section);
+        Assert.Contains("GlobalStatusLabel(x.Status).Contains(token", dashboardLayout);
+        Assert.Contains("Approved — Closed", dashboardLayout);
+        Assert.DoesNotContain("value=\"@_headerInitial\"", dashboardLayout);
+        var adminLayout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.DoesNotContain("value=\"@_adminSearchInitial\"", adminLayout);
+        var notificationCenter = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
+        var notificationState = RepoFile("src", "TNI.Blazor", "Services", "Notifications", "NotificationCenterState.cs");
+        Assert.Contains("State.MutationVersion", notificationCenter);
+        Assert.Contains("public int MutationVersion", notificationState);
+        Assert.Contains("Opening a notification must not auto-mark it read", notificationCenter);
+        var hrDetails = RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor");
+        Assert.Contains("blank page + Rejoining", hrClaims);
+        Assert.Contains("blank page + Rejoining", hrDetails);
+        Assert.Contains("_detailsCancellation?.Cancel()", hrDetails);
+        Assert.DoesNotContain("value=\"@_searchInitial\"", hrClaims);
     }
 }

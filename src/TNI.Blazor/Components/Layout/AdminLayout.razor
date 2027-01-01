@@ -104,7 +104,7 @@
                             <div id="admin-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                                 <span class="sr-only">Search claims</span>
                                 <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="ActivateAdminSearchAsync" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
-                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" value="@_adminSearchInitial" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results" 
+                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" aria-expanded="@_searchOpen" aria-controls="admin-claim-results"
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
                                            placeholder="Search claims, Application ID or employee..."
@@ -236,6 +236,7 @@
     private DotNetObjectReference<AdminLayout>? _overlayReference;
     private bool _overlayRegistered;
     private string _adminSearchInitial = "";
+    private string? _appliedAdminSearchInitial;
     private CancellationTokenSource? _searchDebounceCts;
     private readonly Dictionary<string, List<ClaimSuggestion>> _suggestionCache = new(StringComparer.OrdinalIgnoreCase);
     private Task? _searchLoadTask;
@@ -366,6 +367,18 @@
         // transition). OnParametersSet clears it when the router
         // supplies the target Body fragment.
         _currentPath = current;
+        // DOM-owned while typing: apply the restored/cleared value
+        // only when it changes. A bound stale value re-rendered
+        // during rapid typing truncated the search text.
+        if (!string.Equals(_appliedAdminSearchInitial, _adminSearchInitial, StringComparison.Ordinal))
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("tniNavigation.setElementValue", _searchInput, _adminSearchInitial);
+                _appliedAdminSearchInitial = _adminSearchInitial;
+            }
+            catch { }
+        }
         if (_focusSearch)
         {
             _focusSearch = false;
