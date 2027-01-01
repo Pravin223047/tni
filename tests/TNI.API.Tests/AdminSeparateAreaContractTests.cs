@@ -940,7 +940,7 @@ public sealed class AdminSeparateAreaContractTests
         // shrank/clipped audit; current-documents stat vs all-version
         // uploads looked like a count mismatch; drill had no URL
         // state/scroll/equal cards and stale pages returned empty.
-        Assert.Contains("min-w-28 flex-1", section);
+        Assert.Contains("min-w-32 flex-1", section);
         Assert.DoesNotContain("min-w-[4.75rem]", section);
         Assert.Contains("tzOffsetMinutes", adminController);
         Assert.Contains("userTimeZoneOffsetMinutes", navJs);
@@ -948,13 +948,36 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("clickEvent.defaultPrevented", navJs);
         Assert.Contains("Cover from below the header", navJs);
         Assert.Contains("Re-mark the final target", navJs);
-        Assert.Contains("DashboardCardHeightClass", section);
+        Assert.Contains("DashboardCardHeightStyle", section);
         Assert.Contains("Current documents", section);
         Assert.Contains("document uploads (all versions)", section);
         Assert.Contains("bucketStart", section);
         Assert.Contains("pushUrlState", navJs);
         Assert.Contains("scrollIntoViewById", navJs);
         Assert.Contains("ClampPage", adminController);
+        // ecab806 residuals: bare custom reload labelled/loaded as
+        // Last 6 months; pending bucket re-opened drill after rapid
+        // range change; hour buckets had no date/timezone and no
+        // scroll affordance; fixed card height gapped page 2/drill;
+        // notification badge auto-changed from stale cached state;
+        // transition overlay timed out onto the stale page.
+        Assert.Contains("CanLoadTimeline", section);
+        Assert.Contains("Choose From and To dates, then Apply range", section);
+        Assert.Contains("Restore once only", section);
+        Assert.Contains("OnCustomTimelineDateChanged", section);
+        Assert.Contains("dd MMM HH:00", adminController);
+        Assert.Contains("your time (UTC", section);
+        Assert.Contains("Scroll sideways to see all", section);
+        Assert.Contains("actual Recent claims row count", section);
+        var notificationsController = RepoFile("src", "TNI.API", "Controllers", "NotificationsController.cs");
+        Assert.Contains("Only the raw", notificationsController);
+        Assert.Contains("read/dismiss state is applied fresh", notificationsController);
+        Assert.Contains("_mutationVersion", centre);
+        Assert.Contains("data-current-path", layout);
+        Assert.Contains("data-current-path", dashboardLayout);
+        Assert.Contains("renderedTarget", navJs);
+        Assert.DoesNotContain("elapsed > 2500", navJs);
+        Assert.Contains("Rapid A -> B -> A", navJs);
         Assert.Contains("Back only within the modelled app stack", navJs);
         Assert.Contains("url.search === window.location.search", navJs);
         Assert.Contains("Global-search suggestion buttons navigate programmatically", navJs);

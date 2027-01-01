@@ -13,7 +13,7 @@
 <div id="tni-notifications" class="relative" @onkeydown="OnKeyDown">
     <button type="button" title="@(_loading ? "Loading notifications" : "Notifications")"
             aria-label="@(_loading && !_loaded ? "Notifications, loading" : !_loaded ? "Notifications" : _unread == 0 ? "Notifications, none unread" : _unread == 1 ? "Notifications, 1 unread" : $"Notifications, {_unread} unread")"
-            aria-busy="@_loading"
+            aria-busy="@(_loading.ToString().ToLowerInvariant())"
             aria-expanded="@_open" aria-haspopup="true" @onclick="ToggleAsync"
             class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
         <svg class="size-5 @(_loading ? "animate-pulse motion-reduce:animate-none" : "")" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
@@ -180,6 +180,8 @@
     private bool _muted;
     private string? _error;
     private Task? _loadTask;
+    private int _mutationVersion;
+    private int _loadSequence;
     private Microsoft.JSInterop.DotNetObjectReference<TniNotificationCenter>? _selfReference;
     private DateTime _lastLoadedUtc = DateTime.MinValue;
     private readonly CancellationTokenSource _pollCts = new();
@@ -268,12 +270,24 @@
 
     private async Task LoadCoreAsync()
     {
+        var mutationVersion = _mutationVersion;
+        var loadSequence = ++_loadSequence;
         _loading = true;
         try { await InvokeAsync(StateHasChanged); } catch { }
         try
         {
             var result = await Api.GetAsync<NotificationList>("/api/notifications?filter=all&take=100");
             if (result is null) return;
+            if (mutationVersion != _mutationVersion)
+            {
+                // Mark read/dismiss happened while this load was in
+                // flight: its snapshot predates the mutation, so
+                // applying it auto-changed the badge back. Discard
+                // and reconcile with a fresh load instead.
+                _loadTask = null;
+                _ = LoadAsync(force: true);
+                return;
+            }
             var previousUnread = _unread;
             var firstLoad = !_loaded;
             _items = result.Items ?? [];
@@ -299,7 +313,7 @@
         }
         finally
         {
-            _loading = false;
+            if (loadSequence == _loadSequence) _loading = false;
             try { await InvokeAsync(StateHasChanged); } catch { }
         }
     }
@@ -346,6 +360,7 @@
 
     private async Task SetReadAsync(NotificationCenterState.Item item, bool read)
     {
+        _mutationVersion++;
         ApplyRead(item.Key, read);
         try
         {
@@ -369,6 +384,7 @@
 
     private async Task DismissAsync(NotificationCenterState.Item item)
     {
+        _mutationVersion++;
         // Optimistic: remove now, persist, then reconcile in background.
         if (_items.RemoveAll(x => x.Key == item.Key) > 0)
         {
@@ -389,6 +405,7 @@
 
     private async Task ReadAllAsync()
     {
+        _mutationVersion++;
         _items = _items.Select(x => x with { IsRead = true }).ToList();
         _unread = 0;
         if (_selected is not null) _selected = _selected with { IsRead = true };
@@ -404,6 +421,7 @@
 
     private async Task ClearAllAsync()
     {
+        _mutationVersion++;
         _items = [];
         _unread = 0;
         _total = 0;

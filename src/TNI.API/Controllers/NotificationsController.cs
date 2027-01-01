@@ -141,26 +141,46 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
     }
 
     private sealed record Derived(NotificationItem Item, bool Dismissed);
+    private sealed record RawNotification(
+        string Key, string Category, string Title, string Detail, string Href,
+        string Severity, DateTime At);
 
     // Derived notifications change only when claims/jobs change; a short
     // per-user cache makes bell/panel/poll loads instant instead of
-    // re-running every derivation query on each open. Mutations above
-    // invalidate the caller's entry immediately.
+    // re-running every derivation query on each open. Only the raw
+    // derived set is cached: read/dismiss state is applied fresh on
+    // every request. Caching the state-applied list let an in-flight
+    // derivation that started before Mark read/dismiss re-cache the
+    // old unread state after the mutation invalidated the entry, so
+    // the badge auto-changed back on the next poll/open.
     private string CacheKey(Guid userId) =>
         $"notifications:{userId:D}:{TniAdminPolicy.IsExactAdmin(User)}:{TniAdminPolicy.HasHrAccess(User)}";
 
     private async Task<List<Derived>> DeriveAsync(Guid userId, CancellationToken ct)
     {
-        if (cache.TryGetValue(CacheKey(userId), out List<Derived>? cached) && cached is not null)
-            return cached;
-        var derived = await DeriveCoreAsync(userId, ct);
-        cache.Set(CacheKey(userId), derived, TimeSpan.FromSeconds(10));
-        return derived;
+        if (!cache.TryGetValue(CacheKey(userId), out List<RawNotification>? raw) || raw is null)
+        {
+            raw = await DeriveCoreAsync(userId, ct);
+            cache.Set(CacheKey(userId), raw, TimeSpan.FromSeconds(10));
+        }
+        var keys = raw.Select(x => x.Key).ToList();
+        var states = await db.TniNotificationStates.AsNoTracking()
+            .Where(x => x.UserId == userId && keys.Contains(x.NotificationKey))
+            .ToDictionaryAsync(x => x.NotificationKey, ct);
+        return raw.Select(x =>
+            {
+                states.TryGetValue(x.Key, out var state);
+                return new Derived(
+                    new NotificationItem(x.Key, x.Category, x.Title, x.Detail, x.Href,
+                        x.Severity, x.At, state?.IsRead ?? false),
+                    state?.IsDismissed ?? false);
+            })
+            .ToList();
     }
 
-    private async Task<List<Derived>> DeriveCoreAsync(Guid userId, CancellationToken ct)
+    private async Task<List<RawNotification>> DeriveCoreAsync(Guid userId, CancellationToken ct)
     {
-        var raw = new List<(string Key, string Category, string Title, string Detail, string Href, string Severity, DateTime At)>();
+        var raw = new List<RawNotification>();
         var isExactAdmin = TniAdminPolicy.IsExactAdmin(User);
         var hasHrAccess = TniAdminPolicy.HasHrAccess(User);
 
@@ -196,7 +216,7 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
         }).ToList();
         foreach (var e in ownEvents)
         {
-            raw.Add((
+            raw.Add(new RawNotification(
                 $"wf:{e.Id:D}", "Employee",
                 $"{Humanize(e.EventType)} — {e.CertificationName}",
                 $"{e.ApplicationNumber} · {e.ExamCode} · Status: {Humanize(e.ToStatus)}" +
@@ -220,7 +240,7 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
                 .ToListAsync(ct);
             foreach (var a in queue)
             {
-                raw.Add((
+                raw.Add(new RawNotification(
                     $"hr:claim:{a.Id:D}:{a.Status}", "HR",
                     $"Claim awaiting HR review — {a.CertificationName}",
                     $"{a.ApplicationNumber} · {a.ExamCode} · Status: {Humanize(a.Status.ToString())}",
@@ -259,7 +279,7 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
             void Alert(string name, string title, int count, string href, string severity)
             {
                 if (count > 0)
-                    raw.Add(($"admin:{name}:{count}", "Admin", title,
+                    raw.Add(new RawNotification($"admin:{name}:{count}", "Admin", title,
                         $"{count} item(s) require attention.", href, severity, now));
             }
             Alert("documents-awaiting", "Documents awaiting HR review", docsAwaiting, "/admin/documents?status=RequiresReview", "warning");
@@ -268,21 +288,9 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
             Alert("pending-claims", "Claims awaiting decision", pendingClaims, "/admin/claims", "info");
         }
 
-        var keys = raw.Select(x => x.Key).ToList();
-        var states = await db.TniNotificationStates.AsNoTracking()
-            .Where(x => x.UserId == userId && keys.Contains(x.NotificationKey))
-            .ToDictionaryAsync(x => x.NotificationKey, ct);
         return raw
             .OrderBy(x => x.Category switch { "Admin" => 0, "HR" => 1, _ => 2 })
             .ThenByDescending(x => x.At)
-            .Select(x =>
-            {
-                states.TryGetValue(x.Key, out var state);
-                return new Derived(
-                    new NotificationItem(x.Key, x.Category, x.Title, x.Detail, x.Href,
-                        x.Severity, x.At, state?.IsRead ?? false),
-                    state?.IsDismissed ?? false);
-            })
             .ToList();
     }
 

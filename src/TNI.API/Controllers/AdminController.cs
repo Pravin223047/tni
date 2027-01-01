@@ -290,7 +290,10 @@ public sealed class AdminController : ControllerBase
             for (var bucketStart = start; bucketStart < end; bucketStart += step)
             {
                 var bucketLabel = granularity == "hour"
-                    ? bucketStart.ToString("HH:00", CultureInfo.InvariantCulture)
+                    // Date + hour in the user's local time: HH:00 alone
+                    // was ambiguous across midnight (two 12:00 buckets
+                    // on different dates looked identical).
+                    ? bucketStart.ToString("dd MMM HH:00", CultureInfo.InvariantCulture)
                     : (end - start).TotalDays <= 7
                         ? bucketStart.ToString("ddd dd MMM", CultureInfo.InvariantCulture)
                         : bucketStart.ToString("dd MMM", CultureInfo.InvariantCulture);

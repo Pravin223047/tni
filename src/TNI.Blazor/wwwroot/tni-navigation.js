@@ -1229,6 +1229,7 @@ window.tniNavigation = (() => {
     let navSkeletonGeneration = 0;
     let navSkeletonCleanup = null;
     let navSkeletonTargetPath = null;
+    let navSkeletonStartPath = null;
     function hideNavigationSkeleton(generation) {
         // Generation guard: a superseded overlay's observer/poll used
         // to call done() after a rapid second click and remove the
@@ -1237,6 +1238,7 @@ window.tniNavigation = (() => {
         // cleans the active one fully, observers and listeners too.
         if (generation !== undefined && generation !== navSkeletonGeneration) return;
         navSkeletonTargetPath = null;
+        navSkeletonStartPath = null;
         if (navSkeletonCleanup) {
             const cleanup = navSkeletonCleanup;
             navSkeletonCleanup = null;
@@ -1250,11 +1252,18 @@ window.tniNavigation = (() => {
         // the same navigation; restarting the overlay each time
         // reset its busy/content tracking and could hand off early.
         if (targetPath && navSkeletonCleanup
-                && navSkeletonTargetPath === targetPath) {
+                && navSkeletonTargetPath === targetPath
+                && navSkeletonStartPath === window.location.pathname) {
             return document.getElementById('tni-nav-skeleton');
         }
+        // Rapid A -> B -> A: the first A overlay started from A, so
+        // deduping the second A click to it kept its old start
+        // signature/path and its completion check could reveal B.
+        // Restart whenever the current path differs from the
+        // overlay's start path.
         hideNavigationSkeleton();
         navSkeletonTargetPath = targetPath || null;
+        navSkeletonStartPath = window.location.pathname;
         const generation = ++navSkeletonGeneration;
         const startPath = window.location.pathname;
         const startedAt = Date.now();
@@ -1323,7 +1332,7 @@ window.tniNavigation = (() => {
             // the previous page title/pill visible above the
             // skeleton (stale/double transition frame).
             let top = Math.min(headerBottom,
-                Math.max(headerBottom, window.innerHeight - 160));
+                Math.max(0, window.innerHeight - 160));
             // Never cover the footer when there is room above it:
             // end at main's bottom / the footer top, capped at the
             // viewport so a long page cannot extend the fixed
@@ -1355,7 +1364,7 @@ window.tniNavigation = (() => {
             // padding-top + card padding pushed the first skeleton
             // row below a 100px overlay, which painted as blank.
             const padTop = height < 240 ? '0.75rem' : '1rem';
-            overlay.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;z-index:35;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#eff6ff,#ffffff);padding:${padTop} ${padRight} 1rem ${padLeft};box-sizing:border-box`;
+            overlay.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;z-index:45;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#eff6ff,#ffffff);padding:${padTop} ${padRight} 1rem ${padLeft};box-sizing:border-box`;
         };
         const row = '<div aria-hidden="true" style="display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.75rem;animation:tni-nav-pulse 1.4s ease-in-out infinite"><span style="width:1.75rem;height:1.75rem;border-radius:.5rem;background:#dbeafe;flex-shrink:0"></span><span style="flex:1;min-width:0"><span style="display:block;height:.875rem;width:66%;border-radius:.25rem;background:#e2e8f0"></span><span style="display:block;height:.75rem;width:50%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span><span style="display:block;height:.75rem;width:33%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span></span></div>';
         overlay.innerHTML = '<div style="width:100%;border:1px solid rgba(255,255,255,.8);border-radius:1.5rem;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,.06);padding:1rem;box-sizing:border-box">'
@@ -1442,6 +1451,8 @@ window.tniNavigation = (() => {
                 return;
             }
             const contentChanged = contentSignature() !== startSignature;
+            const renderedPath = main?.getAttribute('data-current-path');
+            const renderedTarget = !!targetPath && renderedPath === targetPath;
             const elapsed = Date.now() - startedAt;
             // URL arrival alone is not arrival of the page: pushState
             // lands before the SignalR round-trip swaps the body, so
@@ -1452,18 +1463,22 @@ window.tniNavigation = (() => {
             // removing the overlay on that mutation revealed the
             // stale frame. Different-path navigation therefore
             // completes only on this navigation's busy cycle (the
-            // layout skeleton, handed off above or clearing here);
-            // the elapsed fallback covers a busy cycle coalesced
-            // into one render batch or an identical-content target.
+            // layout skeleton, handed off above or clearing here)
+            // or on the layout rendering the target path with busy
+            // clear (data-current-path: a busy cycle coalesced into
+            // one render batch, or an identical-content target).
+            // The old elapsed>2500 fallback revealed the previous
+            // page whenever SignalR was slower than 2.5s.
             // Same-path query navigation never sets layout busy
             // (the handler returns early), so there a content
             // change after a minimum display time completes it.
             const samePathQuery = !!targetPath && targetPath === startPath
                 && !urlAlreadyChanged;
             if (arrived && !busy && (sawBusyCycle
+                    || (renderedTarget && !samePathQuery && elapsed > 150
+                        && (!urlAlreadyChanged || targetPath !== startPath || contentChanged))
                     || (busyAtStart && contentChanged)
-                    || (samePathQuery && contentChanged && elapsed > 400)
-                    || elapsed > 2500)) {
+                    || (samePathQuery && contentChanged && elapsed > 400))) {
                 done();
                 return;
             }
@@ -1480,7 +1495,7 @@ window.tniNavigation = (() => {
             if (elapsed > (arrived ? 12000 : 6000)) done();
         };
         const observer = new MutationObserver(check);
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy', 'data-current-path'] });
         // pushState after the DOM swap fires no mutation, so an
         // arrival whose renders batched before the URL updated was
         // missed by the observer alone. Poll the same check until
@@ -1603,7 +1618,8 @@ window.tniNavigation = (() => {
     }
     function coverHistoryNavigation(target) {
         if (!target) return false;
-        if (navSkeletonCleanup && navSkeletonTargetPath === target) return false;
+        if (navSkeletonCleanup && navSkeletonTargetPath === target
+                && navSkeletonStartPath === window.location.pathname) return false;
         markSidebarActiveForPath(target);
         showNavigationSkeleton(target);
         return true;
