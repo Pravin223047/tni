@@ -118,7 +118,11 @@ window.tniNavigation = (() => {
         }
         if (selected) { delete target.dataset.tniArrowSelected; selected.click(); return; }
         delete target.dataset.tniArrowSelected;
-        const base = target.id === 'admin-claim-search' ? '/admin/claims' : '/applications';
+        // Employee shell: HR/Admin global search targets the HR
+        // queue (all claims); plain employees their own list. The
+        // layout stamps the authorized target on the input.
+        const base = target.id === 'admin-claim-search' ? '/admin/claims'
+            : (target.dataset.globalSearchTarget || '/applications');
         // Typed Enter never reaches the Blazor handler (capture +
         // stopPropagation above), so this anchor URL must preserve
         // the filters already applied on the target page exactly

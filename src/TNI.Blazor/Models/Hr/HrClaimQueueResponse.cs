@@ -17,6 +17,7 @@ public sealed record HrClaimQueueItem
     public string CertificationName { get; init; } = string.Empty;
     public string Provider { get; init; } = string.Empty;
     public string? ExamCode { get; init; }
+    public string? ApprovalReference { get; init; }
     public decimal ClaimedAmount { get; init; }
     public decimal? EligibleAmount { get; init; }
     public string Status { get; init; } = string.Empty;

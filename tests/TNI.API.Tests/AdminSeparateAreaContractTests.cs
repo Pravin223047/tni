@@ -715,6 +715,17 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("employee-global-search", dashboardLayout);
         Assert.Contains("Enter always navigates", dashboardLayout);
         Assert.Contains("MatchGlobalResults", dashboardLayout);
+        // HR/exact-Admin in the employee shell: global search must
+        // cover all reviewable claims, not only their own (DEMO3 /
+        // full Application ID found nothing while Admin worked),
+        // and explicit HR search must include closed claims.
+        Assert.Contains("HasHrAccess(authState.User)", dashboardLayout);
+        Assert.Contains("LoadHrGlobalResultsAsync", dashboardLayout);
+        Assert.Contains("data-global-search-target", dashboardLayout);
+        Assert.Contains("target.dataset.globalSearchTarget", navJs);
+        var hrQueueController = RepoFile("src", "TNI.API", "Controllers", "HrClaimsController.cs");
+        Assert.Contains("explicit search", hrQueueController);
+        Assert.Contains("ApprovalReference", hrQueueController);
         // Employee Forward after a typed 404 URL: the full-load
         // Back reloads the document, so popstate/pending index are
         // gone and syncHistory truncated Forward + pushed a
@@ -748,7 +759,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("NavigateToClaimsSearch", layout);
         Assert.DoesNotContain("WaitAsync", layout);
         Assert.Contains("private void HandleSearchKeyDown", dashboardLayout);
-        Assert.Contains("NavigateToApplicationsSearch", dashboardLayout);
+        Assert.Contains("NavigateToGlobalSearch", dashboardLayout);
         Assert.DoesNotContain("replaceUrlState\", target", dashboardLayout);
         Assert.Contains("Always close deterministically", navJs);
         Assert.Contains("Always dismiss deterministically", navJs);

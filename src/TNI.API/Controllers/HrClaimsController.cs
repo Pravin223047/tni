@@ -48,7 +48,7 @@ public sealed class HrClaimsController : ControllerBase
     public sealed record DecisionRequest(decimal? HrApprovedAmount, string? Remarks, string? Reason,
         string? Disposition, string? ExpectedRowVersion);
     public sealed record QueueItem(Guid ApplicationId, string ApplicationNumber, string EmployeeName,
-        string EmployeeId, string CertificationName, string Provider, string? ExamCode, decimal ClaimedAmount, decimal? EligibleAmount,
+        string EmployeeId, string CertificationName, string Provider, string? ExamCode, string? ApprovalReference, decimal ClaimedAmount, decimal? EligibleAmount,
         string Status, string StatusLabel, DateTime SubmittedAtUtc, int DocumentCount, int RequiredDocumentCount,
         string AssessmentSummary, string EmailStatus, string RowVersion);
     public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
@@ -98,7 +98,11 @@ public sealed class HrClaimsController : ControllerBase
         }
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<TniApplicationStatus>(status, true, out var parsed))
             query = query.Where(x => x.a.Status == parsed);
-        else
+        else if (string.IsNullOrWhiteSpace(search))
+            // Default queue is open work only. An explicit search
+            // (DEMO3, full Application ID, "Closed") must cover
+            // every status, otherwise Approved/Rejected — Closed
+            // claims can never be found by searching.
             query = query.Where(x => x.a.Status == TniApplicationStatus.Submitted
                 || x.a.Status == TniApplicationStatus.UnderReview
                 || x.a.Status == TniApplicationStatus.DocumentReviewRequired
@@ -150,7 +154,7 @@ public sealed class HrClaimsController : ControllerBase
             .ToDictionaryAsync(job => job.ApplicationId, job => job.Status, ct);
 
         var items = rows.Select(x => new QueueItem(x.a.Id, x.a.ApplicationNumber, x.u.FullName, x.a.EmployeeId,
-            x.a.CertificationName, x.a.Provider, x.a.ExamCode, x.a.ActualAmountPaid,
+            x.a.CertificationName, x.a.Provider, x.a.ExamCode, x.a.ApprovalReference, x.a.ActualAmountPaid,
             latestAssessments.TryGetValue(x.a.Id, out var latest) ? RecommendedPayable(latest.AssessmentJson, x.a.ApprovedAmount, x.a.ActualAmountPaid) : null,
             x.a.Status.ToString(), HrStatusLabel(x.a.Status), x.a.CreatedAt,
             docs.GetValueOrDefault(x.a.Id), 4,

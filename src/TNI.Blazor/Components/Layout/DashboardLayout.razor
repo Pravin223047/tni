@@ -8,6 +8,8 @@
 @inject NavigationManager Navigation
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject TNI.Blazor.Services.Applications.MyApplicationsService GlobalSearchService
+@inject TNI.Blazor.Services.Hr.HrClaimsService HrGlobalSearchService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<DashboardLayout> Logger
 
 <AuthorizeView>
@@ -277,7 +279,7 @@
                                 <circle cx="11" cy="11" r="7" stroke-width="1.8" />
                                 <path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" />
                             </svg>
-                            <input id="employee-claim-search" data-employee-global-search="true" value="@(_headerInitial ?? string.Empty)" @key="_searchInputKey" @ref="_headerSearchInput"
+                            <input id="employee-claim-search" data-employee-global-search="true" data-global-search-target="@(isHrReviewer ? "/hr/claims" : "/applications")" value="@(_headerInitial ?? string.Empty)" @key="_searchInputKey" @ref="_headerSearchInput"
                                    type="text" role="searchbox"
                                    autocomplete="off"
                                    placeholder="Search application ID, reference or certification..."
@@ -423,7 +425,8 @@
     {
         var relative = RelativePath(uri);
         var path = "/" + relative.Split('?', '#')[0].Trim('/');
-        if (!path.Equals("/applications", StringComparison.OrdinalIgnoreCase)) return;
+        if (!path.Equals("/applications", StringComparison.OrdinalIgnoreCase)
+                && !path.Equals("/hr/claims", StringComparison.OrdinalIgnoreCase)) return;
         var query = relative.Contains('?') ? relative.Split('?', 2)[1].Split('#')[0] : "";
         foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -518,6 +521,8 @@
     }
 
     private bool _globalSearchLoaded;
+    private bool _hasHrAccess;
+    private int _globalSearchSequence;
     private Task? _globalSearchLoadTask;
     private DotNetObjectReference<DashboardLayout>? _searchOverlayReference;
     private bool _searchOverlayRegistered;
@@ -534,11 +539,28 @@
     {
         try
         {
-            _globalApplications = await GlobalSearchService.GetMyApplicationsAsync();
-            _globalSearchLoaded = true;
-            // Recompute suggestions for text typed while loading.
-            if (!string.IsNullOrWhiteSpace(_headerTerm) && !_searchDropdownDismissed)
-                _globalResults = MatchGlobalResults(_headerTerm.Trim());
+            // HR reviewers and the exact Admin use this same shell,
+            // but their global search must cover every claim they
+            // are authorized to review — searching only their own
+            // applications found nothing for another employee's
+            // claim (DEMO3 / full Application ID) while Admin
+            // search found it. Plain employees keep own-only.
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            _hasHrAccess = TNI.Domain.Policies.TniAdminPolicy.HasHrAccess(authState.User);
+            if (_hasHrAccess)
+            {
+                _globalSearchLoaded = true;
+                if (!string.IsNullOrWhiteSpace(_headerTerm) && !_searchDropdownDismissed)
+                    await LoadHrGlobalResultsAsync(_headerTerm.Trim(), ++_globalSearchSequence);
+            }
+            else
+            {
+                _globalApplications = await GlobalSearchService.GetMyApplicationsAsync();
+                _globalSearchLoaded = true;
+                // Recompute suggestions for text typed while loading.
+                if (!string.IsNullOrWhiteSpace(_headerTerm) && !_searchDropdownDismissed)
+                    _globalResults = MatchGlobalResults(_headerTerm.Trim());
+            }
             await InvokeAsync(StateHasChanged);
         }
         catch (Exception exception)
@@ -571,6 +593,44 @@
             .ToList();
     }
 
+    // Server-side HR/Admin suggestions (top 3, recent first like
+    // Admin): the HR queue search matches Application ID, UUID
+    // reference, approval reference (DEMO3), employee and exam, and
+    // an explicit search covers closed claims too.
+    private async Task LoadHrGlobalResultsAsync(string term, int sequence)
+    {
+        _globalSearchLoaded = false;
+        try
+        {
+            var result = await HrGlobalSearchService.GetQueueAsync(
+                term, null, "submitted", "desc", 1, 5);
+            if (sequence != _globalSearchSequence || _searchDropdownDismissed
+                    || !string.Equals((_headerTerm ?? string.Empty).Trim(), term, StringComparison.Ordinal))
+                return;
+            _globalResults = (result?.Items ?? [])
+                .Take(3)
+                .Select(item => new TNI.Blazor.Models.Applications.MyApplicationSummary(
+                    item.ApplicationId, item.ApplicationNumber, item.CertificationName,
+                    item.Provider, item.ExamCode ?? string.Empty, item.SubmittedAtUtc,
+                    item.Status, item.EligibleAmount ?? item.ClaimedAmount, item.ClaimedAmount,
+                    item.ApprovalReference ?? string.Empty))
+                .ToList();
+            _globalSelectedIndex = 0;
+        }
+        catch (Exception exception)
+        {
+            if (sequence == _globalSearchSequence)
+            {
+                _globalResults = [];
+                Logger.LogWarning(exception, "HR global search failed; continuing without suggestions.");
+            }
+        }
+        finally
+        {
+            if (sequence == _globalSearchSequence) _globalSearchLoaded = true;
+        }
+    }
+
     // Global suggestions must match the visible status label:
     // "Closed" found nothing because only the raw Approved/Rejected
     // enum names were searched, while rows/badges read
@@ -587,6 +647,7 @@
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
+        _globalSearchSequence++;
         _globalResults = [];
         _searchDropdownDismissed = true;
         RestoreHeaderSearchInitial(args.Location);
@@ -609,6 +670,7 @@
         // Escape/clear/navigation dead under an open dropdown.
         try
         {
+            _globalSearchSequence++;
             _globalResults = [];
             _searchDropdownDismissed = true;
             StateHasChanged();
@@ -732,6 +794,7 @@
         // page navigation. Idempotent: Escape reaches here from both
         // the input handler and the document overlay handler.
         if (string.IsNullOrEmpty(_headerTerm) && _globalResults.Count == 0 && _searchDropdownDismissed) return;
+        _globalSearchSequence++;
         _searchDebounceCts?.Cancel();
         _searchDebounceCts = null;
         _headerTerm = string.Empty;
@@ -757,9 +820,20 @@
         _headerTerm = args.Value?.ToString() ?? string.Empty;
         _searchDropdownDismissed = false;
         var term = _headerTerm.Trim();
-        if (term.Length == 0) { _globalResults = []; _searchTerm = string.Empty; return; }
-        if (!_globalSearchLoaded) _ = LoadGlobalApplicationsAsync();
-        _globalResults = MatchGlobalResults(term);
+        if (term.Length == 0) { _globalSearchSequence++; _globalResults = []; _searchTerm = string.Empty; return; }
+        var sequence = ++_globalSearchSequence;
+        if (_hasHrAccess)
+        {
+            // No stale own-only results and no premature
+            // "No results" while the HR query is in flight.
+            _globalResults = [];
+            _globalSearchLoaded = false;
+        }
+        else
+        {
+            if (!_globalSearchLoaded) _ = LoadGlobalApplicationsAsync();
+            _globalResults = MatchGlobalResults(term);
+        }
         _globalSelectedIndex = 0;
         _arrowSelected = false;
         // Cancel the previous debounce only; each invocation owns
@@ -772,6 +846,7 @@
         try
         {
             await Task.Delay(250, cts.Token);
+            if (_hasHrAccess) await LoadHrGlobalResultsAsync(term, sequence);
             _searchTerm = _headerTerm;
             await InvokeAsync(StateHasChanged);
         }
@@ -782,7 +857,7 @@
             cts.Dispose();
         }
     }
-    private void NavigateToApplicationsSearch(string term)
+    private void NavigateToGlobalSearch(string term)
     {
         // Enter/click navigation is synchronous and direct: no
         // awaited suggestion load, no JS replaceUrlState/history
@@ -796,7 +871,10 @@
         _globalResults = [];
         _searchDropdownDismissed = true;
         _searchTerm = term;
-        var url = $"/applications?search={Uri.EscapeDataString(term)}";
+        // HR/Admin land on the HR queue (all claims, closed
+        // included on explicit search); employees on their own list.
+        var target = _hasHrAccess ? "/hr/claims" : "/applications";
+        var url = $"{target}?search={Uri.EscapeDataString(term)}";
         try { Navigation.NavigateTo(url); }
         catch { try { Navigation.NavigateTo(url, forceLoad: true); } catch { } }
     }
@@ -808,7 +886,7 @@
         var term = string.IsNullOrWhiteSpace(result.ApprovalReference)
             ? result.ApplicationNumber : result.ApprovalReference;
         _headerTerm = term;
-        NavigateToApplicationsSearch(term);
+        NavigateToGlobalSearch(term);
     }
     private void HandleSearchKeyDown(KeyboardEventArgs args)
     {
@@ -826,7 +904,7 @@
                 if (_arrowSelected && SelectedGlobalResult is not null)
                     OpenGlobalResult(SelectedGlobalResult);
                 else
-                    NavigateToApplicationsSearch(term);
+                    NavigateToGlobalSearch(term);
             }
             else if (args.Key == "Escape") ClearHeaderSearch();
         }
@@ -837,7 +915,7 @@
             _searchDropdownDismissed = true;
             var fallbackTerm = (_headerTerm ?? string.Empty).Trim();
             if (args.Key == "Enter" && fallbackTerm.Length > 0)
-                NavigateToApplicationsSearch(fallbackTerm);
+                NavigateToGlobalSearch(fallbackTerm);
         }
         if ((args.Key == "ArrowUp" || args.Key == "ArrowDown") && _globalResults.Count > 0)
         {
