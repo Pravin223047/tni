@@ -104,7 +104,7 @@
                             <div id="admin-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                                 <span class="sr-only">Search claims</span>
                                 <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="SearchAdmin" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
-                                    <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" value="@_adminSearchInitial" aria-expanded="@_searchOpen.ToString().ToLowerInvariant()" aria-controls="admin-claim-results"
+                                    <input id="admin-claim-search" @ref="_searchInput" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" value="@_adminSearchInitial" aria-expanded="@_searchOpen.ToString().ToLowerInvariant()" aria-controls="admin-claim-results"
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
                                            placeholder="Search claims, Application ID or employee..."
@@ -228,7 +228,6 @@
     private bool _searchLoading;
     private int _selectedSuggestion = -1;
     private int _searchSequence;
-    private int _searchResetKey;
     private ElementReference _searchInput;
     private bool _focusSearch;
     private string? _currentPath;
@@ -500,7 +499,17 @@
             _suggestions = []; _searchOpen = false; _searchLoading = false; _selectedSuggestion = -1;
             return;
         }
-        if (_suggestionCache.TryGetValue(term, out var cached))
+        // Suggestions must respect the filters already applied on
+        // Claims (status/from/to): querying by term alone offered
+        // claims the applied status filter then excluded, so
+        // Arrow+Enter landed on 0 results. Carry the same kept
+        // query pairs NavigateToClaimsSearch preserves, and key
+        // the cache by them so a filter change never serves the
+        // unfiltered list.
+        TryClaimsQuery(out var keptFilters, out _, out _);
+        var filterSuffix = keptFilters.Count == 0 ? "" : "&" + string.Join("&", keptFilters);
+        var cacheKey = term + "|" + filterSuffix;
+        if (_suggestionCache.TryGetValue(cacheKey, out var cached))
         {
             _suggestions = cached; _searchOpen = true; _searchLoading = false;
             _selectedSuggestion = _suggestions.Count == 0 ? -1
@@ -514,7 +523,7 @@
         try
         {
             var result = await Api.GetAsync<System.Text.Json.JsonElement>(
-                "/api/admin/claims?search=" + Uri.EscapeDataString(term) + "&page=1&pageSize=3");
+                "/api/admin/claims?search=" + Uri.EscapeDataString(term) + filterSuffix + "&page=1&pageSize=3");
             if (sequence != _searchSequence) return;
             _suggestions = result.ValueKind == System.Text.Json.JsonValueKind.Object
                 && result.TryGetProperty("items", out var items)
@@ -535,7 +544,7 @@
             if (_suggestions.Count > 0)
             {
                 if (_suggestionCache.Count > 50) _suggestionCache.Clear();
-                _suggestionCache[term] = _suggestions;
+                _suggestionCache[cacheKey] = _suggestions;
             }
         }
         catch { if (sequence == _searchSequence) { _suggestions = []; _selectedSuggestion = -1; _pendingArrowDelta = 0; } }
@@ -669,7 +678,13 @@
         if (_adminSearch.Length == 0 && !_searchOpen && _suggestions.Count == 0
                 && (clearedUrl is null || clearedUrl == _clearedClaimsUrl)) return;
         CancelPendingSearch();
-        _adminSearch = ""; _adminSearchInitial = ""; _suggestions = []; _searchResetKey++;
+        // Never recreate the input to clear it (@key reset): the
+        // node swap dropped focus, so characters typed during the
+        // clear round-trip were lost (DEMO3 arrived as MO3). Keep
+        // the same focused node and force the DOM value sync via
+        // the applied flag instead.
+        _adminSearch = ""; _adminSearchInitial = ""; _suggestions = [];
+        _appliedAdminSearchInitial = null;
         _arrowSelected = false;
         _focusSearch = true;
         StateHasChanged();

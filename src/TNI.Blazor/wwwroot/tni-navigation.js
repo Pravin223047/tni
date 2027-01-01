@@ -67,8 +67,16 @@ window.tniNavigation = (() => {
         event.preventDefault();
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
             target.dataset.tniArrowSelected = 'true';
-        if (event.key === 'Escape')
+        if (event.key === 'Escape') {
             delete target.dataset.tniArrowSelected;
+            // Admin Escape clears the search: stamp it like the x
+            // button so the clear sync is not blocked by the
+            // typing guard, and empty the box synchronously.
+            if (target.id === 'admin-claim-search') {
+                target.value = '';
+                target.dataset.tniClearedAt = String(Date.now());
+            }
+        }
         // Global-search Enter is handled here, deterministically, and
         // never reaches the Blazor keydown handler: NavigateTo from
         // inside that handler repeatedly faulted the circuit live
@@ -139,9 +147,26 @@ window.tniNavigation = (() => {
     }, true);
     document.addEventListener('input', event => {
         const target = event.target;
-        if (target && target.matches
-            && target.matches('#admin-claim-search,#employee-claim-search'))
+        if (!target || !target.matches) return;
+        // Remember active typing so a late server value-restore
+        // (navigation/clear round-trip landing mid-entry) never
+        // wipes characters already typed: DEMO3 arrived as MO3
+        // when the restore reset the box after DE.
+        if (target.matches('input')) target.dataset.tniLastInputAt = String(Date.now());
+        if (target.matches('#admin-claim-search,#employee-claim-search'))
             delete target.dataset.tniArrowSelected;
+    }, true);
+    // Intentional Admin global-search clear (x button) empties the
+    // box synchronously and stamps the clear, so the typing guard
+    // in setElementValue still lets the server clear sync through
+    // while text typed after the clear is preserved.
+    document.addEventListener('click', event => {
+        const button = event.target?.closest?.('#admin-global-search button[title="Clear search"]');
+        if (!button) return;
+        const input = document.getElementById('admin-claim-search');
+        if (!input) return;
+        input.value = '';
+        input.dataset.tniClearedAt = String(Date.now());
     }, true);
     function bindAdminSearchKeys() { /* handled by the document listener above */ }
 
@@ -1428,6 +1453,22 @@ window.tniNavigation = (() => {
     function setElementValue(element, value) {
         if (!element) return false;
         const next = value ?? '';
+        // Typing guard: a restore landing while the user is
+        // actively typing in this focused text input must not
+        // overwrite the in-progress text (rapid DEMO3 became MO3
+        // when a late restore wiped DE). The typed text wins and
+        // the value counts as applied so it is not retried after
+        // a pause. An intentional clear stamps tniClearedAt after
+        // the last keystroke, so clear syncs still go through;
+        // text typed after that clear is newer and preserved.
+        const lastInputAt = Number(element.dataset?.tniLastInputAt || 0);
+        const clearedAt = Number(element.dataset?.tniClearedAt || 0);
+        if (element === document.activeElement
+            && (element.type === 'text' || element.type === 'search')
+            && element.value !== next
+            && lastInputAt > clearedAt
+            && Date.now() - lastInputAt < 1500)
+            return true;
         if (element.value !== next) element.value = next;
         return true;
     }

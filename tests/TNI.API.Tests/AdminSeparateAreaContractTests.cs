@@ -502,6 +502,19 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("clearSearchText", layout);
         Assert.Contains("_suggestionCache", layout);
         Assert.Contains("pageSize=3", layout);
+        // Suggestions respect the applied Claims status/from/to
+        // filters (term-only suggestions landed Arrow+Enter on 0
+        // results) and the cache is keyed by those filters.
+        Assert.Contains("Suggestions must respect the filters already applied on", layout);
+        Assert.Contains("var cacheKey = term + \"|\" + filterSuffix;", layout);
+        Assert.Contains("+ filterSuffix + \"&page=1&pageSize=3\"", layout);
+        // Rapid typing: clear never recreates the focused input
+        // (@key reset dropped focus and lost DE of DEMO3), and a
+        // late value-restore never wipes in-progress typing.
+        Assert.DoesNotContain("_searchResetKey", layout);
+        Assert.Contains("tniLastInputAt", navJs);
+        Assert.Contains("tniClearedAt", navJs);
+        Assert.Contains("Typing guard", navJs);
         var myAppsFetch = RepoFile("src", "TNI.Blazor", "Services", "Applications", "MyApplicationsService.cs");
         Assert.Contains("TimeSpan.FromSeconds(25)", myAppsFetch);
         Assert.Contains("last known list", myAppsFetch);
