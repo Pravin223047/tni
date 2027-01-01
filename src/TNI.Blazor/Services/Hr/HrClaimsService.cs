@@ -33,6 +33,9 @@ public sealed class HrClaimsService(AuthenticatedApiClient apiClient)
     public Task<byte[]?> DownloadDocumentAsync(Guid applicationId, Guid documentId, CancellationToken cancellationToken = default) =>
         apiClient.DownloadAsync($"api/hr/claims/{applicationId:D}/documents/{documentId:D}/download", cancellationToken);
 
+    public Task<Stream?> DownloadDocumentStreamAsync(Guid applicationId, Guid documentId, CancellationToken cancellationToken = default) =>
+        apiClient.DownloadStreamAsync($"api/hr/claims/{applicationId:D}/documents/{documentId:D}/download", cancellationToken);
+
     public Task<HrClaimDetailsResponse?> GetDetailsAsync(
         Guid applicationId,
         CancellationToken cancellationToken = default) =>

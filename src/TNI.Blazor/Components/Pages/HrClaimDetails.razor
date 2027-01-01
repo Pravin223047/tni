@@ -1351,19 +1351,26 @@
         _downloadingDocumentId = document.Id;
         try
         {
-            var bytes = await HrClaimsService.DownloadDocumentAsync(ApplicationId, document.Id);
-            if (bytes is null || bytes.Length == 0) { _actionError = "The document is not currently available."; Toasts.Error(_actionError, "Document unavailable"); return; }
             if (view)
             {
                 // In-page viewer: window.open after this async download is
                 // pop-up-blocked by browsers, so View appeared to do nothing.
+                // Streamed binary transfer (no Base64) so the viewer
+                // opens without the encode/decode delay.
+                await using var stream = await HrClaimsService.DownloadDocumentStreamAsync(ApplicationId, document.Id);
+                if (stream is null) { _actionError = "The document is not currently available."; Toasts.Error(_actionError, "Document unavailable"); return; }
                 await CloseDocumentViewerAsync();
                 _viewerUrl = await JS.InvokeAsync<string>(
-                    "createTniDocumentUrl", document.OriginalFileName, Convert.ToBase64String(bytes), document.ContentType);
+                    "createTniDocumentUrlFromStream", document.OriginalFileName,
+                    new Microsoft.JSInterop.DotNetStreamReference(stream), document.ContentType);
                 _viewerDocument = document;
             }
             else
+            {
+                var bytes = await HrClaimsService.DownloadDocumentAsync(ApplicationId, document.Id);
+                if (bytes is null || bytes.Length == 0) { _actionError = "The document is not currently available."; Toasts.Error(_actionError, "Document unavailable"); return; }
                 await JS.InvokeVoidAsync("downloadTniDocument", document.OriginalFileName, Convert.ToBase64String(bytes));
+            }
         }
         catch (SessionExpiredException) { }
         catch (Exception exception)

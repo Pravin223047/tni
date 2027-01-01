@@ -512,6 +512,21 @@ public sealed class AdminSeparateAreaContractTests
         // (@key reset dropped focus and lost DE of DEMO3), and a
         // late value-restore never wipes in-progress typing.
         Assert.DoesNotContain("_searchResetKey", layout);
+        // Claims local rapid typing: search applies are serialized/
+        // coalesced and a URL sync superseded by continued typing
+        // aborts instead of navigating partial text, which reset
+        // the section and truncated the typed text and URL.
+        Assert.Contains("_searchApplyRunning", section);
+        Assert.Contains("_searchApplyPending = true; return;", section);
+        Assert.Contains("while (_searchApplyPending)", section);
+        Assert.Contains("if (!push && !string.Equals(BuildUrlState(), url, StringComparison.Ordinal))", section);
+        // Document viewer speed: streamed binary transfer, no
+        // Base64 encode/atob decode before the viewer opens.
+        var hrClaimDetailsPage = RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor");
+        var appShell = RepoFile("src", "TNI.Blazor", "Components", "App.razor");
+        Assert.Contains("createTniDocumentUrlFromStream", hrClaimDetailsPage);
+        Assert.Contains("DotNetStreamReference", hrClaimDetailsPage);
+        Assert.Contains("streamReference.arrayBuffer()", appShell);
         Assert.Contains("tniLastInputAt", navJs);
         Assert.Contains("tniClearedAt", navJs);
         Assert.Contains("Typing guard", navJs);

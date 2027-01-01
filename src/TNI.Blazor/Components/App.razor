@@ -112,6 +112,13 @@
             const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
             return URL.createObjectURL(new Blob([bytes], { type: window.tniDocumentContentType(fileName, contentType) }));
         };
+        // Streamed viewer transfer: binary chunks via
+        // DotNetStreamReference, no Base64 inflation or atob loop,
+        // so the viewer opens as soon as the bytes arrive.
+        window.createTniDocumentUrlFromStream = async (fileName, streamReference, contentType) => {
+            const buffer = await streamReference.arrayBuffer();
+            return URL.createObjectURL(new Blob([buffer], { type: window.tniDocumentContentType(fileName, contentType) }));
+        };
         window.revokeTniDocumentUrl = url => { if (url) URL.revokeObjectURL(url); };
         window.openTniDocument = (fileName, base64, contentType) => {
             const url = window.createTniDocumentUrl(fileName, base64, contentType);

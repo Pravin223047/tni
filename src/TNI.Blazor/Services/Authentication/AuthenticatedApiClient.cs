@@ -150,6 +150,49 @@ public sealed class AuthenticatedApiClient
         return await response.Content.ReadAsByteArrayAsync(cancellationToken);
     }
 
+    // Streamed variant for the document viewer: the bytes cross to
+    // the browser as binary JS-interop chunks (DotNetStreamReference)
+    // instead of a Base64 string, which inflated the payload by a
+    // third and forced a slow atob/charCodeAt decode in the browser
+    // before the viewer could open.
+    public async Task<Stream?> DownloadStreamAsync(
+        string requestUri,
+        CancellationToken cancellationToken = default)
+    {
+        var token = await GetRequiredAccessTokenAsync();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.TryAddWithoutValidation("X-Correlation-ID", Guid.NewGuid().ToString("N"));
+
+        using var response = await _httpClient.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            ExpireSessionAndRedirect();
+            throw new SessionExpiredException();
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateApiExceptionAsync(response, cancellationToken);
+        }
+
+        var stream = new MemoryStream();
+        await response.Content.CopyToAsync(stream, cancellationToken);
+        if (stream.Length == 0)
+        {
+            await stream.DisposeAsync();
+            return null;
+        }
+        stream.Position = 0;
+        return stream;
+    }
+
     public async Task<TResponse?> PutAsync<TRequest, TResponse>(
 
         string requestUri,

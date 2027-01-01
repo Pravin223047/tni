@@ -788,6 +788,13 @@
     private AdminExportCounts? _exportCounts;
     private AdminDashboardModel? _reportDashboard;
     private int _searchDebounce;
+    // Search applies are serialized/coalesced (see SearchAsync):
+    // overlapping debounce expiries during rapid typing interleaved
+    // their URL-sync navigations, and the older partial-text
+    // navigation then reset the section and recreated the input,
+    // truncating the typed certification text and the URL.
+    private bool _searchApplyRunning;
+    private bool _searchApplyPending;
     private int _searchResetKey;
     private string _searchInitial = "";
     private string? _appliedSearchInitial;
@@ -980,43 +987,47 @@
     {
         if (Section is not ("dashboard" or "users" or "claims" or "documents" or "mail" or "audit" or "health" or "exports"))
             return;
-        var parts = new List<string>();
-        void Add(string name, string value)
+        string BuildUrlState()
         {
-            if (!string.IsNullOrWhiteSpace(value)) parts.Add($"{name}={Uri.EscapeDataString(value.Trim())}");
+            var parts = new List<string>();
+            void Add(string name, string value)
+            {
+                if (!string.IsNullOrWhiteSpace(value)) parts.Add($"{name}={Uri.EscapeDataString(value.Trim())}");
+            }
+            void AddPage(string name, int value) { if (value > 1) parts.Add($"{name}={value}"); }
+            Add("search", _search); Add("status", _status); Add("role", _role); Add("verified", _verified);
+            Add("locked", _locked); Add("type", _type); Add("current", _current); Add("action", _action);
+            Add("from", _from); Add("to", _to);
+            if (Section == "dashboard" && _timelineRange != "6m") Add("trendRange", _timelineRange);
+            if (Section == "dashboard" && _timelineRange == "custom")
+            {
+                Add("trendFrom", _timelineFrom); Add("trendTo", _timelineTo);
+            }
+            if (Section == "dashboard" && _selectedBucket is not null)
+            {
+                Add("bucketStart", _selectedBucket.StartUtc.ToString("O"));
+                Add("bucketEnd", _selectedBucket.EndUtc.ToString("O"));
+                Add("bucketLabel", _selectedBucket.Label);
+                AddPage("drillClaimsPage", _drillClaimsPage);
+                AddPage("drillUsersPage", _drillUsersPage);
+                AddPage("drillDocumentsPage", _drillDocumentsPage);
+                if (_drillPageSize != 10) parts.Add($"drillPageSize={_drillPageSize}");
+            }
+            Add("documentStatus", _exportDocumentStatus); Add("exportAction", _exportAction);
+            AddPage("page", _page); AddPage("claimsPage", _claimsPage); AddPage("auditPage", _auditPage);
+            AddPage("workflowPage", _workflowPage); AddPage("processingPage", _processingPage);
+            AddPage("dispatchPage", _dispatchPage); AddPage("finalPage", _finalPage);
+            if (PageSize != 10) parts.Add($"pageSize={PageSize}");
+            var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+            return parts.Count == 0 ? path : $"{path}?{string.Join("&", parts)}";
         }
-        void AddPage(string name, int value) { if (value > 1) parts.Add($"{name}={value}"); }
-        Add("search", _search); Add("status", _status); Add("role", _role); Add("verified", _verified);
-        Add("locked", _locked); Add("type", _type); Add("current", _current); Add("action", _action);
-        Add("from", _from); Add("to", _to);
-        if (Section == "dashboard" && _timelineRange != "6m") Add("trendRange", _timelineRange);
-        if (Section == "dashboard" && _timelineRange == "custom")
-        {
-            Add("trendFrom", _timelineFrom); Add("trendTo", _timelineTo);
-        }
-        if (Section == "dashboard" && _selectedBucket is not null)
-        {
-            Add("bucketStart", _selectedBucket.StartUtc.ToString("O"));
-            Add("bucketEnd", _selectedBucket.EndUtc.ToString("O"));
-            Add("bucketLabel", _selectedBucket.Label);
-            AddPage("drillClaimsPage", _drillClaimsPage);
-            AddPage("drillUsersPage", _drillUsersPage);
-            AddPage("drillDocumentsPage", _drillDocumentsPage);
-            if (_drillPageSize != 10) parts.Add($"drillPageSize={_drillPageSize}");
-        }
-        Add("documentStatus", _exportDocumentStatus); Add("exportAction", _exportAction);
-        AddPage("page", _page); AddPage("claimsPage", _claimsPage); AddPage("auditPage", _auditPage);
-        AddPage("workflowPage", _workflowPage); AddPage("processingPage", _processingPage);
-        AddPage("dispatchPage", _dispatchPage); AddPage("finalPage", _finalPage);
-        if (PageSize != 10) parts.Add($"pageSize={PageSize}");
-        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        var url = parts.Count == 0 ? path : $"{path}?{string.Join("&", parts)}";
-        // Remember the synced URL so the OnParametersSet caused by
-        // this navigation does not reset the state just synced.
-        _loadedKey = LoadedKeyFor(url);
+        var url = BuildUrlState();
         var currentRelative = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).TrimStart('/');
         if (string.Equals(currentRelative, url, StringComparison.OrdinalIgnoreCase))
+        {
+            _loadedKey = LoadedKeyFor(url);
             return;
+        }
         // Navigate through Blazor, not manual pushState/replaceState:
         // manual entries copied history.state, so browser Back over
         // a timeline range/drill entry reloaded the whole dashboard
@@ -1032,6 +1043,19 @@
                 await JS.InvokeVoidAsync("tniNavigation.noteUrlStatePush", url);
         }
         catch { /* Navigation below still owns the entry. */ }
+        // Typing continued during the JS interop above: this sync
+        // now carries partial text. Navigating it would reset the
+        // section to that partial query (input recreated, typed
+        // text and URL truncated); the pending debounce/search
+        // apply syncs the full current state instead.
+        if (!push && !string.Equals(BuildUrlState(), url, StringComparison.Ordinal))
+            return;
+        // Remember the synced URL so the OnParametersSet caused by
+        // this navigation does not reset the state just synced.
+        // Set only here, synchronously with NavigateTo: setting it
+        // before the JS await let a newer sync overwrite it, so
+        // this navigation's OnParametersSet mismatched and reset.
+        _loadedKey = LoadedKeyFor(url);
         Navigation.NavigateTo(url, replace: !push);
     }
 
@@ -1484,7 +1508,31 @@
         await LoadTimelineDrillAsync();
     }
 
-    private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
+    // Serialized/coalesced: rapid typing of a long certification
+    // name expires the debounce mid-entry (slow tunnel), and each
+    // expiry used to run its own SearchAsync. Overlapping applies
+    // interleaved SyncUrlStateAsync navigations; the older
+    // partial-text navigation mismatched _loadedKey, so
+    // OnParametersSet reset the section, recreated the search
+    // input and truncated the typed text and URL. Now a second
+    // apply only marks pending and the running loop repeats once
+    // with the latest full state.
+    private async Task SearchAsync()
+    {
+        if (_searchApplyRunning) { _searchApplyPending = true; return; }
+        _searchApplyRunning = true;
+        try
+        {
+            do
+            {
+                _searchApplyPending = false;
+                _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1;
+                _listQueryPending = true; StateHasChanged();
+                await SyncUrlStateAsync(); await LoadAsync();
+            } while (_searchApplyPending);
+        }
+        finally { _searchApplyRunning = false; }
+    }
     private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _appliedSearchInitial=null; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _fromInitial=""; _toInitial=""; _appliedFrom=null; _appliedTo=null; _fromDatePending=_toDatePending=false; _appliedFilterFrom=""; _appliedFilterTo=""; _exportDocumentStatus=""; _exportAction=""; _page=1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; _claimsPage = 1; _auditPage = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task ChangePageAsync(int page)
