@@ -413,12 +413,12 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("registerAdminOverlays", navJs);
         Assert.Contains("adminOverlayPointerDown", navJs);
         // Forward after Back: exact pending traversal index, duplicate
-        // URLs still move. Back fallback: when the stack desyncs to
-        // index 0 (fresh load/deep link) but the browser still has
-        // history, Back uses browser history instead of being dead.
+        // URLs still move. Back stays within the modelled app stack:
+        // browser canGoBack is also true for the external/login entry
+        // before a deep link, and the pill then exited the app.
         Assert.Contains("pendingTraversalIndex", navJs);
         Assert.Contains("samePath(state.stack[pendingTraversalIndex], url)", navJs);
-        Assert.Contains("if (window.history.length > 1) { window.history.back(); return true; }", navJs);
+        Assert.Contains("canBack: Boolean(state && state.index > 0)", navJs);
         var back = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniBackButton.razor");
         Assert.Contains("args.Location", back);
         Assert.Contains("_syncGate", back);
@@ -720,14 +720,14 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Always dismiss deterministically", navJs);
         Assert.Contains("no keydown skeleton is needed", navJs);
         // Bell panel must not block Settings/sidebar navigation, nav
-        // skeleton is opaque (no faded stale page), Back falls back
-        // to browser history when the breadcrumb stack desyncs, and
+        // skeleton is opaque (no faded stale page), Back never exits
+        // the modelled app stack to the external/login entry, and
         // the transition skeleton always ends on LocationChanged.
         Assert.Contains("No click-blocking backdrop", centre);
         Assert.Contains("pointer-events-none fixed inset-0", centre);
         Assert.Contains("background:linear-gradient(180deg,#eff6ff,#ffffff)", navJs);
         Assert.DoesNotContain("rgba(239,246,255,.92)", navJs);
-        Assert.Contains("Back must not be a", navJs);
+        Assert.Contains("canGoBack is also true for the external/login entry", navJs);
         Assert.Contains("armPendingTraversalReset", navJs);
         Assert.Contains("Always end the transition on LocationChanged", layout);
         Assert.Contains("Always end the transition (see AdminLayout)", dashboardLayout);
@@ -769,7 +769,7 @@ public sealed class AdminSeparateAreaContractTests
         // sidebar and covered the sticky header/footer.
         Assert.Contains("Bound the skeleton to the main content column only", navJs);
         Assert.Contains("main?.getBoundingClientRect()", navJs);
-        Assert.Contains("Math.max(mainRect ? mainRect.top : headerBottom, headerBottom)", navJs);
+        Assert.Contains("let top = Math.min(headerBottom,", navJs);
         Assert.DoesNotContain("position:fixed;inset:0;z-index:35", navJs);
         // Forward disabled/no-op root causes: stale async prediction/
         // sync for the previous page overwrote the current arrows and
