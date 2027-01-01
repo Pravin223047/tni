@@ -1182,7 +1182,7 @@
         try { _ = JS.InvokeVoidAsync("tniNavigation.preserveScrollPosition").AsTask(); } catch { }
     }
 
-    private void OnCustomTimelineDateInput()
+    private void OnCustomTimelineDateInput(ChangeEventArgs _)
     {
         // Keyboard year editing: @onchange alone does not fire for
         // an incomplete/invalid typed year, so the loaded custom
