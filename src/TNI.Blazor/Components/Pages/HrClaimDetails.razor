@@ -261,10 +261,27 @@
             </section>
         }
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 class="text-base font-semibold text-slate-900">Assessment findings and payable amount</h2>
+            <h2 class="text-base font-semibold text-slate-900">@(IsClosed(app.Status) ? "Final decision and assessment history" : "Assessment findings and payable amount")</h2>
+            @if (IsClosed(app.Status))
+            {
+                <p class="mt-3 rounded-xl border px-4 py-3 text-sm leading-6 @(app.Status.Equals("Rejected", StringComparison.OrdinalIgnoreCase) ? "border-rose-200 bg-rose-50 text-rose-900" : "border-emerald-200 bg-emerald-50 text-emerald-900")" role="status">
+                    <strong>@HumanEnum(app.Status)</strong> is the final HR decision. No further HR review or action is required.
+                    @if (_details.Assessment is not null)
+                    {
+                        <span>The assessment below is the historical snapshot recorded before the final decision. It is preserved for audit and does not change the final outcome.</span>
+                    }
+                </p>
+            }
             @if (_details.Assessment is null)
             {
-                <p class="mt-3 flex items-center gap-2 text-sm text-slate-600" role="status"><span class="inline-block aspect-square h-5 w-5 shrink-0 animate-spin rounded-full border-[3px] border-blue-200 border-t-blue-700" aria-hidden="true"></span>@(_details.Documents.Any(x => x.IsCurrent && !x.IsAnalyzed) ? "Document analysis is running or pending. Assessment will start automatically after all documents are analysed successfully." : "All documents analysed. Assessment is queued/running automatically; refresh status shortly.")</p>
+                @if (IsClosed(app.Status))
+                {
+                    <p class="mt-3 text-sm text-slate-600" role="status">No assessment snapshot was recorded before this claim was closed.</p>
+                }
+                else
+                {
+                    <p class="mt-3 flex items-center gap-2 text-sm text-slate-600" role="status"><span class="inline-block aspect-square h-5 w-5 shrink-0 animate-spin rounded-full border-[3px] border-blue-200 border-t-blue-700" aria-hidden="true"></span>@(_details.Documents.Any(x => x.IsCurrent && !x.IsAnalyzed) ? "Document analysis is running or pending. Assessment will start automatically after all documents are analysed successfully." : "All documents analysed. Assessment is queued/running automatically; refresh status shortly.")</p>
+                }
             }
             else
             {
@@ -273,21 +290,29 @@
                     <span>Policy version: @Display(_details.Assessment.PolicyVersion)</span>
                 </div>
                 <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <Detail Label="Policy eligibility" Value="@AssessmentPolicyEligibility(_details.Assessment.AssessmentJson)" />
+                    <Detail Label="@(IsClosed(app.Status) ? "Policy eligibility at assessment" : "Policy eligibility")" Value="@AssessmentPolicyEligibility(_details.Assessment.AssessmentJson, IsClosed(app.Status))" />
                     <Detail Label="Document review" Value="@AssessmentDocumentOutcome(_details.Assessment.AssessmentJson)" />
                     <Detail Label="Bank-payment evidence" Value="@AssessmentBankPayment(_details.Assessment.AssessmentJson)" />
                     <Detail Label="Retention period" Value="@AssessmentRetention(_details.Assessment.AssessmentJson)" />
                     <Detail Label="Claim amount paid" Value="@Money(app.ActualAmountPaid)" />
                     <Detail Label="Sponsorship approved amount" Value="@Money(app.ApprovedAmount)" />
                     <Detail Label="Sponsorship percentage" Value="@AssessmentSponsorshipPercentage(_details.Assessment.AssessmentJson)" />
-                    <Detail Label="Additional manual assessment review" Value="@AssessmentManualReview(_details.Assessment.AssessmentJson)" />
-                    <Detail Label="Recommended payable amount" Value="@AssessmentRecommendedPayable(_details.Assessment.AssessmentJson, app.ApprovedAmount ?? 0, app.ActualAmountPaid)" />
+                    <Detail Label="@(IsClosed(app.Status) ? "Manual review at assessment" : "Additional manual assessment review")" Value="@AssessmentManualReview(_details.Assessment.AssessmentJson, IsClosed(app.Status))" />
+                    <Detail Label="@(IsClosed(app.Status) ? "Assessment recommendation at that time" : "Recommended payable amount")" Value="@AssessmentRecommendedPayable(_details.Assessment.AssessmentJson, app.ApprovedAmount ?? 0, app.ActualAmountPaid, IsClosed(app.Status))" />
                     <Detail Label="Approval reference" Value="@Display(app.ApprovalReference)" />
                     <Detail Label="Decision status" Value="@HumanEnum(app.Status)" />
+                    @if (app.Status.Equals("Approved", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <Detail Label="Final HR-approved amount" Value="@Money(app.HrApprovedAmount)" />
+                    }
+                    @if (IsClosed(app.Status) && app.ReviewedAt is not null)
+                    {
+                        <Detail Label="Final decision date and time" Value="@Date(app.ReviewedAt.Value)" />
+                    }
                 </dl>
                 @if (GetAssessmentFindings(_details.Assessment.AssessmentJson).Count > 0)
                 {
-                    <h3 class="mt-5 text-sm font-semibold text-slate-800">Assessment findings</h3>
+                    <h3 class="mt-5 text-sm font-semibold text-slate-800">@(IsClosed(app.Status) ? "Historical assessment findings" : "Assessment findings")</h3>
                     <div class="mt-3 grid gap-3 sm:grid-cols-2">
                         @foreach (var finding in GetAssessmentFindings(_details.Assessment.AssessmentJson))
                         {
@@ -1532,9 +1557,17 @@
         details.Reports.All(report => report.EmailStatuses.Count > 0 &&
             report.EmailStatuses.All(status => status.Equals("sent", StringComparison.OrdinalIgnoreCase)));
 
-    private static string AssessmentPolicyEligibility(string json) =>
-        HasAdverseFinding(json) ? "No — adverse findings require HR review" :
-        JsonBoolean(json, "isWithinPolicy") ?? "Not available";
+    private static string AssessmentPolicyEligibility(string json, bool isClosed)
+    {
+        if (HasAdverseFinding(json))
+            return isClosed
+                ? "No at assessment — adverse findings were recorded"
+                : "No — adverse findings require HR review";
+        var eligibility = JsonBoolean(json, "isWithinPolicy");
+        return eligibility is null
+            ? "Not available"
+            : isClosed ? $"{eligibility} at assessment" : eligibility;
+    }
 
     private static string AssessmentDocumentOutcome(string json)
     {
@@ -1587,13 +1620,13 @@
             : "Not recorded by the assessment";
     }
 
-    private static string AssessmentManualReview(string json)
+    private static string AssessmentManualReview(string json, bool isClosed)
     {
         var value = JsonBoolean(json, "requiresManualReview") ?? JsonBoolean(json, "manualReviewRequired");
         return value switch
         {
-            "Yes" => "Required",
-            "No" => "Not required",
+            "Yes" => isClosed ? "Was required at assessment" : "Required",
+            "No" => isClosed ? "Was not required at assessment" : "Not required",
             _ => "Not available"
         };
     }
@@ -1639,7 +1672,7 @@
         _ => string.IsNullOrWhiteSpace(status) ? "Not started yet" : status
     };
 
-    private static string AssessmentRecommendedPayable(string json, decimal approvedAmount, decimal actualAmountPaid)
+    private static string AssessmentRecommendedPayable(string json, decimal approvedAmount, decimal actualAmountPaid, bool isClosed)
     {
         // Never present a full payable recommendation while adverse
         // findings are unresolved, including for older snapshots that
@@ -1647,7 +1680,9 @@
         if (HasAdverseFinding(json) ||
             JsonBoolean(json, "requiresManualReview") == "Yes" ||
             JsonBoolean(json, "isWithinPolicy") == "No")
-            return "Not recommended — HR review required";
+            return isClosed
+                ? "Not recommended at assessment"
+                : "Not recommended — HR review required";
         // Older info-only snapshots recorded the payable amount only as
         // policy individual cost; capped by approved/paid for every claim.
         var amount = JsonDecimal(json, "recommendedPayableAmount") ??

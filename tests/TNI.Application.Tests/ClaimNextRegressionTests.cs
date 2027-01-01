@@ -201,6 +201,19 @@ public sealed class ClaimNextRegressionTests
         Assert.Contains("VerificationStatus = document.VerificationStatus.ToString()", assessment);
         var hrDetails = File.ReadAllText(Path.Combine(root, "src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor"));
         Assert.Contains("Not recommended — HR review required", hrDetails);
+        // A closed claim's adverse assessment is audit history, not a
+        // current instruction that contradicts the final HR decision.
+        Assert.Contains("Final decision and assessment history", hrDetails);
+        Assert.Contains("historical snapshot recorded before the final decision", hrDetails);
+        Assert.Contains("No further HR review or action is required", hrDetails);
+        Assert.Contains("Policy eligibility at assessment", hrDetails);
+        Assert.Contains("No at assessment — adverse findings were recorded", hrDetails);
+        Assert.Contains("Was required at assessment", hrDetails);
+        Assert.Contains("Assessment recommendation at that time", hrDetails);
+        Assert.Contains("Not recommended at assessment", hrDetails);
+        Assert.Contains("Historical assessment findings", hrDetails);
+        Assert.Contains("Final HR-approved amount", hrDetails);
+        Assert.Contains("No assessment snapshot was recorded before this claim was closed", hrDetails);
         Assert.Contains("!finding.Severity.Equals(\"Information\"", hrDetails);
         Assert.Contains("IsMailDispatchComplete", hrDetails);
         Assert.Contains("Current status:", hrDetails);
