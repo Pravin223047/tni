@@ -1202,6 +1202,7 @@ window.tniNavigation = (() => {
     // when the target page renders / a guard dialog cancels.
     let navSkeletonGeneration = 0;
     let navSkeletonCleanup = null;
+    let navSkeletonTargetPath = null;
     function hideNavigationSkeleton(generation) {
         // Generation guard: a superseded overlay's observer/poll used
         // to call done() after a rapid second click and remove the
@@ -1209,6 +1210,7 @@ window.tniNavigation = (() => {
         // generation may hide itself; an external hide (no argument)
         // cleans the active one fully, observers and listeners too.
         if (generation !== undefined && generation !== navSkeletonGeneration) return;
+        navSkeletonTargetPath = null;
         if (navSkeletonCleanup) {
             const cleanup = navSkeletonCleanup;
             navSkeletonCleanup = null;
@@ -1217,7 +1219,16 @@ window.tniNavigation = (() => {
         document.getElementById('tni-nav-skeleton')?.remove();
     }
     function showNavigationSkeleton(targetPath, urlAlreadyChanged = false) {
+        // One overlay per target: the click handler, the pushState
+        // wrapper below and the lost-click watchdog can all fire for
+        // the same navigation; restarting the overlay each time
+        // reset its busy/content tracking and could hand off early.
+        if (targetPath && navSkeletonCleanup
+                && navSkeletonTargetPath === targetPath) {
+            return document.getElementById('tni-nav-skeleton');
+        }
         hideNavigationSkeleton();
+        navSkeletonTargetPath = targetPath || null;
         const generation = ++navSkeletonGeneration;
         const startPath = window.location.pathname;
         const startedAt = Date.now();
@@ -1342,7 +1353,15 @@ window.tniNavigation = (() => {
             guardObserver.observe(document.body, { childList: true, subtree: true });
             window.setTimeout(() => guardObserver?.disconnect(), 6000);
         }
-        let sawBusy = false;
+        // Only a busy cycle that starts after this navigation began
+        // belongs to it. Busy already true at the start is the
+        // previous transition's skeleton: treating it as this
+        // navigation's hand-off (the old `arrived` shortcut, trivially
+        // true on popstate where the URL already changed) removed
+        // the overlay after two frames and revealed the previous
+        // page/active item under the new URL.
+        let sawBusyCycle = false;
+        let busyWasTrue = busyAtStart;
         let busyHandoffScheduled = false;
         let poll = 0;
         let safetyTimer = 0;
@@ -1378,13 +1397,9 @@ window.tniNavigation = (() => {
                 && busyValue.toLowerCase() !== 'false';
             const pathChanged = window.location.pathname !== startPath;
             const arrived = targetPath ? window.location.pathname === targetPath : pathChanged;
-            // Busy that starts after the click (or is present once
-            // the target URL is current) is the layout skeleton for
-            // this navigation: hand off to it. Busy already present
-            // at click time belongs to the previous transition, so
-            // removing the overlay then revealed that stale frame.
-            if (busy && (!busyAtStart || arrived)) sawBusy = true;
-            if (busy && sawBusy) {
+            if (busy && !busyWasTrue) sawBusyCycle = true;
+            busyWasTrue = busy;
+            if (busy && sawBusyCycle) {
                 // Hand off only after the layout skeleton has painted:
                 // removing the overlay in the same frame the busy
                 // attribute mutated revealed a stale/blank frame
@@ -1398,21 +1413,36 @@ window.tniNavigation = (() => {
             const contentChanged = contentSignature() !== startSignature;
             const elapsed = Date.now() - startedAt;
             // URL arrival alone is not arrival of the page: pushState
-            // can land before the DOM swap, and removing the overlay
-            // on arrived+!busy revealed the previous page under the
-            // new URL (immediate stale frame). Wait for the busy
-            // cycle or an actual main-content change; the elapsed
-            // fallback covers an identical-content target.
-            if (arrived && !busy && (sawBusy || contentChanged || elapsed > 2500)) {
+            // lands before the SignalR round-trip swaps the body, so
+            // the previous page is still in the DOM under the new
+            // URL. A main-content change is not proof of the swap
+            // either — a toast, bell count or search-dropdown close
+            // mutates main while the old page is still shown, and
+            // removing the overlay on that mutation revealed the
+            // stale frame. Different-path navigation therefore
+            // completes only on this navigation's busy cycle (the
+            // layout skeleton, handed off above or clearing here);
+            // the elapsed fallback covers a busy cycle coalesced
+            // into one render batch or an identical-content target.
+            // Same-path query navigation never sets layout busy
+            // (the handler returns early), so there a content
+            // change after a minimum display time completes it.
+            const samePathQuery = !!targetPath && targetPath === startPath
+                && !urlAlreadyChanged;
+            if (arrived && !busy && (sawBusyCycle
+                    || (busyAtStart && contentChanged)
+                    || (samePathQuery && contentChanged && elapsed > 400)
+                    || elapsed > 2500)) {
                 done();
                 return;
             }
-            // popstate: the URL already changed before the overlay
-            // was shown, so pathname arrival cannot be observed;
-            // content change is the completion signal. A Back-pill
-            // click (urlAlreadyChanged false) must not complete on
-            // an unrelated main mutation before traversal lands.
-            if (urlAlreadyChanged && !busy && contentChanged && elapsed > 400) {
+            // popstate to the same path with a different query also
+            // never sets layout busy; content change is its only
+            // completion signal. Require that no previous transition
+            // was busy at the start, or that change may just be the
+            // previous skeleton clearing.
+            if (urlAlreadyChanged && !busy && !busyAtStart
+                    && contentChanged && elapsed > 400) {
                 done();
                 return;
             }
@@ -1515,6 +1545,48 @@ window.tniNavigation = (() => {
             }
         });
     }
+    // Programmatic navigation (NavigationManager.NavigateTo from a
+    // button handler, search Enter fallback, redirect) has no anchor
+    // click for the capture handler below, so the URL changed while
+    // the previous page/active item stayed visible until the SignalR
+    // round-trip rendered the layout skeleton — the remaining
+    // immediate stale frame. Blazor drives every SPA navigation
+    // through history.pushState, so cover it there: mark the sidebar
+    // and show the skeleton synchronously, before the URL changes.
+    // Anchor clicks already showed the overlay in the capture phase;
+    // showNavigationSkeleton dedupes the same target. replaceState
+    // is covered only for a pathname change (redirect): same-path
+    // query replaceState is list search/filter/page state sync and
+    // must not flash a skeleton on every keystroke.
+    const originalPushState = history.pushState.bind(history);
+    const originalReplaceState = history.replaceState.bind(history);
+    function historyNavigationTarget(url, pathnameOnly) {
+        if (!url) return null;
+        let parsed;
+        try { parsed = new URL(url, window.location.href); } catch { return null; }
+        if (parsed.origin !== window.location.origin) return null;
+        if (parsed.pathname.startsWith('/auth/')) return null;
+        if (parsed.pathname === window.location.pathname
+                && (pathnameOnly || parsed.search === window.location.search)) return null;
+        return parsed.pathname;
+    }
+    function coverHistoryNavigation(target) {
+        if (!target) return false;
+        if (navSkeletonCleanup && navSkeletonTargetPath === target) return false;
+        markSidebarActiveForPath(target);
+        showNavigationSkeleton(target);
+        return true;
+    }
+    history.pushState = (state, title, url) => {
+        const covered = coverHistoryNavigation(historyNavigationTarget(url, false));
+        try { return originalPushState(state, title, url); }
+        catch (error) { if (covered) hideNavigationSkeleton(); throw error; }
+    };
+    history.replaceState = (state, title, url) => {
+        const covered = coverHistoryNavigation(historyNavigationTarget(url, true));
+        try { return originalReplaceState(state, title, url); }
+        catch (error) { if (covered) hideNavigationSkeleton(); throw error; }
+    };
     document.addEventListener('click', event => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const target = navigationTargetPath(event);
@@ -1550,10 +1622,9 @@ window.tniNavigation = (() => {
             }
         }
     }, true);
-    // No JS skeleton on search Enter: Enter navigates synchronously
-    // in Blazor, and mutating the DOM from a capture-phase keydown
-    // during that navigation is an unnecessary race. The layout
-    // skeleton covers the transition.
+    // Search Enter clicks a real anchor (handled above) or navigates
+    // programmatically; both paths are covered by the click handler
+    // and the pushState wrapper, so no keydown skeleton is needed.
     document.addEventListener('pointerover', event => { if (isClaimLink(event.target)) prefetchClaim(); }, { passive: true });
     document.addEventListener('focusin', event => { if (isClaimLink(event.target)) prefetchClaim(); });
     document.addEventListener('click', event => {

@@ -887,6 +887,50 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Lost-click watchdog", navJs);
         Assert.Contains("watchdogNavigation = true", navJs);
         Assert.Contains("linkRect.bottom > navRect.bottom", navJs);
+        // a1942b6 residual immediate stale frame: programmatic
+        // NavigateTo had no anchor click, so pushState changed the
+        // URL over the previous page; busy from a previous
+        // transition handed the overlay off early on popstate; and
+        // any unrelated main mutation after URL arrival removed the
+        // overlay before the body swap.
+        Assert.Contains("history.pushState = (state, title, url)", navJs);
+        Assert.Contains("history.replaceState = (state, title, url)", navJs);
+        Assert.Contains("coverHistoryNavigation", navJs);
+        Assert.Contains("sawBusyCycle", navJs);
+        Assert.Contains("A main-content change is not proof of the swap", navJs);
+        Assert.DoesNotContain("busy && (!busyAtStart || arrived)", navJs);
+        // Dashboard bottom pair: audit details wrap multi-line while
+        // claim rows truncate, so grid stretch left a huge empty gap
+        // in the Recent claims card. The audit content fills the row
+        // absolutely at xl (claims card sets the height), its list
+        // scrolls internally and its pager stays pinned: both cards
+        // exactly equal, data/pagination preserved, stacked below xl.
+        Assert.Contains("xl:absolute xl:inset-0", section);
+        Assert.Contains("xl:min-h-0 xl:flex-1 xl:overflow-y-auto", section);
+        // View all arrow icon rendered above the text (block SVG in
+        // an inline anchor); both links are inline-flex centred.
+        Assert.Contains("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-blue-700 hover:underline\" href=\"/admin/claims\"", section);
+        Assert.Contains("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-blue-700 hover:underline\" href=\"/admin/audit\"", section);
+        // Dashboard timeline range selector + period drill-down:
+        // Last day/7 days/month/6 months/custom, grouped SQL buckets
+        // (claims/users/documents, no per-bucket query), validation,
+        // skeleton, clickable periods with paged exact-period lists.
+        var adminController = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
+        Assert.Contains("dashboard/timeline", adminController);
+        Assert.Contains("dashboard/timeline/drill", adminController);
+        Assert.Contains("EF.Functions.DateDiffHour", adminController);
+        Assert.Contains("EF.Functions.DateDiffDay", adminController);
+        Assert.Contains("EF.Functions.DateDiffMonth", adminController);
+        Assert.Contains("Custom range cannot exceed 5 years", adminController);
+        Assert.Contains("TimelineRanges", section);
+        Assert.Contains("Last day", section);
+        Assert.Contains("Last 7 days", section);
+        Assert.Contains("ApplyCustomTimelineAsync", section);
+        Assert.Contains("SelectTimelineBucketAsync", section);
+        Assert.Contains("CloseTimelineDrill", section);
+        Assert.Contains("Loading timeline…", section);
+        Assert.Contains("Loading period details…", section);
+        Assert.Contains("trendRange", section);
         Assert.Contains("url.search === window.location.search", navJs);
         Assert.Contains("Global-search suggestion buttons navigate programmatically", navJs);
         Assert.Contains("full\n        // path+query. A rejected sync does not consume", navJs);

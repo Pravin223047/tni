@@ -33,6 +33,66 @@ public sealed class AdminDashboardModel
     public int RecentAuditTotal { get; set; }
 }
 
+public sealed class AdminTimelineModel
+{
+    public string Range { get; set; } = "6m";
+    public string Label { get; set; } = "";
+    public string Granularity { get; set; } = "month";
+    public List<AdminTimelineBucket> Buckets { get; set; } = [];
+}
+public sealed class AdminTimelineBucket
+{
+    public string Label { get; set; } = "";
+    public DateTime StartUtc { get; set; }
+    public DateTime EndUtc { get; set; }
+    public int Claims { get; set; }
+    public decimal Claimed { get; set; }
+    public decimal Approved { get; set; }
+    public int Users { get; set; }
+    public int Documents { get; set; }
+}
+public sealed class AdminTimelineDrillModel
+{
+    public DateTime StartUtc { get; set; }
+    public DateTime EndUtc { get; set; }
+    public int PageSize { get; set; } = 10;
+    public int ClaimsTotal { get; set; }
+    public int UsersTotal { get; set; }
+    public int DocumentsTotal { get; set; }
+    public decimal Claimed { get; set; }
+    public decimal Approved { get; set; }
+    public int ClaimsPage { get; set; } = 1;
+    public int UsersPage { get; set; } = 1;
+    public int DocumentsPage { get; set; } = 1;
+    public List<AdminTimelineDrillClaim> Claims { get; set; } = [];
+    public List<AdminTimelineDrillUser> Users { get; set; } = [];
+    public List<AdminTimelineDrillDocument> Documents { get; set; } = [];
+}
+public sealed class AdminTimelineDrillClaim
+{
+    public Guid Id { get; set; } public string ApplicationNumber { get; set; } = "";
+    public string CertificationName { get; set; } = ""; public string ExamCode { get; set; } = "";
+    public string Status { get; set; } = ""; public decimal ActualAmountPaid { get; set; }
+    public DateTime CreatedAt { get; set; } public string EmployeeName { get; set; } = "";
+    public string? EmployeeEmail { get; set; } public string EmployeeId { get; set; } = "";
+}
+public sealed class AdminTimelineDrillUser
+{
+    public Guid Id { get; set; } public string FullName { get; set; } = "";
+    public string? Email { get; set; } public string? EmployeeId { get; set; }
+    public DateTime CreatedAt { get; set; } public bool EmailConfirmed { get; set; }
+    public bool IsCompanyEmailVerified { get; set; }
+}
+public sealed class AdminTimelineDrillDocument
+{
+    public Guid Id { get; set; } public Guid ApplicationId { get; set; }
+    public string ApplicationNumber { get; set; } = ""; public string EmployeeId { get; set; } = "";
+    public string CertificationName { get; set; } = ""; public string Type { get; set; } = "";
+    public string OriginalFileName { get; set; } = ""; public int VersionNumber { get; set; }
+    public bool IsCurrent { get; set; } public string Verification { get; set; } = "";
+    public DateTime UploadedAt { get; set; }
+}
+
 public sealed class AdminStatusCount { public string Status { get; set; } = ""; public int Count { get; set; } }
 public sealed class AdminMonthlyTrend { public string Month { get; set; } = ""; public int Claims { get; set; } public decimal Claimed { get; set; } public decimal Approved { get; set; } }
 public sealed class AdminAlert { public string Label { get; set; } = ""; public int Count { get; set; } public string Href { get; set; } = "/admin"; }

@@ -65,23 +65,170 @@
                 </article>
             </section>
 
-            <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6">
-                <h2 class="text-lg font-bold text-slate-900">Last 6 months</h2>
-                <div class="mt-5 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-                    @foreach (var month in _dashboard.MonthlyTrend)
-                    {
-                        <div class="rounded-2xl bg-slate-50 p-4 text-center">
-                            <div class="mx-auto flex h-28 w-10 items-end overflow-hidden rounded-full bg-slate-100" role="img" aria-label="@($"{month.Month}: {month.Claims} claims")"><div class="w-full bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="@($"height:{BarPercent(month.Claims, Math.Max(1, _dashboard.MonthlyTrend.Max(x => x.Claims)))}%")"></div></div>
-                            <p class="mt-3 text-xs font-bold text-slate-700">@month.Month</p>
-                            <p class="text-xs text-slate-500">@($"{month.Claims} claims · ₹{month.Claimed:#,##0}")</p>
-                        </div>
-                    }
+            <section class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm sm:p-6" aria-label="Admin timeline">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Timeline</h2>
+                        <p class="mt-0.5 text-sm text-slate-600">@(_timeline?.Label ?? "Last 6 months") · click a period to see its claims, users and documents</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Timeline range">
+                        @foreach (var option in TimelineRanges)
+                        {
+                            <button type="button" aria-pressed="@(_timelineRange == option.Value)"
+                                    class="@TimelineRangeClass(option.Value)"
+                                    @onclick="() => ChangeTimelineRangeAsync(option.Value)">@option.Label</button>
+                        }
+                    </div>
                 </div>
+                @if (_timelineRange == "custom")
+                {
+                    <div class="mt-4 flex flex-wrap items-end gap-3">
+                        <label class="min-w-40 flex-1 sm:flex-none">
+                            <span class="@LabelClass">From date</span>
+                            <input type="date" value="@_timelineFrom" @onchange="e => _timelineFrom = e.Value?.ToString() ?? string.Empty" class="@InputClass" aria-label="Timeline from date" />
+                        </label>
+                        <label class="min-w-40 flex-1 sm:flex-none">
+                            <span class="@LabelClass">To date</span>
+                            <input type="date" value="@_timelineTo" @onchange="e => _timelineTo = e.Value?.ToString() ?? string.Empty" class="@InputClass" aria-label="Timeline to date" />
+                        </label>
+                        <button type="button" class="@PrimaryButton" @onclick="ApplyCustomTimelineAsync">Apply range</button>
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(_timelineError))
+                {
+                    <p class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800" role="alert">@_timelineError</p>
+                }
+                @if (_timelineLoading && _timeline is null)
+                {
+                    <div class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white"><TniSkeleton Label="Loading timeline…" Rows="4" /></div>
+                }
+                else if (_timeline is not null)
+                {
+                    <div class="relative mt-5">
+                        @if (_timelineLoading)
+                        {
+                            <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white/80"><TniSkeleton Label="Loading timeline…" Rows="4" /></div>
+                        }
+                        <div class="overflow-x-auto pb-1">
+                            <div class="flex gap-3" role="group" aria-label="@($"Timeline periods, {_timeline.Label}")">
+                                @foreach (var bucket in _timeline.Buckets)
+                                {
+                                    var selected = _selectedBucket is not null && _selectedBucket.StartUtc == bucket.StartUtc && _selectedBucket.EndUtc == bucket.EndUtc;
+                                    <button type="button" aria-pressed="@selected"
+                                            title="@($"{bucket.Label}: {bucket.Claims} claims · ₹{bucket.Claimed:#,##0} claimed · {bucket.Users} users added · {bucket.Documents} documents added. Click for details.")"
+                                            aria-label="@($"Show {bucket.Label} details: {bucket.Claims} claims, {bucket.Users} users added, {bucket.Documents} documents added")"
+                                            class="min-w-[4.75rem] flex-1 rounded-2xl bg-slate-50 p-3 text-center transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100 @(selected ? "ring-2 ring-blue-600 bg-blue-50" : "")"
+                                            @onclick="() => SelectTimelineBucketAsync(bucket)">
+                                        <span class="mx-auto flex h-28 w-10 items-end overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><span class="block w-full bg-gradient-to-t from-blue-700 via-violet-600 to-cyan-500" style="@($"height:{BarPercent(bucket.Claims, Math.Max(1, _timeline.Buckets.Max(x => x.Claims)))}%")"></span></span>
+                                        <span class="mt-3 block whitespace-nowrap text-xs font-bold text-slate-700">@bucket.Label</span>
+                                        <span class="block whitespace-nowrap text-xs text-slate-500">@($"{bucket.Claims} claims · ₹{bucket.Claimed:#,##0}")</span>
+                                        <span class="block whitespace-nowrap text-[11px] text-slate-500">@($"{bucket.Users} users · {bucket.Documents} docs")</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                        <p class="mt-3 text-sm text-slate-600" aria-live="polite">
+                            <strong class="text-slate-900">@_timeline.Buckets.Sum(x => x.Claims)</strong> claims ·
+                            <strong class="text-slate-900">₹@_timeline.Buckets.Sum(x => x.Claimed).ToString("#,##0")</strong> claimed ·
+                            <strong class="text-slate-900">@_timeline.Buckets.Sum(x => x.Users)</strong> users added ·
+                            <strong class="text-slate-900">@_timeline.Buckets.Sum(x => x.Documents)</strong> documents added
+                        </p>
+                    </div>
+                }
+                @if (_selectedBucket is not null)
+                {
+                    <div class="mt-5 rounded-2xl border border-blue-100 bg-blue-50/40 p-4 sm:p-5" aria-label="Timeline period details">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-slate-900">@_selectedBucket.Label</h3>
+                                <p class="mt-0.5 text-sm text-slate-600">@LocalDateTime(_selectedBucket.StartUtc) – @LocalDateTime(_selectedBucket.EndUtc.AddTicks(-1))</p>
+                                @if (_timelineDrill is not null)
+                                {
+                                    <p class="mt-1 text-sm text-slate-700"><strong>@_timelineDrill.ClaimsTotal</strong> claims · <strong>₹@_timelineDrill.Claimed.ToString("#,##0")</strong> claimed · <strong>@_timelineDrill.UsersTotal</strong> users added · <strong>@_timelineDrill.DocumentsTotal</strong> documents added</p>
+                                }
+                            </div>
+                            <button type="button" class="@SecondaryButton" @onclick="CloseTimelineDrill" aria-label="Close period details">
+                                @Icon("M6 6l12 12M18 6 6 18")Close
+                            </button>
+                        </div>
+                        @if (_timelineDrillLoading && _timelineDrill is null)
+                        {
+                            <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white"><TniSkeleton Label="Loading period details…" Rows="5" /></div>
+                        }
+                        else if (_timelineDrill is not null)
+                        {
+                            <div class="relative mt-4">
+                                @if (_timelineDrillLoading)
+                                {
+                                    <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white/80"><TniSkeleton Label="Loading period details…" Rows="5" /></div>
+                                }
+                                <div class="grid gap-4 xl:grid-cols-3">
+                                    <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                                        <div class="flex items-center justify-between px-4 py-3"><h4 class="font-bold text-slate-900">Claims</h4><span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">@_timelineDrill.ClaimsTotal</span></div>
+                                        <div class="divide-y divide-slate-100">
+                                            @foreach (var claim in _timelineDrill.Claims)
+                                            {
+                                                <a href="/hr/claims/@claim.Id" class="block px-4 py-3 hover:bg-blue-50/50">
+                                                    <span class="block break-all text-sm font-semibold text-slate-800">@claim.ApplicationNumber</span>
+                                                    <span class="mt-0.5 block truncate text-sm text-slate-600" title="@($"{claim.CertificationName} ({claim.ExamCode})")">@($"{claim.CertificationName} ({claim.ExamCode})")</span>
+                                                    <span class="mt-0.5 block text-xs text-slate-500">@($"{claim.EmployeeName} · {StatusLabel(claim.Status)} · ₹{claim.ActualAmountPaid:#,##0.00} · {LocalDateTime(claim.CreatedAt)}")</span>
+                                                </a>
+                                            }
+                                            @if (_timelineDrill.Claims.Count == 0) { <p class="px-4 py-6 text-sm text-slate-500">No claims in this period.</p> }
+                                        </div>
+                                        <AdminPager Page="@_drillClaimsPage" PageSize="@_drillPageSize" OnPageSizeChanged="ChangeDrillPageSizeAsync" Total="@_timelineDrill.ClaimsTotal" Loading="@_timelineDrillLoading" OnPageChanged="ChangeDrillClaimsPageAsync" />
+                                    </article>
+                                    <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                                        <div class="flex items-center justify-between px-4 py-3"><h4 class="font-bold text-slate-900">Users added</h4><span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">@_timelineDrill.UsersTotal</span></div>
+                                        <div class="divide-y divide-slate-100">
+                                            @foreach (var user in _timelineDrill.Users)
+                                            {
+                                                <a href="/admin/users?search=@Uri.EscapeDataString(user.Email ?? user.EmployeeId ?? user.FullName)" class="block px-4 py-3 hover:bg-blue-50/50">
+                                                    <span class="block truncate text-sm font-semibold text-slate-800">@user.FullName</span>
+                                                    <span class="mt-0.5 block truncate text-sm text-slate-600">@(user.Email ?? "Email unavailable")</span>
+                                                    <span class="mt-0.5 block text-xs text-slate-500">@($"ID {(string.IsNullOrWhiteSpace(user.EmployeeId) ? "—" : user.EmployeeId)} · {(user.EmailConfirmed && user.IsCompanyEmailVerified ? "Verified" : "Verification required")} · {LocalDateTime(user.CreatedAt)}")</span>
+                                                </a>
+                                            }
+                                            @if (_timelineDrill.Users.Count == 0) { <p class="px-4 py-6 text-sm text-slate-500">No users added in this period.</p> }
+                                        </div>
+                                        <AdminPager Page="@_drillUsersPage" PageSize="@_drillPageSize" OnPageSizeChanged="ChangeDrillPageSizeAsync" Total="@_timelineDrill.UsersTotal" Loading="@_timelineDrillLoading" OnPageChanged="ChangeDrillUsersPageAsync" />
+                                    </article>
+                                    <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                                        <div class="flex items-center justify-between px-4 py-3"><h4 class="font-bold text-slate-900">Documents added</h4><span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">@_timelineDrill.DocumentsTotal</span></div>
+                                        <div class="divide-y divide-slate-100">
+                                            @foreach (var document in _timelineDrill.Documents)
+                                            {
+                                                <a href="/admin/documents?search=@Uri.EscapeDataString(document.ApplicationNumber)" class="block px-4 py-3 hover:bg-blue-50/50">
+                                                    <span class="block truncate text-sm font-semibold text-slate-800" title="@document.OriginalFileName">@document.OriginalFileName</span>
+                                                    <span class="mt-0.5 block break-all text-sm text-slate-600">@document.ApplicationNumber</span>
+                                                    <span class="mt-0.5 block text-xs text-slate-500">@($"{Humanize(document.Type)} · Version {document.VersionNumber}{(document.IsCurrent ? " · Current" : " · Superseded")} · {Humanize(document.Verification)} · {LocalDateTime(document.UploadedAt)}")</span>
+                                                </a>
+                                            }
+                                            @if (_timelineDrill.Documents.Count == 0) { <p class="px-4 py-6 text-sm text-slate-500">No documents added in this period.</p> }
+                                        </div>
+                                        <AdminPager Page="@_drillDocumentsPage" PageSize="@_drillPageSize" OnPageSizeChanged="ChangeDrillPageSizeAsync" Total="@_timelineDrill.DocumentsTotal" Loading="@_timelineDrillLoading" OnPageChanged="ChangeDrillDocumentsPageAsync" />
+                                    </article>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
             </section>
 
+            @* Bottom pair: the Recent claims card sets the row height.
+               Audit details wrap over several lines while claim rows
+               truncate to two, so with plain grid stretch the audit
+               card made the row taller and the claims card stretched
+               with a huge empty gap below its pager. At xl the audit
+               content fills the row absolutely (contributing no
+               height of its own), its list scrolls internally and
+               its pager stays pinned at the bottom: both cards are
+               exactly equal, no gap in the first, and every audit
+               row/pager control is preserved. Below xl the cards
+               stack at natural height. *@
             <section class="grid gap-4 xl:grid-cols-2">
                 <article class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
-                    <div class="flex items-center justify-between px-5 py-4"><h2 class="font-bold text-slate-900">Recent claims</h2><a class="text-sm font-semibold text-blue-700 hover:underline" href="/admin/claims" title="View all">@Icon("M4 12h15m-6-6 6 6-6 6")View all</a></div>
+                    <div class="flex items-center justify-between px-5 py-4"><h2 class="font-bold text-slate-900">Recent claims</h2><a class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-blue-700 hover:underline" href="/admin/claims" title="View all">@Icon("M4 12h15m-6-6 6 6-6 6")View all</a></div>
                     <div class="divide-y divide-slate-100">
                         @foreach (var claim in _dashboard.RecentClaims)
                         {
@@ -93,16 +240,20 @@
                     </div>
                     <AdminPager Page="@_claimsPage" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_dashboard.RecentClaimsTotal" Loading="@_loading" OnPageChanged="ChangeClaimsPageAsync" />
                 </article>
-                <article class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
-                    <div class="flex items-center justify-between px-5 py-4"><h2 class="font-bold text-slate-900">Recent admin audit</h2><a class="text-sm font-semibold text-blue-700 hover:underline" href="/admin/audit" title="View all">@Icon("M4 12h15m-6-6 6 6-6 6")View all</a></div>
-                    <div class="divide-y divide-slate-100">
-                        @foreach (var row in _dashboard.RecentAudit)
-                        {
-                            <div class="px-5 py-3"><p class="text-sm font-semibold text-slate-800">@Humanize(row.Action)</p><p class="mt-1 break-words text-sm text-slate-600">@AuditDetails(row.Details)</p><p class="mt-1 text-xs text-slate-500">@LocalDateTime(row.OccurredAtUtc)</p></div>
-                        }
-                        @if (_dashboard.RecentAudit.Count == 0) { <p class="px-5 py-6 text-sm text-slate-500">No admin actions recorded yet.</p> }
+                <article class="relative overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
+                    <div class="flex flex-col xl:absolute xl:inset-0">
+                        <div class="flex shrink-0 items-center justify-between px-5 py-4"><h2 class="font-bold text-slate-900">Recent admin audit</h2><a class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-blue-700 hover:underline" href="/admin/audit" title="View all">@Icon("M4 12h15m-6-6 6 6-6 6")View all</a></div>
+                        <div class="divide-y divide-slate-100 xl:min-h-0 xl:flex-1 xl:overflow-y-auto" tabindex="0" aria-label="Recent admin audit entries">
+                            @foreach (var row in _dashboard.RecentAudit)
+                            {
+                                <div class="px-5 py-3"><p class="text-sm font-semibold text-slate-800">@Humanize(row.Action)</p><p class="mt-1 break-words text-sm text-slate-600">@AuditDetails(row.Details)</p><p class="mt-1 text-xs text-slate-500">@LocalDateTime(row.OccurredAtUtc)</p></div>
+                            }
+                            @if (_dashboard.RecentAudit.Count == 0) { <p class="px-5 py-6 text-sm text-slate-500">No admin actions recorded yet.</p> }
+                        </div>
+                        <div class="shrink-0">
+                            <AdminPager Page="@_auditPage" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_dashboard.RecentAuditTotal" Loading="@_loading" OnPageChanged="ChangeAuditPageAsync" />
+                        </div>
                     </div>
-                    <AdminPager Page="@_auditPage" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_dashboard.RecentAuditTotal" Loading="@_loading" OnPageChanged="ChangeAuditPageAsync" />
                 </article>
             </section>
         }
@@ -521,6 +672,21 @@
     private static RenderFragment Icon(string path) => @<svg class="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@path" /></svg>;
     private string[] SettingPrefixes => SettingPrefixesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     private AdminDashboardModel? _dashboard;
+    private AdminTimelineModel? _timeline;
+    private AdminTimelineBucket? _selectedBucket;
+    private AdminTimelineDrillModel? _timelineDrill;
+    private string _timelineRange = "6m";
+    private string _timelineFrom = "";
+    private string _timelineTo = "";
+    private string? _timelineError;
+    private bool _timelineLoading, _timelineDrillLoading;
+    private int _timelineSequence, _timelineDrillSequence;
+    private int _drillClaimsPage = 1, _drillUsersPage = 1, _drillDocumentsPage = 1, _drillPageSize = 10;
+    private static readonly (string Value, string Label)[] TimelineRanges =
+    [
+        ("day", "Last day"), ("7d", "Last 7 days"), ("month", "Last month"),
+        ("6m", "Last 6 months"), ("custom", "Custom")
+    ];
     private AdminMailModel? _mail;
     private AdminAuditModel? _audit;
     private AdminHealthModel? _health;
@@ -603,6 +769,10 @@
         _workflowPage = Page("workflowPage"); _processingPage = Page("processingPage");
         _dispatchPage = Page("dispatchPage"); _finalPage = Page("finalPage");
         PageSize = int.TryParse(Q("pageSize"), out var size) ? Math.Clamp(size, 10, 50) : 10;
+        var trendRange = Q("trendRange").ToLowerInvariant();
+        _timelineRange = TimelineRanges.Any(x => x.Value == trendRange) ? trendRange : "6m";
+        _timelineFrom = Q("trendFrom"); _timelineTo = Q("trendTo");
+        _timeline = null; _selectedBucket = null; _timelineDrill = null; _timelineError = null;
         StateHasChanged();
         // Do not await the API load here: blocking OnParametersSetAsync
         // delays navigation completion and LocationChanged, so the
@@ -628,6 +798,11 @@
         Add("search", _search); Add("status", _status); Add("role", _role); Add("verified", _verified);
         Add("locked", _locked); Add("type", _type); Add("current", _current); Add("action", _action);
         Add("from", _from); Add("to", _to);
+        if (Section == "dashboard" && _timelineRange != "6m") Add("trendRange", _timelineRange);
+        if (Section == "dashboard" && _timelineRange == "custom")
+        {
+            Add("trendFrom", _timelineFrom); Add("trendTo", _timelineTo);
+        }
         Add("documentStatus", _exportDocumentStatus); Add("exportAction", _exportAction);
         AddPage("page", _page); AddPage("claimsPage", _claimsPage); AddPage("auditPage", _auditPage);
         AddPage("workflowPage", _workflowPage); AddPage("processingPage", _processingPage);
@@ -669,6 +844,7 @@
                     case "dashboard":
                         var dashboard = await Api.GetAsync<AdminDashboardModel>($"/api/admin/dashboard?claimsPage={_claimsPage}&auditPage={_auditPage}&pageSize={PageSize}", ct);
                         if (sequence == _loadSequence) _dashboard = dashboard;
+                        if (_timeline is null) _ = LoadTimelineAsync();
                         break;
                     case "users":
                         var users = await Api.GetAsync<AdminPagedResult<AdminUserRow>>(UsersUrl(), ct);
@@ -750,6 +926,143 @@
     private string ClaimsUrl() => $"/api/admin/claims?search={Esc(_search)}&status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&page={_page}&pageSize={PageSize}";
     private string DocumentsUrl() => $"/api/admin/documents?search={Esc(_search)}&type={Esc(_type)}&status={Esc(_status)}&current={Esc(_current)}&page={_page}&pageSize={PageSize}";
     private static string Esc(string value) => Uri.EscapeDataString(value.Trim());
+
+    private string TimelineRangeClass(string range) =>
+        "inline-flex min-h-10 items-center whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100 "
+        + (_timelineRange == range
+            ? "bg-blue-700 text-white shadow-sm hover:bg-blue-800"
+            : "border border-blue-200 bg-white text-blue-800 hover:bg-blue-50");
+
+    private async Task ChangeTimelineRangeAsync(string range)
+    {
+        if (_timelineRange == range && range != "custom") return;
+        _timelineRange = range;
+        _timelineError = null;
+        CloseTimelineDrill();
+        await SyncUrlStateAsync();
+        if (range == "custom" && (string.IsNullOrWhiteSpace(_timelineFrom) || string.IsNullOrWhiteSpace(_timelineTo)))
+        {
+            StateHasChanged();
+            return;
+        }
+        await LoadTimelineAsync();
+    }
+
+    private async Task ApplyCustomTimelineAsync()
+    {
+        if (!DateTime.TryParseExact(_timelineFrom, "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var fromDate)
+            || !DateTime.TryParseExact(_timelineTo, "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var toDate))
+        {
+            _timelineError = "Choose both From and To dates for a custom range.";
+            return;
+        }
+        if (fromDate > toDate)
+        {
+            _timelineError = "From date must be on or before To date.";
+            return;
+        }
+        if (fromDate > DateTime.Today.AddDays(1) || toDate > DateTime.Today.AddDays(1))
+        {
+            _timelineError = "Custom dates cannot be in the future.";
+            return;
+        }
+        if ((toDate - fromDate).TotalDays > 1826)
+        {
+            _timelineError = "Custom range cannot exceed 5 years.";
+            return;
+        }
+        _timelineError = null;
+        CloseTimelineDrill();
+        await SyncUrlStateAsync();
+        await LoadTimelineAsync();
+    }
+
+    private async Task LoadTimelineAsync()
+    {
+        var sequence = ++_timelineSequence;
+        _timelineLoading = true;
+        StateHasChanged();
+        try
+        {
+            var url = $"/api/admin/dashboard/timeline?range={Esc(_timelineRange)}"
+                + (_timelineRange == "custom"
+                    ? $"&from={Esc(_timelineFrom)}&to={Esc(_timelineTo)}" : "");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var timeline = await Api.GetAsync<AdminTimelineModel>(url, timeout.Token);
+            if (sequence == _timelineSequence) _timeline = timeline;
+        }
+        catch (SessionExpiredException) { }
+        catch (Exception)
+        {
+            if (sequence == _timelineSequence)
+                _timelineError = "Timeline could not be loaded. Please try again.";
+        }
+        finally
+        {
+            if (sequence == _timelineSequence) _timelineLoading = false;
+            try { await InvokeAsync(StateHasChanged); } catch { }
+        }
+    }
+
+    private async Task SelectTimelineBucketAsync(AdminTimelineBucket bucket)
+    {
+        _selectedBucket = bucket;
+        _timelineDrill = null;
+        _drillClaimsPage = 1; _drillUsersPage = 1; _drillDocumentsPage = 1;
+        await LoadTimelineDrillAsync();
+    }
+
+    private void CloseTimelineDrill()
+    {
+        _selectedBucket = null;
+        _timelineDrill = null;
+        _timelineDrillLoading = false;
+        _timelineDrillSequence++;
+    }
+
+    private async Task LoadTimelineDrillAsync()
+    {
+        if (_selectedBucket is null) return;
+        var sequence = ++_timelineDrillSequence;
+        _timelineDrillLoading = true;
+        StateHasChanged();
+        try
+        {
+            var url = "/api/admin/dashboard/timeline/drill"
+                + $"?fromUtc={Uri.EscapeDataString(_selectedBucket.StartUtc.ToString("O"))}"
+                + $"&toUtc={Uri.EscapeDataString(_selectedBucket.EndUtc.ToString("O"))}"
+                + $"&claimsPage={_drillClaimsPage}&usersPage={_drillUsersPage}"
+                + $"&documentsPage={_drillDocumentsPage}&pageSize={_drillPageSize}";
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var drill = await Api.GetAsync<AdminTimelineDrillModel>(url, timeout.Token);
+            if (sequence == _timelineDrillSequence) _timelineDrill = drill;
+        }
+        catch (SessionExpiredException) { }
+        catch (Exception)
+        {
+            if (sequence == _timelineDrillSequence)
+                _timelineError = "Period details could not be loaded. Please try again.";
+        }
+        finally
+        {
+            if (sequence == _timelineDrillSequence) _timelineDrillLoading = false;
+            try { await InvokeAsync(StateHasChanged); } catch { }
+        }
+    }
+
+    private async Task ChangeDrillClaimsPageAsync(int page) { _drillClaimsPage = Math.Max(1, page); await LoadTimelineDrillAsync(); }
+    private async Task ChangeDrillUsersPageAsync(int page) { _drillUsersPage = Math.Max(1, page); await LoadTimelineDrillAsync(); }
+    private async Task ChangeDrillDocumentsPageAsync(int page) { _drillDocumentsPage = Math.Max(1, page); await LoadTimelineDrillAsync(); }
+    private async Task ChangeDrillPageSizeAsync(int size)
+    {
+        _drillPageSize = Math.Clamp(size, 10, 50);
+        _drillClaimsPage = 1; _drillUsersPage = 1; _drillDocumentsPage = 1;
+        await LoadTimelineDrillAsync();
+    }
 
     private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _exportDocumentStatus=""; _exportAction=""; _page=1; await SyncUrlStateAsync(); await LoadAsync(); }

@@ -198,6 +198,239 @@ public sealed class AdminController : ControllerBase
         return Ok(payload);
     }
 
+    // ---------- Dashboard timeline / drill-down ----------
+    // Range selector for the dashboard timeline (was fixed Last 6
+    // months). Buckets are aggregated in SQL with a DateDiff bucket
+    // index: exactly three grouped queries (claims, users added,
+    // documents added) for any range, never a query per bucket.
+    [HttpGet("dashboard/timeline")]
+    public async Task<IActionResult> DashboardTimeline([FromQuery] string? range,
+        [FromQuery] string? from, [FromQuery] string? to, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var today = DateTime.SpecifyKind(now.Date, DateTimeKind.Utc);
+        string granularity;
+        string label;
+        DateTime start, end;
+        switch ((range ?? "6m").Trim().ToLowerInvariant())
+        {
+            case "day":
+                granularity = "hour"; label = "Last day";
+                end = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc).AddHours(1);
+                start = end.AddHours(-24);
+                break;
+            case "7d":
+                granularity = "day"; label = "Last 7 days";
+                start = today.AddDays(-6); end = today.AddDays(1);
+                break;
+            case "month":
+                granularity = "day"; label = "Last month";
+                start = today.AddDays(-29); end = today.AddDays(1);
+                break;
+            case "custom":
+            {
+                if (!DateTime.TryParseExact(from, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var fromDate)
+                    || !DateTime.TryParseExact(to, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var toDate))
+                    return BadRequest(new ProblemDetails { Title = "Choose both From and To dates for a custom range.", Status = 400 });
+                if (fromDate > toDate)
+                    return BadRequest(new ProblemDetails { Title = "From date must be on or before To date.", Status = 400 });
+                if (fromDate > today.AddDays(1) || toDate > today.AddDays(1))
+                    return BadRequest(new ProblemDetails { Title = "Custom dates cannot be in the future.", Status = 400 });
+                if ((toDate - fromDate).TotalDays > 1826)
+                    return BadRequest(new ProblemDetails { Title = "Custom range cannot exceed 5 years.", Status = 400 });
+                start = DateTime.SpecifyKind(fromDate.Date, DateTimeKind.Utc);
+                end = DateTime.SpecifyKind(toDate.Date, DateTimeKind.Utc).AddDays(1);
+                var spanDays = (end - start).TotalDays;
+                granularity = spanDays <= 2 ? "hour" : spanDays <= 62 ? "day" : "month";
+                label = $"{start:dd MMM yyyy} – {toDate:dd MMM yyyy}";
+                break;
+            }
+            case "6m":
+            default:
+                granularity = "month"; label = "Last 6 months";
+                start = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
+                end = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1);
+                break;
+        }
+        var cacheKey = $"admin:timeline:{range}:{from}:{to}:{start:yyyyMMddHH}";
+        if (_cache.TryGetValue(cacheKey, out object? cachedTimeline) && cachedTimeline is not null)
+            return Ok(cachedTimeline);
+
+        // Bucket boundaries: hourly/daily aligned to the range start;
+        // monthly aligned to calendar months, clipped to the range.
+        var buckets = new List<(DateTime Start, DateTime End, string Label)>();
+        if (granularity == "month")
+        {
+            var firstMonth = new DateTime(start.Year, start.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            for (var i = 0; ; i++)
+            {
+                var bucketStart = i == 0 ? start : firstMonth.AddMonths(i);
+                if (bucketStart >= end) break;
+                var bucketEnd = firstMonth.AddMonths(i + 1);
+                if (bucketEnd > end) bucketEnd = end;
+                buckets.Add((bucketStart, bucketEnd,
+                    firstMonth.AddMonths(i).ToString("MMM yyyy", CultureInfo.InvariantCulture)));
+            }
+        }
+        else
+        {
+            var step = granularity == "hour" ? TimeSpan.FromHours(1) : TimeSpan.FromDays(1);
+            for (var bucketStart = start; bucketStart < end; bucketStart += step)
+            {
+                var bucketLabel = granularity == "hour"
+                    ? bucketStart.ToString("HH:00", CultureInfo.InvariantCulture)
+                    : (end - start).TotalDays <= 7
+                        ? bucketStart.ToString("ddd dd MMM", CultureInfo.InvariantCulture)
+                        : bucketStart.ToString("dd MMM", CultureInfo.InvariantCulture);
+                buckets.Add((bucketStart, bucketStart + step, bucketLabel));
+            }
+        }
+
+        async Task<List<(int Index, int Claims, decimal Claimed, decimal Approved)>> ClaimBucketsAsync()
+        {
+            var query = _db.TniApplications.AsNoTracking()
+                .Where(x => x.CreatedAt >= start && x.CreatedAt < end);
+            if (granularity == "hour")
+                return (await query.GroupBy(x => EF.Functions.DateDiffHour(start, x.CreatedAt))
+                    .Select(g => new { Index = g.Key, Claims = g.Count(),
+                        Claimed = g.Sum(x => x.ActualAmountPaid),
+                        Approved = g.Sum(x => x.HrApprovedAmount) ?? 0m }).ToListAsync(ct))
+                    .Select(x => (x.Index, x.Claims, x.Claimed, x.Approved)).ToList();
+            if (granularity == "day")
+                return (await query.GroupBy(x => EF.Functions.DateDiffDay(start, x.CreatedAt))
+                    .Select(g => new { Index = g.Key, Claims = g.Count(),
+                        Claimed = g.Sum(x => x.ActualAmountPaid),
+                        Approved = g.Sum(x => x.HrApprovedAmount) ?? 0m }).ToListAsync(ct))
+                    .Select(x => (x.Index, x.Claims, x.Claimed, x.Approved)).ToList();
+            return (await query.GroupBy(x => EF.Functions.DateDiffMonth(start, x.CreatedAt))
+                .Select(g => new { Index = g.Key, Claims = g.Count(),
+                    Claimed = g.Sum(x => x.ActualAmountPaid),
+                    Approved = g.Sum(x => x.HrApprovedAmount) ?? 0m }).ToListAsync(ct))
+                .Select(x => (x.Index, x.Claims, x.Claimed, x.Approved)).ToList();
+        }
+        var claimRows = await ClaimBucketsAsync();
+        var userRows = granularity switch
+        {
+            "hour" => await _db.Users.AsNoTracking().Where(x => x.CreatedAt >= start && x.CreatedAt < end)
+                .GroupBy(x => EF.Functions.DateDiffHour(start, x.CreatedAt))
+                .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
+            "day" => await _db.Users.AsNoTracking().Where(x => x.CreatedAt >= start && x.CreatedAt < end)
+                .GroupBy(x => EF.Functions.DateDiffDay(start, x.CreatedAt))
+                .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
+            _ => await _db.Users.AsNoTracking().Where(x => x.CreatedAt >= start && x.CreatedAt < end)
+                .GroupBy(x => EF.Functions.DateDiffMonth(start, x.CreatedAt))
+                .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
+        };
+        var documentRows = granularity switch
+        {
+            "hour" => await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.UploadedAt >= start && x.UploadedAt < end)
+                .GroupBy(x => EF.Functions.DateDiffHour(start, x.UploadedAt))
+                .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
+            "day" => await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.UploadedAt >= start && x.UploadedAt < end)
+                .GroupBy(x => EF.Functions.DateDiffDay(start, x.UploadedAt))
+                .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
+            _ => await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.UploadedAt >= start && x.UploadedAt < end)
+                .GroupBy(x => EF.Functions.DateDiffMonth(start, x.UploadedAt))
+                .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
+        };
+        var claimsByIndex = claimRows.ToDictionary(x => x.Index);
+        var usersByIndex = userRows.ToDictionary(x => x.Index, x => x.Count);
+        var documentsByIndex = documentRows.ToDictionary(x => x.Index, x => x.Count);
+        var payload = new
+        {
+            range = (range ?? "6m").Trim().ToLowerInvariant(),
+            label,
+            granularity,
+            buckets = buckets.Select((bucket, index) => new
+            {
+                label = bucket.Label,
+                startUtc = bucket.Start,
+                endUtc = bucket.End,
+                claims = claimsByIndex.TryGetValue(index, out var claim) ? claim.Claims : 0,
+                claimed = claimsByIndex.TryGetValue(index, out var claimedRow) ? claimedRow.Claimed : 0m,
+                approved = claimsByIndex.TryGetValue(index, out var approvedRow) ? approvedRow.Approved : 0m,
+                users = usersByIndex.GetValueOrDefault(index),
+                documents = documentsByIndex.GetValueOrDefault(index)
+            }).ToList()
+        };
+        _cache.Set(cacheKey, payload, TimeSpan.FromSeconds(15));
+        return Ok(payload);
+    }
+
+    // Clicking a timeline period/bar: every claim, user added and
+    // document added in that exact [fromUtc, toUtc) period, with
+    // counts and independently paged lists. Counts are one round
+    // trip of subqueries; each list is one joined query.
+    [HttpGet("dashboard/timeline/drill")]
+    public async Task<IActionResult> DashboardTimelineDrill([FromQuery] string? fromUtc,
+        [FromQuery] string? toUtc, [FromQuery] int claimsPage = 1, [FromQuery] int usersPage = 1,
+        [FromQuery] int documentsPage = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default)
+    {
+        if (!DateTimeOffset.TryParse(fromUtc, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var fromParsed)
+            || !DateTimeOffset.TryParse(toUtc, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var toParsed))
+            return BadRequest(new ProblemDetails { Title = "Choose a timeline period first.", Status = 400 });
+        var start = fromParsed.UtcDateTime;
+        var end = toParsed.UtcDateTime;
+        if (end <= start || (end - start).TotalDays > 400)
+            return BadRequest(new ProblemDetails { Title = "Timeline period is invalid.", Status = 400 });
+        claimsPage = Math.Max(1, claimsPage); usersPage = Math.Max(1, usersPage);
+        documentsPage = Math.Max(1, documentsPage); pageSize = Math.Clamp(pageSize, 10, 50);
+        var counts = await _db.Users.AsNoTracking().Take(1).Select(_ => new
+        {
+            Claims = _db.TniApplications.Count(x => x.CreatedAt >= start && x.CreatedAt < end),
+            Users = _db.Users.Count(x => x.CreatedAt >= start && x.CreatedAt < end),
+            Documents = _db.TniApplicationDocuments.Count(x => x.UploadedAt >= start && x.UploadedAt < end),
+            Claimed = _db.TniApplications.Where(x => x.CreatedAt >= start && x.CreatedAt < end)
+                .Sum(x => (decimal?)x.ActualAmountPaid) ?? 0m,
+            Approved = _db.TniApplications.Where(x => x.CreatedAt >= start && x.CreatedAt < end)
+                .Sum(x => x.HrApprovedAmount) ?? 0m
+        }).FirstOrDefaultAsync(ct);
+        var claims = await (from a in _db.TniApplications.AsNoTracking()
+                            join u in _db.Users.AsNoTracking() on a.EmployeeUserId equals u.Id into owners
+                            from u in owners.DefaultIfEmpty()
+                            where a.CreatedAt >= start && a.CreatedAt < end
+                            orderby a.CreatedAt descending
+                            select new
+                            {
+                                a.Id, a.ApplicationNumber, a.CertificationName, a.ExamCode,
+                                status = a.Status.ToString(), a.ActualAmountPaid, a.CreatedAt,
+                                employeeName = u == null ? "" : u.FullName,
+                                employeeEmail = u == null ? "" : u.Email,
+                                employeeId = a.EmployeeId
+                            })
+            .Skip((claimsPage - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var users = await _db.Users.AsNoTracking()
+            .Where(x => x.CreatedAt >= start && x.CreatedAt < end)
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((usersPage - 1) * pageSize).Take(pageSize)
+            .Select(x => new { x.Id, x.FullName, x.Email, x.EmployeeId, x.CreatedAt,
+                x.EmailConfirmed, x.IsCompanyEmailVerified }).ToListAsync(ct);
+        var documents = await (from d in _db.TniApplicationDocuments.AsNoTracking()
+                               join a in _db.TniApplications.AsNoTracking() on d.ApplicationId equals a.Id
+                               where d.UploadedAt >= start && d.UploadedAt < end
+                               orderby d.UploadedAt descending
+                               select new
+                               {
+                                   d.Id, d.ApplicationId, a.ApplicationNumber, a.EmployeeId,
+                                   a.CertificationName, type = d.DocumentType.ToString(),
+                                   d.OriginalFileName, d.VersionNumber, d.IsCurrent,
+                                   verification = d.VerificationStatus.ToString(), d.UploadedAt
+                               })
+            .Skip((documentsPage - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        return Ok(new
+        {
+            startUtc = start, endUtc = end, pageSize,
+            claimsTotal = counts?.Claims ?? 0, usersTotal = counts?.Users ?? 0,
+            documentsTotal = counts?.Documents ?? 0,
+            claimed = counts?.Claimed ?? 0m, approved = counts?.Approved ?? 0m,
+            claimsPage, usersPage, documentsPage, claims, users, documents
+        });
+    }
+
     // ---------- Users / HR roles ----------
 [HttpGet("users")]
     public async Task<IActionResult> Users([FromQuery] string? search, [FromQuery] string? role,
