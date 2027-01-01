@@ -867,7 +867,26 @@ public sealed class AdminSeparateAreaContractTests
         // empty layout shell first rendered.
         Assert.Contains("URL arrival alone is not arrival of the page", navJs);
         Assert.Contains("navSkeletonGeneration", navJs);
-        Assert.Contains("showNavigationSkeleton(null, true)", navJs);
+        Assert.Contains("showNavigationSkeleton(window.location.pathname, true)", navJs);
+        // 9ac09b6 residuals: layouts awaited Task.Delay(30) inside
+        // LocationChanging, blocking the router swap under the new
+        // URL (immediate stale content/active) and letting rapid
+        // Back/Forward traversals cancel/revert (blank/wrong
+        // landing); popstate/pill traversals never marked the
+        // sidebar active; the JS overlay handed off before the
+        // layout skeleton painted; a swallowed sidebar click
+        // (Audit from Policy) had no recovery; unconditional
+        // scrollIntoView shifted the sidebar under the click.
+        Assert.DoesNotContain("await Task.Delay(30)", layout);
+        Assert.DoesNotContain("await Task.Delay(30)", dashboardLayout);
+        Assert.Contains("Never block navigation here", layout);
+        Assert.Contains("markSidebarActiveForPath(window.location.pathname)", navJs);
+        Assert.Contains("markSidebarActiveForPath(new URL(pendingTraversalUrl", navJs);
+        Assert.Contains("busyHandoffScheduled", navJs);
+        Assert.Contains("requestAnimationFrame(() => requestAnimationFrame(done))", navJs);
+        Assert.Contains("Lost-click watchdog", navJs);
+        Assert.Contains("watchdogNavigation = true", navJs);
+        Assert.Contains("linkRect.bottom > navRect.bottom", navJs);
         Assert.Contains("url.search === window.location.search", navJs);
         Assert.Contains("Global-search suggestion buttons navigate programmatically", navJs);
         Assert.Contains("full\n        // path+query. A rejected sync does not consume", navJs);

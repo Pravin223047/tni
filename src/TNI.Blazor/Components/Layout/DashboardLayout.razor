@@ -423,11 +423,11 @@
             ? Navigation.ToBaseRelativePath(uri)
             : uri.TrimStart('/');
 
-    private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
+    private ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
     {
         var target = "/" + RelativePath(context.TargetLocation).Split('?', '#')[0].Trim('/');
         var current = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        if (string.Equals(target, current, StringComparison.OrdinalIgnoreCase)) return;
+        if (string.Equals(target, current, StringComparison.OrdinalIgnoreCase)) return ValueTask.CompletedTask;
         _navigatingTarget = target;
         _targetLocationKey = LocationKey(context.TargetLocation);
         var sequence = ++_navigationSequence;
@@ -445,10 +445,13 @@
             }
         });
         StateHasChanged();
-        // Render the skeleton before the router swaps the body so the
-        // previous page never looks like the Back/Forward target.
-        await Task.Delay(30);
+        // Never block navigation here (see AdminLayout): the delay
+        // left the previous page under the new URL and rapid
+        // Back/Forward traversals during the pending navigation
+        // were cancelled/reverted (blank/wrong landing). The JS
+        // click/popstate skeleton covers the frame synchronously.
         _ = ClearNavigatingAfterTimeoutAsync(sequence);
+        return ValueTask.CompletedTask;
     }
 
     private string LocationKey(string uri) =>

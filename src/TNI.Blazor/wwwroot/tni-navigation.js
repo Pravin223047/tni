@@ -202,7 +202,16 @@ window.tniNavigation = (() => {
     function scrollAdminNavActive() {
         bindAdminSearchKeys();
         document.querySelectorAll('[data-admin-nav] a[aria-current="page"]').forEach(link => {
-            link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            // Only scroll when the active item is not fully visible
+            // inside its nav: unconditional scrollIntoView shifted
+            // the sidebar between the user's mousedown/mouseup on
+            // the next item (Audit click lost, stayed on Policy).
+            const nav = link.closest('[data-admin-nav]');
+            if (!nav) return;
+            const linkRect = link.getBoundingClientRect();
+            const navRect = nav.getBoundingClientRect();
+            if (linkRect.top < navRect.top || linkRect.bottom > navRect.bottom)
+                link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         });
         updateScrollPercent();
     }
@@ -773,8 +782,18 @@ window.tniNavigation = (() => {
     // same page with different search/page query: an intermediate
     // landing must not be taken for the final target.
     let pendingTraversalUrl = null;
+    // Lost-click watchdog navigation (below) dispatches popstate for
+    // a fresh entry it pushed itself: that is a new navigation, not
+    // a traversal, so the stack must push/truncate, not move index.
+    let watchdogNavigation = false;
     window.addEventListener('popstate', () => {
+        if (watchdogNavigation) { watchdogNavigation = false; return; }
         historyTraversal = true;
+        // No click exists to mark the sidebar optimistically on
+        // browser Back/Forward, so the previous item stayed active
+        // under the new URL for the whole transition. Mark by the
+        // landed path synchronously (function declarations hoist).
+        markSidebarActiveForPath(window.location.pathname);
         // Browser Back/Forward (keyboard, mouse buttons, swipe) has
         // no click for the capture handler to cover, and the layout
         // skeleton needs a SignalR round-trip: without this the
@@ -782,7 +801,7 @@ window.tniNavigation = (() => {
         // frame (immediate stale frame). popstate fires with the
         // URL already changed and the old DOM still shown, so cover
         // it synchronously. showNavigationSkeleton is hoisted.
-        showNavigationSkeleton(null, true);
+        showNavigationSkeleton(window.location.pathname, true);
     });
     function readHistoryState() {
         try {
@@ -1077,6 +1096,9 @@ window.tniNavigation = (() => {
         pendingTraversalIndex = base - 1;
         pendingTraversalUrl = state.stack[pendingTraversalIndex] || null;
         armPendingTraversalReset();
+        if (pendingTraversalUrl) {
+            try { markSidebarActiveForPath(new URL(pendingTraversalUrl, location.origin).pathname); } catch { }
+        }
         window.history.back();
         return true;
     }
@@ -1105,6 +1127,9 @@ window.tniNavigation = (() => {
         pendingTraversalIndex = base + 1;
         pendingTraversalUrl = state.stack[pendingTraversalIndex] || null;
         armPendingTraversalReset();
+        if (pendingTraversalUrl) {
+            try { markSidebarActiveForPath(new URL(pendingTraversalUrl, location.origin).pathname); } catch { }
+        }
         window.history.forward();
         return true;
     }
@@ -1318,6 +1343,7 @@ window.tniNavigation = (() => {
             window.setTimeout(() => guardObserver?.disconnect(), 6000);
         }
         let sawBusy = false;
+        let busyHandoffScheduled = false;
         let poll = 0;
         let safetyTimer = 0;
         const onViewportChange = () => {
@@ -1358,7 +1384,17 @@ window.tniNavigation = (() => {
             // at click time belongs to the previous transition, so
             // removing the overlay then revealed that stale frame.
             if (busy && (!busyAtStart || arrived)) sawBusy = true;
-            if (busy && sawBusy) { done(); return; }
+            if (busy && sawBusy) {
+                // Hand off only after the layout skeleton has painted:
+                // removing the overlay in the same frame the busy
+                // attribute mutated revealed a stale/blank frame
+                // before the skeleton's first paint.
+                if (!busyHandoffScheduled) {
+                    busyHandoffScheduled = true;
+                    requestAnimationFrame(() => requestAnimationFrame(done));
+                }
+                return;
+            }
             const contentChanged = contentSignature() !== startSignature;
             const elapsed = Date.now() - startedAt;
             // URL arrival alone is not arrival of the page: pushState
@@ -1376,7 +1412,7 @@ window.tniNavigation = (() => {
             // content change is the completion signal. A Back-pill
             // click (urlAlreadyChanged false) must not complete on
             // an unrelated main mutation before traversal lands.
-            if (urlAlreadyChanged && !busy && contentChanged && elapsed > 150) {
+            if (urlAlreadyChanged && !busy && contentChanged && elapsed > 400) {
                 done();
                 return;
             }
@@ -1448,14 +1484,18 @@ window.tniNavigation = (() => {
         return path;
     }
     function markSidebarActive(link) {
+        try { markSidebarActiveForPath(new URL(link.href, window.location.href).pathname); }
+        catch { }
+    }
+    function markSidebarActiveForPath(pathname) {
         // Footer/logo/header/content links are not inside the sidebar
         // nav: requiring a sidebar ancestor left the previous item
         // active (double/stale active) for the whole transition when
         // navigation started from the employee footer. Mark by the
         // canonical target path instead, in every sidebar copy.
-        let targetHref = null;
-        try { targetHref = canonicalNavHref(new URL(link.href, window.location.href).pathname); }
-        catch { return; }
+        // Also used for popstate / Back-Forward pill traversals,
+        // which have no link click to mark from.
+        const targetHref = canonicalNavHref(pathname);
         const activeClasses = ['bg-blue-600', 'font-semibold', 'shadow-lg', 'shadow-blue-950/20', 'tni-sidebar-link-active'];
         document.querySelectorAll('aside nav a[href], nav[data-admin-nav] a[href]').forEach(item => {
             const isTarget = item.getAttribute('href') === targetHref;
@@ -1482,6 +1522,32 @@ window.tniNavigation = (() => {
             const link = event.target?.closest?.('a[href]');
             if (link) markSidebarActive(link);
             showNavigationSkeleton(target || null);
+            // Lost-click watchdog: a sidebar click (Audit from
+            // Policy) was sometimes swallowed with no URL change,
+            // no busy state and no error, leaving the user on the
+            // previous page. If navigation has not started shortly
+            // after the click and no guard dialog paused it, drive
+            // the same SPA navigation once via pushState+popstate
+            // (Blazor's router listens to popstate) instead of a
+            // full reload.
+            if (link && target) {
+                const startPath = window.location.pathname;
+                const href = link.href;
+                window.setTimeout(() => {
+                    if (window.location.pathname !== startPath) return;
+                    const main = document.getElementById('page-content');
+                    const busyValue = main?.getAttribute('aria-busy');
+                    if (busyValue && busyValue.toLowerCase() !== 'false') return;
+                    if (document.querySelector('[role="alertdialog"],[data-tni-leave-dialog]')) return;
+                    try {
+                        watchdogNavigation = true;
+                        history.pushState(null, '', href);
+                        markSidebarActiveForPath(target);
+                        showNavigationSkeleton(target);
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                    } catch { watchdogNavigation = false; }
+                }, 900);
+            }
         }
     }, true);
     // No JS skeleton on search Enter: Enter navigates synchronously

@@ -266,11 +266,11 @@
         _currentPath = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
     }
 
-    private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
+    private ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
     {
         var target = "/" + RelativePath(context.TargetLocation).Split('?', '#')[0].Trim('/');
         var current = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        if (string.Equals(target, current, StringComparison.OrdinalIgnoreCase)) return;
+        if (string.Equals(target, current, StringComparison.OrdinalIgnoreCase)) return ValueTask.CompletedTask;
         _mobileOpen = false;
         _searchOpen = false;
         _targetPath = target;
@@ -288,12 +288,18 @@
             }
         });
         StateHasChanged();
-        // Let the loading state, target title and active sidebar item render
-        // before the router swaps the body, so old content never looks current.
-        await Task.Delay(30);
+        // Never block navigation here: awaiting a delay kept the
+        // router swap pending while the URL had already changed
+        // (immediate stale content/active frame), and a rapid
+        // second Back/Forward traversal arriving during that
+        // pending navigation was cancelled/reverted by the router
+        // (blank skeleton, wrong landing). The JS click/popstate
+        // skeleton covers the frame synchronously; this render
+        // queues the layout skeleton + target active item.
         // Safety: if LocationChanged is ever missed (cancelled/failed
         // navigation), never leave the body hidden behind the skeleton.
         _ = ClearNavigatingAfterTimeoutAsync(sequence);
+        return ValueTask.CompletedTask;
     }
 
     private string LocationKey(string uri) =>
