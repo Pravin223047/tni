@@ -1,0 +1,9 @@
+using TNI.Application.Features.Training;using TNI.Domain.Entities;using TNI.Domain.Enums;using Xunit;
+namespace TNI.Application.Tests;
+public sealed class TrainingApplicationWorkflowTests
+{
+ private static TrainingApplication Valid(){var a=TrainingApplication.Create(Guid.NewGuid(),"1102516","TNI-TRN-TEST");a.Update("Yash","Online",30,"Microsoft","AZ-204","Azure","Build Azure skills","Project needs Azure development capability","This supports delivery quality and reduces external dependency for Azure projects.","Manager",50000,50000,"Cloud","Beginner","Intermediate",[TrainingParticipant.Create("Test","1102516","AZ-204","Beginner",50000,true)]);return a;}
+ [Fact]public void Analyzer_RecommendsApproveForConsistentApplication(){var r=TrainingApplicationAnalyzer.Analyze(Valid());Assert.Equal("Approve",r.Recommendation);Assert.Contains("AZ-204",r.Summary);}
+ [Fact]public void Workflow_SubmitApproveAndLinkClaim(){var a=Valid();var r=TrainingApplicationAnalyzer.Analyze(a);a.Submit(r.Summary,r.Recommendation,r.Concerns);Assert.Equal(TrainingApplicationStatus.InReview,a.Status);a.Decide(TrainingApplicationStatus.Approved,"Approved",Guid.NewGuid(),"TNI-SPON-TEST");Assert.Equal(TrainingApplicationStatus.Approved,a.Status);var claim=Guid.NewGuid();a.LinkClaim(claim);Assert.Equal(TrainingApplicationStatus.ClaimSubmitted,a.Status);Assert.Equal(claim,a.LinkedClaimApplicationId);}
+ [Fact]public void Total_UsesOnlyIncludedParticipants(){var a=Valid();a.Update("Yash","Online",30,"Microsoft","AZ-204","Azure","Objective","Need","Business justification with enough detail for review.","Manager",50000,50000,"Cloud","Beginner","Intermediate",[TrainingParticipant.Create("A","1","AZ-204","Beginner",50000,true),TrainingParticipant.Create("B","2","AZ-204","Beginner",75000,false)]);Assert.Equal(50000,a.TotalEstimatedCost);}
+}

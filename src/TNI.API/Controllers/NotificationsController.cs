@@ -248,6 +248,29 @@ public sealed class NotificationsController(TNIIntelligenceDbContext db, IMemory
             }
         }
 
+        var ownTrainingEvents = await (from e in db.TrainingApplicationEvents.AsNoTracking()
+            join a in db.TrainingApplications.AsNoTracking() on e.TrainingApplicationId equals a.Id
+            where a.EmployeeUserId == userId && (e.ActorUserId == null || e.ActorUserId != userId)
+            orderby e.OccurredAtUtc descending
+            select new { EventId = e.Id, e.EventType, e.ToStatus, e.Remarks, e.OccurredAtUtc, a.Id, a.ApplicationNumber, a.CertificationName })
+            .Take(50).ToListAsync(ct);
+        foreach (var e in ownTrainingEvents)
+            raw.Add(new RawNotification($"training:{e.EventId:D}", "Employee",
+                $"Training {Humanize(e.ToStatus)} — {e.CertificationName}",
+                $"{e.ApplicationNumber} · Status: {Humanize(e.ToStatus)}" + (string.IsNullOrWhiteSpace(e.Remarks) ? "" : $" · {e.Remarks.Trim()}"),
+                $"/training-applications/{e.Id:D}", e.ToStatus is "Rejected" or "RequiresInfo" ? "warning" : "info", e.OccurredAtUtc));
+        if (hasHrAccess)
+        {
+            var trainingQueue = await db.TrainingApplications.AsNoTracking()
+                .Where(a => a.EmployeeUserId != userId && a.Status == TrainingApplicationStatus.InReview)
+                .OrderByDescending(a => a.UpdatedAt).Take(20)
+                .Select(a => new { a.Id, a.ApplicationNumber, a.CertificationName, a.TotalEstimatedCost, a.UpdatedAt }).ToListAsync(ct);
+            foreach (var a in trainingQueue)
+                raw.Add(new RawNotification($"hr:training:{a.Id:D}", "HR",
+                    $"Training awaiting HR decision — {a.CertificationName}",
+                    $"{a.ApplicationNumber} · ₹{a.TotalEstimatedCost:N2}", $"/training-applications/{a.Id:D}", "info", a.UpdatedAt));
+        }
+
         // Exact Admin only: operational alerts. The count is part of
         // the key, so a changed count surfaces as a fresh notification
         // even after the previous one was read or dismissed.

@@ -1,0 +1,15 @@
+@page "/hr/training-applications"
+@layout TNI.Blazor.Components.Layout.DashboardLayout
+@attribute [Authorize(Policy = TNI.Domain.Policies.TniAdminPolicy.HrAccessPolicy)]
+@using Microsoft.AspNetCore.Authorization
+@using TNI.Blazor.Models.Training
+@using TNI.Blazor.Services.Training
+@inject TrainingApplicationsService Service
+<PageTitle>HR Training Review | TNI Intelligence</PageTitle>
+<div class="w-full space-y-6">
+<header class="rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 sm:p-8"><p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">HR Workspace</p><h1 class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">HR Training Review</h1><p class="mt-2 text-sm text-slate-600">Review AI summary and approve, reject or request information.</p>
+<div class="mt-5 flex flex-wrap gap-3"><input class="form-input max-w-md" placeholder="Search Application ID, certification or Employee ID" @bind="_search" @bind:event="oninput" /><select class="form-input max-w-xs" @bind="_status"><option value="">All statuses</option><option>InReview</option><option>Approved</option><option>RequiresInfo</option><option>Rejected</option><option>ClaimSubmitted</option></select><button class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white" @onclick="LoadAsync">Search</button></div></header>
+@if(_error is not null){<div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">@_error</div>}
+<TrainingApplicationList Items="_items" EmptyText="No training applications match this view." />
+</div>
+@code{private List<TrainingApplicationModel>? _items;private string? _error;private string _search="";private string _status="InReview";protected override async Task OnInitializedAsync()=>await LoadAsync();private async Task LoadAsync(){_items=null;_error=null;try{_items=await Service.HrAsync(_search,_status);}catch(Exception ex){_items=[];_error=ex.Message;}}}

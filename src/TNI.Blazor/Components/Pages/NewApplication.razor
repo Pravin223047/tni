@@ -15,6 +15,7 @@
 @using TNI.Blazor.Services.Notifications
 
 @inject MyApplicationsService ApplicationsService
+@inject TNI.Blazor.Services.Training.TrainingApplicationsService TrainingService
 @inject NavigationManager Navigation
 @inject ILogger<NewApplication> Logger
 @inject IJSRuntime JS
@@ -839,8 +840,15 @@
 
     private void CompleteLeaveDialog(bool leave) => _leaveDecision?.TrySetResult(leave);
 
+    private Guid? _trainingApplicationId;
     protected override void OnInitialized()
     {
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        if (query.TryGetValue("trainingApplicationId", out var trainingId) && Guid.TryParse(trainingId, out var parsedTrainingId)) _trainingApplicationId = parsedTrainingId;
+        if (query.TryGetValue("certificationName", out var certificationName)) Application.CertificationName = certificationName.ToString();
+        if (query.TryGetValue("approvedAmount", out var approvedAmount) && decimal.TryParse(approvedAmount, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amount)) Application.ApprovedAmount = amount;
+        if (query.TryGetValue("approvalReference", out var approvalReference)) Application.ApprovalReference = approvalReference.ToString();
+        if (query.TryGetValue("approvalDate", out var approvalDate) && DateTime.TryParse(approvalDate, out var date)) Application.ApprovalDate = date;
         ApplicationEditContext = new EditContext(Application);
         ValidationMessages = new ValidationMessageStore(ApplicationEditContext);
         CrossFieldValidationMessages = new ValidationMessageStore(ApplicationEditContext);
@@ -1438,6 +1446,11 @@
                     Application.PaymentNotes?.Trim(),
                     _submissionKey));
             createdApplicationId = applicationId;
+            if (_trainingApplicationId.HasValue)
+            {
+                try { await TrainingService.LinkClaimAsync(_trainingApplicationId.Value, applicationId); }
+                catch (Exception linkException) { Logger.LogWarning(linkException, "Claim created but training link failed for {TrainingApplicationId}", _trainingApplicationId); }
+            }
 
             var existingDocuments = await ApplicationsService.GetDocumentsAsync(applicationId);
             var uploadedTypes = existingDocuments.Where(x => x.IsCurrent).Select(x => x.DocumentType).ToHashSet();

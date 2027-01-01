@@ -40,6 +40,8 @@
                 || currentPage.StartsWith("new-application/", StringComparison.OrdinalIgnoreCase)
                 || currentPage.Equals("claim-reimbursement", StringComparison.OrdinalIgnoreCase)
                 || currentPage.StartsWith("claim-reimbursement/", StringComparison.OrdinalIgnoreCase);
+            var isTrainingPage = currentPage.Equals("training-applications", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("training-applications/", StringComparison.OrdinalIgnoreCase);
+            var isHrTrainingPage = currentPage.Equals("hr/training-applications", StringComparison.OrdinalIgnoreCase);
             var isDocumentsPage = currentPage.Equals("documents", StringComparison.OrdinalIgnoreCase);
             var isPolicyPage = currentPage.Equals("policy", StringComparison.OrdinalIgnoreCase);
             var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);
@@ -85,13 +87,15 @@
                         <a href="/dashboard" aria-current="@(isDashboardPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isDashboardPage ? "tni-sidebar-link-active" : "")">Dashboard</a>
                         <a href="/applications" aria-current="@(isApplicationsPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isApplicationsPage ? "tni-sidebar-link-active" : "")">My Applications</a>
                         <a href="/new-application" aria-current="@(isNewApplicationPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isNewApplicationPage ? "tni-sidebar-link-active" : "")">Claim Reimbursement</a>
+                        <a href="/training-applications" aria-current="@(isTrainingPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isTrainingPage ? "tni-sidebar-link-active" : "")">Training Applications</a>
                         <a href="/documents" aria-current="@(isDocumentsPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isDocumentsPage ? "tni-sidebar-link-active" : "")">Documents</a>
                         <a href="/policy" aria-current="@(isPolicyPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isPolicyPage ? "tni-sidebar-link-active" : "")">Policy</a>
                         <a href="/resources" aria-current="@(isResourcesPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isResourcesPage ? "tni-sidebar-link-active" : "")">Resources</a>
                         <a href="/support" aria-current="@(isSupportPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isSupportPage ? "tni-sidebar-link-active" : "")">Help &amp; Support</a>
                         @if (isHrReviewer)
                         {
-                            <a href="/hr/claims" aria-current="@(isHrClaimsPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isHrClaimsPage ? "tni-sidebar-link-active" : "")">HR Claim Review</a>
+                        <a href="/hr/claims" aria-current="@(isHrClaimsPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isHrClaimsPage ? "tni-sidebar-link-active" : "")">HR Claim Review</a>
+                            <a href="/hr/training-applications" aria-current="@(isHrTrainingPage ? "page" : null)" @onclick="CloseMobileNavigation" class="tni-sidebar-link @(isHrTrainingPage ? "tni-sidebar-link-active" : "")">HR Training Review</a>
                         }
                         @if (isTniAdmin)
                         {
@@ -169,6 +173,7 @@
                         </svg>
                         Claim Reimbursement
                     </a>
+                    <a href="/training-applications" aria-current="@(isTrainingPage ? "page" : null)" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isTrainingPage ? "bg-blue-600 text-white shadow-lg shadow-blue-950/20" : "text-slate-200 hover:bg-white/10 hover:text-white")"><svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m12 4 10 5-10 5L2 9l10-5Zm-6 8v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>Training Applications</a>
                     <a href="/documents"
                        aria-current="@(isDocumentsPage ? "page" : null)"
                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isDocumentsPage ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white")">
@@ -206,6 +211,7 @@
                     </a>
                     @if (isHrReviewer)
                     {
+                        <a href="/hr/training-applications" aria-current="@(isHrTrainingPage ? "page" : null)" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isHrTrainingPage ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white")"><svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m12 4 10 5-10 5L2 9l10-5Zm-6 8v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>HR Training Review</a>
                         <a href="/hr/claims" aria-current="@(isHrClaimsPage ? "page" : null)"
                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition @(isHrClaimsPage ? "bg-blue-600 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white")">
                             <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">

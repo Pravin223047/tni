@@ -48,6 +48,9 @@ public class TNIIntelligenceDbContext
     public DbSet<TniAdminSetting> TniAdminSettings => Set<TniAdminSetting>();
     public DbSet<TniAdminAuditLog> TniAdminAuditLogs => Set<TniAdminAuditLog>();
     public DbSet<TniNotificationState> TniNotificationStates => Set<TniNotificationState>();
+    public DbSet<TrainingApplication> TrainingApplications => Set<TrainingApplication>();
+    public DbSet<TrainingParticipant> TrainingParticipants => Set<TrainingParticipant>();
+    public DbSet<TrainingApplicationEvent> TrainingApplicationEvents => Set<TrainingApplicationEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -77,6 +80,9 @@ public class TNIIntelligenceDbContext
                 StringComparison.Ordinal))
         {
             builder.Entity<TniApplication>()
+                .Property(x => x.RowVersion)
+                .ValueGeneratedNever();
+            builder.Entity<TrainingApplication>()
                 .Property(x => x.RowVersion)
                 .ValueGeneratedNever();
         }
