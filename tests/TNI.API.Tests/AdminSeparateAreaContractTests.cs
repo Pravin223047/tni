@@ -554,7 +554,11 @@ public sealed class AdminSeparateAreaContractTests
         // repeatedly faulted the circuit live.
         Assert.Contains("Global-search Enter is handled here, deterministically", navJs);
         Assert.Contains("event.stopPropagation();", navJs);
-        Assert.Contains("'/admin/claims' : '/applications'", navJs);
+        // Admin shell targets Claims; employee shell uses the
+        // layout-stamped authorized target (HR queue for HR/Admin),
+        // falling back to the employee's own applications list.
+        Assert.Contains("target.id === 'admin-claim-search' ? '/admin/claims'", navJs);
+        Assert.Contains("(target.dataset.globalSearchTarget || '/applications')", navJs);
         Assert.Contains("selected.click()", navJs);
         // Root cause: NavigateTo("/admin/claims?…") leading slash
         // makes TargetLocation relative and ToBaseRelativePath
