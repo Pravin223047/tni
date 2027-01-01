@@ -205,10 +205,20 @@ public sealed class AdminController : ControllerBase
     // documents added) for any range, never a query per bucket.
     [HttpGet("dashboard/timeline")]
     public async Task<IActionResult> DashboardTimeline([FromQuery] string? range,
-        [FromQuery] string? from, [FromQuery] string? to, CancellationToken ct = default)
+        [FromQuery] string? from, [FromQuery] string? to,
+        [FromQuery] int tzOffsetMinutes = 0, CancellationToken ct = default)
     {
-        var now = DateTime.UtcNow;
-        var today = DateTime.SpecifyKind(now.Date, DateTimeKind.Utc);
+        // Buckets are the signed-in user's local calendar periods,
+        // not UTC periods: a custom 29 Dec in IST previously ran
+        // 29 Dec 00:00 UTC to 30 Dec 00:00 UTC (05:30 IST to next
+        // 05:30 IST), so bucket labels/counts disagreed with the
+        // local drill-down dates. Boundaries below are local naive
+        // values; event timestamps are shifted by the same offset
+        // in SQL and bucket start/end are converted back to UTC
+        // for the drill-down.
+        tzOffsetMinutes = Math.Clamp(tzOffsetMinutes, -720, 840);
+        var now = DateTime.UtcNow.AddMinutes(tzOffsetMinutes);
+        var today = now.Date;
         string granularity;
         string label;
         DateTime start, end;
@@ -216,7 +226,7 @@ public sealed class AdminController : ControllerBase
         {
             case "day":
                 granularity = "hour"; label = "Last day";
-                end = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc).AddHours(1);
+                end = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(1);
                 start = end.AddHours(-24);
                 break;
             case "7d":
@@ -240,8 +250,8 @@ public sealed class AdminController : ControllerBase
                     return BadRequest(new ProblemDetails { Title = "Custom dates cannot be in the future.", Status = 400 });
                 if ((toDate - fromDate).TotalDays > 1826)
                     return BadRequest(new ProblemDetails { Title = "Custom range cannot exceed 5 years.", Status = 400 });
-                start = DateTime.SpecifyKind(fromDate.Date, DateTimeKind.Utc);
-                end = DateTime.SpecifyKind(toDate.Date, DateTimeKind.Utc).AddDays(1);
+                start = fromDate.Date;
+                end = toDate.Date.AddDays(1);
                 var spanDays = (end - start).TotalDays;
                 granularity = spanDays <= 2 ? "hour" : spanDays <= 62 ? "day" : "month";
                 label = $"{start:dd MMM yyyy} – {toDate:dd MMM yyyy}";
@@ -250,11 +260,11 @@ public sealed class AdminController : ControllerBase
             case "6m":
             default:
                 granularity = "month"; label = "Last 6 months";
-                start = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
-                end = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1);
+                start = new DateTime(now.Year, now.Month, 1).AddMonths(-5);
+                end = new DateTime(now.Year, now.Month, 1).AddMonths(1);
                 break;
         }
-        var cacheKey = $"admin:timeline:{range}:{from}:{to}:{start:yyyyMMddHH}";
+        var cacheKey = $"admin:timeline:{range}:{from}:{to}:{tzOffsetMinutes}:{start:yyyyMMddHH}";
         if (_cache.TryGetValue(cacheKey, out object? cachedTimeline) && cachedTimeline is not null)
             return Ok(cachedTimeline);
 
@@ -263,7 +273,7 @@ public sealed class AdminController : ControllerBase
         var buckets = new List<(DateTime Start, DateTime End, string Label)>();
         if (granularity == "month")
         {
-            var firstMonth = new DateTime(start.Year, start.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var firstMonth = new DateTime(start.Year, start.Month, 1);
             for (var i = 0; ; i++)
             {
                 var bucketStart = i == 0 ? start : firstMonth.AddMonths(i);
@@ -291,20 +301,20 @@ public sealed class AdminController : ControllerBase
         async Task<List<(int Index, int Claims, decimal Claimed, decimal Approved)>> ClaimBucketsAsync()
         {
             var query = _db.TniApplications.AsNoTracking()
-                .Where(x => x.CreatedAt >= start && x.CreatedAt < end);
+                .Where(x => x.CreatedAt.AddMinutes(tzOffsetMinutes) >= start && x.CreatedAt.AddMinutes(tzOffsetMinutes) < end);
             if (granularity == "hour")
-                return (await query.GroupBy(x => EF.Functions.DateDiffHour(start, x.CreatedAt))
+                return (await query.GroupBy(x => EF.Functions.DateDiffHour(start, x.CreatedAt.AddMinutes(tzOffsetMinutes)))
                     .Select(g => new { Index = g.Key, Claims = g.Count(),
                         Claimed = g.Sum(x => x.ActualAmountPaid),
                         Approved = g.Sum(x => x.HrApprovedAmount) ?? 0m }).ToListAsync(ct))
                     .Select(x => (x.Index, x.Claims, x.Claimed, x.Approved)).ToList();
             if (granularity == "day")
-                return (await query.GroupBy(x => EF.Functions.DateDiffDay(start, x.CreatedAt))
+                return (await query.GroupBy(x => EF.Functions.DateDiffDay(start, x.CreatedAt.AddMinutes(tzOffsetMinutes)))
                     .Select(g => new { Index = g.Key, Claims = g.Count(),
                         Claimed = g.Sum(x => x.ActualAmountPaid),
                         Approved = g.Sum(x => x.HrApprovedAmount) ?? 0m }).ToListAsync(ct))
                     .Select(x => (x.Index, x.Claims, x.Claimed, x.Approved)).ToList();
-            return (await query.GroupBy(x => EF.Functions.DateDiffMonth(start, x.CreatedAt))
+            return (await query.GroupBy(x => EF.Functions.DateDiffMonth(start, x.CreatedAt.AddMinutes(tzOffsetMinutes)))
                 .Select(g => new { Index = g.Key, Claims = g.Count(),
                     Claimed = g.Sum(x => x.ActualAmountPaid),
                     Approved = g.Sum(x => x.HrApprovedAmount) ?? 0m }).ToListAsync(ct))
@@ -313,26 +323,26 @@ public sealed class AdminController : ControllerBase
         var claimRows = await ClaimBucketsAsync();
         var userRows = granularity switch
         {
-            "hour" => await _db.Users.AsNoTracking().Where(x => x.CreatedAt >= start && x.CreatedAt < end)
-                .GroupBy(x => EF.Functions.DateDiffHour(start, x.CreatedAt))
+            "hour" => await _db.Users.AsNoTracking().Where(x => x.CreatedAt.AddMinutes(tzOffsetMinutes) >= start && x.CreatedAt.AddMinutes(tzOffsetMinutes) < end)
+                .GroupBy(x => EF.Functions.DateDiffHour(start, x.CreatedAt.AddMinutes(tzOffsetMinutes)))
                 .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
-            "day" => await _db.Users.AsNoTracking().Where(x => x.CreatedAt >= start && x.CreatedAt < end)
-                .GroupBy(x => EF.Functions.DateDiffDay(start, x.CreatedAt))
+            "day" => await _db.Users.AsNoTracking().Where(x => x.CreatedAt.AddMinutes(tzOffsetMinutes) >= start && x.CreatedAt.AddMinutes(tzOffsetMinutes) < end)
+                .GroupBy(x => EF.Functions.DateDiffDay(start, x.CreatedAt.AddMinutes(tzOffsetMinutes)))
                 .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
-            _ => await _db.Users.AsNoTracking().Where(x => x.CreatedAt >= start && x.CreatedAt < end)
-                .GroupBy(x => EF.Functions.DateDiffMonth(start, x.CreatedAt))
+            _ => await _db.Users.AsNoTracking().Where(x => x.CreatedAt.AddMinutes(tzOffsetMinutes) >= start && x.CreatedAt.AddMinutes(tzOffsetMinutes) < end)
+                .GroupBy(x => EF.Functions.DateDiffMonth(start, x.CreatedAt.AddMinutes(tzOffsetMinutes)))
                 .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
         };
         var documentRows = granularity switch
         {
-            "hour" => await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.UploadedAt >= start && x.UploadedAt < end)
-                .GroupBy(x => EF.Functions.DateDiffHour(start, x.UploadedAt))
+            "hour" => await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.UploadedAt.AddMinutes(tzOffsetMinutes) >= start && x.UploadedAt.AddMinutes(tzOffsetMinutes) < end)
+                .GroupBy(x => EF.Functions.DateDiffHour(start, x.UploadedAt.AddMinutes(tzOffsetMinutes)))
                 .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
-            "day" => await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.UploadedAt >= start && x.UploadedAt < end)
-                .GroupBy(x => EF.Functions.DateDiffDay(start, x.UploadedAt))
+            "day" => await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.UploadedAt.AddMinutes(tzOffsetMinutes) >= start && x.UploadedAt.AddMinutes(tzOffsetMinutes) < end)
+                .GroupBy(x => EF.Functions.DateDiffDay(start, x.UploadedAt.AddMinutes(tzOffsetMinutes)))
                 .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
-            _ => await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.UploadedAt >= start && x.UploadedAt < end)
-                .GroupBy(x => EF.Functions.DateDiffMonth(start, x.UploadedAt))
+            _ => await _db.TniApplicationDocuments.AsNoTracking().Where(x => x.UploadedAt.AddMinutes(tzOffsetMinutes) >= start && x.UploadedAt.AddMinutes(tzOffsetMinutes) < end)
+                .GroupBy(x => EF.Functions.DateDiffMonth(start, x.UploadedAt.AddMinutes(tzOffsetMinutes)))
                 .Select(g => new { Index = g.Key, Count = g.Count() }).ToListAsync(ct),
         };
         var claimsByIndex = claimRows.ToDictionary(x => x.Index);
@@ -343,11 +353,12 @@ public sealed class AdminController : ControllerBase
             range = (range ?? "6m").Trim().ToLowerInvariant(),
             label,
             granularity,
+            tzOffsetMinutes,
             buckets = buckets.Select((bucket, index) => new
             {
                 label = bucket.Label,
-                startUtc = bucket.Start,
-                endUtc = bucket.End,
+                startUtc = DateTime.SpecifyKind(bucket.Start.AddMinutes(-tzOffsetMinutes), DateTimeKind.Utc),
+                endUtc = DateTime.SpecifyKind(bucket.End.AddMinutes(-tzOffsetMinutes), DateTimeKind.Utc),
                 claims = claimsByIndex.TryGetValue(index, out var claim) ? claim.Claims : 0,
                 claimed = claimsByIndex.TryGetValue(index, out var claimedRow) ? claimedRow.Claimed : 0m,
                 approved = claimsByIndex.TryGetValue(index, out var approvedRow) ? approvedRow.Approved : 0m,
@@ -389,6 +400,14 @@ public sealed class AdminController : ControllerBase
             Approved = _db.TniApplications.Where(x => x.CreatedAt >= start && x.CreatedAt < end)
                 .Sum(x => x.HrApprovedAmount) ?? 0m
         }).FirstOrDefaultAsync(ct);
+        // A stale page number (rows deleted / page size raised /
+        // restored URL) returned an empty list under a non-zero
+        // total. Clamp each list to its last real page.
+        static int ClampPage(int page, int total, int size) =>
+            Math.Clamp(page, 1, Math.Max(1, (int)Math.Ceiling(total / (double)size)));
+        claimsPage = ClampPage(claimsPage, counts?.Claims ?? 0, pageSize);
+        usersPage = ClampPage(usersPage, counts?.Users ?? 0, pageSize);
+        documentsPage = ClampPage(documentsPage, counts?.Documents ?? 0, pageSize);
         var claims = await (from a in _db.TniApplications.AsNoTracking()
                             join u in _db.Users.AsNoTracking() on a.EmployeeUserId equals u.Id into owners
                             from u in owners.DefaultIfEmpty()

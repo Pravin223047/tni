@@ -932,6 +932,30 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Loading timeline…", section);
         Assert.Contains("Loading period details…", section);
         Assert.Contains("trendRange", section);
+        // 779a8a2 residuals: timeline labels overflowed 4.75rem
+        // nowrap buckets; buckets were UTC while drill dates are
+        // local; custom reload showed the previous range; watchdog
+        // duplicated slow intercepted clicks (Back same page, then
+        // exit); pill title stayed above the skeleton; page-2 cards
+        // shrank/clipped audit; current-documents stat vs all-version
+        // uploads looked like a count mismatch; drill had no URL
+        // state/scroll/equal cards and stale pages returned empty.
+        Assert.Contains("min-w-28 flex-1", section);
+        Assert.DoesNotContain("min-w-[4.75rem]", section);
+        Assert.Contains("tzOffsetMinutes", adminController);
+        Assert.Contains("userTimeZoneOffsetMinutes", navJs);
+        Assert.Contains("never show the previous range as current", section);
+        Assert.Contains("clickEvent.defaultPrevented", navJs);
+        Assert.Contains("Cover from below the header", navJs);
+        Assert.Contains("Re-mark the final target", navJs);
+        Assert.Contains("DashboardCardHeightClass", section);
+        Assert.Contains("Current documents", section);
+        Assert.Contains("document uploads (all versions)", section);
+        Assert.Contains("bucketStart", section);
+        Assert.Contains("pushUrlState", navJs);
+        Assert.Contains("scrollIntoViewById", navJs);
+        Assert.Contains("ClampPage", adminController);
+        Assert.Contains("Back only within the modelled app stack", navJs);
         Assert.Contains("url.search === window.location.search", navJs);
         Assert.Contains("Global-search suggestion buttons navigate programmatically", navJs);
         Assert.Contains("full\n        // path+query. A rejected sync does not consume", navJs);

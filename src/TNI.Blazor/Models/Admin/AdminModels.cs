@@ -38,6 +38,7 @@ public sealed class AdminTimelineModel
     public string Range { get; set; } = "6m";
     public string Label { get; set; } = "";
     public string Granularity { get; set; } = "month";
+    public int TzOffsetMinutes { get; set; }
     public List<AdminTimelineBucket> Buckets { get; set; } = [];
 }
 public sealed class AdminTimelineBucket

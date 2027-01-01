@@ -855,7 +855,10 @@ window.tniNavigation = (() => {
     function currentHistoryState(state, accepted = true) {
         const browser = browserHistoryState();
         return {
-            canBack: browser ? browser.canBack : Boolean(state && state.index > 0),
+            // Back only within the modelled app stack: browser
+            // canGoBack is also true for the external/login entry
+            // before a deep link, and the pill then exited the app.
+            canBack: Boolean(state && state.index > 0),
             canForward: browser ? browser.canForward : Boolean(state && state.index < state.stack.length - 1),
             // False when syncHistory rejected a stale URL: the caller
             // must not mark that URL synced or the real landing sync
@@ -883,6 +886,27 @@ window.tniNavigation = (() => {
         }
         return true;
     }
+    // Timeline range/drill selection pushes a real history entry
+    // (without dispatching popstate, so Blazor does not reload the
+    // page): browser Back then restores the previous range/period
+    // instead of exiting the dashboard. The modelled stack is
+    // pushed/truncated to match.
+    function pushUrlState(url) {
+        try { history.pushState(history.state, '', url); } catch { return false; }
+        let state = readHistoryState();
+        if (!state) state = { stack: [absoluteUrl(url)], index: 0 };
+        else {
+            state.stack = state.stack.slice(0, state.index + 1);
+            state.stack.push(absoluteUrl(url));
+            state.index = state.stack.length - 1;
+            if (typeof state.browserIndex === 'number') state.browserIndex += 1;
+        }
+        saveHistoryState(state);
+        return true;
+    }
+    function scrollIntoViewById(elementId) {
+        document.getElementById(elementId)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
     // Predicted Back/Forward availability for a navigation that has
     // started but not finished loading, so the breadcrumb arrows show
     // the target page's state during load instead of the previous
@@ -896,7 +920,7 @@ window.tniNavigation = (() => {
         // custom-stack prediction (which disabled Forward after Back).
         if (sameUrl(url, window.location.href)) {
             const browser = browserHistoryState();
-            if (browser) return { ...browser, accepted: true };
+            if (browser) return { canBack: Boolean(state && state.index > 0), canForward: browser.canForward, accepted: true };
         }
         // Intercepted link/programmatic navigation is a fresh entry:
         // Forward is truncated even when the target is the same page
@@ -1087,10 +1111,9 @@ window.tniNavigation = (() => {
             // extra click must not overshoot into older browser
             // entries outside the modelled stack.
             if (pendingTraversalIndex !== null) return false;
-            // Stack desynced (fresh load/deep link reset it to index 0)
-            // but the browser still has history: Back must not be a
-            // dead button.
-            if (window.history.length > 1) { window.history.back(); return true; }
+            // At the modelled stack start Back is disabled: falling
+            // back to raw history.back() exited the app to the
+            // login/external entry before a deep link.
             return false;
         }
         pendingTraversalIndex = base - 1;
@@ -1157,6 +1180,9 @@ window.tniNavigation = (() => {
     function userTimeZone() {
         try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; }
         catch { return null; }
+    }
+    function userTimeZoneOffsetMinutes() {
+        return -new Date().getTimezoneOffset();
     }
     function keepCaretAtEnd(element) {
         requestAnimationFrame(() => { const end = element.value.length; element.setSelectionRange(end, end); });
@@ -1292,8 +1318,11 @@ window.tniNavigation = (() => {
                 width = Math.max(200, window.innerWidth - left);
             }
             width = Math.min(width, window.innerWidth - left);
-            let top = Math.min(
-                Math.max(mainRect ? mainRect.top : headerBottom, headerBottom),
+            // Cover from below the header, including the Back/Next
+            // pill: bounding to main top + large top padding left
+            // the previous page title/pill visible above the
+            // skeleton (stale/double transition frame).
+            let top = Math.min(headerBottom,
                 Math.max(headerBottom, window.innerHeight - 160));
             // Never cover the footer when there is room above it:
             // end at main's bottom / the footer top, capped at the
@@ -1325,11 +1354,7 @@ window.tniNavigation = (() => {
             // Compact top padding on short overlays: the old
             // padding-top + card padding pushed the first skeleton
             // row below a 100px overlay, which painted as blank.
-            const padTop = height < 240
-                ? '0.75rem'
-                : clippedByHeader
-                    ? '1rem'
-                    : `calc(${mainStyle?.paddingTop || '1.25rem'} + 3rem)`;
+            const padTop = height < 240 ? '0.75rem' : '1rem';
             overlay.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;z-index:35;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#eff6ff,#ffffff);padding:${padTop} ${padRight} 1rem ${padLeft};box-sizing:border-box`;
         };
         const row = '<div aria-hidden="true" style="display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.75rem;animation:tni-nav-pulse 1.4s ease-in-out infinite"><span style="width:1.75rem;height:1.75rem;border-radius:.5rem;background:#dbeafe;flex-shrink:0"></span><span style="flex:1;min-width:0"><span style="display:block;height:.875rem;width:66%;border-radius:.25rem;background:#e2e8f0"></span><span style="display:block;height:.75rem;width:50%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span><span style="display:block;height:.75rem;width:33%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span></span></div>';
@@ -1381,6 +1406,12 @@ window.tniNavigation = (() => {
         const done = () => hideNavigationSkeleton(generation);
         const check = () => {
             if (generation !== navSkeletonGeneration) return;
+            // A server render for an intermediate rapid target can
+            // overwrite the JS active marking for the final target
+            // (stale/double active). Re-mark the final target while
+            // this overlay is alive.
+            if (targetPath) markSidebarActiveForPath(targetPath);
+            else if (urlAlreadyChanged) markSidebarActiveForPath(window.location.pathname);
             // Guard dialog (Leave/Stay) means navigation was paused:
             // never keep the skeleton over it.
             if (document.querySelector('[role="alertdialog"],[data-tni-leave-dialog]')) { done(); return; }
@@ -1605,7 +1636,15 @@ window.tniNavigation = (() => {
             if (link && target) {
                 const startPath = window.location.pathname;
                 const href = link.href;
+                const clickEvent = event;
                 window.setTimeout(() => {
+                    // Blazor intercepted the click (defaultPrevented)
+                    // but the tunnel round-trip is slow: pushing the
+                    // target here too created a duplicate history
+                    // entry, so browser Back landed on the same page
+                    // and the next Back exited. Only recover clicks
+                    // nobody intercepted.
+                    if (clickEvent.defaultPrevented) return;
                     if (window.location.pathname !== startPath) return;
                     const main = document.getElementById('page-content');
                     const busyValue = main?.getAttribute('aria-busy');
@@ -1638,10 +1677,13 @@ window.tniNavigation = (() => {
         syncHistory,
         goForward,
         replaceUrlState,
+        pushUrlState,
+        scrollIntoViewById,
         historyStateFor,
         setDocumentTitle,
         keepCaretAtEnd,
         userTimeZone,
+        userTimeZoneOffsetMinutes,
         inputValue,
         inputValues,
         datePickerOpensUp,
