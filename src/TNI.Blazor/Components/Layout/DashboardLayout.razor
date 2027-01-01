@@ -271,21 +271,14 @@
                              class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
                         <div id="employee-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                             <span class="sr-only">Search application IDs, references and certifications</span>
-                            <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                 fill="none"
-                                 viewBox="0 0 24 24"
-                                 stroke="currentColor"
-                                 aria-hidden="true">
-                                <circle cx="11" cy="11" r="7" stroke-width="1.8" />
-                                <path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" />
-                            </svg>
+                            <button type="button" data-employee-search-icon="true" title="Search applications" aria-label="Search applications" @onclick="SearchEmployee" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
                             <input id="employee-claim-search" data-employee-global-search="true" data-global-search-target="@(isHrReviewer ? "/hr/claims" : "/applications")" value="@(_headerInitial ?? string.Empty)" @key="_searchInputKey" @ref="_headerSearchInput"
                                    type="text" role="searchbox"
                                    autocomplete="off"
                                    placeholder="Search application ID, reference or certification..."
                                    @oninput="HandleGlobalSearchInputAsync"
                                    @onkeydown="HandleSearchKeyDown"
-                                   class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-10 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                                   class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                             @if (!string.IsNullOrEmpty(_headerTerm))
                             {
                                 <button type="button" @onclick="ClearHeaderSearchAsync" @onmousedown:preventDefault title="Clear search"
@@ -874,9 +867,64 @@
         // HR/Admin land on the HR queue (all claims, closed
         // included on explicit search); employees on their own list.
         var target = _hasHrAccess ? "/hr/claims" : "/applications";
-        var url = $"{target}?search={Uri.EscapeDataString(term)}";
+        // Applying a new global search from the target page must
+        // keep the filters already applied there, exactly like
+        // the typed-Enter JS path and Admin TryClaimsQuery:
+        // building a bare ?search= URL silently dropped the
+        // existing status/date/category filters on suggestion
+        // click and icon submit. Carry every current target-page
+        // query pair except the old search and page (page resets
+        // to 1); from another page the search starts clean.
+        TryTargetQuery(target, out var kept, out var fragment);
+        kept.Insert(0, "search=" + Uri.EscapeDataString(term));
+        var url = $"{target}?{string.Join("&", kept)}{fragment}";
         try { Navigation.NavigateTo(url); }
         catch { try { Navigation.NavigateTo(url, forceLoad: true); } catch { } }
+    }
+    // Current target-page query state for global-search
+    // navigation: every applied pair except search/page,
+    // and the fragment. False (empty kept) when not on the
+    // target page, so applying search from another page
+    // starts clean there.
+    private bool TryTargetQuery(string target, out List<string> kept, out string fragment)
+    {
+        kept = []; fragment = "";
+        var relative = RelativePath(Navigation.Uri);
+        var path = "/" + relative.Split('?', '#')[0].Trim('/');
+        if (!path.Equals(target, StringComparison.OrdinalIgnoreCase)) return false;
+        var query = relative.Contains('?') ? relative.Split('?', 2)[1].Split('#')[0] : "";
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var name = pair.Split('=', 2)[0];
+            if (name.Equals("search", StringComparison.OrdinalIgnoreCase)) continue;
+            if (name.Equals("page", StringComparison.OrdinalIgnoreCase)) continue;
+            kept.Add(pair);
+        }
+        fragment = relative.Contains('#') ? "#" + relative.Split('#', 2)[1] : "";
+        return true;
+    }
+    private void SearchEmployee()
+    {
+        // The magnifying-glass icon is a submit control, like
+        // Enter (mirrors Admin SearchAdmin): it was a decorative
+        // pointer-events-none svg, so clicking it did nothing
+        // and the suggestions stayed open unfiltered. Submit the
+        // typed term (or the arrow-selected suggestion, exactly
+        // as Enter does); NavigateToGlobalSearch cancels pending
+        // suggestion work and closes the dropdown before
+        // navigating. With no term typed, the icon only focuses
+        // the input.
+        var term = (_headerTerm ?? string.Empty).Trim();
+        if (term.Length == 0)
+        {
+            _focusHeaderSearchAfterRender = true;
+            StateHasChanged();
+            return;
+        }
+        if (_arrowSelected && SelectedGlobalResult is not null)
+            OpenGlobalResult(SelectedGlobalResult);
+        else
+            NavigateToGlobalSearch(term);
     }
     private void OpenGlobalResult(TNI.Blazor.Models.Applications.MyApplicationSummary result)
     {

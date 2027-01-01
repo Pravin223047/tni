@@ -165,6 +165,22 @@ window.tniNavigation = (() => {
     // in setElementValue still lets the server clear sync through
     // while text typed after the clear is preserved.
     document.addEventListener('click', event => {
+        // Employee suggestion click: hide the listbox
+        // synchronously, like the Enter path, instead of leaving
+        // it open over the page until the navigation/render
+        // round-trip closes it server-side. Visual only (no
+        // preventDefault/stopPropagation, no server close first):
+        // the queued Blazor click on the suggestion must still be
+        // processed, and its handler cancels/closes server-side.
+        const option = event.target?.closest?.('#employee-global-search [role="option"]');
+        if (option) {
+            const root = option.closest('#employee-global-search');
+            const listbox = root?.querySelector('[role="listbox"]');
+            if (listbox) listbox.style.display = 'none';
+            document.getElementById('employee-claim-search')
+                ?.setAttribute('aria-expanded', 'false');
+            return;
+        }
         const button = event.target?.closest?.('#admin-global-search button[title="Clear search"]');
         if (!button) return;
         const input = document.getElementById('admin-claim-search');

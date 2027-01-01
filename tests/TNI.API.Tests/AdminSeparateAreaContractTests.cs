@@ -727,6 +727,19 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("LoadHrGlobalResultsAsync", dashboardLayout);
         Assert.Contains("data-global-search-target", dashboardLayout);
         Assert.Contains("target.dataset.globalSearchTarget", navJs);
+        // Employee magnifying-glass icon is a submit control like
+        // Enter (mirrors Admin SearchAdmin), not a decorative svg
+        // that only sat there while suggestions stayed open; and
+        // a suggestion click hides the listbox synchronously in
+        // JS instead of leaving it open until the render
+        // round-trip. Icon/suggestion navigation preserves the
+        // filters already applied on the target page.
+        Assert.Contains("data-employee-search-icon", dashboardLayout);
+        Assert.Contains("@onclick=\"SearchEmployee\"", dashboardLayout);
+        Assert.Contains("private void SearchEmployee()", dashboardLayout);
+        Assert.Contains("TryTargetQuery(target, out var kept, out var fragment)", dashboardLayout);
+        Assert.Contains("#employee-global-search [role=\"option\"]", navJs);
+        Assert.DoesNotContain("pointer-events-none absolute left-3 top-1/2 h-4 w-4", dashboardLayout);
         var hrQueueController = RepoFile("src", "TNI.API", "Controllers", "HrClaimsController.cs");
         Assert.Contains("explicit search", hrQueueController);
         Assert.Contains("ApprovalReference", hrQueueController);
