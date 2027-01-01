@@ -596,8 +596,12 @@ public sealed class AdminController : ControllerBase
                 // hyphenless Application ID / approval reference).
                 var compact = term.Replace("-", "").Replace("_", "");
                 var isId = Guid.TryParse(term, out var claimId);
+                // Match the visible status label too: "Closed" must
+                // find Approved — Closed / Rejected — Closed, whose
+                // enum names never contain that word (Closed search
+                // returned 0 against on-screen closed claims).
                 var statuses = Enum.GetValues<TniApplicationStatus>()
-                    .Where(st => st.ToString().Contains(term.Replace("-", ""), StringComparison.OrdinalIgnoreCase))
+                    .Where(st => st.MatchesSearchToken(term))
                     .ToArray();
                 query = query.Where(x => (isId && x.a.Id == claimId)
                     || statuses.Contains(x.a.Status)

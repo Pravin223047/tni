@@ -1205,5 +1205,24 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("OnCustomTimelineKeyDownAsync", section);
         Assert.Contains("custom keyboard", section);
         Assert.Contains("inputValues", section);
+        // def10aa QA residuals: (1) Claims free-text "Closed"
+        // returned 0 against on-screen Approved — Closed /
+        // Rejected — Closed because status search matched only
+        // enum names; (2) Documents first load rendered transient
+        // blank/zero ("0 matching documents") because a null
+        // loaded-list key was not a changed query, and the shared
+        // all-three-lists skeleton condition hid the skeleton
+        // whenever another section's retained rows were non-empty.
+        var adminClaimsController = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
+        var hrController = RepoFile("src", "TNI.API", "Controllers", "HrClaimsController.cs");
+        var statusDisplay = RepoFile("src", "TNI.Domain", "Enums", "TniApplicationStatusDisplay.cs");
+        Assert.Contains("MatchesSearchToken", adminClaimsController);
+        Assert.Contains("MatchesSearchToken", hrController);
+        Assert.Contains("Approved — Closed", statusDisplay);
+        Assert.Contains("Rejected — Closed", statusDisplay);
+        Assert.Contains("_loadedListKey is null", section);
+        Assert.Contains("(transient blank/zero", section);
+        Assert.Contains("(_loading && _documents.Count == 0)", section);
+        Assert.DoesNotContain("_users.Count == 0 && _claims.Count == 0 && _documents.Count == 0", section);
     }
 }

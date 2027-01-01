@@ -961,6 +961,21 @@ public class TniApplicationTests
     }
 
     [Fact]
+    public void ClosedSearchToken_MatchesOnlyFinalDecisionStatuses()
+    {
+        // Admin badges read Approved — Closed / Rejected — Closed;
+        // free-text "Closed" returned 0 when search matched only
+        // enum names.
+        Assert.True(TniApplicationStatus.Approved.MatchesSearchToken("Closed"));
+        Assert.True(TniApplicationStatus.Rejected.MatchesSearchToken("closed"));
+        Assert.False(TniApplicationStatus.UnderReview.MatchesSearchToken("Closed"));
+        Assert.False(TniApplicationStatus.Submitted.MatchesSearchToken("Closed"));
+        Assert.True(TniApplicationStatus.Approved.MatchesSearchToken("Approved"));
+        Assert.True(TniApplicationStatus.UnderReview.MatchesSearchToken("review"));
+        Assert.True(TniApplicationStatus.DocumentReviewRequired.MatchesSearchToken("manual"));
+    }
+
+    [Fact]
     public void SystemWorkflowEvent_PersistsActorCorrelationAndDocumentDetails()
     {
         var appId = Guid.NewGuid();

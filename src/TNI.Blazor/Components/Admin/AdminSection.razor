@@ -297,7 +297,7 @@
         @if (HrOnly) { <section class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-blue-100 bg-blue-50 px-5 py-4"><p class="text-sm text-blue-900">To grant HR access to a new reviewer, open Identity &amp; HR Access and choose a verified employee account.</p><a class="@PrimaryButton" href="/admin/identity/users" title="Grant HR access">@Icon("M12 5v14m-7-7h14")Grant HR access</a></section> }
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
-            @if (ListQueryPending || (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0)) { <TniSkeleton Label="Loading…" /> }
+            @if (ListQueryPending || (_loading && _users.Count == 0)) { <TniSkeleton Label="Loading…" /> }
             else if (_users.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching accounts found.</p> }
             else
             {
@@ -346,7 +346,7 @@
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
-            @if (ListQueryPending || (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0)) { <TniSkeleton Label="Loading…" /> }
+            @if (ListQueryPending || (_loading && _claims.Count == 0)) { <TniSkeleton Label="Loading…" /> }
             else if (_claims.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching claims found.</p> }
             else
             {
@@ -385,7 +385,7 @@
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All documents</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching documents · {_documents.Count} shown on this page")</span></div>
-            @if (ListQueryPending || (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0)) { <TniSkeleton Label="Loading…" /> }
+            @if (ListQueryPending || (_loading && _documents.Count == 0)) { <TniSkeleton Label="Loading…" /> }
             else if (_documents.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching documents found.</p> }
             else
             {
@@ -827,9 +827,14 @@
     private bool _listQueryPending;
     private string ListQueryKey() =>
         $"{Section}|{HrOnly}|{_search.Trim()}|{_status}|{_role}|{_verified}|{_locked}|{_type}|{_current}|{_action}|{_from}|{_to}|{_exportDocumentStatus}|{_exportAction}|{PageSize}";
+    // No list has landed yet (first arrival, e.g. Documents) is
+    // also a changed query: requiring a previous key made the
+    // first load render "0 matching documents · 0 shown" with a
+    // known-zero pager over the skeleton (transient blank/zero
+    // Documents frame) instead of Searching… until data lands.
     private bool ListQueryChanged =>
-        _loadedListKey is not null
-        && !string.Equals(_loadedListKey, ListQueryKey(), StringComparison.OrdinalIgnoreCase);
+        _loadedListKey is null
+        || !string.Equals(_loadedListKey, ListQueryKey(), StringComparison.OrdinalIgnoreCase);
     private bool ListQueryPending => ListQueryChanged && (_loading || _listQueryPending);
     private int _loadSequence;
     private string? _userTimeZoneId;

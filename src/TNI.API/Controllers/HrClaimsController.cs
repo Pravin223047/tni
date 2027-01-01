@@ -76,8 +76,11 @@ public sealed class HrClaimsController : ControllerBase
                 var term = token;
                 var compact = term.Replace("-", "").Replace("_", "");
                 var isApplicationId = Guid.TryParse(term, out var applicationId);
+                // Match the visible status label too: "Closed" must
+                // find Approved — Closed / Rejected — Closed, whose
+                // enum names never contain that word.
                 var statuses = Enum.GetValues<TniApplicationStatus>()
-                    .Where(st => st.ToString().Contains(term.Replace("-", ""), StringComparison.OrdinalIgnoreCase))
+                    .Where(st => st.MatchesSearchToken(term))
                     .ToArray();
                 query = query.Where(x =>
                     (isApplicationId && x.a.Id == applicationId) ||
