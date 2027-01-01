@@ -366,9 +366,11 @@
                             <TniSkeleton Label="Loading…" Rows="4" />
                         </section>
                     }
-                    <CascadingValue Name="HeaderApplicationSearch" Value="_searchTerm">
-                        @Body
-                    </CascadingValue>
+                    <div id="tni-page-body" class="min-w-0">
+                        <CascadingValue Name="HeaderApplicationSearch" Value="_searchTerm">
+                            @Body
+                        </CascadingValue>
+                    </div>
                 </main>
                 <TniEnterpriseFooter IsHrReviewer="isHrReviewer" />
             </div>
@@ -377,7 +379,7 @@
     <NotAuthorized>
         <main id="page-content" style="padding-bottom:calc(5rem + env(safe-area-inset-bottom))!important;" class="min-h-svh w-full bg-[url('/background.webp')] bg-cover bg-center px-4 py-8 sm:px-6 lg:px-8">
             <TniBackButton FallbackUrl="/login" />
-            @Body
+            <div id="tni-page-body" class="min-w-0">@Body</div>
         </main>
     </NotAuthorized>
 </AuthorizeView>

@@ -889,8 +889,11 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Never block navigation here", layout);
         Assert.Contains("markSidebarActiveForPath(window.location.pathname)", navJs);
         Assert.Contains("markSidebarActiveForPath(new URL(pendingTraversalUrl", navJs);
-        Assert.Contains("busyHandoffScheduled", navJs);
-        Assert.Contains("requestAnimationFrame(() => requestAnimationFrame(done))", navJs);
+        // Superseded by the b775071 frame-timing fix below: handing
+        // off on the busy frame left the layout's premature busy
+        // clear onto the previous section uncovered.
+        Assert.DoesNotContain("busyHandoffScheduled", navJs);
+        Assert.Contains("Never hand off to the layout skeleton", navJs);
         Assert.Contains("Lost-click watchdog", navJs);
         Assert.Contains("watchdogNavigation = true", navJs);
         Assert.Contains("linkRect.bottom > navRect.bottom", navJs);
@@ -1072,5 +1075,36 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("prefix-set", section);
         Assert.Contains("status counts are secondary", hrClaims);
         Assert.Contains("Go to dashboard", hrClaims);
+        // b775071 frame-timing residuals: (1) section previous
+        // frame — the JS overlay handed off on the layout busy
+        // frame and its main-wide content signature counted the
+        // pill title/skeleton label as a body swap, so the
+        // layout clearing busy onto the previous section (Body
+        // fragment identity changes on re-renders still wrapping
+        // the previous page) painted uncovered. (2) Range Back
+        // whole skeleton + scroll 0 — the breadcrumb pill click
+        // always covered with an untargeted overlay, and
+        // FocusOnNavigate focused #page-content on every
+        // RouteData change incl. same-path query traversals.
+        // (3) Invalid custom dates were presented as the applied
+        // range in the timeline subtitle.
+        Assert.Contains("tni-page-body", layout);
+        Assert.Contains("tni-page-body", dashboardLayout);
+        Assert.Contains("getElementById('tni-page-body')", navJs);
+        Assert.Contains("Body only, never the whole main", navJs);
+        Assert.Contains("function pageRendered(pathname)", navJs);
+        Assert.Contains("pageRendered,", navJs);
+        Assert.Contains("busyAtStart && renderedTarget && contentChanged", navJs);
+        var routesFile = RepoFile("src", "TNI.Blazor", "Components", "Routes.razor");
+        Assert.Contains("TniNavigationFocus", routesFile);
+        Assert.DoesNotContain("FocusOnNavigate", routesFile);
+        var navigationFocus = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNavigationFocus.razor");
+        Assert.Contains("tniNavigation.pageRendered", navigationFocus);
+        Assert.Contains("exact proof the target page's DOM rendered", navigationFocus);
+        Assert.Contains("same-path", navJs);
+        Assert.Contains("range Back whole skeleton, scroll 0", navJs);
+        Assert.Contains("entryPath === window.location.pathname", navJs);
+        Assert.Contains("never present invalid dates", section);
+        Assert.Contains("ValidateCustomTimeline(_timelineFrom, _timelineTo, UserToday()) is null", section);
     }
 }

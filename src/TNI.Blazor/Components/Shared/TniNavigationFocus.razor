@@ -1,0 +1,35 @@
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@* Replaces FocusOnNavigate. Its OnAfterRender for the new
+   RouteData is the exact proof the target page's DOM rendered,
+   which the JS navigation overlay needs before it may reveal the
+   body: URL arrival, aria-busy cycles and data-current-path all
+   fire before the router swaps the body, so completing on those
+   signals revealed the previous section for a frame. Focus moves
+   to #page-content only on a pathname change (in JS): focusing on
+   every RouteData change scrolled same-path query traversals
+   (timeline range Back) to the top, losing scroll position. *@
+@code {
+    [Parameter, EditorRequired] public RouteData RouteData { get; set; } = default!;
+
+    private string? _reportedUri;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var uri = Navigation.Uri;
+        if (string.Equals(uri, _reportedUri, StringComparison.Ordinal))
+            return;
+        _reportedUri = uri;
+        var path = "/" + RelativePath(uri).Split('?', '#')[0].Trim('/');
+        try { await JS.InvokeVoidAsync("tniNavigation.pageRendered", path); }
+        catch { /* Overlay signature proof/safety timeout still apply. */ }
+    }
+
+    // Leading-slash relative locations make ToBaseRelativePath
+    // throw; accept both forms (see AdminLayout).
+    private string RelativePath(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out _)
+            ? Navigation.ToBaseRelativePath(uri)
+            : uri.TrimStart('/');
+}

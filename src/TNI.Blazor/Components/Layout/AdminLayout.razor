@@ -183,7 +183,7 @@
                                 <TniSkeleton Label="@($"Loading {currentTitle}…")" Rows="6" />
                             </section>
                         }
-                        <div @key="current" class="min-w-0 @(_navigating || _shellTransition ? "hidden" : "")" aria-hidden="@(_navigating || _shellTransition)">
+                        <div id="tni-page-body" @key="current" class="min-w-0 @(_navigating || _shellTransition ? "hidden" : "")" aria-hidden="@(_navigating || _shellTransition)">
                             @Body
                         </div>
                     </main>

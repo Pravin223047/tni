@@ -735,10 +735,17 @@
         {
             if (_timeline is not null)
                 return $"{_timeline.Label} · {TimeZoneLabel(_timeline.TzOffsetMinutes)}";
-            // Bare custom reload: never label the empty custom state
-            // with the previous/default Last 6 months range.
+            // Bare/invalid custom reload: never label the empty
+            // custom state with the previous/default Last 6 months
+            // range, and never present invalid dates (0001/9999,
+            // future, >5 years) as the applied range in the
+            // subtitle while the validation error shows below.
             if (_timelineRange == "custom")
-                return CanLoadTimeline ? $"{_timelineFrom} – {_timelineTo}" : "Custom range";
+                return CanLoadTimeline
+                    && string.IsNullOrWhiteSpace(_timelineError)
+                    && ValidateCustomTimeline(_timelineFrom, _timelineTo, UserToday()) is null
+                    ? $"{_timelineFrom} – {_timelineTo}"
+                    : "Custom range";
             return TimelineRanges.FirstOrDefault(x => x.Value == _timelineRange).Label ?? "Last 6 months";
         }
     }

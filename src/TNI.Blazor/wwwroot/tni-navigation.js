@@ -1274,6 +1274,31 @@ window.tniNavigation = (() => {
         }
         document.getElementById('tni-nav-skeleton')?.remove();
     }
+    // Exact page-render proof from the router (TniNavigationFocus
+    // OnAfterRender for the new RouteData): the target page's DOM
+    // has rendered, so the overlay may go even when its body text
+    // matches the previous page (alias/identical content), where
+    // the signature proof below can never pass. Focus moves to
+    // main only on a pathname change: FocusOnNavigate focused
+    // #page-content on every RouteData change, so a same-path
+    // query traversal (timeline range Back) scrolled the
+    // dashboard to the top and lost the timeline position.
+    let lastRenderedPathname = null;
+    function pageRendered(pathname) {
+        const path = pathname || window.location.pathname;
+        lastKnownPathname = window.location.pathname;
+        if (!navSkeletonTargetPath || navSkeletonTargetPath === path)
+            hideNavigationSkeleton();
+        if (path !== lastRenderedPathname) {
+            const main = document.getElementById('page-content');
+            if (main) {
+                if (!main.hasAttribute('tabindex'))
+                    main.setAttribute('tabindex', '-1');
+                try { main.focus({ preventScroll: false }); } catch { main.focus(); }
+            }
+        }
+        lastRenderedPathname = path;
+    }
     function showNavigationSkeleton(targetPath, urlAlreadyChanged = false) {
         // One overlay per target: the click handler, the pushState
         // wrapper below and the lost-click watchdog can all fire for
@@ -1306,11 +1331,20 @@ window.tniNavigation = (() => {
                 && value.toLowerCase() !== 'false';
         })();
         const contentSignature = () => {
-            const main = document.getElementById('page-content');
-            if (!main) return '';
-            const text = (main.innerText || main.textContent || '')
+            // Body only, never the whole main: the Back/Next pill
+            // title and the layout skeleton label inside main change
+            // to the target section before the router swaps the
+            // body, so a main-wide signature reported "content
+            // changed" while the previous section was still the
+            // body (immediate previous frame). The layouts wrap
+            // @Body in #tni-page-body; its text only changes when
+            // the target page actually renders.
+            const body = document.getElementById('tni-page-body')
+                || document.getElementById('page-content');
+            if (!body) return '';
+            const text = (body.innerText || body.textContent || '')
                 .replace(/\s+/g, ' ').trim().slice(0, 4000);
-            return `${main.childElementCount}|${text}`;
+            return `${body.childElementCount}|${text}`;
         };
         const startSignature = contentSignature();
         let restoreScrollY = null;
@@ -1424,7 +1458,6 @@ window.tniNavigation = (() => {
         // page/active item under the new URL.
         let sawBusyCycle = false;
         let busyWasTrue = busyAtStart;
-        let busyHandoffScheduled = false;
         let poll = 0;
         let safetyTimer = 0;
         const onViewportChange = () => {
@@ -1467,15 +1500,18 @@ window.tniNavigation = (() => {
             const arrived = targetPath ? window.location.pathname === targetPath : pathChanged;
             if (busy && !busyWasTrue) sawBusyCycle = true;
             busyWasTrue = busy;
-            if (busy && sawBusyCycle) {
-                // Hand off only after the layout skeleton has painted:
-                // removing the overlay in the same frame the busy
-                // attribute mutated revealed a stale/blank frame
-                // before the skeleton's first paint.
-                if (!busyHandoffScheduled) {
-                    busyHandoffScheduled = true;
-                    requestAnimationFrame(() => requestAnimationFrame(done));
-                }
+            if (busy) {
+                // Never hand off to the layout skeleton: busy only
+                // proves the layout queued its skeleton, and the
+                // layout can clear busy onto the previous section
+                // before the router swaps the body (its Body
+                // fragment identity changes on re-renders that still
+                // wrap the previous page). Removing this overlay on
+                // the busy frame left that premature clear uncovered
+                // (immediate previous frame). This overlay has the
+                // same skeleton look, so it stays until busy clears
+                // AND the body proof below passes, or pageRendered
+                // reports the target page's first render.
                 return;
             }
             const contentChanged = contentSignature() !== startSignature;
@@ -1519,7 +1555,11 @@ window.tniNavigation = (() => {
             if (arrived && !busy && ((sawBusyCycle && contentProof)
                     || (renderedTarget && !samePathQuery && elapsed > 150
                         && contentProof)
-                    || (busyAtStart && contentChanged)
+                    // Busy at start was the previous transition: its
+                    // body landing is not this target's proof unless
+                    // the layout also reports the target path (rapid
+                    // A -> B -> C revealed B under the C URL).
+                    || (busyAtStart && renderedTarget && contentChanged)
                     || (samePathQuery && contentChanged && elapsed > 400))) {
                 done();
                 return;
@@ -1577,7 +1617,30 @@ window.tniNavigation = (() => {
         if (suggestion?.closest?.('#admin-global-search')) return '/admin/claims';
         if (suggestion?.closest?.('#employee-global-search')) return '/applications';
         const backForward = event.target?.closest?.('button[aria-label="Go back to previous page"],button[aria-label="Go forward to next page"]');
-        if (backForward && !backForward.disabled) return '';
+        if (backForward && !backForward.disabled) {
+            // The modelled stack knows the traversal target before
+            // the click handler runs goBack/goForward. A same-path
+            // query entry (timeline range/drill) is an in-page
+            // state restore: covering it flashed the whole-page
+            // skeleton and positionOverlay scrolled to the top
+            // (range Back whole skeleton, scroll 0). Only a real
+            // pathname change gets the overlay, targeted exactly.
+            const state = readHistoryState();
+            const base = pendingTraversalIndex !== null
+                ? pendingTraversalIndex : state?.index;
+            const delta = (backForward.getAttribute?.('aria-label') || '')
+                .includes('forward') ? 1 : -1;
+            const entry = state && typeof base === 'number'
+                ? state.stack[base + delta] : null;
+            if (entry) {
+                try {
+                    const entryPath = new URL(entry, window.location.href).pathname;
+                    return entryPath === window.location.pathname
+                        ? null : entryPath;
+                } catch { return ''; }
+            }
+            return '';
+        }
         return null;
     }
     // Optimistic sidebar active state: the server active item only
@@ -1775,6 +1838,7 @@ window.tniNavigation = (() => {
         unregisterEmployeeSearch,
         showNavigationSkeleton,
         hideNavigationSkeleton,
+        pageRendered,
         notificationSound
     };
 })();
