@@ -220,6 +220,7 @@
     private bool _shellTransition;
     private string? _targetPath;
     private string? _targetLocationKey;
+    private RenderFragment? _bodyBeforeNavigation;
     private int _navigationSequence;
     private string _adminSearch = "";
     private List<ClaimSuggestion> _suggestions = [];
@@ -266,6 +267,28 @@
         _currentPath = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
     }
 
+    protected override void OnParametersSet()
+    {
+        // LocationChanged fires when navigation starts, not when the
+        // router swaps the body: clearing _navigating there revealed
+        // the previous section under the new URL/title/active item
+        // for a frame (section immediate previous). The router
+        // supplies a new Body fragment only when it renders the
+        // target page, so that fragment change is the real end of
+        // the transition. A layout-only re-render keeps the same
+        // Body instance and stays covered by the skeleton.
+        var currentPath = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        if (_navigating && _bodyBeforeNavigation is not null
+                && !ReferenceEquals(Body, _bodyBeforeNavigation)
+                && string.Equals(currentPath, _targetPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _navigating = false;
+            _targetPath = null;
+            _targetLocationKey = null;
+            _bodyBeforeNavigation = null;
+        }
+    }
+
     private ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
     {
         var target = "/" + RelativePath(context.TargetLocation).Split('?', '#')[0].Trim('/');
@@ -276,6 +299,7 @@
         _targetPath = target;
         _targetLocationKey = LocationKey(context.TargetLocation);
         var sequence = ++_navigationSequence;
+        _bodyBeforeNavigation = Body;
         _navigating = true;
         context.CancellationToken.Register(() =>
         {
@@ -284,6 +308,7 @@
                 _navigating = false;
                 _targetPath = null;
                 _targetLocationKey = null;
+                _bodyBeforeNavigation = null;
                 _ = InvokeAsync(StateHasChanged);
             }
         });
@@ -313,6 +338,7 @@
             _navigating = false;
             _targetPath = null;
             _targetLocationKey = null;
+            _bodyBeforeNavigation = null;
             try { await InvokeAsync(StateHasChanged); } catch { }
         }
     }
@@ -337,7 +363,8 @@
         // Do not clear _navigating here: Navigation.Uri already points at
         // the target on the first render, so clearing here hid the loading
         // banner while the previous page body was still showing (stale
-        // transition). OnLocationChanged clears it when navigation ends.
+        // transition). OnParametersSet clears it when the router
+        // supplies the target Body fragment.
         _currentPath = current;
         if (_focusSearch)
         {
@@ -382,19 +409,15 @@
     {
         _mobileOpen = false;
         CancelPendingSearch();
-        // Always end the transition on LocationChanged for the latest
-        // target: a redirect or cancelled Back announces its own
-        // LocationChanging first, so its landing matches the latest
-        // target key. An intermediate rapid landing (B while C is
-        // already navigating) must not clear C's skeleton and reveal
-        // B as a stale/blank frame.
-        if (_targetLocationKey is null
-                || string.Equals(LocationKey(args.Location), _targetLocationKey, StringComparison.OrdinalIgnoreCase))
-        {
-            _navigating = false;
-            _targetPath = null;
-            _targetLocationKey = null;
-        }
+        // Never end the transition here: LocationChanged fires when
+        // navigation starts (URL already changed, previous section
+        // still in the body), so clearing _navigating here revealed
+        // the previous section under the new URL/title/active item.
+        // OnParametersSet ends it when the router supplies the new
+        // Body fragment; an intermediate rapid landing (B while C
+        // is already navigating) therefore cannot clear C's
+        // skeleton and reveal B as a stale/blank frame either.
+        _ = args;
         _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 

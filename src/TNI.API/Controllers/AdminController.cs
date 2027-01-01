@@ -239,16 +239,24 @@ public sealed class AdminController : ControllerBase
                 break;
             case "custom":
             {
-                if (!DateTime.TryParseExact(from, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                if (from?.Length != 10 || to?.Length != 10
+                    || !DateTime.TryParseExact(from, "yyyy-MM-dd", CultureInfo.InvariantCulture,
                         DateTimeStyles.None, out var fromDate)
                     || !DateTime.TryParseExact(to, "yyyy-MM-dd", CultureInfo.InvariantCulture,
                         DateTimeStyles.None, out var toDate))
                     return BadRequest(new ProblemDetails { Title = "Choose both From and To dates for a custom range.", Status = 400 });
+                // Mirror the client validator exactly (invalid
+                // years via a hand-edited URL must fail the same
+                // way): years 2000..current user-local year, no
+                // future dates, span at most five calendar years.
+                if (fromDate.Year < 2000 || toDate.Year < 2000
+                        || fromDate.Year > today.Year || toDate.Year > today.Year)
+                    return BadRequest(new ProblemDetails { Title = $"Custom years must be between 2000 and {today.Year}.", Status = 400 });
                 if (fromDate > toDate)
                     return BadRequest(new ProblemDetails { Title = "From date must be on or before To date.", Status = 400 });
-                if (fromDate > today.AddDays(1) || toDate > today.AddDays(1))
+                if (fromDate > today || toDate > today)
                     return BadRequest(new ProblemDetails { Title = "Custom dates cannot be in the future.", Status = 400 });
-                if ((toDate - fromDate).TotalDays > 1826)
+                if (toDate > fromDate.AddYears(5))
                     return BadRequest(new ProblemDetails { Title = "Custom range cannot exceed 5 years.", Status = 400 });
                 start = fromDate.Date;
                 end = toDate.Date.AddDays(1);

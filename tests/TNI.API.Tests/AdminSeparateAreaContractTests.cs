@@ -722,15 +722,21 @@ public sealed class AdminSeparateAreaContractTests
         // Bell panel must not block Settings/sidebar navigation, nav
         // skeleton is opaque (no faded stale page), Back never exits
         // the modelled app stack to the external/login entry, and
-        // the transition skeleton always ends on LocationChanged.
+        // the transition skeleton ends only when the router
+        // supplies the target Body fragment (LocationChanged fires
+        // when navigation starts, before the body swap, so ending
+        // there revealed the previous section).
         Assert.Contains("No click-blocking backdrop", centre);
         Assert.Contains("pointer-events-none fixed inset-0", centre);
         Assert.Contains("background:linear-gradient(180deg,#eff6ff,#ffffff)", navJs);
         Assert.DoesNotContain("rgba(239,246,255,.92)", navJs);
         Assert.Contains("canGoBack is also true for the external/login entry", navJs);
         Assert.Contains("armPendingTraversalReset", navJs);
-        Assert.Contains("Always end the transition on LocationChanged", layout);
-        Assert.Contains("Always end the transition (see AdminLayout)", dashboardLayout);
+        Assert.Contains("_bodyBeforeNavigation", layout);
+        Assert.Contains("_bodyBeforeNavigation", dashboardLayout);
+        Assert.Contains("Never end the transition here", layout);
+        Assert.Contains("Never end the transition here (see AdminLayout)", dashboardLayout);
+        Assert.Contains("contentProof", navJs);
         // Global search Enter/dropdown-block root causes: outside
         // close cancels the pending debounce (it reopened the
         // dropdown over navigation), status text inside the
@@ -977,6 +983,25 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("data-current-path", dashboardLayout);
         Assert.Contains("renderedTarget", navJs);
         Assert.DoesNotContain("elapsed > 2500", navJs);
+        // e4eb63c QA residuals: section navigation showed the
+        // previous section for a frame (LocationChanged cleared
+        // the transition before the router body swap); timeline
+        // range/drill URL pushes flashed the whole-dashboard
+        // skeleton and scrolled to top (pushState wrapper treated
+        // same-path query state as navigation, popstate likewise);
+        // drill cards stretched sparse rows into gaps; invalid
+        // custom years via URL bypassed Apply-only validation.
+        Assert.Contains("suppressHistoryCover", navJs);
+        Assert.Contains("samePathQueryTraversal", navJs);
+        Assert.Contains("whole-dashboard skeleton and scrolled", navJs);
+        Assert.Contains("grid items-start gap-4 xl:grid-cols-3", section);
+        Assert.Contains("Natural card heights", section);
+        Assert.Contains("ValidateCustomTimeline", section);
+        Assert.Contains("Custom years must be between 2000 and", section);
+        Assert.Contains("Custom years must be between 2000 and", adminController);
+        Assert.Contains("min=\"2000-01-01\"", section);
+        Assert.Contains("AddYears(5)", section);
+        Assert.Contains("AddYears(5)", adminController);
         Assert.Contains("Rapid A -> B -> A", navJs);
         Assert.Contains("Back only within the modelled app stack", navJs);
         Assert.Contains("url.search === window.location.search", navJs);

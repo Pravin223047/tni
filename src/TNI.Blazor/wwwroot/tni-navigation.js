@@ -786,9 +786,28 @@ window.tniNavigation = (() => {
     // a fresh entry it pushed itself: that is a new navigation, not
     // a traversal, so the stack must push/truncate, not move index.
     let watchdogNavigation = false;
+    // In-page URL-state sync (timeline range/drill, list search/page)
+    // pushes/replaces a same-path query entry without navigating.
+    // It must bypass the history.pushState skeleton wrapper below:
+    // covering it flashed the whole-dashboard skeleton and scrolled
+    // to the top on every timeline range change.
+    let suppressHistoryCover = false;
+    // Pathname before the current traversal, so a same-path query
+    // traversal (Back/Forward between timeline range/drill entries)
+    // is recognised as in-page state restore, not a page change.
+    let lastKnownPathname = window.location.pathname;
     window.addEventListener('popstate', () => {
+        const landedPathname = window.location.pathname;
+        const samePathQueryTraversal = landedPathname === lastKnownPathname;
+        lastKnownPathname = landedPathname;
         if (watchdogNavigation) { watchdogNavigation = false; return; }
         historyTraversal = true;
+        // Same-path query traversal restores in-page state (timeline
+        // range/drill, list search/page): the section re-renders its
+        // own local skeleton. Covering it with the whole-page
+        // navigation skeleton also scrolled the dashboard to the
+        // top, losing the timeline position.
+        if (samePathQueryTraversal) return;
         // No click exists to mark the sidebar optimistically on
         // browser Back/Forward, so the previous item stayed active
         // under the new URL for the whole transition. Mark by the
@@ -872,7 +891,10 @@ window.tniNavigation = (() => {
     // in sync so Forward matching still works after the query changes.
     function replaceUrlState(url) {
         const before = window.location.href;
+        suppressHistoryCover = true;
         try { history.replaceState(history.state, '', url); } catch { return false; }
+        finally { suppressHistoryCover = false; }
+        lastKnownPathname = window.location.pathname;
         const state = readHistoryState();
         // Only refresh the stack entry that is the current browser
         // entry. During a pending traversal state.index still points
@@ -892,7 +914,13 @@ window.tniNavigation = (() => {
     // instead of exiting the dashboard. The modelled stack is
     // pushed/truncated to match.
     function pushUrlState(url) {
+        // In-page state entry (timeline range/drill): no navigation
+        // skeleton, no scroll-to-top. The wrapper below would treat
+        // the same-path query change as a page navigation.
+        suppressHistoryCover = true;
         try { history.pushState(history.state, '', url); } catch { return false; }
+        finally { suppressHistoryCover = false; }
+        lastKnownPathname = window.location.pathname;
         let state = readHistoryState();
         if (!state) state = { stack: [absoluteUrl(url)], index: 0 };
         else {
@@ -1474,9 +1502,23 @@ window.tniNavigation = (() => {
             // change after a minimum display time completes it.
             const samePathQuery = !!targetPath && targetPath === startPath
                 && !urlAlreadyChanged;
-            if (arrived && !busy && (sawBusyCycle
+            // data-current-path follows Navigation.Uri, which updates
+            // when navigation starts, and a busy cycle can clear on
+            // LocationChanged before the router swaps the body:
+            // either signal alone removed this overlay onto the
+            // previous section (immediate previous frame). Require
+            // the visible content to have actually changed, except
+            // exact alias routes that render identical content.
+            const aliasPair = (a, b) =>
+                (a === '/admin' && b === '/admin/dashboard')
+                || (a === '/admin/dashboard' && b === '/admin')
+                || (['/admin/identity', '/admin/identity-access', '/admin/identity/users'].includes(a)
+                    && ['/admin/identity', '/admin/identity-access', '/admin/identity/users'].includes(b));
+            const contentProof = contentChanged
+                || (!!targetPath && aliasPair(targetPath, startPath));
+            if (arrived && !busy && ((sawBusyCycle && contentProof)
                     || (renderedTarget && !samePathQuery && elapsed > 150
-                        && (!urlAlreadyChanged || targetPath !== startPath || contentChanged))
+                        && contentProof)
                     || (busyAtStart && contentChanged)
                     || (samePathQuery && contentChanged && elapsed > 400))) {
                 done();
@@ -1625,14 +1667,22 @@ window.tniNavigation = (() => {
         return true;
     }
     history.pushState = (state, title, url) => {
-        const covered = coverHistoryNavigation(historyNavigationTarget(url, false));
-        try { return originalPushState(state, title, url); }
-        catch (error) { if (covered) hideNavigationSkeleton(); throw error; }
+        const covered = !suppressHistoryCover
+            && coverHistoryNavigation(historyNavigationTarget(url, false));
+        try {
+            const result = originalPushState(state, title, url);
+            lastKnownPathname = window.location.pathname;
+            return result;
+        } catch (error) { if (covered) hideNavigationSkeleton(); throw error; }
     };
     history.replaceState = (state, title, url) => {
-        const covered = coverHistoryNavigation(historyNavigationTarget(url, true));
-        try { return originalReplaceState(state, title, url); }
-        catch (error) { if (covered) hideNavigationSkeleton(); throw error; }
+        const covered = !suppressHistoryCover
+            && coverHistoryNavigation(historyNavigationTarget(url, true));
+        try {
+            const result = originalReplaceState(state, title, url);
+            lastKnownPathname = window.location.pathname;
+            return result;
+        } catch (error) { if (covered) hideNavigationSkeleton(); throw error; }
     };
     document.addEventListener('click', event => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

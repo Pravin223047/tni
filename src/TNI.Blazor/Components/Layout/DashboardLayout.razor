@@ -399,6 +399,7 @@
     private bool _shellTransition;
     private string? _navigatingTarget;
     private string? _targetLocationKey;
+    private RenderFragment? _bodyBeforeNavigation;
     private int _navigationSequence;
     private IDisposable? _locationChangingRegistration;
     private TNI.Blazor.Models.Applications.MyApplicationSummary? SelectedGlobalResult => _globalResults.Count == 0 ? null : _globalResults[Math.Clamp(_globalSelectedIndex, 0, _globalResults.Count - 1)];
@@ -410,6 +411,25 @@
         // on screen until reload. Load search data after first render.
         Navigation.LocationChanged += OnLocationChanged;
         _locationChangingRegistration = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
+    }
+
+    protected override void OnParametersSet()
+    {
+        // See AdminLayout: LocationChanged fires when navigation
+        // starts, before the router swaps the body, so clearing
+        // _navigating there revealed the previous page under the
+        // new URL. A new Body fragment from the router is the real
+        // end of the transition.
+        var currentPath = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        if (_navigating && _bodyBeforeNavigation is not null
+                && !ReferenceEquals(Body, _bodyBeforeNavigation)
+                && string.Equals(currentPath, _navigatingTarget, StringComparison.OrdinalIgnoreCase))
+        {
+            _navigating = false;
+            _navigatingTarget = null;
+            _targetLocationKey = null;
+            _bodyBeforeNavigation = null;
+        }
     }
 
     // NavigateTo("/applications?search=…") (leading slash) makes
@@ -431,6 +451,7 @@
         _navigatingTarget = target;
         _targetLocationKey = LocationKey(context.TargetLocation);
         var sequence = ++_navigationSequence;
+        _bodyBeforeNavigation = Body;
         _navigating = true;
         // If a page guard (Leave/Stay) prevents this navigation, clear
         // the overlay immediately instead of covering the stayed page.
@@ -441,6 +462,7 @@
                 _navigating = false;
                 _navigatingTarget = null;
                 _targetLocationKey = null;
+                _bodyBeforeNavigation = null;
                 _ = InvokeAsync(StateHasChanged);
             }
         });
@@ -465,6 +487,7 @@
             _navigating = false;
             _navigatingTarget = null;
             _targetLocationKey = null;
+            _bodyBeforeNavigation = null;
             try { await InvokeAsync(StateHasChanged); } catch { }
         }
     }
@@ -526,16 +549,13 @@
     {
         _globalResults = [];
         _searchDropdownDismissed = true;
-        // Always end the transition (see AdminLayout) for the latest
-        // target; an intermediate rapid landing must not clear the
-        // final target's skeleton and reveal a stale/blank frame.
-        if (_targetLocationKey is null
-                || string.Equals(LocationKey(args.Location), _targetLocationKey, StringComparison.OrdinalIgnoreCase))
-        {
-            _navigating = false;
-            _navigatingTarget = null;
-            _targetLocationKey = null;
-        }
+        // Never end the transition here (see AdminLayout):
+        // LocationChanged fires when navigation starts, before the
+        // router swaps the body. OnParametersSet ends it on the new
+        // Body fragment; an intermediate rapid landing must not
+        // clear the final target's skeleton and reveal a
+        // stale/blank frame.
+        _ = args;
         _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 

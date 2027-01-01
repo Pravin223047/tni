@@ -85,11 +85,11 @@
                     <div class="mt-4 flex flex-wrap items-end gap-3">
                         <label class="min-w-0 flex-1 sm:min-w-40 sm:flex-none">
                             <span class="@LabelClass">From date</span>
-                            <input type="date" value="@_timelineFrom" @onchange="e => OnCustomTimelineDateChanged(true, e)" class="@InputClass" aria-label="Timeline from date" />
+                            <input type="date" min="2000-01-01" max="@TimelineMaxDate" value="@_timelineFrom" @onchange="e => OnCustomTimelineDateChanged(true, e)" class="@InputClass" aria-label="Timeline from date" />
                         </label>
                         <label class="min-w-0 flex-1 sm:min-w-40 sm:flex-none">
                             <span class="@LabelClass">To date</span>
-                            <input type="date" value="@_timelineTo" @onchange="e => OnCustomTimelineDateChanged(false, e)" class="@InputClass" aria-label="Timeline to date" />
+                            <input type="date" min="2000-01-01" max="@TimelineMaxDate" value="@_timelineTo" @onchange="e => OnCustomTimelineDateChanged(false, e)" class="@InputClass" aria-label="Timeline to date" />
                         </label>
                         <button type="button" class="@PrimaryButton" @onclick="ApplyCustomTimelineAsync">Apply range</button>
                     </div>
@@ -170,49 +170,54 @@
                                 {
                                     <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white/80"><TniSkeleton Label="Loading period details…" Rows="5" /></div>
                                 }
-                                <div class="grid items-stretch gap-4 xl:grid-cols-3">
+                                @* Natural card heights: equalising the three
+                                   drill cards stretched a sparse column's
+                                   rows (e.g. 1 user beside 10 claims) into
+                                   huge empty gaps. Each card now ends
+                                   right after its rows and pager. *@
+                                <div class="grid items-start gap-4 xl:grid-cols-3">
                                     <article class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
                                         <div class="flex items-center justify-between px-4 py-3"><h4 class="font-bold text-slate-900">Claims</h4><span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">@_timelineDrill.ClaimsTotal</span></div>
-                                        <div class="flex flex-1 flex-col divide-y divide-slate-100">
+                                        <div class="flex flex-col divide-y divide-slate-100">
                                             @foreach (var claim in _timelineDrill.Claims)
                                             {
-                                                <a href="/hr/claims/@claim.Id" class="flex flex-1 shrink-0 flex-col justify-center px-4 py-3 hover:bg-blue-50/50">
+                                                <a href="/hr/claims/@claim.Id" class="flex shrink-0 flex-col justify-center px-4 py-3 hover:bg-blue-50/50">
                                                     <span class="block break-all text-sm font-semibold text-slate-800">@claim.ApplicationNumber</span>
                                                     <span class="mt-0.5 block truncate text-sm text-slate-600" title="@($"{claim.CertificationName} ({claim.ExamCode})")">@($"{claim.CertificationName} ({claim.ExamCode})")</span>
                                                     <span class="mt-0.5 block text-xs text-slate-500">@($"{claim.EmployeeName} · {StatusLabel(claim.Status)} · ₹{claim.ActualAmountPaid:#,##0.00} · {LocalDateTime(claim.CreatedAt)}")</span>
                                                 </a>
                                             }
-                                            @if (_timelineDrill.Claims.Count == 0) { <p class="grid flex-1 place-items-center px-4 py-6 text-sm text-slate-500">No claims in this period.</p> }
+                                            @if (_timelineDrill.Claims.Count == 0) { <p class="grid place-items-center px-4 py-6 text-sm text-slate-500">No claims in this period.</p> }
                                         </div>
                                         <AdminPager Page="@_drillClaimsPage" PageSize="@_drillPageSize" OnPageSizeChanged="ChangeDrillPageSizeAsync" Total="@_timelineDrill.ClaimsTotal" Loading="@_timelineDrillLoading" OnPageChanged="ChangeDrillClaimsPageAsync" />
                                     </article>
                                     <article class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
                                         <div class="flex items-center justify-between px-4 py-3"><h4 class="font-bold text-slate-900">Users added</h4><span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">@_timelineDrill.UsersTotal</span></div>
-                                        <div class="flex flex-1 flex-col divide-y divide-slate-100">
+                                        <div class="flex flex-col divide-y divide-slate-100">
                                             @foreach (var user in _timelineDrill.Users)
                                             {
-                                                <a href="/admin/users?search=@Uri.EscapeDataString(user.Email ?? user.EmployeeId ?? user.FullName)" class="flex flex-1 shrink-0 flex-col justify-center px-4 py-3 hover:bg-blue-50/50">
+                                                <a href="/admin/users?search=@Uri.EscapeDataString(user.Email ?? user.EmployeeId ?? user.FullName)" class="flex shrink-0 flex-col justify-center px-4 py-3 hover:bg-blue-50/50">
                                                     <span class="block truncate text-sm font-semibold text-slate-800">@user.FullName</span>
                                                     <span class="mt-0.5 block truncate text-sm text-slate-600">@(user.Email ?? "Email unavailable")</span>
                                                     <span class="mt-0.5 block text-xs text-slate-500">@($"ID {(string.IsNullOrWhiteSpace(user.EmployeeId) ? "—" : user.EmployeeId)} · {(user.EmailConfirmed && user.IsCompanyEmailVerified ? "Verified" : "Verification required")} · {LocalDateTime(user.CreatedAt)}")</span>
                                                 </a>
                                             }
-                                            @if (_timelineDrill.Users.Count == 0) { <p class="grid flex-1 place-items-center px-4 py-6 text-sm text-slate-500">No users added in this period.</p> }
+                                            @if (_timelineDrill.Users.Count == 0) { <p class="grid place-items-center px-4 py-6 text-sm text-slate-500">No users added in this period.</p> }
                                         </div>
                                         <AdminPager Page="@_drillUsersPage" PageSize="@_drillPageSize" OnPageSizeChanged="ChangeDrillPageSizeAsync" Total="@_timelineDrill.UsersTotal" Loading="@_timelineDrillLoading" OnPageChanged="ChangeDrillUsersPageAsync" />
                                     </article>
                                     <article class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
                                         <div class="flex items-center justify-between px-4 py-3"><h4 class="font-bold text-slate-900">Document uploads</h4><span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">@_timelineDrill.DocumentsTotal</span></div>
-                                        <div class="flex flex-1 flex-col divide-y divide-slate-100">
+                                        <div class="flex flex-col divide-y divide-slate-100">
                                             @foreach (var document in _timelineDrill.Documents)
                                             {
-                                                <a href="/admin/documents?search=@Uri.EscapeDataString(document.ApplicationNumber)" class="flex flex-1 shrink-0 flex-col justify-center px-4 py-3 hover:bg-blue-50/50">
+                                                <a href="/admin/documents?search=@Uri.EscapeDataString(document.ApplicationNumber)" class="flex shrink-0 flex-col justify-center px-4 py-3 hover:bg-blue-50/50">
                                                     <span class="block truncate text-sm font-semibold text-slate-800" title="@document.OriginalFileName">@document.OriginalFileName</span>
                                                     <span class="mt-0.5 block break-all text-sm text-slate-600">@document.ApplicationNumber</span>
                                                     <span class="mt-0.5 block text-xs text-slate-500">@($"{Humanize(document.Type)} · Version {document.VersionNumber}{(document.IsCurrent ? " · Current" : " · Superseded")} · {Humanize(document.Verification)} · {LocalDateTime(document.UploadedAt)}")</span>
                                                 </a>
                                             }
-                                            @if (_timelineDrill.Documents.Count == 0) { <p class="grid flex-1 place-items-center px-4 py-6 text-sm text-slate-500">No document uploads in this period.</p> }
+                                            @if (_timelineDrill.Documents.Count == 0) { <p class="grid place-items-center px-4 py-6 text-sm text-slate-500">No document uploads in this period.</p> }
                                         </div>
                                         <AdminPager Page="@_drillDocumentsPage" PageSize="@_drillPageSize" OnPageSizeChanged="ChangeDrillPageSizeAsync" Total="@_timelineDrill.DocumentsTotal" Loading="@_timelineDrillLoading" OnPageChanged="ChangeDrillDocumentsPageAsync" />
                                     </article>
@@ -719,6 +724,11 @@
         $"--dashboard-card-height:{(PageSize <= 10 ? "47.5" : PageSize <= 25 ? "68" : "90")}rem";
     private bool CanLoadTimeline => _timelineRange != "custom"
         || (!string.IsNullOrWhiteSpace(_timelineFrom) && !string.IsNullOrWhiteSpace(_timelineTo));
+    // Picker bound only (server/user-local validation below is
+    // authoritative): +1 day so a user ahead of the server date
+    // can still pick their today.
+    private static string TimelineMaxDate =>
+        DateTime.Today.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     private string TimelineSubtitle
     {
         get
@@ -1047,39 +1057,51 @@
         CloseTimelineDrill();
     }
 
+    // One custom-range validator for Apply, range switch, URL
+    // reload and Retry. Previously only Apply validated: invalid
+    // years arriving via the URL (0001, 9999, a >5-year span) were
+    // sent to the API and surfaced as the generic "Timeline could
+    // not be loaded" with a Retry that could never succeed, and
+    // tomorrow/five-years-plus-a-day slipped past the old checks.
+    private static string? ValidateCustomTimeline(string from, string to, DateTime today)
+    {
+        static bool TryParseDate(string value, out DateTime date)
+        {
+            date = default;
+            // Exact yyyy-MM-dd only: a 5-digit year (10000-01-01)
+            // from the date input must not parse or slip through.
+            if (value.Length != 10 || value[4] != '-' || value[7] != '-')
+                return false;
+            return DateTime.TryParseExact(value, "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out date);
+        }
+        if (!TryParseDate(from, out var fromDate) || !TryParseDate(to, out var toDate))
+            return "Choose both From and To dates for a custom range.";
+        if (fromDate.Year < 2000 || toDate.Year < 2000
+                || fromDate.Year > today.Year || toDate.Year > today.Year)
+            return $"Custom years must be between 2000 and {today.Year}.";
+        if (fromDate > toDate)
+            return "From date must be on or before To date.";
+        if (fromDate > today || toDate > today)
+            return "Custom dates cannot be in the future.";
+        if (toDate > fromDate.AddYears(5))
+            return "Custom range cannot exceed 5 years.";
+        return null;
+    }
+
+    private DateTime UserToday() => _tzOffsetMinutes is { } offset
+        ? DateTime.UtcNow.AddMinutes(offset).Date
+        : DateTime.Today;
+
     private async Task ApplyCustomTimelineAsync()
     {
         _timeline = null;
         _timelineSequence++;
         _timelineLoading = false;
         CloseTimelineDrill();
-        if (!DateTime.TryParseExact(_timelineFrom, "yyyy-MM-dd",
-                System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var fromDate)
-            || !DateTime.TryParseExact(_timelineTo, "yyyy-MM-dd",
-                System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var toDate))
-        {
-            _timelineError = "Choose both From and To dates for a custom range.";
-            return;
-        }
-        if (fromDate > toDate)
-        {
-            _timelineError = "From date must be on or before To date.";
-            return;
-        }
-        if (fromDate > DateTime.Today.AddDays(1) || toDate > DateTime.Today.AddDays(1))
-        {
-            _timelineError = "Custom dates cannot be in the future.";
-            return;
-        }
-        if ((toDate - fromDate).TotalDays > 1826)
-        {
-            _timelineError = "Custom range cannot exceed 5 years.";
-            return;
-        }
-        _timelineError = null;
-        _timeline = null;
+        _timelineError = ValidateCustomTimeline(_timelineFrom, _timelineTo, UserToday());
+        if (_timelineError is not null) return;
         await SyncUrlStateAsync(push: true);
         await LoadTimelineAsync();
     }
@@ -1102,6 +1124,20 @@
             {
                 try { _tzOffsetMinutes = await JS.InvokeAsync<int>("tniNavigation.userTimeZoneOffsetMinutes"); }
                 catch { _tzOffsetMinutes = 0; }
+            }
+            // Validate in the user's local calendar on every load
+            // path (Apply, range switch, URL reload, Retry): invalid
+            // custom years show the exact validation message here
+            // instead of an API 400 rendered as a generic load error.
+            if (range == "custom"
+                    && ValidateCustomTimeline(from, to, UserToday()) is { } validationError)
+            {
+                if (sequence == _timelineSequence)
+                {
+                    _timeline = null;
+                    _timelineError = validationError;
+                }
+                return;
             }
             var url = $"/api/admin/dashboard/timeline?range={Esc(range)}&tzOffsetMinutes={_tzOffsetMinutes}"
                 + (range == "custom" ? $"&from={Esc(from)}&to={Esc(to)}" : "");
