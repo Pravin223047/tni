@@ -103,7 +103,7 @@
                             <img width="320" height="191" decoding="async" src="/yash-logo.webp" alt="YASH Technologies logo" class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
                             <div id="admin-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                                 <span class="sr-only">Search claims</span>
-                                <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="ActivateAdminSearchAsync" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
+                                <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="SearchAdmin" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
                                     <input id="admin-claim-search" @ref="_searchInput" @key="_searchResetKey" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" value="@_adminSearchInitial" aria-expanded="@_searchOpen.ToString().ToLowerInvariant()" aria-controls="admin-claim-results"
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
@@ -463,16 +463,6 @@
         _ = InvokeAsync(() => { try { StateHasChanged(); } catch { } });
     }
 
-    private async Task ActivateAdminSearchAsync()
-    {
-        _focusSearch = true;
-        StateHasChanged();
-        if (_adminSearch.Trim().Length >= 1)
-        {
-            _searchLoadTask = LoadSuggestionsAsync();
-            await _searchLoadTask;
-        }
-    }
     private void ScheduleSuggestions()
     {
         // Cancel only, never dispose here: the previous debounce task
@@ -594,14 +584,39 @@
         // force-load fallback guarantees Enter is never a dead end.
         CancelPendingSearch();
         _clearedClaimsUrl = null;
-        var url = "/admin/claims?search=" + Uri.EscapeDataString(term);
+        // Applying a new global search from the Claims page must
+        // keep the filters already applied there: building a bare
+        // ?search= URL silently dropped the existing Claims
+        // status/from/to filters (and reset the list the admin
+        // was looking at). Carry every current Claims query pair
+        // except the old search and page (page resets to 1).
+        TryClaimsQuery(out var kept, out _, out var fragment);
+        kept.Insert(0, "search=" + Uri.EscapeDataString(term));
+        var url = $"/admin/claims?{string.Join("&", kept)}{fragment}";
         try { Navigation.NavigateTo(url); }
         catch { try { Navigation.NavigateTo(url, forceLoad: true); } catch { } }
     }
     private void SearchAdmin()
     {
-        if (string.IsNullOrWhiteSpace(_adminSearch)) return;
-        NavigateToClaimsSearch(_adminSearch.Trim());
+        // The magnifying-glass icon is a submit control, like Enter:
+        // it previously only focused the input and reloaded the
+        // suggestions, so clicking it left the dropdown open and
+        // the Claims result unfiltered. Submit the typed term (or
+        // the arrow-selected suggestion, exactly as Enter does);
+        // NavigateToClaimsSearch cancels pending suggestion work
+        // and closes the dropdown before navigating. With no term
+        // typed, the icon only focuses the input.
+        var term = _adminSearch.Trim();
+        if (term.Length == 0)
+        {
+            _focusSearch = true;
+            StateHasChanged();
+            return;
+        }
+        if (_arrowSelected && _suggestions.Count > 0)
+            OpenSuggestion(_suggestions[Math.Clamp(_selectedSuggestion, 0, _suggestions.Count - 1)]);
+        else
+            NavigateToClaimsSearch(term);
     }
     private void OpenSuggestion(ClaimSuggestion suggestion)
     {
@@ -618,23 +633,31 @@
     // applied on the current page.
     private string? AppliedClaimsUrlWithoutSearch()
     {
+        if (!TryClaimsQuery(out var kept, out var applied, out var fragment) || !applied) return null;
+        return kept.Count == 0 ? "/admin/claims" + fragment
+            : $"/admin/claims?{string.Join("&", kept)}{fragment}";
+    }
+    // Current Claims query state for global-search navigation:
+    // every applied pair except search/page (status, from, to
+    // and any other filter), whether a search is applied, and
+    // the fragment. False (empty kept) when not on Claims, so
+    // applying search from another section starts clean there.
+    private bool TryClaimsQuery(out List<string> kept, out bool hasSearch, out string fragment)
+    {
+        kept = []; hasSearch = false; fragment = "";
         var relative = RelativePath(Navigation.Uri);
         var path = "/" + relative.Split('?', '#')[0].Trim('/');
-        if (!path.Equals("/admin/claims", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!path.Equals("/admin/claims", StringComparison.OrdinalIgnoreCase)) return false;
         var query = relative.Contains('?') ? relative.Split('?', 2)[1].Split('#')[0] : "";
-        var kept = new List<string>();
-        var applied = false;
         foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var name = pair.Split('=', 2)[0];
-            if (name.Equals("search", StringComparison.OrdinalIgnoreCase)) { applied = true; continue; }
+            if (name.Equals("search", StringComparison.OrdinalIgnoreCase)) { hasSearch = true; continue; }
             if (name.Equals("page", StringComparison.OrdinalIgnoreCase)) continue;
             kept.Add(pair);
         }
-        if (!applied) return null;
-        var fragment = relative.Contains('#') ? "#" + relative.Split('#', 2)[1] : "";
-        return kept.Count == 0 ? "/admin/claims" + fragment
-            : $"/admin/claims?{string.Join("&", kept)}{fragment}";
+        fragment = relative.Contains('#') ? "#" + relative.Split('#', 2)[1] : "";
+        return true;
     }
     private void ClearAdminSearch()
     {

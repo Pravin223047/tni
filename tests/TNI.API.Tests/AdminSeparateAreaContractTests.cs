@@ -352,7 +352,7 @@ public sealed class AdminSeparateAreaContractTests
         // search cross, so only the one in-input clear cross shows),
         // direct typing + Enter already wired through the handlers.
         Assert.Contains("data-admin-search-icon", layout);
-        Assert.Contains("ActivateAdminSearchAsync", layout);
+        Assert.Contains("@onclick=\"SearchAdmin\"", layout);
         Assert.DoesNotContain("type=\"search\"", layout);
         var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
         Assert.DoesNotContain("type=\"search\"", section);
@@ -1269,6 +1269,20 @@ public sealed class AdminSeparateAreaContractTests
         // search so the section reloads unfiltered.
         Assert.Contains("AppliedClaimsUrlWithoutSearch", adminLayout);
         Assert.Contains("Navigation.NavigateTo(clearedUrl, replace: true)", adminLayout);
+        // Magnifying-glass icon click only focused/reloaded
+        // suggestions and never submitted: it must run the same
+        // submit path as Enter (typed term or arrow-selected
+        // suggestion) so the dropdown closes and Claims filters.
+        Assert.Contains("@onclick=\"SearchAdmin\"", adminLayout);
+        Assert.Contains("magnifying-glass icon is a submit control", adminLayout);
+        Assert.DoesNotContain("ActivateAdminSearchAsync", adminLayout);
+        // Applying a new global search built a bare ?search= URL
+        // and dropped the Claims status/from/to filters already
+        // applied: navigation must carry the current Claims
+        // query (except old search/page) into the new search.
+        Assert.Contains("TryClaimsQuery", adminLayout);
+        Assert.Contains("existing Claims", adminLayout);
+        Assert.Contains("status/from/to filters", adminLayout);
         var notificationCenter = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
         var notificationState = RepoFile("src", "TNI.Blazor", "Services", "Notifications", "NotificationCenterState.cs");
         Assert.Contains("State.MutationVersion", notificationCenter);
