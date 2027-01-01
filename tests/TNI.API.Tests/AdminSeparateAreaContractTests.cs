@@ -292,7 +292,10 @@ public sealed class AdminSeparateAreaContractTests
         // body never unmounts while navigating, shared notification
         // centre loads immediately and polls so bell counts refresh.
         Assert.Contains("data-admin-list-search", section);
-        Assert.Contains("value=\"@_searchInitial\"", section);
+        // DOM-owned while typing: no Blazor value binding to overwrite
+        // rapid input; URL/restore sync goes through setElementValue.
+        Assert.DoesNotContain("value=\"@_searchInitial\"", section);
+        Assert.Contains("setElementValue", section);
         Assert.Contains("aria-label=\"Clear search\"", section);
         Assert.DoesNotContain("@if (!_navigating)", layout);
         Assert.Contains("<TniNotificationCenter />", layout);
@@ -981,7 +984,9 @@ public sealed class AdminSeparateAreaContractTests
         var notificationsController = RepoFile("src", "TNI.API", "Controllers", "NotificationsController.cs");
         Assert.Contains("Only the raw", notificationsController);
         Assert.Contains("read/dismiss state is applied fresh", notificationsController);
-        Assert.Contains("_mutationVersion", centre);
+        // Mutation version lives in shared circuit state so every bell
+        // instance discards pre-mutation snapshots, not a local field.
+        Assert.Contains("State.MutationVersion", centre);
         Assert.Contains("data-current-path", layout);
         Assert.Contains("data-current-path", dashboardLayout);
         Assert.Contains("renderedTarget", navJs);
