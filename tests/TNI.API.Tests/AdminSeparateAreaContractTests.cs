@@ -1167,7 +1167,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("_loadSequence", identity);
         Assert.Contains("Only the newest load may apply", identity);
         Assert.Contains("Navigation.NavigateTo(url, replace: true)", identity);
-        Assert.Contains("same-path query restore", navJs);
+        Assert.Contains("Same pathname, new query = in-page state restore", navJs);
         Assert.Contains("Date.now() - startedAt > 8000", navJs);
     }
 }
