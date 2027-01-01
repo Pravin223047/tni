@@ -16,6 +16,8 @@
         @if (_loading && _dashboard is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading Admin dashboard…" Rows="6" /></section> }
         else if (_dashboard is not null)
         {
+            <div class="relative space-y-5 sm:space-y-6">
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading Admin dashboard…" Rows="6" /></div> }
             <section class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6 [&>*]:min-w-0" aria-label="Admin key metrics">
                 <AdminStatCard Label="Users" Value="@_dashboard.Users.ToString("#,##0")" Hint="@($"{_dashboard.HrReviewers} HR reviewers")" Href="/admin/users" />
                 <AdminStatCard Label="Claims" Value="@_dashboard.ClaimsTotal.ToString("#,##0")" Hint="@($"{_dashboard.ClaimsLast30Days} in last 30 days · {_dashboard.PendingClaims} pending")" Href="/admin/claims" />
@@ -85,18 +87,18 @@
                     <div class="mt-4 flex flex-wrap items-end gap-3">
                         <label class="min-w-0 flex-1 sm:min-w-40 sm:flex-none">
                             <span class="@LabelClass">From date</span>
-                            <input type="date" min="2000-01-01" max="@TimelineMaxDate" value="@_timelineFrom" @onchange="e => OnCustomTimelineDateChanged(true, e)" class="@InputClass" aria-label="Timeline from date" />
+                            <input id="timeline-from-date" type="date" min="2000-01-01" max="@TimelineMaxDate" value="@_timelineFrom" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(true, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline from date" />
                         </label>
                         <label class="min-w-0 flex-1 sm:min-w-40 sm:flex-none">
                             <span class="@LabelClass">To date</span>
-                            <input type="date" min="2000-01-01" max="@TimelineMaxDate" value="@_timelineTo" @onchange="e => OnCustomTimelineDateChanged(false, e)" class="@InputClass" aria-label="Timeline to date" />
+                            <input id="timeline-to-date" type="date" min="2000-01-01" max="@TimelineMaxDate" value="@_timelineTo" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(false, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline to date" />
                         </label>
                         <button type="button" class="@PrimaryButton" @onclick="ApplyCustomTimelineAsync">Apply range</button>
                     </div>
                 }
                 @if (!string.IsNullOrWhiteSpace(_timelineError))
                 {
-                    <p class="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800" role="alert"><span>@_timelineError</span><button type="button" class="font-bold text-blue-700 hover:underline" @onclick="LoadTimelineAsync">Retry timeline</button></p>
+                    <p id="timeline-custom-error" class="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800" role="alert"><span>@_timelineError</span><button type="button" class="font-bold text-blue-700 hover:underline" @onclick="LoadTimelineAsync">Retry timeline</button></p>
                 }
                 @if (_timelineRange == "custom" && _timeline is null && !_timelineLoading && string.IsNullOrWhiteSpace(_timelineError))
                 {
@@ -104,7 +106,7 @@
                 }
                 else if (_timelineLoading && _timeline is null)
                 {
-                    <div class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white"><TniSkeleton Label="Loading timeline…" Rows="4" /></div>
+                    <div class="mt-5 min-h-[17rem] overflow-hidden rounded-2xl border border-slate-200 bg-white"><TniSkeleton Label="Loading timeline…" Rows="4" /></div>
                 }
                 else if (_timeline is not null)
                 {
@@ -274,6 +276,7 @@
                     </div>
                 </article>
             </section>
+            </div>
         }
     }
     else if (Section == "users")
@@ -293,8 +296,8 @@
         </section>
         @if (HrOnly) { <section class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-blue-100 bg-blue-50 px-5 py-4"><p class="text-sm text-blue-900">To grant HR access to a new reviewer, open Identity &amp; HR Access and choose a verified employee account.</p><a class="@PrimaryButton" href="/admin/identity/users" title="Grant HR access">@Icon("M12 5v14m-7-7h14")Grant HR access</a></section> }
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@(_loading && ListQueryChanged ? "Searching…" : $"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
-            @if (_loading && (ListQueryChanged || (_users.Count == 0 && _claims.Count == 0 && _documents.Count == 0))) { <TniSkeleton Label="Loading…" /> }
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
+            @if (ListQueryPending || (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0)) { <TniSkeleton Label="Loading…" /> }
             else if (_users.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching accounts found.</p> }
             else
             {
@@ -327,7 +330,7 @@
                     }
                 </div>
             }
-            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!(_loading && ListQueryChanged))" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!ListQueryPending)" Loading="@_loading" OnPageChanged="ChangePageAsync" />
         </section>
     }
     else if (Section == "claims")
@@ -342,8 +345,8 @@
             </div>
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@(_loading && ListQueryChanged ? "Searching…" : $"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
-            @if (_loading && (ListQueryChanged || (_users.Count == 0 && _claims.Count == 0 && _documents.Count == 0))) { <TniSkeleton Label="Loading…" /> }
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
+            @if (ListQueryPending || (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0)) { <TniSkeleton Label="Loading…" /> }
             else if (_claims.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching claims found.</p> }
             else
             {
@@ -366,7 +369,7 @@
                     }
                     </tbody></table></div>
             }
-            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!(_loading && ListQueryChanged))" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!ListQueryPending)" Loading="@_loading" OnPageChanged="ChangePageAsync" />
         </section>
     }
     else if (Section == "documents")
@@ -381,8 +384,8 @@
             </div>
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All documents</h2><span class="text-xs text-slate-500">@(_loading && ListQueryChanged ? "Searching…" : $"{_total:#,##0} matching documents · {_documents.Count} shown on this page")</span></div>
-            @if (_loading && (ListQueryChanged || (_users.Count == 0 && _claims.Count == 0 && _documents.Count == 0))) { <TniSkeleton Label="Loading…" /> }
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All documents</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching documents · {_documents.Count} shown on this page")</span></div>
+            @if (ListQueryPending || (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0)) { <TniSkeleton Label="Loading…" /> }
             else if (_documents.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching documents found.</p> }
             else
             {
@@ -403,7 +406,7 @@
                     }
                     </tbody></table></div>
             }
-            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!(_loading && ListQueryChanged))" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!ListQueryPending)" Loading="@_loading" OnPageChanged="ChangePageAsync" />
         </section>
     }
     else if (Section == "mail")
@@ -417,6 +420,8 @@
         @if (_loading && _mail is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading notifications…" Rows="6" /></section> }
         else if (_mail is not null)
         {
+            <div class="relative space-y-5 sm:space-y-6">
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading notifications…" Rows="6" /></div> }
             <section class="grid gap-4 sm:grid-cols-3">
                 <AdminStatCard Label="Deliveries" Value="@_mail.TotalDeliveries.ToString()" Hint="@($"{_mail.Deliveries.Count} shown on this page")" />
                 <AdminStatCard Label="Report dispatch jobs" Value="@_mail.TotalDispatchJobs.ToString()" Hint="@($"{_mail.DispatchJobs.Count} latest shown")" />
@@ -441,6 +446,7 @@
                     <AdminPager Page="@_finalPage" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_mail.TotalFinalDecisionJobs" Loading="@_loading" OnPageChanged="ChangeFinalPageAsync" />
                 </article>
             </section>
+            </div>
         }
     }
     else if (Section == "audit")
@@ -449,11 +455,14 @@
             <div class="grid gap-3 md:grid-cols-3">
                 <label><span class="@LabelClass">Search audit</span><span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Action, details or actor" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 <label><span class="@LabelClass">Action</span><select value="@_action" @onchange="OnActionFilterChangedAsync" class="@InputClass"><option value="">All actions</option>@foreach (var action in _audit?.Actions ?? []) { <option value="@action">@Humanize(action)</option> }</select></label>
-                <div class="flex flex-wrap items-end gap-2"><button type="button" class="@SecondaryButton" disabled="@(_busy || _loading || _audit is null || _audit.Total == 0)" title="@(_audit is not null && _audit.Total == 0 ? "No matching audit records to export" : "Export CSV")" aria-label="Export CSV" @onclick="DownloadAuditAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Export CSV ({_audit?.Total.ToString() ?? "…"})")</button></div>
+                <div class="flex flex-wrap items-end gap-2"><button type="button" class="@SecondaryButton" disabled="@(_busy || _loading || ListQueryPending || _audit is null || _audit.Total == 0)" title="@(_audit is not null && _audit.Total == 0 ? "No matching audit records to export" : "Export CSV")" aria-label="Export CSV" @onclick="DownloadAuditAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Export CSV ({(ListQueryPending ? "…" : _audit?.Total.ToString() ?? "…")})")</button></div>
             </div>
         </section>
-        @if (_audit is not null)
+        @if ((_loading || ListQueryPending) && _audit is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading audit…" Rows="6" /></section> }
+        else if (_audit is not null)
         {
+            <div class="relative space-y-5 sm:space-y-6">
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading audit…" Rows="6" /></div> }
             <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <AdminStatCard Label="Admin identity" Value="@_audit.AdminIdentity" Hint="Only this account can open Admin" />
                 <AdminStatCard Label="Matching admin actions" Value="@_audit.Total.ToString("#,##0")" Hint="@($"of {_audit.AdminAuditTotal:#,##0} total")" />
@@ -473,6 +482,7 @@
                 @if (_audit.WorkflowEvents.Count == 0) { <p class="p-6 text-sm text-slate-500">No workflow events recorded.</p> }
                 <AdminPager Page="@_workflowPage" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_audit.WorkflowTotal" Loading="@_loading" OnPageChanged="ChangeWorkflowPageAsync" />
             </section>
+            </div>
         }
     }
     else if (Section == "health")
@@ -486,6 +496,8 @@
         @if (_loading && _health is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading system health…" Rows="6" /></section> }
         else if (_health is not null)
         {
+            <div class="relative space-y-5 sm:space-y-6">
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading system health…" Rows="6" /></div> }
             <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <AdminStatCard Label="Database" Value="@_health.Database" Hint="@($"{_health.PendingMigrations.Count} pending migrations")" />
                 <AdminStatCard Label="Server time" Value="@LocalDateTime(_health.ServerTimeUtc)" Hint="Shown in your local timezone" />
@@ -506,6 +518,7 @@
                 <article class="flex flex-col overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm xl:min-h-[var(--dashboard-card-height)]" style="@PagedCardHeightStyle"><h2 class="border-b border-slate-100 px-5 py-4 font-bold">Report dispatch</h2><div class="divide-y divide-slate-100">@foreach (var job in _health.RecentDispatchJobs) { <div class="flex justify-between gap-3 px-5 py-3"><span class="text-sm">@($"{Humanize(job.Status)} · attempt {job.AttemptCount}")<span class="block text-xs text-slate-500">@(string.IsNullOrWhiteSpace(job.ApplicationNumber) ? "Application ID unavailable" : job.ApplicationNumber)</span></span>@if (job.Status is "Failed" or "Pending") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryDispatchMessage, () => RetryDispatchAsync(job.Id), false)" title="Retry mail job" aria-label="Retry mail job">@Icon("M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5")Retry</button> }</div> }</div><AdminPager Page="@_dispatchPage" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_health.DispatchTotal" Loading="@_loading" OnPageChanged="ChangeDispatchPageAsync" /></article>
                 <article class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><h2 class="border-b border-slate-100 px-5 py-4 font-bold">Final-decision mail</h2><div class="divide-y divide-slate-100">@foreach (var job in _health.RecentFinalDecisionJobs) { <div class="flex justify-between gap-3 px-5 py-3"><span class="text-sm">@Humanize(job.DecisionType) · @($"{Humanize(job.Status)} · attempt {job.AttemptCount}")<span class="block text-xs text-slate-500">@(string.IsNullOrWhiteSpace(job.ApplicationNumber) ? "Application ID unavailable" : job.ApplicationNumber)</span></span>@if (job.Status is "Failed" or "Pending") { <button type="button" class="text-sm font-semibold text-blue-700 hover:underline" @onclick="() => AskConfirm(RetryTitle, RetryFinalMessage, () => RetryFinalAsync(job.Id), false)" title="Retry mail job" aria-label="Retry mail job">@Icon("M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5")Retry</button> }</div> }</div><AdminPager Page="@_finalPage" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_health.FinalTotal" Loading="@_loading" OnPageChanged="ChangeFinalPageAsync" /></article>
             </section>
+            </div>
         }
     }
     else if (Section == "exports")
@@ -521,14 +534,16 @@
                 <label><span class="@LabelClass">Document status (Documents CSV)</span><select value="@_exportDocumentStatus" @onchange="OnExportDocumentStatusChangedAsync" class="@InputClass"><option value="">All statuses</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
                 <label><span class="@LabelClass">Audit action (Audit CSV)</span><select value="@_exportAction" @onchange="OnExportActionChangedAsync" class="@InputClass"><option value="">All actions</option><option value="GrantHrReviewer">Grant HR Reviewer</option><option value="RevokeHrReviewer">Revoke HR Reviewer</option><option value="LockUser">Lock User</option><option value="UnlockUser">Unlock User</option><option value="UpdateSettings">Update Settings</option><option value="ResetSettings">Reset Settings</option><option value="AdministratorBootstrap">Administrator Bootstrap</option><option value="RequeueClaimProcessing">Requeue Claim Processing</option><option value="RetryReportDispatch">Retry Report Dispatch</option><option value="RetryFinalDecisionMail">Retry Final-Decision Mail</option><option value="ExportClaimsCsv">Export Claims CSV</option><option value="ExportAuditCsv">Export Audit CSV</option></select></label>
             </div>
-            <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="LoadAsync" title="Refresh counts" aria-label="Refresh counts">@Icon("M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5")Refresh counts</button><button type="button" class="@SecondaryButton" disabled="@_loading" @onclick="ClearFiltersAsync" title="Clear report filters" aria-label="Clear report filters">@Icon("M6 6l12 12M18 6 6 18")Clear filters</button>@if (_exportCounts is not null) { <p class="text-sm text-slate-600">@($"Claims {_exportCounts.Claims} · Users {_exportCounts.Users} · Documents {_exportCounts.Documents} · Audit {_exportCounts.Audit}")</p> }</div>
-            @if (_loading && _reportDashboard is null)
+            <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" class="@SecondaryButton" disabled="@(_loading || ListQueryPending)" @onclick="LoadAsync" title="Refresh counts" aria-label="Refresh counts">@Icon("M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5")Refresh counts</button><button type="button" class="@SecondaryButton" disabled="@(_loading || ListQueryPending)" @onclick="ClearFiltersAsync" title="Clear report filters" aria-label="Clear report filters">@Icon("M6 6l12 12M18 6 6 18")Clear filters</button>@if (ListQueryPending) { <p class="text-sm text-slate-600" role="status">Updating counts…</p> } else if (_exportCounts is not null) { <p class="text-sm text-slate-600">@($"Claims {_exportCounts.Claims} · Users {_exportCounts.Users} · Documents {_exportCounts.Documents} · Audit {_exportCounts.Audit}")</p> }</div>
+            @if ((_loading || ListQueryPending) && _reportDashboard is null)
             {
                 <div class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Loading report charts"><TniSkeleton Label="Loading report charts…" Rows="4" /></div>
             }
             @if (_reportDashboard is not null)
             {
-                <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Report charts">
+                <div class="relative mt-6">
+                @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white"><TniSkeleton Label="Loading report charts…" Rows="4" /></div> }
+                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Report charts">
                     <article class="rounded-2xl border border-slate-200 bg-white p-4">
                         <h3 class="text-sm font-bold text-slate-900">Claims by status</h3>
                         <div class="mt-4 space-y-2.5" role="img" aria-label="Bar chart of claims by status">
@@ -565,12 +580,13 @@
                         <p class="mt-3 text-xs text-slate-500">@($"{_reportDashboard.Users} users · {_reportDashboard.HrReviewers} HR reviewers · {_reportDashboard.JobsPending} jobs pending")</p>
                     </article>
                 </div>
+                </div>
             }
             <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <button type="button" class="@ExportButton" disabled="@(_busy || (_exportCounts is not null && _exportCounts.Claims == 0))" title="Download Claims CSV" aria-label="Download Claims CSV" @onclick="DownloadClaimsAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Claims CSV ({_exportCounts?.Claims.ToString() ?? "…"})")</button>
-                <button type="button" class="@ExportButton" disabled="@(_busy || (_exportCounts is not null && _exportCounts.Users == 0))" title="Download Users CSV" aria-label="Download Users CSV" @onclick="DownloadUsersAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Users CSV ({_exportCounts?.Users.ToString() ?? "…"})")</button>
-                <button type="button" class="@ExportButton" disabled="@(_busy || (_exportCounts is not null && _exportCounts.Documents == 0))" title="Download Documents CSV" aria-label="Download Documents CSV" @onclick="DownloadDocumentsAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Documents CSV ({_exportCounts?.Documents.ToString() ?? "…"})")</button>
-                <button type="button" class="@ExportButton" disabled="@(_busy || (_exportCounts is not null && _exportCounts.Audit == 0))" title="Download Audit CSV" aria-label="Download Audit CSV" @onclick="DownloadAuditAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Audit CSV ({_exportCounts?.Audit.ToString() ?? "…"})")</button>@if (_exportCounts is not null && _exportCounts.Audit == 0) { <p class="text-xs text-slate-500">No audit rows match the selected action. Choose “All actions” or Clear filters to export the full audit log.</p> }
+                <button type="button" class="@ExportButton" disabled="@(_busy || _loading || ListQueryPending || (_exportCounts is not null && _exportCounts.Claims == 0))" title="Download Claims CSV" aria-label="Download Claims CSV" @onclick="DownloadClaimsAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Claims CSV ({(ListQueryPending ? "…" : _exportCounts?.Claims.ToString() ?? "…")})")</button>
+                <button type="button" class="@ExportButton" disabled="@(_busy || _loading || ListQueryPending || (_exportCounts is not null && _exportCounts.Users == 0))" title="Download Users CSV" aria-label="Download Users CSV" @onclick="DownloadUsersAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Users CSV ({(ListQueryPending ? "…" : _exportCounts?.Users.ToString() ?? "…")})")</button>
+                <button type="button" class="@ExportButton" disabled="@(_busy || _loading || ListQueryPending || (_exportCounts is not null && _exportCounts.Documents == 0))" title="Download Documents CSV" aria-label="Download Documents CSV" @onclick="DownloadDocumentsAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Documents CSV ({(ListQueryPending ? "…" : _exportCounts?.Documents.ToString() ?? "…")})")</button>
+                <button type="button" class="@ExportButton" disabled="@(_busy || _loading || ListQueryPending || (_exportCounts is not null && _exportCounts.Audit == 0))" title="Download Audit CSV" aria-label="Download Audit CSV" @onclick="DownloadAuditAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Audit CSV ({(ListQueryPending ? "…" : _exportCounts?.Audit.ToString() ?? "…")})")</button>@if (_exportCounts is not null && _exportCounts.Audit == 0) { <p class="text-xs text-slate-500">No audit rows match the selected action. Choose “All actions” or Clear filters to export the full audit log.</p> }
             </div>
             <a class="mt-5 inline-flex text-sm font-semibold text-blue-700 hover:underline" href="/admin/audit" title="View export audit">@Icon("M5 4h14v16H5zM8 8h8M8 12h8M8 16h5")View export audit</a>
         </section>
@@ -802,11 +818,19 @@
     // term); page-only changes keep the same total, so they are
     // not part of the key and retain stale-while-revalidate.
     private string? _loadedListKey;
+    // True from the first keystroke/filter change, through the
+    // debounce and URL-sync awaits, until the newest load lands.
+    // _loading alone only turned true inside LoadCoreAsync, after
+    // SyncUrlStateAsync, so the previous search/status counts and
+    // rows stayed visible under the new query (status search
+    // counts stale) for the whole debounce + sync window.
+    private bool _listQueryPending;
     private string ListQueryKey() =>
-        $"{Section}|{HrOnly}|{_search.Trim()}|{_status}|{_role}|{_verified}|{_locked}|{_type}|{_current}|{_action}|{_from}|{_to}";
+        $"{Section}|{HrOnly}|{_search.Trim()}|{_status}|{_role}|{_verified}|{_locked}|{_type}|{_current}|{_action}|{_from}|{_to}|{_exportDocumentStatus}|{_exportAction}|{PageSize}";
     private bool ListQueryChanged =>
         _loadedListKey is not null
         && !string.Equals(_loadedListKey, ListQueryKey(), StringComparison.OrdinalIgnoreCase);
+    private bool ListQueryPending => ListQueryChanged && (_loading || _listQueryPending);
     private int _loadSequence;
     private string? _userTimeZoneId;
     // Decoded path+query identity: NavigateTo may re-encode the
@@ -904,6 +928,11 @@
         _pendingBucketLabel = Q("bucketLabel");
         if (!sameDashboardRestore) _timeline = null;
         _selectedBucket = null; _timelineDrill = null; _timelineError = null;
+        // Cover a retained timeline synchronously on range/drill
+        // Back/Forward restore: waiting for LoadTimelineAsync left
+        // one frame of the previous range with no skeleton.
+        _timelineLoading = sameDashboardRestore && CanLoadTimeline;
+        _listQueryPending = !sameDashboardRestore;
         StateHasChanged();
         // Do not await the API load here: blocking OnParametersSetAsync
         // delays navigation completion and LocationChanged, so the
@@ -1030,15 +1059,15 @@
                         break;
                     case "mail":
                         var mail = await Api.GetAsync<AdminMailModel>($"/api/admin/mail?status={Esc(_status)}&page={_page}&pageSize={PageSize}&dispatchPage={_dispatchPage}&finalPage={_finalPage}", ct);
-                        if (sequence == _loadSequence) _mail = mail;
+                        if (sequence == _loadSequence) { _mail = mail; _loadedListKey = listKey; }
                         break;
                     case "audit":
                         var audit = await Api.GetAsync<AdminAuditModel>($"/api/admin/audit?search={Esc(_search)}&action={Esc(_action)}&page={_page}&pageSize={PageSize}&workflowPage={_workflowPage}", ct);
-                        if (sequence == _loadSequence) _audit = audit;
+                        if (sequence == _loadSequence) { _audit = audit; _loadedListKey = listKey; }
                         break;
                     case "health":
                         var health = await Api.GetAsync<AdminHealthModel>($"/api/admin/health?status={Esc(_status)}&processingPage={_processingPage}&dispatchPage={_dispatchPage}&finalPage={_finalPage}&pageSize={PageSize}", ct);
-                        if (sequence == _loadSequence) _health = health;
+                        if (sequence == _loadSequence) { _health = health; _loadedListKey = listKey; }
                         break;
                     case "exports":
                         // Independent requests in parallel: sequential
@@ -1046,7 +1075,7 @@
                         var countsTask = Api.GetAsync<AdminExportCounts>($"/api/admin/exports/counts?status={Esc(_status)}&from={Esc(_from)}&to={Esc(_to)}&role={Esc(_role)}&documentStatus={Esc(_exportDocumentStatus)}&action={Esc(_exportAction)}", ct);
                         var reportTask = Api.GetAsync<AdminDashboardModel>("/api/admin/dashboard?claimsPage=1&auditPage=1&pageSize=10", ct);
                         await Task.WhenAll(countsTask, reportTask);
-                        if (sequence == _loadSequence) { _exportCounts = countsTask.Result; _reportDashboard = reportTask.Result; }
+                        if (sequence == _loadSequence) { _exportCounts = countsTask.Result; _reportDashboard = reportTask.Result; _loadedListKey = listKey; }
                         break;
                 }
             }
@@ -1058,7 +1087,7 @@
         catch (SessionExpiredException) { }
         finally
         {
-            if (sequence == _loadSequence) _loading = false;
+            if (sequence == _loadSequence) { _loading = false; _listQueryPending = false; }
             // Loads run in the background (navigation must not wait), so
             // re-render explicitly when data/loading state changes.
             try { await InvokeAsync(StateHasChanged); } catch { }
@@ -1106,6 +1135,12 @@
     private async Task ChangeTimelineRangeAsync(string range)
     {
         if (_timelineRange == range && range != "custom") return;
+        // Capture this click's identity: rapid range clicks mutate
+        // the fields while an earlier handler awaits URL sync, and
+        // that handler then loaded whatever range was newest (or
+        // auto-applied Custom) instead of its own click.
+        var from = _timelineFrom;
+        var to = _timelineTo;
         _timelineRange = range;
         _timelineError = null;
         _timeline = null; // never show the previous range as current
@@ -1114,15 +1149,52 @@
         // bumping the sequence, so the previous range response (and
         // its pending bucket drill) landed stale under Custom.
         _timelineSequence++;
-        _timelineLoading = false;
+        // Skeleton before the URL-sync await, not after it: the
+        // handler yielded with timeline null + loading false, so
+        // Blazor rendered a blank timeline area with no skeleton
+        // (rapid range stale/no-skeleton frame). Bare Custom has
+        // nothing to load yet, so it shows the choose-dates prompt.
+        _timelineLoading = range != "custom"
+            || (!string.IsNullOrWhiteSpace(from) && !string.IsNullOrWhiteSpace(to));
         CloseTimelineDrill();
+        PreserveTimelineScroll();
+        StateHasChanged();
         await SyncUrlStateAsync(push: true);
-        if (range == "custom" && (string.IsNullOrWhiteSpace(_timelineFrom) || string.IsNullOrWhiteSpace(_timelineTo)))
+        // A newer rapid click owns the timeline now; do not load
+        // this superseded range over it.
+        if (_timelineRange != range || _timelineFrom != from || _timelineTo != to)
+            return;
+        if (range == "custom" && (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to)))
         {
+            _timelineLoading = false;
             StateHasChanged();
             return;
         }
         await LoadTimelineAsync();
+    }
+
+    private void PreserveTimelineScroll()
+    {
+        // Removing the timeline/drill collapses page height and the
+        // browser clamps scroll toward 0 before the skeleton/data
+        // returns (range change landed at scroll 0). Fire-and-forget:
+        // awaiting JS here would delay the skeleton frame.
+        try { _ = JS.InvokeVoidAsync("tniNavigation.preserveScrollPosition").AsTask(); } catch { }
+    }
+
+    private void OnCustomTimelineDateInput()
+    {
+        // Keyboard year editing: @onchange alone does not fire for
+        // an incomplete/invalid typed year, so the loaded custom
+        // period stayed presented as current while the input showed
+        // a different year. Clear it on input without overwriting
+        // the bound date value (that would reset the date segments
+        // mid-typing); Apply reads the DOM value directly below.
+        _timelineSequence++;
+        _timelineLoading = false;
+        _timeline = null;
+        _timelineError = null;
+        CloseTimelineDrill();
     }
 
     private void OnCustomTimelineDateChanged(bool isFrom, ChangeEventArgs e)
@@ -1137,6 +1209,11 @@
         _timeline = null;
         _timelineError = null;
         CloseTimelineDrill();
+    }
+
+    private async Task OnCustomTimelineKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") await ApplyCustomTimelineAsync();
     }
 
     // One custom-range validator for Apply, range switch, URL
@@ -1180,11 +1257,32 @@
     {
         _timeline = null;
         _timelineSequence++;
-        _timelineLoading = false;
         CloseTimelineDrill();
-        _timelineError = ValidateCustomTimeline(_timelineFrom, _timelineTo, UserToday());
+        // Read the DOM date values, not only bound state: typing an
+        // invalid/incomplete year by keyboard never fired @onchange,
+        // so Apply validated and loaded the previous valid dates
+        // while the input showed the typed year (custom keyboard
+        // year stale apply). The DOM value is empty/invalid then,
+        // so validation reports it instead of applying stale dates.
+        try
+        {
+            var values = await JS.InvokeAsync<Dictionary<string, string?>>(
+                "tniNavigation.inputValues",
+                new[] { "timeline-from-date", "timeline-to-date" });
+            if (values.TryGetValue("timeline-from-date", out var from)) _timelineFrom = from ?? "";
+            if (values.TryGetValue("timeline-to-date", out var to)) _timelineTo = to ?? "";
+        }
+        catch { /* Bound state remains the fallback. */ }
+        var appliedFrom = _timelineFrom;
+        var appliedTo = _timelineTo;
+        _timelineError = ValidateCustomTimeline(appliedFrom, appliedTo, UserToday());
+        _timelineLoading = _timelineError is null;
+        PreserveTimelineScroll();
+        StateHasChanged();
         if (_timelineError is not null) return;
         await SyncUrlStateAsync(push: true);
+        if (_timelineRange != "custom" || _timelineFrom != appliedFrom || _timelineTo != appliedTo)
+            return;
         await LoadTimelineAsync();
     }
 
@@ -1353,9 +1451,9 @@
         await LoadTimelineDrillAsync();
     }
 
-    private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await SyncUrlStateAsync(); await LoadAsync(); }
-    private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _exportDocumentStatus=""; _exportAction=""; _page=1; await SyncUrlStateAsync(); await LoadAsync(); }
-    private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; _claimsPage = 1; _auditPage = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task SearchAsync() { _page = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ClearFiltersAsync() { _search=""; _searchInitial=""; _searchResetKey++; _searchDebounce++; _status=""; _role=""; _verified=""; _locked=""; _type=""; _current=""; _action=""; _from=""; _to=""; _exportDocumentStatus=""; _exportAction=""; _page=1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangePageSizeAsync(int size) { PageSize = Math.Clamp(size, 10, 50); _page = 1; _claimsPage = 1; _auditPage = 1; _workflowPage = 1; _processingPage = 1; _dispatchPage = 1; _finalPage = 1; _listQueryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task ChangePageAsync(int page)
     {
         _searchDebounce++;
@@ -1374,6 +1472,8 @@
     private async Task OnSearchInputAsync(ChangeEventArgs e)
     {
         _search = e.Value?.ToString() ?? string.Empty;
+        _listQueryPending = true;
+        StateHasChanged();
         var sequence = ++_searchDebounce;
         await Task.Delay(350);
         if (sequence == _searchDebounce) await SearchAsync();
@@ -1457,14 +1557,24 @@
     private Task DownloadUsersAsync() => DownloadAsync($"/api/admin/exports/users.csv?role={Esc(_role)}&verified={Esc(_verified)}", "tni-users.csv");
     private Task DownloadDocumentsAsync() => DownloadAsync($"/api/admin/exports/documents.csv?status={Esc(Section == "exports" ? _exportDocumentStatus : _status)}", "tni-documents.csv");
     private Task DownloadAuditAsync() => DownloadAsync($"/api/admin/exports/audit.csv?action={Esc(Section == "exports" ? _exportAction : _action)}&search={Esc(Section == "exports" ? "" : _search)}", "tni-admin-audit.csv");
-    private async Task OnExportFilterChangedAsync(ChangeEventArgs e) { _status = e.Value?.ToString() ?? ""; await SyncUrlStateAsync(); await LoadAsync(); }
-    private async Task OnExportRoleChangedAsync(ChangeEventArgs e) { _role = e.Value?.ToString() ?? ""; await SyncUrlStateAsync(); await LoadAsync(); }
-    private async Task OnExportDocumentStatusChangedAsync(ChangeEventArgs e) { _exportDocumentStatus = e.Value?.ToString() ?? ""; await SyncUrlStateAsync(); await LoadAsync(); }
-    private async Task OnExportActionChangedAsync(ChangeEventArgs e) { _exportAction = e.Value?.ToString() ?? ""; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task RefreshExportCountsAsync()
+    {
+        // Pending before the URL-sync await: export counts/buttons
+        // otherwise kept the previous status/filter counts enabled
+        // and visible under the new filter (status search counts).
+        _listQueryPending = true;
+        StateHasChanged();
+        await SyncUrlStateAsync();
+        await LoadAsync();
+    }
+    private async Task OnExportFilterChangedAsync(ChangeEventArgs e) { _status = e.Value?.ToString() ?? ""; await RefreshExportCountsAsync(); }
+    private async Task OnExportRoleChangedAsync(ChangeEventArgs e) { _role = e.Value?.ToString() ?? ""; await RefreshExportCountsAsync(); }
+    private async Task OnExportDocumentStatusChangedAsync(ChangeEventArgs e) { _exportDocumentStatus = e.Value?.ToString() ?? ""; await RefreshExportCountsAsync(); }
+    private async Task OnExportActionChangedAsync(ChangeEventArgs e) { _exportAction = e.Value?.ToString() ?? ""; await RefreshExportCountsAsync(); }
     private async Task OnExportDateChangedAsync(bool from, ChangeEventArgs e)
     {
         if (from) _from = e.Value?.ToString() ?? ""; else _to = e.Value?.ToString() ?? "";
-        await SyncUrlStateAsync(); await LoadAsync();
+        await RefreshExportCountsAsync();
     }
 
     private async Task DownloadAsync(string url, string name)

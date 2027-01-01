@@ -1123,7 +1123,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("navSkeletonStartSignature", navJs);
         Assert.Contains("bodyHidden", navJs);
         Assert.Contains("pendingFocusPathname", navJs);
-        Assert.Contains("function preserveScrollPosition()", navJs);
+        Assert.Contains("function preserveScrollPosition(targetOverride", navJs);
         Assert.Contains("collapse clamp", navJs);
         Assert.Contains("sameDashboardRestore", section);
         Assert.Contains("LoadCoreAsync(sameDashboardRestore)", section);
@@ -1168,6 +1168,42 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("Only the newest load may apply", identity);
         Assert.Contains("Navigation.NavigateTo(url, replace: true)", identity);
         Assert.Contains("Same pathname, new query = in-page state restore", navJs);
-        Assert.Contains("Date.now() - startedAt > 8000", navJs);
+        Assert.Contains("durationMs = 8000", navJs);
+        // b1006dd UI/QA residuals: (1) rapid range click yielded
+        // during URL sync with timeline null + loading false (blank,
+        // no skeleton) and the superseded handler loaded from
+        // mutated fields; (2) search/status counts stayed stale
+        // through debounce + URL sync because _loading only turned
+        // true inside the load; (3) Audit section rendered blank
+        // white with no skeleton while _audit was null, and
+        // mail/health/reports retained stale counts uncovered;
+        // (4) range/drill height collapse clamped scroll to 0 and
+        // popstate preserved the already-clamped position;
+        // (5) typing an invalid custom year by keyboard never
+        // fired @onchange, so Apply loaded the previous valid
+        // dates while the input showed the typed year.
+        Assert.Contains("Skeleton before the URL-sync await", section);
+        Assert.Contains("A newer rapid click owns the timeline now", section);
+        Assert.Contains("_timelineLoading = sameDashboardRestore && CanLoadTimeline", section);
+        Assert.Contains("min-h-[17rem]", section);
+        Assert.Contains("_listQueryPending", section);
+        Assert.Contains("ListQueryPending", section);
+        Assert.Contains("(status search counts)", section);
+        Assert.Contains("RefreshExportCountsAsync", section);
+        Assert.Contains("Updating counts…", section);
+        Assert.Contains("Loading audit…", section);
+        Assert.Contains("Loading notifications…", section);
+        Assert.Contains("QueryPending", identity);
+        Assert.Contains("scrollPositions", navJs);
+        Assert.Contains("recordScrollPosition", navJs);
+        Assert.Contains("preserveScrollPosition(scrollPositions.get", navJs);
+        Assert.Contains("preserveScrollPosition,", navJs);
+        Assert.Contains("PreserveTimelineScroll", section);
+        Assert.Contains("samePathTarget", navJs);
+        Assert.Contains("timeline-from-date", section);
+        Assert.Contains("OnCustomTimelineDateInput", section);
+        Assert.Contains("OnCustomTimelineKeyDownAsync", section);
+        Assert.Contains("custom keyboard", section);
+        Assert.Contains("inputValues", section);
     }
 }

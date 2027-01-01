@@ -58,9 +58,9 @@
     <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
             <h2 class="font-semibold text-slate-900">Existing accounts</h2>
-            <span class="text-xs text-slate-500">@(_loading && _loadedQueryKey is not null && _loadedQueryKey != QueryKey() ? "Searching…" : $"{_total} {(_total == 1 ? "user" : "users")}")</span>
+            <span class="text-xs text-slate-500">@(QueryPending ? "Searching…" : $"{_total} {(_total == 1 ? "user" : "users")}")</span>
         </div>
-        @if (_loading)
+        @if (_loading || QueryPending)
         {
             <TniSkeleton Label="Loading accounts…" />
         }
@@ -116,7 +116,7 @@
                 }
             </div>
         }
-        <AdminPager Page="@_page" PageSize="@_pageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!(_loading && _loadedQueryKey is not null && _loadedQueryKey != QueryKey()))" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+        <AdminPager Page="@_page" PageSize="@_pageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!QueryPending)" Loading="@_loading" OnPageChanged="ChangePageAsync" />
     </section>
 </div>
 <AdminConfirmDialog Open="@(_confirmUser is not null)" Busy="@(_busyUserId is not null)" Danger="@(_confirmUser?.HrReviewer == true)" Title="@(_confirmUser?.HrReviewer == true ? "Remove HR access" : "Grant HR access")" Message="@(_confirmUser is null ? "" : $"{(_confirmUser.HrReviewer ? "Remove HR access from" : "Grant HR access to")} {_confirmUser.Email}?")" ConfirmText="Confirm" OnConfirm="ConfirmSetHrRoleAsync" OnCancel="() => _confirmUser = null" />
@@ -133,7 +133,14 @@
     private int _total;
     private int _loadSequence;
     private string? _loadedQueryKey;
-    private string QueryKey() => $"{_search.Trim()}|{_role}|{_verified}";
+    private string QueryKey() => $"{_search.Trim()}|{_role}|{_verified}|{_pageSize}";
+    // Pending from keystroke/filter change through debounce and
+    // URL sync: _loading only turned true inside LoadAsync, after
+    // SyncUrlStateAsync, so the previous count stayed visible
+    // under the new search/status query.
+    private bool _queryPending;
+    private bool QueryPending => _loadedQueryKey is not null
+        && _loadedQueryKey != QueryKey() && (_loading || _queryPending);
     private ElementReference _searchInput;
     private List<IdentityUserRow> _users = [];
     private bool _loading = true;
@@ -209,7 +216,7 @@
             // The API client has already redirected to sign-in; expiry is not an admin-page error.
         }
         catch (Exception ex) { if (sequence == _loadSequence) _error = ex.Message; }
-        finally { if (sequence == _loadSequence) _loading = false; try { await InvokeAsync(StateHasChanged); } catch { } }
+        finally { if (sequence == _loadSequence) { _loading = false; _queryPending = false; } try { await InvokeAsync(StateHasChanged); } catch { } }
     }
 
     private async Task SetHrRoleAsync(IdentityUserRow user)
@@ -232,7 +239,7 @@
     private async Task ClearSearchAsync()
     {
         _search = string.Empty; _searchInitial = string.Empty; _searchResetKey++; _searchDebounce++; _page = 1;
-        _focusSearch = true;
+        _focusSearch = true; _queryPending = true; StateHasChanged();
         await SyncUrlStateAsync();
         await LoadAsync();
     }
@@ -243,15 +250,16 @@
         try { await _searchInput.FocusAsync(); } catch { }
     }
     private async Task ActivateSearchAsync() { _searchDebounce++; _focusSearch = true; await SearchAsync(); }
-    private async Task SearchAsync() { _page = 1; await SyncUrlStateAsync(); await LoadAsync(); }
-    private async Task ClearFiltersAsync() { _search = ""; _searchInitial = ""; _searchResetKey++; _searchDebounce++; _role = ""; _verified = ""; _page = 1; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task SearchAsync() { _page = 1; _queryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ClearFiltersAsync() { _search = ""; _searchInitial = ""; _searchResetKey++; _searchDebounce++; _role = ""; _verified = ""; _page = 1; _queryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
     private async Task ChangePageAsync(int page) { _page = Math.Max(1, page); await SyncUrlStateAsync(); await LoadAsync(); }
-    private async Task ChangePageSizeAsync(int size) { _pageSize = Math.Clamp(size, 10, 50); _page = 1; await SyncUrlStateAsync(); await LoadAsync(); }
+    private async Task ChangePageSizeAsync(int size) { _pageSize = Math.Clamp(size, 10, 50); _page = 1; _queryPending = true; StateHasChanged(); await SyncUrlStateAsync(); await LoadAsync(); }
 
     private int _searchDebounce;
     private async Task OnSearchInput(ChangeEventArgs args)
     {
         _search = args.Value?.ToString() ?? string.Empty;
+        _queryPending = true; StateHasChanged();
         var sequence = ++_searchDebounce;
         await Task.Delay(350);
         if (sequence == _searchDebounce) await SearchAsync();

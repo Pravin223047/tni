@@ -2,6 +2,19 @@ window.tniNavigation = (() => {
     let previousFocus = null;
     let activeDrawer = null;
     const scrollRuns = new WeakMap();
+    // Scroll position per path+query entry. Same-path range/drill
+    // Back/Forward must restore the timeline position, but by the
+    // time popstate fired the browser had often already clamped
+    // scroll to 0 (collapsed reload height), so preserving the
+    // then-current scrollY preserved 0 (scroll 0 residual).
+    const scrollPositions = new Map();
+    let scrollPreserveActive = false;
+    function recordScrollPosition() {
+        // Never record a collapse clamp or the overlay's
+        // scroll-to-top as the entry's real position.
+        if (scrollPreserveActive || navSkeletonCleanup) return;
+        try { scrollPositions.set(urlKey(window.location.href), window.scrollY || 0); } catch { }
+    }
     const focusTrapBindings = new WeakMap();
 
 
@@ -31,7 +44,7 @@ window.tniNavigation = (() => {
     let scrollPercentFrame = 0;
     function scheduleScrollPercent() {
         if (scrollPercentFrame) return;
-        scrollPercentFrame = requestAnimationFrame(() => { scrollPercentFrame = 0; updateScrollPercent(); });
+        scrollPercentFrame = requestAnimationFrame(() => { scrollPercentFrame = 0; recordScrollPosition(); updateScrollPercent(); });
     }
     window.addEventListener('scroll', scheduleScrollPercent, { passive: true });
     window.addEventListener('resize', scheduleScrollPercent, { passive: true });
@@ -864,7 +877,10 @@ window.tniNavigation = (() => {
         // position explicitly: clearing the timeline/drill while
         // it reloads collapses the page height and the browser
         // clamps scroll to 0 before the content returns.
-        if (samePathQueryTraversal) { preserveScrollPosition(); return; }
+        if (samePathQueryTraversal) {
+            preserveScrollPosition(scrollPositions.get(urlKey(window.location.href)));
+            return;
+        }
         cancelScrollPreserve();
         // No click exists to mark the sidebar optimistically on
         // browser Back/Forward, so the previous item stayed active
@@ -1247,11 +1263,15 @@ window.tniNavigation = (() => {
     function cancelScrollPreserve() {
         if (scrollPreserveTimer) window.clearInterval(scrollPreserveTimer);
         scrollPreserveTimer = 0;
+        scrollPreserveActive = false;
     }
-    function preserveScrollPosition() {
-        const targetY = window.scrollY || document.documentElement?.scrollTop || 0;
+    function preserveScrollPosition(targetOverride, durationMs = 8000) {
+        const targetY = typeof targetOverride === 'number'
+            ? targetOverride
+            : (window.scrollY || document.documentElement?.scrollTop || 0);
         if (targetY <= 0) return;
         cancelScrollPreserve();
+        scrollPreserveActive = true;
         let userScrolled = false;
         const cancel = () => { userScrolled = true; };
         window.addEventListener('wheel', cancel, { passive: true, once: true });
@@ -1263,9 +1283,11 @@ window.tniNavigation = (() => {
             // kept the page collapsed past 2.5s, the interval
             // stopped, and scroll stayed clamped at 0 (range
             // browser Back whole Loading, scroll lost).
-            if (userScrolled || Date.now() - startedAt > 8000) {
+            if (userScrolled || Date.now() - startedAt > durationMs) {
                 window.clearInterval(scrollPreserveTimer);
                 scrollPreserveTimer = 0;
+                scrollPreserveActive = false;
+                if (!userScrolled) recordScrollPosition();
                 return;
             }
             // Only restore a collapse clamp (scroll dropped toward
@@ -1576,7 +1598,11 @@ window.tniNavigation = (() => {
             // does not meaningfully intersect the viewport; if a
             // Leave/Stay guard then pauses navigation, the watcher
             // below restores the exact scroll position.
-            if (mainRect && restoreScrollY === null
+            // Same-path query navigation is an in-page restore:
+            // scrolling to the top for its skeleton lost the
+            // timeline/list position (scroll 0).
+            const samePathTarget = !!targetPath && targetPath === startPath;
+            if (mainRect && restoreScrollY === null && !samePathTarget
                     && (mainRect.bottom < headerBottom + 320
                         || mainRect.top >= window.innerHeight - 80)) {
                 if (window.scrollY > 0) restoreScrollY = window.scrollY;
@@ -1984,6 +2010,7 @@ window.tniNavigation = (() => {
         return true;
     }
     history.pushState = (state, title, url) => {
+        recordScrollPosition();
         const target = historyNavigationTarget(url, false);
         const suppressSamePath = target !== null
             && target === window.location.pathname
@@ -1998,6 +2025,7 @@ window.tniNavigation = (() => {
         } catch (error) { if (covered) hideNavigationSkeleton(); throw error; }
     };
     history.replaceState = (state, title, url) => {
+        recordScrollPosition();
         const covered = !suppressHistoryCover
             && coverHistoryNavigation(historyNavigationTarget(url, true));
         try {
@@ -2075,6 +2103,7 @@ window.tniNavigation = (() => {
         pushUrlState,
         noteUrlStatePush,
         suppressNextHistoryCover,
+        preserveScrollPosition,
         scrollIntoViewById,
         historyStateFor,
         setDocumentTitle,
