@@ -23,7 +23,7 @@
             return;
         _reportedUri = uri;
         var path = "/" + RelativePath(uri).Split('?', '#')[0].Trim('/');
-        try { await JS.InvokeVoidAsync("tniNavigation.pageRendered", path); }
+        try { await JS.InvokeVoidAsync("tniNavigation.pageRendered", path, uri); }
         catch { /* Overlay signature proof/safety timeout still apply. */ }
     }
 

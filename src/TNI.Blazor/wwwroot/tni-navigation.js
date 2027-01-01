@@ -199,8 +199,29 @@ window.tniNavigation = (() => {
         document.removeEventListener('pointerdown', adminOverlayPointerDown, true);
         adminOverlayRef = null;
     }
+    // Rapid sidebar clicks: an intermediate landing re-render calls
+    // scrollAdminNavActive, which shifted the nav under the user's
+    // next mousedown/mouseup so the final click landed on the
+    // common ancestor (no anchor) and was lost. Never scroll the
+    // nav while the user is interacting with it; retry once the
+    // interaction settles so the active item still ends visible.
+    let lastNavPointerAt = 0;
+    let navScrollRetryTimer = 0;
+    document.addEventListener('pointerdown', event => {
+        if (event.target?.closest?.('[data-admin-nav],aside nav'))
+            lastNavPointerAt = Date.now();
+    }, true);
     function scrollAdminNavActive() {
         bindAdminSearchKeys();
+        if (Date.now() - lastNavPointerAt < 1200) {
+            if (navScrollRetryTimer) window.clearTimeout(navScrollRetryTimer);
+            navScrollRetryTimer = window.setTimeout(() => {
+                navScrollRetryTimer = 0;
+                scrollAdminNavActive();
+            }, 1250);
+            updateScrollPercent();
+            return;
+        }
         document.querySelectorAll('[data-admin-nav] a[aria-current="page"]').forEach(link => {
             // Only scroll when the active item is not fully visible
             // inside its nav: unconditional scrollIntoView shifted
@@ -794,17 +815,40 @@ window.tniNavigation = (() => {
     // a fresh entry it pushed itself: that is a new navigation, not
     // a traversal, so the stack must push/truncate, not move index.
     let watchdogNavigation = false;
+    // Only the latest navigation click may be watchdog-recovered.
+    // Rapid Users -> Claims clicks each armed a 900ms watchdog:
+    // the first fired, pushed Users, and the final Claims watchdog
+    // then saw the pathname had changed and gave up — the final
+    // click was lost and the intermediate page settled.
+    let latestNavClickId = 0;
     // In-page URL-state sync (timeline range/drill, list search/page)
     // pushes/replaces a same-path query entry without navigating.
     // It must bypass the history.pushState skeleton wrapper below:
     // covering it flashed the whole-dashboard skeleton and scrolled
     // to the top on every timeline range change.
     let suppressHistoryCover = false;
+    // Admin in-page state (timeline range/drill, list search/page)
+    // now navigates through Blazor NavigateTo so the history entry
+    // is Blazor-owned: manual pushState entries with a copied
+    // history.state made browser Back reload the whole dashboard
+    // (whole Loading, scroll 0) or land with Navigation.Uri stale
+    // (7-day timeline still shown under the restored URL). The
+    // same-path query push must not flash the whole-page skeleton,
+    // so the caller arms this one-shot suppression first; it
+    // expires so a cancelled navigation cannot suppress the next
+    // real page change.
+    let suppressNextCoverUntil = 0;
+    function suppressNextHistoryCover() {
+        suppressNextCoverUntil = Date.now() + 3000;
+    }
     // Pathname before the current traversal, so a same-path query
     // traversal (Back/Forward between timeline range/drill entries)
     // is recognised as in-page state restore, not a page change.
     let lastKnownPathname = window.location.pathname;
     window.addEventListener('popstate', () => {
+        // A traversal supersedes any pending lost-click watchdog:
+        // recovering the old click after Back would hijack it.
+        latestNavClickId++;
         const landedPathname = window.location.pathname;
         const samePathQueryTraversal = landedPathname === lastKnownPathname;
         lastKnownPathname = landedPathname;
@@ -935,6 +979,22 @@ window.tniNavigation = (() => {
         try { history.pushState(history.state, '', url); } catch { return false; }
         finally { suppressHistoryCover = false; }
         lastKnownPathname = window.location.pathname;
+        let state = readHistoryState();
+        if (!state) state = { stack: [absoluteUrl(url)], index: 0 };
+        else {
+            state.stack = state.stack.slice(0, state.index + 1);
+            state.stack.push(absoluteUrl(url));
+            state.index = state.stack.length - 1;
+            if (typeof state.browserIndex === 'number') state.browserIndex += 1;
+        }
+        saveHistoryState(state);
+        return true;
+    }
+    // Modelled-stack half of pushUrlState for callers that push
+    // the real entry through Blazor NavigateTo: the breadcrumb
+    // pill must still step through range/drill entries, but the
+    // browser entry itself is Blazor-owned (see above).
+    function noteUrlStatePush(url) {
         let state = readHistoryState();
         if (!state) state = { stack: [absoluteUrl(url)], index: 0 };
         else {
@@ -1199,7 +1259,11 @@ window.tniNavigation = (() => {
         window.addEventListener('keydown', cancel, { once: true });
         const startedAt = Date.now();
         scrollPreserveTimer = window.setInterval(() => {
-            if (userScrolled || Date.now() - startedAt > 2500) {
+            // 8s, not 2.5s: a slow tunnel timeline/drill reload
+            // kept the page collapsed past 2.5s, the interval
+            // stopped, and scroll stayed clamped at 0 (range
+            // browser Back whole Loading, scroll lost).
+            if (userScrolled || Date.now() - startedAt > 8000) {
                 window.clearInterval(scrollPreserveTimer);
                 scrollPreserveTimer = 0;
                 return;
@@ -1415,9 +1479,23 @@ window.tniNavigation = (() => {
     // focusing main early scrolled to the top over the old page.
     // Same-path query traversal never focuses (range Back scroll).
     let lastRenderedPathname = null;
-    function pageRendered(pathname) {
+    let lastRenderedHref = null;
+    function pageRendered(pathname, href) {
         const path = pathname || window.location.pathname;
         lastKnownPathname = window.location.pathname;
+        // Same pathname, new query = in-page state restore
+        // (timeline range/drill browser Back): never focus main
+        // (scrolls to top, losing the timeline position) and
+        // never let a stale pending focus from the previous
+        // navigation fire here. The overlay poll still completes
+        // any same-path skeleton.
+        if (href && path === lastRenderedPathname
+                && href !== lastRenderedHref) {
+            lastRenderedHref = href;
+            pendingFocusPathname = null;
+            return;
+        }
+        if (href) lastRenderedHref = href;
         const main = document.getElementById('page-content');
         const busyValue = main?.getAttribute('aria-busy');
         const busy = busyValue !== null && busyValue !== undefined
@@ -1906,8 +1984,13 @@ window.tniNavigation = (() => {
         return true;
     }
     history.pushState = (state, title, url) => {
-        const covered = !suppressHistoryCover
-            && coverHistoryNavigation(historyNavigationTarget(url, false));
+        const target = historyNavigationTarget(url, false);
+        const suppressSamePath = target !== null
+            && target === window.location.pathname
+            && Date.now() < suppressNextCoverUntil;
+        if (suppressSamePath) suppressNextCoverUntil = 0;
+        const covered = !suppressHistoryCover && !suppressSamePath
+            && coverHistoryNavigation(target);
         try {
             const result = originalPushState(state, title, url);
             lastKnownPathname = window.location.pathname;
@@ -1934,6 +2017,7 @@ window.tniNavigation = (() => {
             if (target) markNavigationTarget(target);
             else if (link) markSidebarActive(link);
             showNavigationSkeleton(target || null);
+            if (!link) latestNavClickId++;
             // Lost-click watchdog: a sidebar click (Audit from
             // Policy) was sometimes swallowed with no URL change,
             // no busy state and no error, leaving the user on the
@@ -1946,7 +2030,9 @@ window.tniNavigation = (() => {
                 const startPath = window.location.pathname;
                 const href = link.href;
                 const clickEvent = event;
+                const clickId = ++latestNavClickId;
                 window.setTimeout(() => {
+                    if (clickId !== latestNavClickId) return;
                     // Blazor intercepted the click (defaultPrevented)
                     // but the tunnel round-trip is slow: pushing the
                     // target here too created a duplicate history
@@ -1987,6 +2073,8 @@ window.tniNavigation = (() => {
         goForward,
         replaceUrlState,
         pushUrlState,
+        noteUrlStatePush,
+        suppressNextHistoryCover,
         scrollIntoViewById,
         historyStateFor,
         setDocumentTitle,

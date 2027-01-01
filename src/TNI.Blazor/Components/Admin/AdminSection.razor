@@ -109,9 +109,13 @@
                 else if (_timeline is not null)
                 {
                     <div class="relative mt-5">
+                        @* Opaque overlay: the retained previous-range
+                           buckets/totals showed through bg-white/80
+                           during a range Back restore (7-day stale
+                           under the restored range). Skeleton only. *@
                         @if (_timelineLoading)
                         {
-                            <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white/80"><TniSkeleton Label="Loading timeline…" Rows="4" /></div>
+                            <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white"><TniSkeleton Label="Loading timeline…" Rows="4" /></div>
                         }
                         <div class="max-w-full overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin] [scrollbar-color:#93c5fd_transparent]" tabindex="0" aria-label="Timeline periods; scroll sideways for more periods">
                             <div class="flex gap-3" role="group" aria-label="@($"Timeline periods, {_timeline.Label}")">
@@ -168,7 +172,7 @@
                             <div class="relative mt-4">
                                 @if (_timelineDrillLoading)
                                 {
-                                    <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white/80"><TniSkeleton Label="Loading period details…" Rows="5" /></div>
+                                    <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white"><TniSkeleton Label="Loading period details…" Rows="5" /></div>
                                 }
                                 @* Natural card heights: equalising the three
                                    drill cards stretched a sparse column's
@@ -289,8 +293,8 @@
         </section>
         @if (HrOnly) { <section class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-blue-100 bg-blue-50 px-5 py-4"><p class="text-sm text-blue-900">To grant HR access to a new reviewer, open Identity &amp; HR Access and choose a verified employee account.</p><a class="@PrimaryButton" href="/admin/identity/users" title="Grant HR access">@Icon("M12 5v14m-7-7h14")Grant HR access</a></section> }
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@($"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
-            @if (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0) { <TniSkeleton Label="Loading…" /> }
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@(_loading && ListQueryChanged ? "Searching…" : $"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
+            @if (_loading && (ListQueryChanged || (_users.Count == 0 && _claims.Count == 0 && _documents.Count == 0))) { <TniSkeleton Label="Loading…" /> }
             else if (_users.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching accounts found.</p> }
             else
             {
@@ -323,7 +327,7 @@
                     }
                 </div>
             }
-            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!(_loading && ListQueryChanged))" Loading="@_loading" OnPageChanged="ChangePageAsync" />
         </section>
     }
     else if (Section == "claims")
@@ -338,8 +342,8 @@
             </div>
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@($"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
-            @if (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0) { <TniSkeleton Label="Loading…" /> }
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@(_loading && ListQueryChanged ? "Searching…" : $"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
+            @if (_loading && (ListQueryChanged || (_users.Count == 0 && _claims.Count == 0 && _documents.Count == 0))) { <TniSkeleton Label="Loading…" /> }
             else if (_claims.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching claims found.</p> }
             else
             {
@@ -362,7 +366,7 @@
                     }
                     </tbody></table></div>
             }
-            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!(_loading && ListQueryChanged))" Loading="@_loading" OnPageChanged="ChangePageAsync" />
         </section>
     }
     else if (Section == "documents")
@@ -377,8 +381,8 @@
             </div>
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All documents</h2><span class="text-xs text-slate-500">@($"{_total:#,##0} matching documents · {_documents.Count} shown on this page")</span></div>
-            @if (_loading && _users.Count == 0 && _claims.Count == 0 && _documents.Count == 0) { <TniSkeleton Label="Loading…" /> }
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All documents</h2><span class="text-xs text-slate-500">@(_loading && ListQueryChanged ? "Searching…" : $"{_total:#,##0} matching documents · {_documents.Count} shown on this page")</span></div>
+            @if (_loading && (ListQueryChanged || (_users.Count == 0 && _claims.Count == 0 && _documents.Count == 0))) { <TniSkeleton Label="Loading…" /> }
             else if (_documents.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching documents found.</p> }
             else
             {
@@ -399,7 +403,7 @@
                     }
                     </tbody></table></div>
             }
-            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
+            <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_total" TotalKnown="@(!(_loading && ListQueryChanged))" Loading="@_loading" OnPageChanged="ChangePageAsync" />
         </section>
     }
     else if (Section == "mail")
@@ -792,11 +796,43 @@
 
     private string? _loadedKey;
     private string? _lastSection;
+    // Search/filter identity of the rows+total currently shown.
+    // A changed search kept the previous rows and count visible
+    // for the whole load (search counts stale under the new
+    // term); page-only changes keep the same total, so they are
+    // not part of the key and retain stale-while-revalidate.
+    private string? _loadedListKey;
+    private string ListQueryKey() =>
+        $"{Section}|{HrOnly}|{_search.Trim()}|{_status}|{_role}|{_verified}|{_locked}|{_type}|{_current}|{_action}|{_from}|{_to}";
+    private bool ListQueryChanged =>
+        _loadedListKey is not null
+        && !string.Equals(_loadedListKey, ListQueryKey(), StringComparison.OrdinalIgnoreCase);
     private int _loadSequence;
     private string? _userTimeZoneId;
+    // Decoded path+query identity: NavigateTo may re-encode the
+    // synced URL (%20 vs +), and a raw-string key mismatch made
+    // OnParametersSet reset search/filters (focus/caret lost)
+    // for the state SyncUrlStateAsync had just written.
+    private string LoadedKeyFor(string uri)
+    {
+        var absolute = Uri.TryCreate(uri, UriKind.Absolute, out var parsed)
+            ? parsed : new Uri(new Uri(Navigation.BaseUri), uri.TrimStart('/'));
+        var pairs = absolute.Query.TrimStart('?')
+            .Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(pair =>
+            {
+                var parts = pair.Split('=', 2);
+                return parts.Length == 2
+                    ? $"{Uri.UnescapeDataString(parts[0])}={Uri.UnescapeDataString(parts[1].Replace("+", " "))}"
+                    : Uri.UnescapeDataString(pair);
+            })
+            .OrderBy(pair => pair, StringComparer.OrdinalIgnoreCase);
+        return $"{Section}|{HrOnly}|{SettingPrefixesCsv}|{absolute.AbsolutePath}?{string.Join("&", pairs)}";
+    }
+
     protected override Task OnParametersSetAsync()
     {
-        var key = $"{Section}|{HrOnly}|{SettingPrefixesCsv}|{Navigation.Uri}";
+        var key = LoadedKeyFor(Navigation.Uri);
         if (_loadedKey == key) return Task.CompletedTask;
         // Same-section query restore (timeline range/drill browser
         // Back/Forward): keep dashboard + timeline mounted under a
@@ -915,12 +951,28 @@
         if (PageSize != 10) parts.Add($"pageSize={PageSize}");
         var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         var url = parts.Count == 0 ? path : $"{path}?{string.Join("&", parts)}";
-        // Navigation.Uri does not change for replaceState; remember the
-        // synced URL so a later OnParametersSet for this same state
-        // does not reset the restored search/page.
-        _loadedKey = $"{Section}|{HrOnly}|{SettingPrefixesCsv}|{new Uri(new Uri(Navigation.BaseUri), url.TrimStart('/'))}";
-        try { await JS.InvokeVoidAsync(push ? "tniNavigation.pushUrlState" : "tniNavigation.replaceUrlState", url); }
-        catch { /* State still works in-page; only Back restore is lost. */ }
+        // Remember the synced URL so the OnParametersSet caused by
+        // this navigation does not reset the state just synced.
+        _loadedKey = LoadedKeyFor(url);
+        var currentRelative = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).TrimStart('/');
+        if (string.Equals(currentRelative, url, StringComparison.OrdinalIgnoreCase))
+            return;
+        // Navigate through Blazor, not manual pushState/replaceState:
+        // manual entries copied history.state, so browser Back over
+        // a timeline range/drill entry reloaded the whole dashboard
+        // (whole Loading, scroll 0) or landed with Navigation.Uri
+        // stale (previous 7-day timeline under the restored URL),
+        // and list search counts restored against the wrong query.
+        // Same-path query navigation shows no whole-page skeleton:
+        // the section's local skeleton covers the reload.
+        try
+        {
+            await JS.InvokeVoidAsync("tniNavigation.suppressNextHistoryCover");
+            if (push)
+                await JS.InvokeVoidAsync("tniNavigation.noteUrlStatePush", url);
+        }
+        catch { /* Navigation below still owns the entry. */ }
+        Navigation.NavigateTo(url, replace: !push);
     }
 
     private Task LoadAsync() => LoadCoreAsync(preserveDashboard: false);
@@ -931,6 +983,7 @@
         // starts overlapping loads; without this an older slow response
         // overwrote the current page (First/Previous looked broken).
         var sequence = ++_loadSequence;
+        var listKey = ListQueryKey();
         _error = null; _message = null;
         // Range/drill restore: dashboard stays visible, only the
         // timeline shows its local skeleton (no whole Loading).
@@ -965,15 +1018,15 @@
                     }
                     case "users":
                         var users = await Api.GetAsync<AdminPagedResult<AdminUserRow>>(UsersUrl(), ct);
-                        if (sequence == _loadSequence) { _users = users?.Items ?? []; _total = users?.Total ?? 0; }
+                        if (sequence == _loadSequence) { _users = users?.Items ?? []; _total = users?.Total ?? 0; _loadedListKey = listKey; }
                         break;
                     case "claims":
                         var claims = await Api.GetAsync<AdminPagedResult<AdminClaimRow>>(ClaimsUrl(), ct);
-                        if (sequence == _loadSequence) { _claims = claims?.Items ?? []; _total = claims?.Total ?? 0; }
+                        if (sequence == _loadSequence) { _claims = claims?.Items ?? []; _total = claims?.Total ?? 0; _loadedListKey = listKey; }
                         break;
                     case "documents":
                         var docs = await Api.GetAsync<AdminPagedResult<AdminDocumentRow>>(DocumentsUrl(), ct);
-                        if (sequence == _loadSequence) { _documents = docs?.Items ?? []; _total = docs?.Total ?? 0; }
+                        if (sequence == _loadSequence) { _documents = docs?.Items ?? []; _total = docs?.Total ?? 0; _loadedListKey = listKey; }
                         break;
                     case "mail":
                         var mail = await Api.GetAsync<AdminMailModel>($"/api/admin/mail?status={Esc(_status)}&page={_page}&pageSize={PageSize}&dispatchPage={_dispatchPage}&finalPage={_finalPage}", ct);

@@ -457,7 +457,7 @@ public sealed class AdminSeparateAreaContractTests
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         // Back/Forward preserve search/filters/pagination via URL state.
         Assert.Contains("SyncUrlStateAsync", section);
-        Assert.Contains("tniNavigation.replaceUrlState", section);
+        Assert.Contains("tniNavigation.suppressNextHistoryCover", section);
         Assert.Contains("Q(\"search\")", section);
         Assert.Contains("Page(\"page\")", section);
         Assert.Contains("replaceUrlState", navJs);
@@ -1092,7 +1092,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("tni-page-body", dashboardLayout);
         Assert.Contains("getElementById('tni-page-body')", navJs);
         Assert.Contains("Body only, never the whole main", navJs);
-        Assert.Contains("function pageRendered(pathname)", navJs);
+        Assert.Contains("function pageRendered(pathname, href)", navJs);
         Assert.Contains("pageRendered,", navJs);
         Assert.Contains("busyAtStart && renderedTarget && contentChanged", navJs);
         var routesFile = RepoFile("src", "TNI.Blazor", "Components", "Routes.razor");
@@ -1134,5 +1134,40 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("desired final index", navJs);
         Assert.Contains("StatusLabel(suggestion.Status)", layout);
         Assert.Contains("DocumentReviewRequired", layout);
+        // 7adc56c QA residuals: (1) rapid final sidebar click lost
+        // — every rapid click armed a watchdog, the first pushed
+        // the intermediate page and the final watchdog gave up;
+        // intermediate landings also scrolled the nav under the
+        // final mousedown/mouseup. (2) Range browser Back whole
+        // Loading + scroll 0 and (3) 7-day timeline stale under
+        // the restored URL — manual pushState entries copied
+        // history.state, so Back reloaded or landed with
+        // Navigation.Uri stale; retained buckets also showed
+        // through the translucent timeline overlay. (4) Search
+        // counts stale — previous rows/total stayed visible for a
+        // changed query, and Identity loads had no sequence guard
+        // so an older response overwrote the newer count.
+        // Skeleton itself is intended; only visible previous
+        // content is the defect.
+        Assert.Contains("latestNavClickId", navJs);
+        Assert.Contains("Only the latest navigation click may be watchdog-recovered", navJs);
+        Assert.Contains("lastNavPointerAt", navJs);
+        Assert.Contains("Never scroll the", navJs);
+        Assert.Contains("suppressNextHistoryCover", navJs);
+        Assert.Contains("noteUrlStatePush", navJs);
+        Assert.Contains("Blazor-owned", navJs);
+        Assert.Contains("Navigation.NavigateTo(url, replace: !push)", section);
+        Assert.Contains("LoadedKeyFor", section);
+        Assert.Contains("Opaque overlay", section);
+        Assert.DoesNotContain("bg-white/80\"><TniSkeleton Label=\"Loading timeline", section);
+        Assert.Contains("ListQueryChanged", section);
+        Assert.Contains("search counts stale", section);
+        var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
+        Assert.Contains("TotalKnown", pager);
+        Assert.Contains("_loadSequence", identity);
+        Assert.Contains("Only the newest load may apply", identity);
+        Assert.Contains("Navigation.NavigateTo(url, replace: true)", identity);
+        Assert.Contains("same-path query restore", navJs);
+        Assert.Contains("Date.now() - startedAt > 8000", navJs);
     }
 }
