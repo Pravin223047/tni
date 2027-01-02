@@ -51,6 +51,7 @@ public class TNIIntelligenceDbContext
     public DbSet<TrainingApplication> TrainingApplications => Set<TrainingApplication>();
     public DbSet<TrainingParticipant> TrainingParticipants => Set<TrainingParticipant>();
     public DbSet<TrainingApplicationEvent> TrainingApplicationEvents => Set<TrainingApplicationEvent>();
+    public DbSet<TniApprovalSignature> TniApprovalSignatures => Set<TniApprovalSignature>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

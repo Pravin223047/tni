@@ -14,13 +14,13 @@ public sealed class SponsorshipLetterPdfGeneratorTests
     {
         var data = new SponsorshipLetterData(
             "TNI-SPON-20270102-ABC", "TNI-TRN-20270102-XYZ",
-            "Test Employee", "1102516", "employee@yash.com", "hr@yash.com",
+            "Pravin Manohar Kshirsagar", "1102516", "employee@yash.com", "Trainee", "Pune-Magarpatta-DC-II", "hr@yash.com",
             "Yash", "Online", 30, "Microsoft Certification",
-            "Microsoft Certified: Azure Developer Associate", "Azure Functions",
+            "AB-100: Agentic AI Business Solutions Architect", "Azure Functions",
             "Build cloud applications.", "Project requirement.",
             "Supports delivery.", "Business POC", "Cloud",
-            "Beginner", "Intermediate", 50000m, 15000m, 50000m,
-            "Approved.", "HR Reviewer", DateTime.UtcNow, DateTime.UtcNow,
+            "Beginner", "Intermediate", 5741m, 5741m, 5741m,
+            "Approved.", "HR Reviewer", new DateTime(2026,11,9,0,0,0,DateTimeKind.Utc), new DateTime(2026,11,9,0,0,0,DateTimeKind.Utc), new DateTime(2027,1,8,0,0,0,DateTimeKind.Utc), false, null,
             [new SponsorshipParticipant("Test Employee", "1102516",
                 "Microsoft Certified: Azure Developer Associate", "Beginner", 50000m, true)]);
 

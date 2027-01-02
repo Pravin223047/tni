@@ -48,6 +48,8 @@ internal sealed class FinalDecisionPdfDocument(
                 content.Item().Element(FinancialSection);
                 content.Item().Element(DecisionSection);
                 content.Item().Element(TimelineSection);
+                if (data.DecisionType == "Approve" && data.SignatureBytes is { Length: > 0 })
+                    content.Item().Element(SignatureSection);
                 content.Item().PaddingTop(5).Text(branding.FooterText).FontSize(7).FontColor(Colors.Grey.Darken1);
             });
             page.Footer().AlignCenter().Text(text =>
@@ -151,6 +153,15 @@ internal sealed class FinalDecisionPdfDocument(
             }
         });
     }
+
+    private void SignatureSection(IContainer c) => c.PaddingTop(8).Column(column =>
+    {
+        column.Item().Text("Thanking you,");
+        column.Item().Text("For YASH Technologies Pvt. Ltd.");
+        column.Item().PaddingTop(4).Width(170).Height(58).AlignLeft().AlignMiddle()
+            .Image(data.SignatureBytes!).FitArea();
+        column.Item().Text("Learning & Development Team").Bold();
+    });
 
     private static void Section(IContainer c, string heading, IEnumerable<(string Label, string Value)> rows)
     {

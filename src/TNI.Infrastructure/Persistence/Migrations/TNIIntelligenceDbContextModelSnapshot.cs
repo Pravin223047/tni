@@ -682,6 +682,43 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.ToTable("TniApplicationWorkflowEvents", (string)null);
                 });
 
+            modelBuilder.Entity("TNI.Domain.Entities.TniApprovalSignature", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<byte[]>("ImageBytes")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("UploadedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedByEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TniApprovalSignatures", (string)null);
+                });
+
             modelBuilder.Entity("TNI.Domain.Entities.TniDecisionIdempotency", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1132,6 +1169,11 @@ namespace TNI.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<string>("Designation")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
                     b.Property<string>("EmployeeId")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1151,6 +1193,11 @@ namespace TNI.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("LinkedClaimApplicationId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
 
                     b.Property<string>("Mode")
                         .IsRequired()
@@ -1187,6 +1234,27 @@ namespace TNI.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<DateTime?>("SponsorshipAcknowledgedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SponsorshipAcknowledgementMessageId")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("SponsorshipAcknowledgementMethod")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("SponsorshipCancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("SponsorshipCancelledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SponsorshipExpiresAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("SponsorshipGeneratedAt")
                         .HasColumnType("datetime2");
 
@@ -1217,6 +1285,8 @@ namespace TNI.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status");
 
                     b.HasIndex("EmployeeUserId", "Status");
+
+                    b.HasIndex("Status", "SponsorshipExpiresAt");
 
                     b.ToTable("TrainingApplications", (string)null);
                 });

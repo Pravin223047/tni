@@ -20,7 +20,10 @@ public sealed record TrainingEmailMessage(
     string? AttachmentFileName = null,
     string? AttachmentContentType = null,
     byte[]? AttachmentBytes = null,
-    Guid JobId = default);
+    Guid JobId = default,
+    string? ReplyTo = null,
+    string? MessageId = null,
+    string? AcknowledgementReference = null);
 
 public sealed class TrainingEmailDeliveryQueue
 {

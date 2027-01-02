@@ -45,6 +45,20 @@ public sealed class CreateApplicationCommandHandler
             }
         }
 
+        // A TNI-issued sponsorship can be claimed only while Active:
+        // acknowledgement activates it and it cancels after 60 days.
+        // External sponsorship references are unaffected.
+        if (!string.IsNullOrWhiteSpace(request.ApprovalReference))
+        {
+            var sponsorshipStatus = await _repository.GetTrainingSponsorshipStatusAsync(
+                employee.UserId, request.ApprovalReference, cancellationToken);
+            if (sponsorshipStatus == TrainingApplicationStatus.Approved)
+                throw new InvalidOperationException(
+                    "Acknowledge the sponsorship letter by email before starting the claim. The sponsorship becomes Active only after your acknowledgement reply is detected.");
+            if (sponsorshipStatus == TrainingApplicationStatus.SponsorshipCancelled)
+                throw new InvalidOperationException(
+                    "The sponsorship letter was Active only for 60 days from the date of issue and is cancelled. A claim cannot be created against it.");
+        }
         var priorClaims = await _repository.GetByEmployeeUserIdAsync(employee.UserId, cancellationToken);
         var closedDuplicate = priorClaims.FirstOrDefault(x =>
             x.Status != TniApplicationStatus.Draft &&

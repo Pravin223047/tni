@@ -27,6 +27,8 @@ public sealed class FinalDecisionPdfData
     public DateTime? ReviewedAt { get; init; }
     public DateTime ApplicationCreatedAt { get; init; }
     public IReadOnlyList<FinalDecisionTimelineItem> Timeline { get; init; } = [];
+    /// <summary>Admin approval signature; populated only for Approve.</summary>
+    public byte[]? SignatureBytes { get; init; }
 }
 
 public sealed record FinalDecisionTimelineItem(

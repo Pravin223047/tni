@@ -31,6 +31,16 @@ public sealed class TniApplicationRepository : ITniApplicationRepository
             .AddAsync(application, cancellationToken);
     }
 
+    public async Task<TrainingApplicationStatus?> GetTrainingSponsorshipStatusAsync(
+        Guid employeeUserId, string sponsorshipReference, CancellationToken cancellationToken = default)
+    {
+        var reference = sponsorshipReference.Trim();
+        return await _context.TrainingApplications.AsNoTracking()
+            .Where(x => x.EmployeeUserId == employeeUserId && x.SponsorshipReference == reference)
+            .Select(x => (TrainingApplicationStatus?)x.Status)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<TniApplication?> GetByEmployeeAndIdempotencyKeyAsync(Guid employeeUserId, Guid idempotencyKey, CancellationToken cancellationToken = default)
     {
         return await _context.TniApplications.AsNoTracking().FirstOrDefaultAsync(

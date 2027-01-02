@@ -11,6 +11,8 @@ public sealed record SponsorshipLetterData(
     string EmployeeName,
     string EmployeeId,
     string EmployeeEmail,
+    string Designation,
+    string Location,
     string HrEmail,
     string Sponsorship,
     string Mode,
@@ -32,6 +34,9 @@ public sealed record SponsorshipLetterData(
     string ApprovedBy,
     DateTime ApprovedAtUtc,
     DateTime GeneratedAtUtc,
+    DateTime ExpiresAtUtc,
+    bool IsCancelled,
+    byte[]? SignatureBytes,
     IReadOnlyList<SponsorshipParticipant> Participants);
 
 public interface ISponsorshipLetterPdfGenerator

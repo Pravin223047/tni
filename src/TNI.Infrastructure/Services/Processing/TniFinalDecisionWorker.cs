@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TNI.Application.Abstractions.Email;
 using TNI.Application.Abstractions.Reports;
+using TNI.Application.Abstractions.Signatures;
 using TNI.Application.Features.FinalDecisions.Models;
 using TNI.Domain.Entities;
 using TNI.Infrastructure.Identity;
@@ -125,6 +126,9 @@ public sealed class TniFinalDecisionWorker(
             var (subject, heading, summary) = BuildDecision(job.DecisionType, details.Status.ToString(),
                 details.HrApprovedAmount, details.ReviewerComments, templates, details.CertificationName);
             var pdfGenerator = scope.ServiceProvider.GetRequiredService<IFinalDecisionPdfGenerator>();
+            var signatureProvider = scope.ServiceProvider.GetService<IApprovalSignatureProvider>();
+            var signatureBytes = job.DecisionType == "Approve" && signatureProvider is not null
+                ? await signatureProvider.GetApprovalSignatureAsync(ct) : null;
             var pdfData = new FinalDecisionPdfData
             {
                 DecisionType = job.DecisionType,
@@ -151,6 +155,7 @@ public sealed class TniFinalDecisionWorker(
                 ReviewerComments = details.ReviewerComments,
                 ReviewedAt = details.ReviewedAt,
                 ApplicationCreatedAt = details.CreatedAt,
+                SignatureBytes = signatureBytes,
                 Timeline = DedupeTimeline(timeline.Select(x => (Label: SafeTimelineLabel(x.EventType, x.ToStatus), x.OccurredAtUtc)))
                     .Select(x => new FinalDecisionTimelineItem(x.Label, null, null, null, x.OccurredAtUtc)).ToArray()
             };

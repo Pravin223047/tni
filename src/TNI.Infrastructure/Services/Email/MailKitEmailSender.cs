@@ -184,9 +184,17 @@ public sealed class MailKitEmailSender : IEmailSender
         SendClaimStatusEmailAsync(recipient, null, subject, heading, intro, details, actionUrl,
             null, null, null, cancellationToken);
 
+    public Task SendClaimStatusEmailAsync(string recipient, string? ccRecipient, string subject,
+        string heading, string intro, IReadOnlyList<string> details, string? actionUrl,
+        string? attachmentFileName, string? attachmentContentType, byte[]? attachmentBytes,
+        CancellationToken cancellationToken) =>
+        SendClaimStatusEmailAsync(recipient, ccRecipient, subject, heading, intro, details, actionUrl,
+            attachmentFileName, attachmentContentType, attachmentBytes, null, null, null, cancellationToken);
+
     public async Task SendClaimStatusEmailAsync(string recipient, string? ccRecipient, string subject,
         string heading, string intro, IReadOnlyList<string> details, string? actionUrl,
         string? attachmentFileName, string? attachmentContentType, byte[]? attachmentBytes,
+        string? replyTo, string? messageId, string? acknowledgementReference,
         CancellationToken cancellationToken)
     {
         var items = string.Join("", details.Select(x =>
@@ -200,13 +208,14 @@ public sealed class MailKitEmailSender : IEmailSender
             string.Join("\n", details.Select((x, i) => $"{i + 1}. {x}")) +
             (string.IsNullOrWhiteSpace(actionUrl) ? string.Empty : $"\n\nView claim: {actionUrl}") +
             "\n\nLearning & Development Team\nYASH Technologies";
-        await SendRenderedAsync(recipient, ccRecipient, subject, (_templates.Wrap(heading, body), plain), "claim status", attachmentFileName, attachmentContentType, attachmentBytes, cancellationToken);
+        await SendRenderedAsync(recipient, ccRecipient, subject, (_templates.Wrap(heading, body), plain), "claim status", attachmentFileName, attachmentContentType, attachmentBytes, cancellationToken, replyTo, messageId, acknowledgementReference);
     }
 
     private async Task SendRenderedAsync(string recipient, string? ccRecipient, string subject,
         (string Html, string Plain) rendered, string kind,
         string? attachmentFileName, string? attachmentContentType, byte[]? attachmentBytes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? replyTo = null,
+        string? messageId = null, string? acknowledgementReference = null)
     {
         var senderEmail = _configuration["EmailSettings:SenderEmail"] ?? string.Empty;
         var password = _configuration["EmailSettings:Password"] ?? string.Empty;
@@ -231,6 +240,12 @@ public sealed class MailKitEmailSender : IEmailSender
             !string.Equals(ccRecipient.Trim(), recipient.Trim(), StringComparison.OrdinalIgnoreCase))
             message.Cc.Add(MailboxAddress.Parse(ccRecipient.Trim()));
         message.Subject = subject;
+        if (!string.IsNullOrWhiteSpace(replyTo) && MailboxAddress.TryParse(replyTo.Trim(), out var replyAddress))
+            message.ReplyTo.Add(replyAddress);
+        if (!string.IsNullOrWhiteSpace(messageId))
+            message.MessageId = messageId.Trim().Trim('<', '>');
+        if (!string.IsNullOrWhiteSpace(acknowledgementReference))
+            message.Headers.Add("X-TNI-Sponsorship-Reference", acknowledgementReference.Trim());
         message.Body = BuildBody(rendered, attachmentFileName, attachmentContentType, attachmentBytes);
         using var client = new SmtpClient { Timeout = 30000 };
         var domain = recipient[(recipient.LastIndexOf('@') + 1)..];

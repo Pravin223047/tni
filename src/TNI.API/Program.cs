@@ -69,6 +69,7 @@ builder.Services.AddSingleton<IAuthenticationEmailQueue>(sp =>
 builder.Services.AddHostedService<AuthenticationEmailDeliveryWorker>();
 builder.Services.AddSingleton<TrainingEmailDeliveryQueue>();
 builder.Services.AddHostedService<TrainingEmailDeliveryWorker>();
+builder.Services.AddHostedService<SponsorshipLifecycleWorker>();
 
 builder.Services.AddCors(options =>
 {

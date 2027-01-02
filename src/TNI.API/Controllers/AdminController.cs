@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Security.Cryptography;
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -770,6 +771,84 @@ public sealed class AdminController : ControllerBase
         catch (InvalidOperationException ex) { return Conflict(new ProblemDetails { Title = ex.Message, Status = 409 }); }
         AddAudit("RetryFinalDecisionMail", id.ToString()); await _db.SaveChangesAsync(ct);
         return Ok(new { message = "Final-decision mail requeued." });
+    }
+
+
+    // ---------- Approval signature (sponsorship + claim approval only) ----------
+    // Deliberately separate from branding: this image is never public and
+    // is consumed only by the sponsorship-letter and claim-approval PDF
+    // generators through IApprovalSignatureProvider.
+    [HttpGet("approval-signature")]
+    public async Task<IActionResult> ApprovalSignature(CancellationToken ct)
+    {
+        var row = await _db.TniApprovalSignatures.AsNoTracking()
+            .Where(x => x.Id == 1)
+            .Select(x => new { x.FileName, x.ContentType, x.Sha256, x.UploadedByEmail, x.UploadedAtUtc, Size = x.ImageBytes.Length })
+            .SingleOrDefaultAsync(ct);
+        return Ok(new { configured = row is not null, signature = row });
+    }
+
+    [HttpGet("approval-signature/image")]
+    public async Task<IActionResult> ApprovalSignatureImage(CancellationToken ct)
+    {
+        var row = await _db.TniApprovalSignatures.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == 1, ct);
+        if (row is null) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        return File(row.ImageBytes, row.ContentType, row.FileName);
+    }
+
+    [HttpPost("approval-signature")]
+    [RequestSizeLimit(2 * 1024 * 1024)]
+    public async Task<IActionResult> UploadApprovalSignature(IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new ProblemDetails { Title = "Choose a signature image to upload.", Status = 400 });
+        if (file.Length > 1024 * 1024)
+            return BadRequest(new ProblemDetails { Title = "Signature image must be 1 MB or smaller.", Status = 400 });
+        await using var stream = file.OpenReadStream();
+        using var memory = new MemoryStream();
+        await stream.CopyToAsync(memory, ct);
+        var bytes = memory.ToArray();
+        var contentType = DetectSignatureImage(bytes);
+        if (contentType is null)
+            return BadRequest(new ProblemDetails { Title = "Signature must be a valid PNG, JPEG or WebP image.", Status = 400 });
+        var fileName = Path.GetFileName(file.FileName);
+        if (string.IsNullOrWhiteSpace(fileName)) fileName = "approval-signature";
+        if (fileName.Length > 260) fileName = fileName[^260..];
+        var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var existing = await _db.TniApprovalSignatures.SingleOrDefaultAsync(x => x.Id == 1, ct);
+        if (existing is null)
+            _db.TniApprovalSignatures.Add(TniApprovalSignature.Create(bytes, contentType, fileName, hash, Actor));
+        else
+            existing.Update(bytes, contentType, fileName, hash, Actor);
+        AddAudit("UploadApprovalSignature", $"{fileName} ({contentType}, {bytes.Length} bytes, sha256 {hash[..12]}…)");
+        await _db.SaveChangesAsync(ct);
+        return Ok(new { configured = true, fileName, contentType, size = bytes.Length, sha256 = hash });
+    }
+
+    [HttpDelete("approval-signature")]
+    public async Task<IActionResult> DeleteApprovalSignature(CancellationToken ct)
+    {
+        var existing = await _db.TniApprovalSignatures.SingleOrDefaultAsync(x => x.Id == 1, ct);
+        if (existing is null) return Ok(new { configured = false });
+        _db.TniApprovalSignatures.Remove(existing);
+        AddAudit("DeleteApprovalSignature", existing.FileName);
+        await _db.SaveChangesAsync(ct);
+        return Ok(new { configured = false });
+    }
+
+    private static string? DetectSignatureImage(byte[] bytes)
+    {
+        if (bytes.Length >= 8 && bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
+            return "image/png";
+        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+            return "image/jpeg";
+        if (bytes.Length >= 12 &&
+            System.Text.Encoding.ASCII.GetString(bytes, 0, 4) == "RIFF" &&
+            System.Text.Encoding.ASCII.GetString(bytes, 8, 4) == "WEBP")
+            return "image/webp";
+        return null;
     }
 
         // ---------- Settings: branding/logo, policy/config, notifications, Saarthi/support ----------

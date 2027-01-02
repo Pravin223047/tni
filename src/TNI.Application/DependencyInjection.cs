@@ -32,6 +32,7 @@ public static class DependencyInjection
 
         services.AddScoped<IPolicyEvaluator, PolicyEvaluator>();
         services.AddScoped<ITrainingApplicationAnalysisService, TrainingApplicationAnalysisService>();
+        services.AddScoped<ISponsorshipAcknowledgementClassifier, SponsorshipAcknowledgementClassifier>();
         services.AddScoped<ApplicationAssessmentService>();
         services.AddScoped<IApplicationAssessmentService>(sp => sp.GetRequiredService<ApplicationAssessmentService>());
         services.AddScoped<ISystemApplicationAssessmentService>(sp => sp.GetRequiredService<ApplicationAssessmentService>());

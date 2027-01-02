@@ -23,7 +23,8 @@ public sealed class TrainingEmailDeliveryWorker(
                         message.Recipient, message.CcRecipient, message.Subject, message.Heading,
                         message.Intro, message.Details, message.ActionUrl,
                         message.AttachmentFileName, message.AttachmentContentType,
-                        message.AttachmentBytes, stoppingToken);
+                        message.AttachmentBytes, message.ReplyTo, message.MessageId,
+                        message.AcknowledgementReference, stoppingToken);
                     // Evidence log: approval mail previously logged
                     // only the application number, so To/CC and the
                     // sponsorship attachment could not be verified

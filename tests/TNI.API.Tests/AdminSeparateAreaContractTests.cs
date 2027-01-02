@@ -1516,5 +1516,29 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("SponsorshipReference.Contains(t)", controller);
         Assert.Contains("matchedStatuses.Contains(x.Status)", controller);
         Assert.Contains("owners.GetValueOrDefault(x.EmployeeUserId)", controller);
+        // Exact L&D sponsorship letter, email acknowledgement
+        // activation, 60-day cancellation, AI reply detection, and
+        // Admin signature restricted to sponsorship/claim approval.
+        var letter = RepoFile("src", "TNI.Infrastructure", "Reports", "SponsorshipLetterPdfGenerator.cs");
+        Assert.Contains("Learning & Development Sponsorship Letter", letter);
+        Assert.Contains("acknowledge this Mail of Sponsorship", letter);
+        Assert.Contains("Active only for 60 days from the date of issue", letter);
+        Assert.Contains("minimum period of 06 months", letter);
+        Assert.Contains("Active Sponsorship Letter must be submitted in the claim annexure file", letter);
+        Assert.Contains("For YASH Technologies Pvt. Ltd.", letter);
+        Assert.Contains("TNI-SPON-ACK:", controller);
+        Assert.Contains("SponsorshipLifecycleWorker", apiProgram);
+        var lifecycle = RepoFile("src", "TNI.API", "Infrastructure", "SponsorshipLifecycleWorker.cs");
+        Assert.Contains("ISponsorshipAcknowledgementMailbox", lifecycle);
+        Assert.Contains("ISponsorshipAcknowledgementClassifier", lifecycle);
+        Assert.Contains("CancelExpiredSponsorship", lifecycle);
+        var adminController = RepoFile("src", "TNI.API", "Controllers", "AdminController.cs");
+        Assert.Contains("approval-signature", adminController);
+        Assert.Contains("DetectSignatureImage", adminController);
+        var branding = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "AdminBranding.razor");
+        Assert.Contains("AdminApprovalSignature", branding);
+        var finalWorker = RepoFile("src", "TNI.Infrastructure", "Services", "Processing", "TniFinalDecisionWorker.cs");
+        Assert.Contains("job.DecisionType == \"Approve\"", finalWorker);
+        Assert.Contains("GetApprovalSignatureAsync", finalWorker);
     }
 }

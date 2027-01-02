@@ -8,7 +8,7 @@ public sealed class TrainingApplicationSubmitPersistenceTests
 {
     private static void Apply(TrainingApplication application, string participantName) =>
         application.Update(
-            "Yash", "Online", 30, "Microsoft", "AZ-204", "Azure",
+            "Yash", "Online", 30, "Trainee", "Pune-Magarpatta-DC-II", "Microsoft", "AZ-204", "Azure",
             "Build Azure skills", "Project needs Azure capability",
             "Supports delivery quality and reduces external dependency.",
             "Manager", 50000, 50000, "Cloud", "Beginner", "Intermediate",

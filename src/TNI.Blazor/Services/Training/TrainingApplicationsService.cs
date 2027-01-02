@@ -8,6 +8,7 @@ public sealed class TrainingApplicationsService(AuthenticatedApiClient api)
  public async Task<TrainingApplicationModel> CreateAsync(TrainingSaveRequest r)=>await api.PostAsync<TrainingSaveRequest,TrainingApplicationModel>("api/training-applications",r)??throw new InvalidDataException("Save failed.");
  public async Task<TrainingApplicationModel> UpdateAsync(Guid id,TrainingSaveRequest r)=>await api.PutAsync<TrainingSaveRequest,TrainingApplicationModel>($"api/training-applications/{id}",r)??throw new InvalidDataException("Save failed.");
  public async Task<TrainingApplicationModel> DecisionAsync(Guid id,string decision,string remarks)=>await api.PostAsync<TrainingDecisionRequest,TrainingApplicationModel>($"api/training-applications/{id}/decision",new(decision,remarks))??throw new InvalidDataException("Decision failed.");
+ public async Task<TrainingApplicationModel> AcknowledgeManualAsync(Guid id,string remarks)=>await api.PostAsync<TrainingManualAcknowledgementRequest,TrainingApplicationModel>($"api/training-applications/{id}/acknowledge-manual",new(remarks))??throw new InvalidDataException("Acknowledgement failed.");
  public async Task<byte[]?> SponsorshipAsync(Guid id)=>await api.DownloadAsync($"api/training-applications/{id}/sponsorship");
  public async Task LinkClaimAsync(Guid trainingId,Guid claimId)=>await api.PostAsync<object,TrainingApplicationModel>($"api/training-applications/{trainingId}/link-claim",new{ClaimApplicationId=claimId});
 }
