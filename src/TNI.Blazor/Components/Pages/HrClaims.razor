@@ -63,7 +63,7 @@
                         <input @key="_searchInputKey" @ref="_searchInput" id="hr-claims-search" type="text" role="searchbox"
                                @oninput="OnSearchInput" value="@_searchInitial"
                                autocomplete="off" spellcheck="false" aria-label="Search claims"
-                               placeholder="Application ID, employee ID or name, approval reference, exam"
+                               placeholder="Search by ID, employee or exam"
                                class="box-border h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-12 text-sm text-slate-800 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                         @if (!string.IsNullOrEmpty(_search))
                         {
@@ -145,6 +145,7 @@
 
             @* Intentionally no tni-applications-table-wrap class: it may inherit a fixed/minimum height.
                This wrapper sizes to the actual rows; pagination follows immediately after the table. *@
+            <p class="hidden px-5 pt-3 text-xs font-medium text-slate-500 lg:block" aria-hidden="true">Scroll horizontally to see all columns — Email and Status stay pinned on the right →</p>
             <div class="hidden !h-auto !min-h-0 !max-h-none w-full min-w-0 max-w-full !m-0 !p-0 overflow-x-auto overscroll-x-contain lg:block">
                 <table class="!h-auto !min-h-0 !mb-0 w-full min-w-[110rem] table-fixed border-collapse text-left text-sm text-slate-700">
                     <colgroup>
@@ -163,8 +164,8 @@
                             <th scope="col" class="w-36 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Submitted On</th>
                             <th scope="col" class="w-32 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Claimed</th>
                             <th scope="col" class="w-64 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Review readiness</th>
-                            <th scope="col" class="w-36 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Email</th>
-                            <th scope="col" class="w-40 whitespace-nowrap px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Status</th>
+                            <th scope="col" class="sticky right-40 z-10 w-36 whitespace-nowrap border-r border-white/20 bg-[#123a5e] px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Email</th>
+                            <th scope="col" class="sticky right-0 z-10 w-40 whitespace-nowrap bg-[#0d2f4d] px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Status</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -224,8 +225,8 @@
                                     <p class="whitespace-nowrap font-semibold">@item.DocumentCount / @item.RequiredDocumentCount documents</p>
                                     <p tabindex="0" class="mt-1 w-full max-w-full truncate text-xs text-slate-600" title="@AssessmentLabel(item)">@AssessmentLabel(item)</p>
                                 </td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-36 whitespace-nowrap px-3 py-1.5 align-middle"><EmailStatusBadge Status="@item.EmailStatus" /></td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle">
+                                <td class="sticky right-40 z-[5] w-36 whitespace-nowrap border-l border-r border-blue-100 bg-white px-3 py-1.5 align-middle"><EmailStatusBadge Status="@item.EmailStatus" /></td>
+                                <td class="sticky right-0 z-[5] w-40 bg-white px-3 py-1.5 align-middle">
                                     <span tabindex="0" title="@item.StatusLabel" class="inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
                                 </td>
                             </tr>

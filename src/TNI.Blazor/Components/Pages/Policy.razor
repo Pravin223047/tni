@@ -36,7 +36,7 @@
     @if (_settings.Count > 0)
     {
         <section class="grid grid-cols-1 gap-5 md:grid-cols-3" aria-label="Configured policy values">
-            <article class="rounded-3xl border border-blue-100 bg-white/90 p-5 shadow-sm"><p class="text-xs font-bold uppercase tracking-wide text-blue-700">Reimbursement cap</p><p class="mt-2 text-lg font-bold text-slate-900">@SettingOrDefault("Policy.ReimbursementCapInr", "As per approved sponsorship")</p></article>
+            <article class="rounded-3xl border border-blue-100 bg-white/90 p-5 shadow-sm"><p class="text-xs font-bold uppercase tracking-wide text-blue-700">Reimbursement cap</p><p class="mt-2 text-lg font-bold text-slate-900">@CapText()</p></article>
             <article class="rounded-3xl border border-blue-100 bg-white/90 p-5 shadow-sm"><p class="text-xs font-bold uppercase tracking-wide text-blue-700">Submission window</p><p class="mt-2 text-lg font-bold text-slate-900">@SettingOrDefault("Policy.SubmissionWindowDays", "90") days</p></article>
             <article class="rounded-3xl border border-blue-100 bg-white/90 p-5 shadow-sm"><p class="text-xs font-bold uppercase tracking-wide text-blue-700">Retention</p><p class="mt-2 text-lg font-bold text-slate-900">@SettingOrDefault("Policy.RetentionMonths", "Calculated by policy") months</p></article>
         </section>
@@ -59,4 +59,15 @@
     protected override async Task OnInitializedAsync() => _settings = await PublicSettings.GetAsync();
     private string SettingOrDefault(string key, string fallback) =>
         _settings.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : fallback;
+
+    // Cap is stored as a plain number; show it as ₹ with Indian
+    // digit grouping instead of the raw setting value.
+    private string CapText()
+    {
+        var raw = SettingOrDefault("Policy.ReimbursementCapInr", "As per approved sponsorship");
+        return decimal.TryParse(raw, System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture, out var cap)
+            ? "₹" + cap.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("en-IN"))
+            : raw;
+    }
 }

@@ -45,26 +45,13 @@ public sealed class SponsorshipLetterPdfGenerator : ISponsorshipLetterPdfGenerat
                 page.Content().Column(col =>
                 {
                     col.Spacing(7);
-                    col.Item().Height(62).Layers(layers =>
-                    {
-                        // FitArea is required: the SVG viewBox ratio
-                        // (1000x130) at the 491pt content width needs
-                        // ~63.8pt height under the default FitWidth,
-                        // which conflicts with the fixed 62pt header
-                        // and throws DocumentLayoutException. The SVG
-                        // already declares preserveAspectRatio="none",
-                        // so stretching it to the header box is intended.
-                        layers.PrimaryLayer().Svg(WaveHeaderSvg).FitArea();
-                        if (logo is { Length: > 0 })
-                            // Logo aspect is 320x191: at width 60 it is
-                            // ~36pt tall, so padding-top 14 keeps the
-                            // whole logo inside the 62pt header (the
-                            // previous 24 + ~43 at width 72 overflowed
-                            // the header and the logo was clipped).
-                            layers.Layer().AlignRight().PaddingRight(18).PaddingTop(14)
-                                .Width(60).Image(logo).FitWidth();
-                    });
-                    col.Item().AlignCenter().Text("Learning & Development Sponsorship Letter")
+                    // No drawn header here: the provided PDF background
+                    // image already carries the YASH wave header and
+                    // logo. Drawing a second header on top duplicated
+                    // and overlapped it (Beyond's screenshots), so the
+                    // letter content simply starts below the background
+                    // header band.
+                    col.Item().PaddingTop(74).AlignCenter().Text("Learning & Development Sponsorship Letter")
                         .FontSize(11).Bold().Underline();
                     col.Item().PaddingTop(8).Column(block =>
                     {
@@ -101,11 +88,15 @@ public sealed class SponsorshipLetterPdfGenerator : ISponsorshipLetterPdfGenerat
                     col.Item().Text("For YASH Technologies Pvt. Ltd.");
                     col.Item().PaddingTop(4).Row(row =>
                     {
-                        row.ConstantItem(170).Height(58).AlignLeft().AlignMiddle().Element(signatureBox =>
-                        {
-                            signatureBox.Image(signature).FitArea();
-                        });
-                        row.ConstantItem(92).Height(72).Element(Stamp);
+                        // Signature-sized, aspect preserved: FitArea in
+                        // a wide 170x58 box stretched the YASH logo
+                        // signature huge and clipped at the left edge.
+                        // Height-led scaling keeps any signature image
+                        // (logo now, uploaded sign later) clean.
+                        row.ConstantItem(150).Height(48).AlignLeft().AlignMiddle()
+                            .MaxWidth(150).MaxHeight(48).Image(signature).FitArea();
+                        row.ConstantItem(24);
+                        row.ConstantItem(80).Height(80).AlignMiddle().Element(Stamp);
                         if (d.IsCancelled)
                             row.RelativeItem().AlignRight().AlignMiddle()
                                 .Border(2).BorderColor(Colors.Red.Darken2).Padding(6)
@@ -117,18 +108,6 @@ public sealed class SponsorshipLetterPdfGenerator : ISponsorshipLetterPdfGenerat
             });
         }).GeneratePdf();
     }
-
-    private const string WaveHeaderSvg = """
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 130" preserveAspectRatio="none">
-          <rect width="1000" height="130" fill="#ffffff"/>
-          <path d="M0,18 C180,0 300,72 500,58 C700,44 820,4 1000,28 L1000,0 L0,0 Z" fill="#7db8dd"/>
-          <path d="M0,42 C170,8 330,96 540,76 C730,58 850,18 1000,52 L1000,0 L0,0 Z" fill="#1673b8"/>
-          <path d="M0,70 C190,30 360,112 580,88 C760,68 880,42 1000,74 L1000,0 L0,0 Z" fill="#0b4f86" opacity="0.88"/>
-          <path d="M0,54 C220,18 390,92 620,66 C790,47 900,34 1000,58 L1000,38 C880,16 760,34 610,50 C390,72 210,8 0,34 Z" fill="#c43b32"/>
-          <circle cx="150" cy="104" r="24" fill="#9fc9e4" opacity="0.55"/>
-          <circle cx="205" cy="112" r="14" fill="#d7a49d" opacity="0.55"/>
-        </svg>
-        """;
 
     private static void Pair(ColumnDescriptor col, string label, string value) =>
         col.Item().Row(row =>
@@ -145,11 +124,15 @@ public sealed class SponsorshipLetterPdfGenerator : ISponsorshipLetterPdfGenerat
         });
 
     private static void Stamp(IContainer container) =>
-        container.Border(1.6f).BorderColor("#334e8f").CornerRadius(46)
-            .Padding(8).AlignCenter().AlignMiddle().Column(col =>
+        // Round company stamp beside the signature (80x80, radius =
+        // half the side). The previous 92x72 oval looked stretched
+        // and empty next to the signature.
+        container.Width(80).Height(80).Border(1.6f).BorderColor("#334e8f").CornerRadius(40)
+            .Padding(6).AlignCenter().AlignMiddle().Column(col =>
             {
-                col.Item().AlignCenter().Text("YASH TECHNOLOGIES").FontSize(6.5f).Bold().FontColor("#334e8f");
-                col.Item().AlignCenter().Text("PRIVATE LIMITED").FontSize(6.5f).Bold().FontColor("#334e8f");
+                col.Item().AlignCenter().Text("YASH").FontSize(7).Bold().FontColor("#334e8f");
+                col.Item().AlignCenter().Text("TECHNOLOGIES").FontSize(6).Bold().FontColor("#334e8f");
+                col.Item().AlignCenter().Text("PRIVATE LIMITED").FontSize(6).Bold().FontColor("#334e8f");
             });
 
     private static string ValueOrDash(string value) =>

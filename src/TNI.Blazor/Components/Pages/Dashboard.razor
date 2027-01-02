@@ -284,7 +284,7 @@
 
     private IEnumerable<(string Label, int Count, string Description)> ApplicationStatistics =>
     [
-        ("Total Applications", _applications.Count, "All applications on your account"),
+        ("Total Claim Applications", _applications.Count, "Reimbursement claims on your account (training applications are counted separately)"),
         ("Draft", CountStatus("Draft"), "Saved but not submitted"),
         ("Submitted", CountStatus("Submitted"), "Awaiting review"),
         ("Under Review", CountStatus("UnderReview"), "Currently being reviewed"),

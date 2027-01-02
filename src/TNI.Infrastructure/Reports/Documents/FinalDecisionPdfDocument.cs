@@ -158,7 +158,9 @@ internal sealed class FinalDecisionPdfDocument(
     {
         column.Item().Text("Thanking you,");
         column.Item().Text("For YASH Technologies Pvt. Ltd.");
-        column.Item().PaddingTop(4).Width(170).Height(58).AlignLeft().AlignMiddle()
+        // Signature-sized with aspect preserved; the old wide
+        // 170x58 FitArea box stretched the YASH logo signature.
+        column.Item().PaddingTop(4).MaxWidth(150).MaxHeight(48).AlignLeft()
             .Image(data.SignatureBytes!).FitArea();
         column.Item().Text("Learning & Development Team").Bold();
     });
