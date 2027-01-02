@@ -281,7 +281,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("x.u.Email.Contains(term)", admin);
         Assert.Contains("employeeEmail", admin);
         var pager = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminPager.razor");
-        Assert.Contains("flex-nowrap", pager);
+        Assert.Contains("whitespace-nowrap", pager);
         Assert.Contains("flex-wrap items-center justify-between", pager);
         Assert.DoesNotContain("overflow-x-auto", pager);
         var section = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
@@ -1264,7 +1264,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("pendingTraversalBrowserIndex", navJs);
         Assert.Contains("traversalInFlight", navJs);
         Assert.Contains("desired final index", navJs);
-        Assert.Contains("StatusLabel(suggestion.Status, suggestion.Kind == "Training")", layout);
+        Assert.Contains("StatusLabel(suggestion.Status, current.Equals(\"/admin/training-applications\"", layout);
         Assert.Contains("DocumentReviewRequired", layout);
         // 7adc56c QA residuals: (1) rapid final sidebar click lost
         // — every rapid click armed a watchdog, the first pushed
