@@ -42,10 +42,22 @@ public sealed class SponsorshipLetterPdfGenerator : ISponsorshipLetterPdfGenerat
                     col.Spacing(7);
                     col.Item().Height(62).Layers(layers =>
                     {
-                        layers.PrimaryLayer().Svg(WaveHeaderSvg);
+                        // FitArea is required: the SVG viewBox ratio
+                        // (1000x130) at the 491pt content width needs
+                        // ~63.8pt height under the default FitWidth,
+                        // which conflicts with the fixed 62pt header
+                        // and throws DocumentLayoutException. The SVG
+                        // already declares preserveAspectRatio="none",
+                        // so stretching it to the header box is intended.
+                        layers.PrimaryLayer().Svg(WaveHeaderSvg).FitArea();
                         if (logo is { Length: > 0 })
-                            layers.Layer().AlignRight().PaddingRight(18).PaddingTop(24)
-                                .Width(72).Image(logo).FitWidth();
+                            // Logo aspect is 320x191: at width 60 it is
+                            // ~36pt tall, so padding-top 14 keeps the
+                            // whole logo inside the 62pt header (the
+                            // previous 24 + ~43 at width 72 overflowed
+                            // the header and the logo was clipped).
+                            layers.Layer().AlignRight().PaddingRight(18).PaddingTop(14)
+                                .Width(60).Image(logo).FitWidth();
                     });
                     col.Item().AlignCenter().Text("Learning & Development Sponsorship Letter")
                         .FontSize(11).Bold().Underline();
