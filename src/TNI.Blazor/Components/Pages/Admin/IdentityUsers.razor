@@ -21,7 +21,7 @@
             <div class="flex min-w-0 flex-col gap-2 sm:flex-row">
                 <div class="relative min-w-0 flex-1">
                     <button type="button" data-admin-search-icon="true" title="Search users" aria-label="Search users now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
-                    <input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white pl-11 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" @oninput="OnSearchInput" @onkeydown="OnSearchKeyDown" aria-label="Search users" placeholder="Name, company email or employee ID" />
+                    <input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white pl-11 pr-11 text-sm text-slate-800 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" @oninput="OnSearchInput" @onkeydown="OnSearchKeyDown" aria-label="Search users" placeholder="Name, company email or employee ID" />
                     @if (!string.IsNullOrEmpty(_search))
                     {
                         <button type="button" @onclick="ClearSearchAsync" aria-label="Clear user search"
@@ -62,7 +62,7 @@
         </div>
         @if (_loading || QueryPending)
         {
-            <TniSkeleton Label="Loading accounts…" Variant="TniSkeletonVariant.Table" Columns="7" />
+            <TniSkeleton Label="Loading accounts…" Variant="TniSkeletonVariant.List" Rows="5" />
         }
         else if (_users.Count == 0)
         {

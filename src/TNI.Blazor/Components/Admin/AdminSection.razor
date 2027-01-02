@@ -297,7 +297,7 @@
         @if (HrOnly) { <section class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-blue-100 bg-blue-50 px-5 py-4"><p class="text-sm text-blue-900">To grant HR access to a new reviewer, open Identity &amp; HR Access and choose a verified employee account.</p><a class="@PrimaryButton" href="/admin/identity/users" title="Grant HR access">@Icon("M12 5v14m-7-7h14")Grant HR access</a></section> }
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
-            @if (ListQueryPending || (_loading && _users.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
+            @if (ListQueryPending || (_loading && _users.Count == 0)) { <TniSkeleton Label="Loading users…" Variant="TniSkeletonVariant.List" Rows="5" /> }
             else if (_users.Count == 0) { <EmptyState Compact="true" Title="@EmptyTitle(HrOnly ? "HR reviewers" : "accounts")" Message="@EmptyMessage(HrOnly ? "HR reviewers will appear here once HR access is granted in Identity & HR Access." : "Accounts will appear here once users register.")" /> }
             else
             {
@@ -346,11 +346,11 @@
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
-            @if (ListQueryPending || (_loading && _claims.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
+            @if (ListQueryPending || (_loading && _claims.Count == 0)) { <TniSkeleton Label="Loading claims…" Variant="TniSkeletonVariant.Table" Columns="8" /> }
             else if (_claims.Count == 0) { <EmptyState Compact="true" Title="@EmptyTitle("claims")" Message="@EmptyMessage("Claim Reimbursement applications will appear here once employees submit them.")" /> }
             else
             {
-                <div class="max-w-full overflow-x-auto overscroll-x-contain"><table class="@TableClass min-w-[1180px]">
+                <p class="px-5 pt-3 text-xs font-semibold text-slate-500 lg:hidden">Scroll sideways to see all columns and actions.</p><div class="max-w-full overflow-x-auto overscroll-x-contain"><table class="@TableClass min-w-[1180px]">
                     <thead><tr class="@HeadRowClass">@foreach (var head in new[] { "Application ID", "Employee", "Certification", "Status", "Paid", "HR approved", "Created", "Actions" }) { <th scope="col" class="@Th">@head</th> }</tr></thead>
                     <tbody>
                     @foreach (var claim in _claims)
@@ -417,11 +417,11 @@
 
             </div>
         </section>
-        @if (_loading && _mail is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading notifications…" Variant="TniSkeletonVariant.List" Rows="6" /></section> }
+        @if (_loading && _mail is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading notifications…" Variant="TniSkeletonVariant.Table" Columns="5" Rows="6" /></section> }
         else if (_mail is not null)
         {
             <div class="relative space-y-5 sm:space-y-6">
-            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading notifications…" Variant="TniSkeletonVariant.List" Rows="6" /></div> }
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading notifications…" Variant="TniSkeletonVariant.Table" Columns="5" Rows="6" /></div> }
             <section class="grid gap-4 sm:grid-cols-3">
                 <AdminStatCard Label="Deliveries" Value="@_mail.TotalDeliveries.ToString()" Hint="@($"{_mail.Deliveries.Count} shown on this page")" />
                 <AdminStatCard Label="Report dispatch jobs" Value="@_mail.TotalDispatchJobs.ToString()" Hint="@($"{_mail.DispatchJobs.Count} latest shown")" />
@@ -429,7 +429,7 @@
             </section>
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Report email deliveries</h2>
-                <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th class="@Th">Report</th><th class="@Th">Status</th><th class="@Th">Attempts</th><th class="@Th">Created</th><th class="@Th">Sent</th></tr></thead>
+                <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th scope="col" class="@Th">Report</th><th scope="col" class="@Th">Status</th><th scope="col" class="@Th">Attempts</th><th scope="col" class="@Th">Created</th><th scope="col" class="@Th">Sent</th></tr></thead>
                 <tbody>@foreach (var row in _mail.Deliveries) { <tr><td class="@Td">@Humanize(row.ReportType)</td><td class="@Td"><span class="@Badge">@Humanize(row.Status)</span></td><td class="@Td">@row.AttemptCount</td><td class="@Td">@LocalDateTime(row.CreatedAtUtc)</td><td class="@Td">@(row.SentAtUtc is null ? "—" : LocalDateTime(row.SentAtUtc.Value))</td></tr> }</tbody></table></div>
                 @if (_mail.Deliveries.Count == 0) { <EmptyState Compact="true" Title="@EmptyTitle("deliveries")" Message="@EmptyMessage("Email deliveries will appear here once notifications are sent.")" /> }
                 <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_mail.TotalDeliveries" Loading="@_loading" OnPageChanged="ChangePageAsync" />
@@ -458,11 +458,11 @@
                 <div class="flex flex-wrap items-end gap-2"><button type="button" class="@SecondaryButton" disabled="@(_busy || _loading || ListQueryPending || _audit is null || _audit.Total == 0)" title="@(_audit is not null && _audit.Total == 0 ? "No matching audit records to export" : "Export CSV")" aria-label="Export CSV" @onclick="DownloadAuditAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Export CSV ({(ListQueryPending ? "…" : _audit?.Total.ToString() ?? "…")})")</button></div>
             </div>
         </section>
-        @if ((_loading || ListQueryPending) && _audit is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading audit…" Variant="TniSkeletonVariant.Table" Columns="6" Rows="6" /></section> }
+        @if ((_loading || ListQueryPending) && _audit is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading audit…" Variant="TniSkeletonVariant.Table" Columns="4" Rows="6" /></section> }
         else if (_audit is not null)
         {
             <div class="relative space-y-5 sm:space-y-6">
-            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading audit…" Variant="TniSkeletonVariant.Table" Columns="6" Rows="6" /></div> }
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading audit…" Variant="TniSkeletonVariant.Table" Columns="4" Rows="6" /></div> }
             <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <AdminStatCard Label="Admin identity" Value="@_audit.AdminIdentity" Hint="Only this account can open Admin" />
                 <AdminStatCard Label="Matching admin actions" Value="@_audit.Total.ToString("#,##0")" Hint="@($"of {_audit.AdminAuditTotal:#,##0} total")" />
@@ -471,7 +471,7 @@
             </section>
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Administrator audit</h2>
-                <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th class="@Th">When</th><th class="@Th">Actor</th><th class="@Th">Action</th><th class="@Th">Details</th></tr></thead>
+                <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th scope="col" class="@Th">When</th><th scope="col" class="@Th">Actor</th><th scope="col" class="@Th">Action</th><th scope="col" class="@Th">Details</th></tr></thead>
                 <tbody>@foreach (var row in _audit.AdminAudit) { <tr><td class="@Td">@LocalDateTime(row.OccurredAtUtc)</td><td class="@Td">@row.ActorEmail</td><td class="@Td"><span class="@Badge">@Humanize(row.Action)</span></td><td class="min-w-64 max-w-xl whitespace-normal break-words border-r border-blue-100 px-3 py-2 align-middle text-slate-700 last:border-r-0" title="@AuditDetails(row.Details)">@AuditDetails(row.Details)</td></tr> }</tbody></table></div>
                 @if (_audit.AdminAudit.Count == 0) { <EmptyState Compact="true" Title="@EmptyTitle("audit records")" Message="@EmptyMessage("Admin actions will be recorded here as they happen.")" /> }
                 <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_audit.Total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
@@ -493,11 +493,11 @@
 
             </div>
         </section>
-        @if (_loading && _health is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading system health…" Variant="TniSkeletonVariant.Cards" Rows="6" /></section> }
+        @if (_loading && _health is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading system health…" Variant="TniSkeletonVariant.Table" Columns="7" Rows="6" /></section> }
         else if (_health is not null)
         {
             <div class="relative space-y-5 sm:space-y-6">
-            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading system health…" Variant="TniSkeletonVariant.Cards" Rows="6" /></div> }
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading system health…" Variant="TniSkeletonVariant.Table" Columns="7" Rows="6" /></div> }
             <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <AdminStatCard Label="Database" Value="@_health.Database" Hint="@($"{_health.PendingMigrations.Count} pending migrations")" />
                 <AdminStatCard Label="Server time" Value="@LocalDateTime(_health.ServerTimeUtc)" Hint="Shown in your local timezone" />
@@ -510,8 +510,8 @@
             }
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Recent claim processing jobs</h2>
-                <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th class="@Th">Application ID</th><th class="@Th">Status</th><th class="@Th">Progress</th><th class="@Th">Attempts</th><th class="@Th">Next attempt</th><th class="@Th">Updated</th><th class="@Th">Action</th></tr></thead>
-                <tbody>@foreach (var job in _health.RecentProcessingJobs) { <tr><td class="@Td">@(string.IsNullOrWhiteSpace(job.ApplicationNumber) ? "—" : job.ApplicationNumber)</td><td class="@Td"><span class="@Badge">@Humanize(job.Status)</span></td><td class="@Td">@($"{job.ProgressPercent}% · {Humanize(job.ProgressStage)}")</td><td class="@Td">@($"{job.AttemptCount} / {job.MaxAttempts}")</td><td class="@Td">@LocalDateTime(job.NextAttemptAtUtc)</td><td class="@Td">@LocalDateTime(job.UpdatedAtUtc)</td><td class="@Td"><a class="inline-flex min-h-9 items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 transition hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" title="Open related claim" href="/hr/claims/@job.ApplicationId">@Icon("M4 12h15m-6-6 6 6-6 6")Claim</a>@if (job.Status is "Failed" or "Pending") { <button type="button" class="ml-2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-blue-200 px-2.5 py-1 font-semibold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" title="Requeue claim processing" aria-label="Requeue claim processing" @onclick="() => AskConfirm(RequeueTitle, RequeueMessage, () => RequeueApplicationAsync(job.ApplicationId), false)">Requeue</button> }</td></tr> }</tbody></table></div>
+                <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th scope="col" class="@Th">Application ID</th><th scope="col" class="@Th">Status</th><th scope="col" class="@Th">Progress</th><th scope="col" class="@Th">Attempts</th><th scope="col" class="@Th">Next attempt</th><th scope="col" class="@Th">Updated</th><th scope="col" class="@Th">Action</th></tr></thead>
+                <tbody>@foreach (var job in _health.RecentProcessingJobs) { <tr><td class="@Td">@(string.IsNullOrWhiteSpace(job.ApplicationNumber) ? "—" : job.ApplicationNumber)</td><td class="@Td"><span class="@Badge">@Humanize(job.Status)</span></td><td class="@Td">@($"{job.ProgressPercent}% · {Humanize(job.ProgressStage)}")</td><td class="@Td">@($"{job.AttemptCount} / {job.MaxAttempts}")</td><td class="@Td">@LocalDateTime(job.NextAttemptAtUtc)</td><td class="@Td">@LocalDateTime(job.UpdatedAtUtc)</td><td class="sticky right-0 whitespace-nowrap bg-white px-3 py-2 align-middle shadow-[-8px_0_12px_-8px_rgba(15,23,42,0.35)]"><span class="flex flex-nowrap items-center gap-2"><a class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 transition hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" title="Open related claim" href="/hr/claims/@job.ApplicationId">@Icon("M4 12h15m-6-6 6 6-6 6")Claim</a>@if (job.Status is "Failed" or "Pending") { <button type="button" class="ml-2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-blue-200 px-2.5 py-1 font-semibold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" title="Requeue claim processing" aria-label="Requeue claim processing" @onclick="() => AskConfirm(RequeueTitle, RequeueMessage, () => RequeueApplicationAsync(job.ApplicationId), false)">Requeue</button> }</span></td></tr> }</tbody></table></div>
                 <AdminPager Page="@_processingPage" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_health.ProcessingTotal" Loading="@_loading" OnPageChanged="ChangeProcessingPageAsync" />
             </section>
             <section class="grid gap-4 xl:grid-cols-2">
@@ -620,7 +620,7 @@
                             }
                             else if (setting.Key.Equals("Saarthi.WelcomeMessage", StringComparison.OrdinalIgnoreCase))
                             {
-                                <span class="mt-1 block"><TniProfessionalTextArea Value="@setting.Value" ValueChanged="value => OnSettingTextChanged(setting, value)" CommitOnInput="true" Context="Saarthi welcome message" Placeholder="Write the Saarthi welcome message…" AriaLabel="Saarthi welcome message" Rows="3" MaxLength="1000" CssClass="min-h-24 w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" /></span>
+                                <span class="mt-1 block"><TniProfessionalTextArea Value="@setting.Value" ValueChanged="value => OnSettingTextChanged(setting, value)" CommitOnInput="true" Context="Saarthi welcome message" Placeholder="Write the Saarthi welcome message…" AriaLabel="Saarthi welcome message" Rows="3" MaxLength="1000" CssClass="min-h-24 w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" /></span>
                             }
                             else
                             {

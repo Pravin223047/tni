@@ -3,7 +3,8 @@ namespace TNI.Blazor.Services.Training;
 public sealed class TrainingApplicationsService(AuthenticatedApiClient api)
 {
  public async Task<List<TrainingApplicationModel>> MineAsync()=>await api.GetAsync<List<TrainingApplicationModel>>("api/training-applications/mine")??[];
- public async Task<List<TrainingApplicationModel>> HrAsync(string? search=null,string? status=null)=>await api.GetAsync<List<TrainingApplicationModel>>($"api/training-applications/hr?search={Uri.EscapeDataString(search??"")}&status={Uri.EscapeDataString(status??"")}")??[];
+ public async Task<List<TrainingApplicationModel>> HrAsync(string? search=null,string? status=null)=>(await HrPagedAsync(search,status,1,3)).Items;
+ public async Task<TrainingPagedResult> HrPagedAsync(string? search=null,string? status=null,int page=1,int pageSize=10)=>await api.GetAsync<TrainingPagedResult>($"api/training-applications/hr?search={Uri.EscapeDataString(search??"")}&status={Uri.EscapeDataString(status??"")}&page={page}&pageSize={pageSize}")??new();
  public async Task<TrainingApplicationModel> DetailAsync(Guid id)=>await api.GetAsync<TrainingApplicationModel>($"api/training-applications/{id}")??throw new InvalidDataException("Training application not found.");
  public async Task<TrainingApplicationModel> CreateAsync(TrainingSaveRequest r)=>await api.PostAsync<TrainingSaveRequest,TrainingApplicationModel>("api/training-applications",r)??throw new InvalidDataException("Save failed.");
  public async Task<TrainingApplicationModel> UpdateAsync(Guid id,TrainingSaveRequest r)=>await api.PutAsync<TrainingSaveRequest,TrainingApplicationModel>($"api/training-applications/{id}",r)??throw new InvalidDataException("Save failed.");

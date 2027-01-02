@@ -1,7 +1,91 @@
 @using TNI.Blazor.Models.Training
-@if (Items is null){<div class="w-full overflow-hidden rounded-3xl border border-white/80 bg-white/95 shadow-sm"><TniSkeleton Label="Loading training applications…" Variant="TniSkeletonVariant.Table" Columns="7" Rows="5" /></div>}
-else if (Items.Count==0){<EmptyState Title="No training applications found" Message="@EmptyText" />}
-else{<div class="overflow-x-auto rounded-3xl border border-white/80 bg-white/90 shadow-sm"><table class="min-w-full text-left text-sm"><thead class="bg-blue-50 text-xs uppercase tracking-wide text-blue-900"><tr><th class="px-5 py-4">Application ID</th><th class="px-5 py-4">Certification</th><th class="px-5 py-4">Participants</th><th class="px-5 py-4">Estimated Cost</th><th class="px-5 py-4">Status</th><th class="px-5 py-4">Updated</th><th class="px-5 py-4"></th></tr></thead><tbody>
-@foreach(var a in Items){<tr class="border-t border-slate-100 hover:bg-blue-50/50"><td class="px-5 py-4 font-semibold text-slate-900">@a.ApplicationNumber</td><td class="px-5 py-4"><span class="font-semibold">@a.CertificationName</span><span class="block text-xs text-slate-500">@a.CertificationType · @a.Mode · @a.PriorityDays days</span></td><td class="px-5 py-4">@a.ParticipantCount</td><td class="px-5 py-4">₹@a.TotalEstimatedCost.ToString("N2")</td><td class="px-5 py-4"><span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">@StatusLabel(a.Status)</span></td><td class="px-5 py-4">@a.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy")</td><td class="px-5 py-4"><a class="font-bold text-blue-700 hover:underline" href="@($"/training-applications/{a.Id}{DetailQuery}")">Open</a></td></tr>}
-</tbody></table></div>}
-@code{[Parameter]public List<TrainingApplicationModel>? Items{get;set;}[Parameter]public string DetailQuery{get;set;}="";[Parameter]public string EmptyText{get;set;}="Create a new training application to begin.";private static string StatusLabel(string s)=>s switch{"InReview"=>"In Review","RequiresInfo"=>"Requires Info","ClaimSubmitted"=>"Claim Submitted","InVerification"=>"In Verification","ClaimApproved"=>"Claim Approved","ClaimRejected"=>"Claim Rejected","Approved"=>"Approved — Acknowledgement Pending","SponsorshipActive"=>"Sponsorship Active","SponsorshipCancelled"=>"Sponsorship Cancelled",_=>s};}
+@* Shared Training queue: cards below lg (8-column table crushed cells
+   and pushed Open off-screen at phone/tablet widths), table only
+   where it fits. Server-paged when Total/OnPageChanged supplied,
+   otherwise client-paged so long lists never render whole. *@
+@if (Items is null)
+{
+    <div class="w-full overflow-hidden rounded-3xl border border-white/80 bg-white/95 shadow-sm"><TniSkeleton Label="Loading training applications…" Variant="TniSkeletonVariant.Table" Columns="8" Rows="5" /></div>
+}
+else if (Items.Count == 0 && (Total ?? 0) == 0)
+{
+    <EmptyState Title="No training applications found" Message="@EmptyText" ActionHref="@EmptyActionHref" ActionText="@EmptyActionText" />
+}
+else
+{
+    <p class="text-sm font-semibold text-slate-600" aria-live="polite">Showing @First–@Last of @EffectiveTotal training application@(EffectiveTotal == 1 ? "" : "s")</p>
+    <div class="mt-3 space-y-3 lg:hidden">
+        @foreach (var a in PageItems)
+        {
+            <article class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0"><p class="break-all font-bold text-slate-900">@a.ApplicationNumber</p><p class="mt-1 font-semibold text-slate-800">@a.CertificationName</p><p class="text-xs text-slate-500">@a.CertificationType · @a.Mode · @a.PriorityDays days</p></div>
+                    <span class="rounded-full px-3 py-1 text-xs font-bold @BadgeClass(a.Status)">@StatusLabel(a.Status)</span>
+                </div>
+                <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                    <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Employee</dt><dd class="mt-0.5 break-words font-medium text-slate-800">@EmployeeLabel(a)</dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Estimated cost</dt><dd class="mt-0.5 font-medium text-slate-800">₹@a.TotalEstimatedCost.ToString("N2")</dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Participants</dt><dd class="mt-0.5 font-medium text-slate-800">@a.ParticipantCount</dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Updated</dt><dd class="mt-0.5 font-medium text-slate-800">@a.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy")</dd></div>
+                    @if (!string.IsNullOrWhiteSpace(a.SponsorshipReference)) { <div class="col-span-2"><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Sponsorship reference</dt><dd class="mt-0.5 break-all font-medium text-slate-800">@a.SponsorshipReference</dd></div> }
+                </dl>
+                <a class="mt-4 inline-flex min-h-11 items-center rounded-xl bg-blue-50 px-4 py-2 text-sm font-bold text-blue-700 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200" href="@($"/training-applications/{a.Id}{DetailQuery}")" aria-label="@($"Open training application {a.ApplicationNumber}")">Open</a>
+            </article>
+        }
+    </div>
+    <div class="mt-3 hidden overflow-x-auto rounded-3xl border border-white/80 bg-white/90 shadow-sm lg:block">
+        <table class="min-w-full text-left text-sm"><caption class="sr-only">Training applications</caption>
+            <thead class="bg-blue-50 text-xs uppercase tracking-wide text-blue-900"><tr><th scope="col" class="px-5 py-4">Application ID</th><th scope="col" class="px-5 py-4">Employee</th><th scope="col" class="px-5 py-4">Certification</th><th scope="col" class="px-5 py-4">Participants</th><th scope="col" class="px-5 py-4">Estimated Cost</th><th scope="col" class="px-5 py-4">Status</th><th scope="col" class="px-5 py-4">Updated</th><th scope="col" class="px-5 py-4"><span class="sr-only">Action</span></th></tr></thead>
+            <tbody>
+            @foreach (var a in PageItems)
+            {
+                <tr class="border-t border-slate-100 hover:bg-blue-50/50">
+                    <td class="px-5 py-4 font-semibold text-slate-900">@a.ApplicationNumber@if (!string.IsNullOrWhiteSpace(a.SponsorshipReference)) { <span class="block text-xs font-medium text-slate-500">@a.SponsorshipReference</span> }</td>
+                    <td class="px-5 py-4"><span class="font-semibold">@EmployeeLabel(a)</span>@if (!string.IsNullOrWhiteSpace(a.EmployeeEmail)) { <span class="block text-xs text-slate-500">@a.EmployeeEmail</span> }</td>
+                    <td class="px-5 py-4"><span class="font-semibold">@a.CertificationName</span><span class="block text-xs text-slate-500">@a.CertificationType · @a.Mode · @a.PriorityDays days</span></td>
+                    <td class="px-5 py-4">@a.ParticipantCount</td><td class="px-5 py-4">₹@a.TotalEstimatedCost.ToString("N2")</td>
+                    <td class="px-5 py-4"><span class="whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold @BadgeClass(a.Status)">@StatusLabel(a.Status)</span></td>
+                    <td class="whitespace-nowrap px-5 py-4">@a.UpdatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                    <td class="px-5 py-4"><a class="inline-flex min-h-11 items-center rounded-xl bg-blue-50 px-4 py-2 font-bold text-blue-700 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200" href="@($"/training-applications/{a.Id}{DetailQuery}")" aria-label="@($"Open training application {a.ApplicationNumber}")">Open</a></td>
+                </tr>
+            }
+            </tbody></table>
+    </div>
+    @if (Pages > 1)
+    {
+        <nav aria-label="Training applications pagination" class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm font-semibold text-slate-600">Page @EffectivePage of @Pages</p>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-50" disabled="@(EffectivePage <= 1)" @onclick="() => GoToPageAsync(1)">First</button>
+                <button type="button" class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-50" disabled="@(EffectivePage <= 1)" @onclick="() => GoToPageAsync(EffectivePage - 1)">Previous</button>
+                <button type="button" class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-50" disabled="@(EffectivePage >= Pages)" @onclick="() => GoToPageAsync(EffectivePage + 1)">Next</button>
+                <button type="button" class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-50" disabled="@(EffectivePage >= Pages)" @onclick="() => GoToPageAsync(Pages)">Last</button>
+            </div>
+        </nav>
+    }
+}
+@code {
+    [Parameter] public List<TrainingApplicationModel>? Items { get; set; }
+    [Parameter] public string DetailQuery { get; set; } = "";
+    [Parameter] public string EmptyText { get; set; } = "Create a new training application to begin.";
+    [Parameter] public string? EmptyActionHref { get; set; }
+    [Parameter] public string? EmptyActionText { get; set; }
+    [Parameter] public int? Total { get; set; }
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int PageSize { get; set; } = 10;
+    [Parameter] public EventCallback<int> OnPageChanged { get; set; }
+    private int _clientPage = 1;
+    private List<TrainingApplicationModel>? _lastItems;
+    private bool ServerPaged => OnPageChanged.HasDelegate;
+    private int EffectiveTotal => Total ?? Items?.Count ?? 0;
+    private int Pages => Math.Max(1, (int)Math.Ceiling(EffectiveTotal / (double)Math.Max(1, PageSize)));
+    private int EffectivePage => Math.Clamp(ServerPaged ? Page : _clientPage, 1, Pages);
+    private List<TrainingApplicationModel> PageItems => Items is null ? [] : ServerPaged ? Items : Items.Skip((EffectivePage - 1) * PageSize).Take(PageSize).ToList();
+    private int First => EffectiveTotal == 0 ? 0 : (EffectivePage - 1) * PageSize + 1;
+    private int Last => Math.Min(EffectiveTotal, First + PageItems.Count - 1);
+    protected override void OnParametersSet() { if (!ReferenceEquals(_lastItems, Items)) { _lastItems = Items; _clientPage = 1; } }
+    private async Task GoToPageAsync(int page) { page = Math.Clamp(page, 1, Pages); if (ServerPaged) await OnPageChanged.InvokeAsync(page); else _clientPage = page; }
+    private static string EmployeeLabel(TrainingApplicationModel a) => !string.IsNullOrWhiteSpace(a.EmployeeName) ? $"{a.EmployeeName} ({a.EmployeeId})" : a.EmployeeId;
+    private static string StatusLabel(string s) => s switch { "InReview" => "In Review", "RequiresInfo" => "Requires Info", "ClaimSubmitted" => "Claim Submitted", "InVerification" => "In Verification", "ClaimApproved" => "Claim Approved", "ClaimRejected" => "Claim Rejected", "Approved" => "Approved — Acknowledgement Pending", "SponsorshipActive" => "Sponsorship Active", "SponsorshipCancelled" => "Sponsorship Cancelled", _ => s };
+    private static string BadgeClass(string s) => s switch { "Approved" or "SponsorshipActive" or "ClaimApproved" or "Completed" => "bg-emerald-100 text-emerald-800", "Rejected" or "ClaimRejected" or "SponsorshipCancelled" => "bg-rose-100 text-rose-800", "RequiresInfo" => "bg-amber-100 text-amber-800", "Draft" => "bg-slate-200 text-slate-700", _ => "bg-blue-100 text-blue-800" };
+}

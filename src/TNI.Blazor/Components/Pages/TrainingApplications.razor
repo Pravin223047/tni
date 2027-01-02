@@ -7,8 +7,49 @@
 @inject TrainingApplicationsService Service
 <PageTitle>Training Applications | TNI Intelligence</PageTitle>
 <div class="w-full space-y-6">
-<header class="rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 sm:p-8"><div class="flex flex-wrap items-center justify-between gap-4"><div><p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Training Module</p><h1 class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Training Applications</h1><p class="mt-2 text-sm text-slate-600">Apply for training, receive AI summary and HR decision, then continue to claim reimbursement after approval.</p></div><a href="/training-applications/new" class="rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700">+ New Training Application</a></div><div class="mt-5 flex flex-wrap gap-3"><input class="block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 min-w-64 flex-1 sm:max-w-md" placeholder="Search Application ID or certification" value="@_searchInitial" @oninput="OnSearchInput" @onkeydown="OnSearchKeyDown" /><button class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white" @onclick="ApplySearch">Search</button></div></header>
-@if(_error is not null){<div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">@_error <button class="underline" @onclick="LoadAsync">Retry</button></div>}
-<TrainingApplicationList Items="Filtered" EmptyText="No training applications match this search." />
+<header class="rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+<div class="flex flex-wrap items-center justify-between gap-4"><div><p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Training Module</p><h1 class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Training Applications</h1><p class="mt-2 text-sm text-slate-600">Apply for training, receive AI summary and HR decision, then continue to claim reimbursement after approval.</p></div><a href="/training-applications/new" class="inline-flex min-h-11 items-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-800">+ New Training Application</a></div>
+<TrainingSearchBar Value="@_search" ValueChanged="OnSearchChanged" OnSubmit="ApplySearch" ShowStatus="true" Status="@_status" StatusChanged="s => _status = s" />
+</header>
+@if (_error is not null)
+{
+    <div role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800"><span>@_error</span><button type="button" class="min-h-11 rounded-xl border border-red-300 bg-white px-4 py-2 font-bold text-red-700" @onclick="LoadAsync">Retry</button></div>
+}
+else
+{
+    <TrainingApplicationList Items="Filtered" EmptyText="@EmptyText" EmptyActionHref="@(string.IsNullOrWhiteSpace(_appliedSearch) && string.IsNullOrWhiteSpace(_status) ? "/training-applications/new" : null)" EmptyActionText="New Training Application" />
+}
 </div>
-@code{[SupplyParameterFromQuery(Name="search")]public string? SearchQuery{get;set;}private List<TrainingApplicationModel>? _items;private string _search="";private string _searchInitial="";private List<TrainingApplicationModel>? Filtered=>_items is null?null:string.IsNullOrWhiteSpace(_search)?_items:_items.Where(x=>x.ApplicationNumber.Contains(_search,StringComparison.OrdinalIgnoreCase)||x.CertificationName.Contains(_search,StringComparison.OrdinalIgnoreCase)||x.CertificationType.Contains(_search,StringComparison.OrdinalIgnoreCase)||x.EmployeeId.Contains(_search,StringComparison.OrdinalIgnoreCase)||x.Status.Contains(_search.Replace(" ",""),StringComparison.OrdinalIgnoreCase)||(x.SponsorshipReference??"").Contains(_search,StringComparison.OrdinalIgnoreCase)||x.Id.ToString("D").Contains(_search,StringComparison.OrdinalIgnoreCase)).ToList();private void OnSearchInput(ChangeEventArgs args)=>_search=args.Value?.ToString()??string.Empty;private void ApplySearch(){_searchInitial=_search;}private void OnSearchKeyDown(KeyboardEventArgs args){if(args.Key=="Enter")ApplySearch();}private string? _error;protected override async Task OnInitializedAsync(){_search=SearchQuery??"";_searchInitial=_search;await LoadAsync();}private async Task LoadAsync(){_error=null;try{_items=await Service.MineAsync();}catch(Exception ex){_items=[];_error="Training applications could not be loaded. "+ex.Message;}}}
+@code {
+    [SupplyParameterFromQuery(Name = "search")] public string? SearchQuery { get; set; }
+    private List<TrainingApplicationModel>? _items;
+    private string _search = ""; private string _appliedSearch = ""; private string _status = ""; private string? _error;
+    private int _debounce;
+    private string EmptyText => string.IsNullOrWhiteSpace(_appliedSearch) && string.IsNullOrWhiteSpace(_status)
+        ? "Create a new training application to begin."
+        : "No training applications match this search or status. Try changing or clearing them.";
+    private List<TrainingApplicationModel>? Filtered => _items is null ? null : _items.Where(Matches).ToList();
+    private bool Matches(TrainingApplicationModel x)
+    {
+        if (!string.IsNullOrWhiteSpace(_status) && !string.Equals(x.Status, _status, StringComparison.OrdinalIgnoreCase)) return false;
+        if (string.IsNullOrWhiteSpace(_appliedSearch)) return true;
+        var t = _appliedSearch.Trim();
+        return x.ApplicationNumber.Contains(t, StringComparison.OrdinalIgnoreCase)
+            || x.CertificationName.Contains(t, StringComparison.OrdinalIgnoreCase)
+            || x.CertificationType.Contains(t, StringComparison.OrdinalIgnoreCase)
+            || x.EmployeeId.Contains(t, StringComparison.OrdinalIgnoreCase)
+            || x.Status.Contains(t.Replace(" ", ""), StringComparison.OrdinalIgnoreCase)
+            || (x.SponsorshipReference ?? "").Contains(t, StringComparison.OrdinalIgnoreCase)
+            || x.Id.ToString("D").Contains(t, StringComparison.OrdinalIgnoreCase);
+    }
+    private async Task OnSearchChanged(string value)
+    {
+        _search = value;
+        var seq = ++_debounce;
+        await Task.Delay(350);
+        if (seq == _debounce) ApplySearch();
+    }
+    private void ApplySearch() { _debounce++; _appliedSearch = _search; }
+    protected override async Task OnInitializedAsync() { _search = SearchQuery ?? ""; _appliedSearch = _search; await LoadAsync(); }
+    private async Task LoadAsync() { _error = null; try { _items = await Service.MineAsync(); } catch (Exception ex) { _items = []; _error = "Training applications could not be loaded. " + ex.Message; } }
+}

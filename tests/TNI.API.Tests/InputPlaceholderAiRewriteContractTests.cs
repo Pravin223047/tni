@@ -122,6 +122,53 @@ public sealed partial class InputPlaceholderAiRewriteContractTests
         Assert.DoesNotContain("_text = FormatValue(Value);\n            return;", picker);
     }
 
+
+    [Fact]
+    public void OverallUiAuditMajorsStayFixed()
+    {
+        // Notification panel must not clip off-screen on phones: the bell
+        // is not at the right edge, so below sm the panel is fixed inset.
+        var notifications = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
+        Assert.Contains("max-sm:fixed max-sm:inset-x-3", notifications);
+        Assert.Contains("aria-controls=\"tni-notifications-panel\"", notifications);
+        // Training queue: mobile cards, server pagination (no silent cap).
+        var list = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TrainingApplicationList.razor");
+        Assert.Contains("lg:hidden", list);
+        Assert.Contains("Training applications pagination", list);
+        var controller = RepoFile("src", "TNI.API", "Controllers", "TrainingApplicationsController.cs");
+        Assert.DoesNotContain("Take(200)", controller);
+        Assert.Contains("Skip((page-1)*pageSize).Take(pageSize)", controller);
+        // Admin training suggestion: Approved is acknowledgement-pending.
+        var adminLayout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("(true, \"Approved\") => \"Approved — Acknowledgement Pending\"", adminLayout);
+        // Documents must not claim empty while a switch is loading.
+        var documents = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Documents.razor");
+        Assert.Contains("_documentsLoading", documents);
+        Assert.Contains("OnRetry=\"RetryWorkspaceAsync\"", documents);
+        // Training form labels are associated and load failure is not editable.
+        var form = RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationForm.razor");
+        Assert.Contains("for=\"training-sponsorship\"", form);
+        Assert.Contains("_loadFailed", form);
+        // HR filter grid must not crush search at tablet width.
+        var hrClaims = RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaims.razor");
+        Assert.Contains("lg:grid-cols-[minmax(0,1fr)_13rem_12rem_auto]", hrClaims);
+    }
+
+    [Fact]
+    public void EveryPdfUsesProvidedBackgroundAndYashLogoSignatureFallback()
+    {
+        var assets = RepoFile("src", "TNI.Infrastructure", "Reports", "PdfAssets.cs");
+        Assert.Contains("pdf-background.webp", assets);
+        Assert.Contains("yash-logo.webp", assets);
+        foreach (var generator in new[] { "ApplicationReportPdfGenerator.cs", "FinalDecisionPdfGenerator.cs", "SponsorshipLetterPdfGenerator.cs" })
+            Assert.Contains("PdfAssets.Background()", RepoFile("src", "TNI.Infrastructure", "Reports", generator));
+        var sponsorship = RepoFile("src", "TNI.Infrastructure", "Reports", "SponsorshipLetterPdfGenerator.cs");
+        Assert.Contains("page.Background().Image(background).FitArea()", sponsorship);
+        Assert.Contains("d.SignatureBytes is { Length: > 0 } ? d.SignatureBytes : logo", sponsorship);
+        var finalDecision = RepoFile("src", "TNI.Infrastructure", "Reports", "FinalDecisionPdfGenerator.cs");
+        Assert.Contains("data.SignatureBytes = PdfAssets.YashLogo()", finalDecision);
+    }
+
     private static int CountOccurrences(string source, string value) =>
         source.Split(value, StringSplitOptions.None).Length - 1;
 

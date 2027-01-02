@@ -20,7 +20,10 @@ public sealed class SponsorshipLetterPdfGenerator : ISponsorshipLetterPdfGenerat
     public byte[] Generate(SponsorshipLetterData d)
     {
         ArgumentNullException.ThrowIfNull(d);
-        var logo = LoadLogo();
+        var logo = PdfAssets.YashLogo();
+        var background = PdfAssets.Background();
+        // YASH logo stands in as the signature until Admin uploads one.
+        var signature = d.SignatureBytes is { Length: > 0 } ? d.SignatureBytes : logo;
         var issueDate = d.GeneratedAtUtc.ToUniversalTime();
         var amount = d.TotalEstimatedCost == decimal.Truncate(d.TotalEstimatedCost)
             ? d.TotalEstimatedCost.ToString("N0", CultureInfo.InvariantCulture)
@@ -36,6 +39,8 @@ public sealed class SponsorshipLetterPdfGenerator : ISponsorshipLetterPdfGenerat
                 page.MarginTop(34);
                 page.MarginBottom(30);
                 page.DefaultTextStyle(x => x.FontSize(10).LineHeight(1.28f).FontColor(Colors.Black));
+                // Same provided PDF background image as every other PDF.
+                page.Background().Image(background).FitArea();
 
                 page.Content().Column(col =>
                 {
@@ -96,10 +101,9 @@ public sealed class SponsorshipLetterPdfGenerator : ISponsorshipLetterPdfGenerat
                     col.Item().Text("For YASH Technologies Pvt. Ltd.");
                     col.Item().PaddingTop(4).Row(row =>
                     {
-                        row.ConstantItem(170).Height(58).AlignLeft().AlignMiddle().Element(signature =>
+                        row.ConstantItem(170).Height(58).AlignLeft().AlignMiddle().Element(signatureBox =>
                         {
-                            if (d.SignatureBytes is { Length: > 0 })
-                                signature.Image(d.SignatureBytes).FitArea();
+                            signatureBox.Image(signature).FitArea();
                         });
                         row.ConstantItem(92).Height(72).Element(Stamp);
                         if (d.IsCancelled)
@@ -151,13 +155,4 @@ public sealed class SponsorshipLetterPdfGenerator : ISponsorshipLetterPdfGenerat
     private static string ValueOrDash(string value) =>
         string.IsNullOrWhiteSpace(value) ? "-" : value.Trim();
 
-    private static byte[]? LoadLogo()
-    {
-        using var stream = typeof(SponsorshipLetterPdfGenerator).Assembly
-            .GetManifestResourceStream("TNI.Infrastructure.Assets.yash-logo.webp");
-        if (stream is null) return null;
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        return memory.ToArray();
-    }
 }

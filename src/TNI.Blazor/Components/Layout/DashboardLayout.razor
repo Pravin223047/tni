@@ -277,15 +277,15 @@
                              alt="YASH Technologies logo"
                              class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
                         <div id="employee-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
-                            <span class="sr-only">Search application IDs, references and certifications</span>
-                            <button type="button" data-employee-search-icon="true" title="Search applications" aria-label="Search applications" @onclick="SearchEmployee" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
+                            <label class="sr-only" for="employee-claim-search">@(isHrTrainingPage || isTrainingPage ? "Search training applications" : "Search applications")</label>
+                            <button type="button" data-employee-search-icon="true" title="@(isHrTrainingPage || isTrainingPage ? "Search training applications" : "Search applications")" aria-label="@(isHrTrainingPage || isTrainingPage ? "Search training applications" : "Search applications")" @onclick="SearchEmployee" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
                             <input id="employee-claim-search" data-employee-global-search="true" data-global-search-target="@(isHrTrainingPage ? "/hr/training-applications" : isTrainingPage ? "/training-applications" : isHrReviewer ? "/hr/claims" : "/applications")" value="@(_headerInitial ?? string.Empty)" @key="_searchInputKey" @ref="_headerSearchInput"
-                                   type="text" role="searchbox"
+                                   type="text" role="combobox" aria-expanded="@((!_searchDropdownDismissed && _globalResults.Count > 0).ToString().ToLowerInvariant())" aria-controls="employee-global-results" aria-activedescendant="@(_globalResults.Count > 0 ? $"employee-global-result-{Math.Clamp(_globalSelectedIndex, 0, _globalResults.Count - 1)}" : null)" aria-label="@(isHrTrainingPage || isTrainingPage ? "Search training applications by Application ID, sponsorship reference or certification" : "Search applications by Application ID, reference or certification")"
                                    autocomplete="off"
-                                   placeholder="Search application ID, reference or certification..."
+                                   placeholder="@(isHrTrainingPage || isTrainingPage ? "Search training Application ID or certification..." : "Search application ID, reference or certification...")"
                                    @oninput="HandleGlobalSearchInputAsync"
                                    @onkeydown="HandleSearchKeyDown"
-                                   class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                                   class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                             @if (!string.IsNullOrEmpty(_headerTerm))
                             {
                                 <button type="button" @onclick="ClearHeaderSearchAsync" @onmousedown:preventDefault title="Clear search"
@@ -305,10 +305,11 @@
                             }
                         @if (!_searchDropdownDismissed && _globalResults.Count > 0)
                             {
-                                <div role="listbox" aria-label="Global search results" class="pointer-events-none absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl [&>button]:pointer-events-auto">
-                                    @foreach (var result in _globalResults)
+                                <div id="employee-global-results" role="listbox" aria-label="Global search results" class="pointer-events-none absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl [&>button]:pointer-events-auto">
+                                    @for (var resultIndex = 0; resultIndex < _globalResults.Count; resultIndex++)
                                     {
-                                        <button type="button" role="option" aria-selected="@((result == SelectedGlobalResult).ToString().ToLowerInvariant())" @onmousedown:preventDefault @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 @(result == SelectedGlobalResult ? "bg-blue-100" : "")">
+                                        var result = _globalResults[resultIndex];
+                                        <button type="button" tabindex="-1" id="employee-global-result-@resultIndex" role="option" aria-selected="@((result == SelectedGlobalResult).ToString().ToLowerInvariant())" @onmousedown:preventDefault @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 @(result == SelectedGlobalResult ? "bg-blue-100" : "")">
                                             <span class="block truncate text-sm font-semibold text-slate-800">@result.CertificationName</span>
                                             <span class="block truncate text-xs text-slate-500">@result.ApplicationNumber · Ref: @result.ApprovalReference · @GlobalStatusLabel(result.Status, result.Category)</span>
                                         </button>

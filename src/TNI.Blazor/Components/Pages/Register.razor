@@ -63,7 +63,7 @@
                                @bind-Value="_form.EmployeeId"
                                autocomplete="username"
                                placeholder="Enter employee ID"
-                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
                     <div id="employee-id-error" class="mt-1 text-xs text-rose-700">
                         <ValidationMessage For="@(() => _form.EmployeeId)" />
                     </div>
@@ -83,7 +83,7 @@
                                aria-describedby="email-error"
                                autocomplete="email"
                                placeholder="employee@yash.com"
-                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
                     <div id="email-error" class="mt-1 text-xs text-rose-700">
                         <ValidationMessage For="@(() => _form.Email)" />
                     </div>
@@ -102,7 +102,7 @@
                                aria-describedby="full-name-error"
                                autocomplete="name"
                                placeholder="Enter your full name"
-                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                               class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
                     <div id="full-name-error" class="mt-1 text-xs text-rose-700">
                         <ValidationMessage For="@(() => _form.FullName)" />
                     </div>
@@ -118,7 +118,7 @@
                                    AutoFocus="@IsInvalid(nameof(RegistrationForm.Password))"
                                    AriaInvalid="@IsInvalid(nameof(RegistrationForm.Password))"
                                    AriaDescribedBy="password-requirements password-error"
-                                   InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                                   InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
                     <div id="password-error" class="mt-1 text-xs text-rose-700">
                         <ValidationMessage For="@(() => _form.Password)" />
                     </div>
@@ -134,7 +134,7 @@
                                    AutoFocus="@IsInvalid(nameof(RegistrationForm.ConfirmPassword))"
                                    AriaInvalid="@IsInvalid(nameof(RegistrationForm.ConfirmPassword))"
                                    AriaDescribedBy="confirm-password-error"
-                                   InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                                   InputClass="h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
                     <div id="confirm-password-error" class="mt-1 text-xs text-rose-700">
                         <ValidationMessage For="@(() => _form.ConfirmPassword)" />
                     </div>

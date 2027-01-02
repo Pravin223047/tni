@@ -5,3 +5,4 @@ public sealed class TrainingApplicationModel{public Guid Id{get;set;}public stri
 public sealed record TrainingSaveRequest(string Sponsorship,string Mode,int PriorityDays,string Designation,string Location,string CertificationType,string CertificationName,string Subtopic,string Objective,string NeedForTraining,string BusinessJustification,string BusinessPoc,decimal Cost,decimal CostOfCertification,string AreaOfImprovement,string CurrentProficiency,string ExpectedProficiency,List<TrainingParticipantModel> Participants,bool Submit);
 public sealed record TrainingDecisionRequest(string Decision,string Remarks);
 public sealed record TrainingManualAcknowledgementRequest(string Remarks);
+public sealed class TrainingPagedResult{public List<TrainingApplicationModel> Items{get;set;}=[];public int Total{get;set;}public int Page{get;set;}=1;public int PageSize{get;set;}=10;}

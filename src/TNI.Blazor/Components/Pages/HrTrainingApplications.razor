@@ -8,24 +8,34 @@
 <PageTitle>HR Training Review | TNI Intelligence</PageTitle>
 <div class="w-full space-y-6">
 <header class="rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 sm:p-8"><p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">HR Workspace</p><h1 class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">HR Training Review</h1><p class="mt-2 text-sm text-slate-600">Review AI summary and approve, reject or request information.</p>
-<div class="mt-5 flex flex-wrap gap-3"><input class="block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 min-w-64 flex-1 sm:max-w-md" placeholder="Search Application ID, sponsorship reference, certification or employee" value="@_searchInitial" @oninput="OnSearchInput" @onkeydown="OnSearchKeyDown" /><select class="block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 min-w-52 flex-1 sm:max-w-xs" value="@_status" @onchange="OnStatusChanged"><option value="">All statuses</option><option>InReview</option><option value="Approved">Approved — Acknowledgement Pending</option><option value="SponsorshipActive">Sponsorship Active</option><option value="SponsorshipCancelled">Sponsorship Cancelled</option><option>RequiresInfo</option><option>Rejected</option><option>Draft</option><option>ClaimSubmitted</option><option>InVerification</option><option>ClaimApproved</option><option>ClaimRejected</option><option>Completed</option></select><button class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white" @onclick="LoadAsync">Search</button></div></header>
-@if(_error is not null){<div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">@_error</div>}
-<TrainingApplicationList DetailQuery="?from=hr-training" Items="_items" EmptyText="No training applications match this view." />
+<TrainingSearchBar Value="@_search" ValueChanged="OnSearchChanged" OnSubmit="SearchAsync" ShowStatus="true" Status="@_status" StatusChanged="OnStatusChanged" />
+</header>
+@if (_error is not null)
+{
+    <div role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800"><span>@_error</span><button type="button" class="min-h-11 rounded-xl border border-red-300 bg-white px-4 py-2 font-bold text-red-700" @onclick="() => LoadAsync(_page)">Retry</button></div>
+}
+else
+{
+    <TrainingApplicationList DetailQuery="?from=hr-training" Items="_items" Total="_total" Page="_page" PageSize="10" OnPageChanged="LoadAsync" EmptyText="No training applications match this view. Try changing or clearing the search or status." />
+}
 </div>
-@code{
-private List<TrainingApplicationModel>? _items;private string? _error;
-[SupplyParameterFromQuery(Name="search")]public string? SearchQuery{get;set;}
-[SupplyParameterFromQuery(Name="status")]public string? StatusQuery{get;set;}
-private string _search="";private string _searchInitial="";private string _status="InReview";
-// The default queue is InReview work only, but an explicit search
-// must cover every status: global-search Enter landed here with
-// ?search= and no status, the page kept InReview, and approved
-// training was reported not found. Only a status the user (or the
-// URL) explicitly chose may narrow an explicit search.
-private bool _statusExplicit;
-private async Task OnSearchKeyDown(KeyboardEventArgs args){if(args.Key=="Enter")await LoadAsync();}
-private void OnSearchInput(ChangeEventArgs args)=>_search=args.Value?.ToString()??string.Empty;
-private void OnStatusChanged(ChangeEventArgs args){_status=args.Value?.ToString()??string.Empty;_statusExplicit=true;}
-protected override async Task OnInitializedAsync(){_search=SearchQuery??"";_searchInitial=_search;if(!string.IsNullOrWhiteSpace(StatusQuery)){_status=StatusQuery;_statusExplicit=true;}await LoadAsync();}
-private async Task LoadAsync(){if(!_statusExplicit)_status=string.IsNullOrWhiteSpace(_search)?"InReview":"";_items=null;_error=null;try{_items=await Service.HrAsync(_search,_status);}catch(Exception ex){_items=[];_error=ex.Message;}}
+@code {
+    private List<TrainingApplicationModel>? _items; private string? _error; private int _total; private int _page = 1; private int _debounce;
+    [SupplyParameterFromQuery(Name = "search")] public string? SearchQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "status")] public string? StatusQuery { get; set; }
+    private string _search = ""; private string _status = "InReview";
+    // Default queue is InReview work only, but an explicit search must
+    // cover every status or approved training is reported not found.
+    private bool _statusExplicit;
+    private async Task OnSearchChanged(string value) { _search = value; var seq = ++_debounce; await Task.Delay(400); if (seq == _debounce) await SearchAsync(); }
+    private void OnStatusChanged(string status) { _status = status; _statusExplicit = true; }
+    private Task SearchAsync() { _debounce++; return LoadAsync(1); }
+    protected override async Task OnInitializedAsync() { _search = SearchQuery ?? ""; if (!string.IsNullOrWhiteSpace(StatusQuery)) { _status = StatusQuery; _statusExplicit = true; } await LoadAsync(1); }
+    private async Task LoadAsync(int page)
+    {
+        if (!_statusExplicit) _status = string.IsNullOrWhiteSpace(_search) ? "InReview" : "";
+        _page = page; _items = null; _error = null;
+        try { var result = await Service.HrPagedAsync(_search, _status, page, 10); _items = result.Items; _total = result.Total; _page = result.Page; }
+        catch (Exception ex) { _items = []; _total = 0; _error = "HR training applications could not be loaded. " + ex.Message; }
+    }
 }

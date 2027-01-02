@@ -26,17 +26,18 @@ public static class TniSkeletonVariantResolver
         return path switch
         {
             "dashboard" or "admin" or "admin/dashboard" => (TniSkeletonVariant.Dashboard, 4),
-            "applications" => (TniSkeletonVariant.Table, 7),
+            "applications" => (TniSkeletonVariant.Table, 8),
             "hr/claims" => (TniSkeletonVariant.Table, 11),
             "hr/training-applications" or "training-applications" or "admin/training-applications"
-                => (TniSkeletonVariant.Table, 7),
+                => (TniSkeletonVariant.Table, 8),
             "documents" or "admin/documents" => (TniSkeletonVariant.Cards, 3),
-            "admin/users" or "admin/hr" or "admin/identity/users" or "admin/claims"
-                => (TniSkeletonVariant.Table, 7),
-            "admin/audit" => (TniSkeletonVariant.Table, 6),
+            "admin/claims" => (TniSkeletonVariant.Table, 8),
+            "admin/users" or "admin/hr" or "admin/identity" or "admin/identity-access" or "admin/identity/users"
+                => (TniSkeletonVariant.List, 1),
+            "admin/audit" => (TniSkeletonVariant.Table, 4),
             "admin/reports" => (TniSkeletonVariant.Chart, 4),
-            "admin/health" => (TniSkeletonVariant.Cards, 4),
-            "admin/notifications" => (TniSkeletonVariant.List, 1),
+            "admin/health" => (TniSkeletonVariant.Table, 7),
+            "admin/notifications" => (TniSkeletonVariant.Table, 5),
             "admin/settings" or "admin/branding" or "admin/policy" => (TniSkeletonVariant.Settings, 2),
             "new-application" or "claim-reimbursement" or "training-applications/new"
                 => (TniSkeletonVariant.Form, 3),
@@ -47,6 +48,7 @@ public static class TniSkeletonVariantResolver
                    || path.StartsWith("hr/claims/", StringComparison.Ordinal)
                    || path.StartsWith("training-applications/", StringComparison.Ordinal)
                 => (TniSkeletonVariant.Details, 3),
+            "support" or "resources" or "policy" => (TniSkeletonVariant.Cards, 3),
             _ => (TniSkeletonVariant.List, 1)
         };
     }

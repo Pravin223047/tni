@@ -6,7 +6,33 @@
 @using TNI.Blazor.Services.Training
 @inject TrainingApplicationsService Service
 <PageTitle>Training Applications | TNI Admin</PageTitle>
-<div class="w-full space-y-6"><header class="rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 sm:p-8"><p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Admin</p><h1 class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Training Applications</h1><p class="mt-2 text-sm text-slate-600">Full visibility of the separate Training Application module.</p><div class="mt-5 flex flex-wrap gap-3"><input class="block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 min-w-64 flex-1 sm:max-w-md" placeholder="Search training applications" value="@_searchInitial" @oninput="OnSearchInput" @onkeydown="OnSearchKeyDown" /><button class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white" @onclick="LoadAsync">Search</button></div></header>
-@if(_error is not null){<div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">@_error</div>}
-<TrainingApplicationList Items="_items" EmptyText="@(string.IsNullOrWhiteSpace(_appliedSearch) ? "No training applications have been created yet." : $"No training applications match \u201c{_appliedSearch.Trim()}\u201d. Try changing or clearing the search.")" /></div>
-@code{private List<TrainingApplicationModel>? _items;private string? _error;[SupplyParameterFromQuery(Name="search")]public string? SearchQuery{get;set;}private string _search="";private string _searchInitial="";private string _appliedSearch="";private async Task OnSearchKeyDown(KeyboardEventArgs args){if(args.Key=="Enter")await LoadAsync();}private void OnSearchInput(ChangeEventArgs args)=>_search=args.Value?.ToString()??string.Empty;protected override async Task OnInitializedAsync(){_search=SearchQuery??"";_searchInitial=_search;await LoadAsync();}private async Task LoadAsync(){_appliedSearch=_search;_items=null;try{_items=await Service.HrAsync(_search,null);}catch(Exception ex){_items=[];_error=ex.Message;}}}
+<div class="w-full space-y-6">
+<header class="rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 sm:p-8"><p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Admin</p><h1 class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Training Applications</h1><p class="mt-2 text-sm text-slate-600">Full visibility of the separate Training Application module.</p>
+<TrainingSearchBar Value="@_search" ValueChanged="OnSearchChanged" OnSubmit="SearchAsync" ShowStatus="true" Status="@_status" StatusChanged="s => _status = s" />
+</header>
+@if (_error is not null)
+{
+    <div role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800"><span>@_error</span><button type="button" class="min-h-11 rounded-xl border border-red-300 bg-white px-4 py-2 font-bold text-red-700" @onclick="() => LoadAsync(_page)">Retry</button></div>
+}
+else
+{
+    <TrainingApplicationList Items="_items" Total="_total" Page="_page" PageSize="10" OnPageChanged="LoadAsync" EmptyText="@EmptyText" />
+}
+</div>
+@code {
+    private List<TrainingApplicationModel>? _items; private string? _error; private int _total; private int _page = 1; private int _debounce;
+    [SupplyParameterFromQuery(Name = "search")] public string? SearchQuery { get; set; }
+    private string _search = ""; private string _appliedSearch = ""; private string _status = "";
+    private string EmptyText => string.IsNullOrWhiteSpace(_appliedSearch) && string.IsNullOrWhiteSpace(_status)
+        ? "No training applications have been created yet."
+        : "No training applications match this search or status. Try changing or clearing them.";
+    private async Task OnSearchChanged(string value) { _search = value; var seq = ++_debounce; await Task.Delay(400); if (seq == _debounce) await SearchAsync(); }
+    private Task SearchAsync() { _debounce++; return LoadAsync(1); }
+    protected override async Task OnInitializedAsync() { _search = SearchQuery ?? ""; await LoadAsync(1); }
+    private async Task LoadAsync(int page)
+    {
+        _appliedSearch = _search; _page = page; _items = null; _error = null;
+        try { var result = await Service.HrPagedAsync(_search, _status, page, 10); _items = result.Items; _total = result.Total; _page = result.Page; }
+        catch (Exception ex) { _items = []; _total = 0; _error = "Training applications could not be loaded. " + ex.Message; }
+    }
+}

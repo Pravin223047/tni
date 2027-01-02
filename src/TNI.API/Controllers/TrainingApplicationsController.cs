@@ -12,7 +12,7 @@ public sealed class TrainingApplicationsController(TNIIntelligenceDbContext db,U
  private bool TryUser(out Guid id)=>Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier),out id);
  private async Task<ApplicationUser?> CurrentUser()=>TryUser(out var id)?await users.FindByIdAsync(id.ToString()):null;
  [HttpGet("mine")]public async Task<IActionResult> Mine(CancellationToken ct){if(!TryUser(out var id))return Unauthorized();var rows=await Query().Where(x=>x.EmployeeUserId==id).OrderByDescending(x=>x.UpdatedAt).ToListAsync(ct);await CancelExpiredAsync(rows,ct);return Ok(rows.Select(x=>Map(x,false)));}
- [HttpGet("hr")][Authorize(Policy=TniAdminPolicy.HrAccessPolicy)]public async Task<IActionResult> Hr([FromQuery]string? search,[FromQuery]string? status,CancellationToken ct)
+ [HttpGet("hr")][Authorize(Policy=TniAdminPolicy.HrAccessPolicy)]public async Task<IActionResult> Hr([FromQuery]string? search,[FromQuery]string? status,[FromQuery]int page=1,[FromQuery]int pageSize=10,CancellationToken ct=default)
  {
   var q=Query();
   if(Enum.TryParse<TrainingApplicationStatus>(status,true,out var s))q=q.Where(x=>x.Status==s);
@@ -37,13 +37,13 @@ public sealed class TrainingApplicationsController(TNIIntelligenceDbContext db,U
     ||matchedStatuses.Contains(x.Status)||ownerIds.Contains(x.EmployeeUserId)
     ||(hasGuid&&x.Id==recordId));
   }
-  var rows=await q.OrderByDescending(x=>x.UpdatedAt).Take(200).ToListAsync(ct);await CancelExpiredAsync(rows,ct);
+  page=Math.Max(1,page);pageSize=Math.Clamp(pageSize,1,50);var total=await q.CountAsync(ct);var rows=await q.OrderByDescending(x=>x.UpdatedAt).Skip((page-1)*pageSize).Take(pageSize).ToListAsync(ct);await CancelExpiredAsync(rows,ct);
   // List rows previously mapped with no owner, so global-search
   // suggestions showed no employee name/email for training.
   var rowOwnerIds=rows.Select(x=>x.EmployeeUserId).Distinct().ToList();
   var owners=await users.Users.AsNoTracking().Where(u=>rowOwnerIds.Contains(u.Id))
    .ToDictionaryAsync(u=>u.Id,ct);
-  return Ok(rows.Select(x=>Map(x,false,owners.GetValueOrDefault(x.EmployeeUserId))));
+  return Ok(new{items=rows.Select(x=>Map(x,false,owners.GetValueOrDefault(x.EmployeeUserId))),total,page,pageSize});
  }
  [HttpGet("{id:guid}")]public async Task<IActionResult> Detail(Guid id,CancellationToken ct){if(!TryUser(out var uid))return Unauthorized();var a=await Query().SingleOrDefaultAsync(x=>x.Id==id,ct);if(a is null)return NotFound();if(a.EmployeeUserId!=uid&&!TniAdminPolicy.HasHrAccess(User))return Forbid();await CancelExpiredAsync([a],ct);var owner=await users.FindByIdAsync(a.EmployeeUserId.ToString());return Ok(Map(a,true,owner));}
  [HttpPost]public async Task<IActionResult> Create([FromBody]TrainingInput input,CancellationToken ct){var user=await CurrentUser();if(user is null)return Unauthorized();var error=Validate(input);if(error is not null)return BadRequest(new ProblemDetails{Title=error,Status=400});var a=TrainingApplication.Create(user.Id,user.EmployeeId,$"TNI-TRN-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"[..37].ToUpperInvariant());db.TrainingApplications.Add(a);Apply(a,input);AddEvent(a,"Created","",a.Status.ToString(),user.Id,"Employee",null);if(input.Submit)await SubmitCoreAsync(a,user.Id,ct);await db.SaveChangesAsync(ct);if(input.Submit)NotifyHr(a,user);return CreatedAtAction(nameof(Detail),new{id=a.Id},Map(a,true,user));}

@@ -1,0 +1,62 @@
+@* One search/filter bar for Employee, HR and Admin Training lists so
+   the same-looking controls behave the same everywhere: labelled
+   searchbox with icon + single clear cross, optional status filter
+   that applies immediately, Enter/Search submit. The input is
+   uncontrolled (initial value only) so rerenders never truncate
+   rapid typing. *@
+<div class="mt-5 flex flex-wrap items-end gap-3">
+    <div class="min-w-64 flex-1 sm:max-w-md">
+        <label for="@_inputId" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">@Label</label>
+        <div class="relative">
+            <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg>
+            <input @key="_inputKey" id="@_inputId" type="text" role="searchbox" autocomplete="off" spellcheck="false"
+                   class="block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-11 text-base text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 sm:text-sm"
+                   placeholder="@Placeholder" value="@_initial" @oninput="OnInputAsync" @onkeydown="OnKeyDownAsync" />
+            @if (!string.IsNullOrEmpty(Value))
+            {
+                <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><span aria-hidden="true" class="text-xl leading-none">×</span></button>
+            }
+        </div>
+    </div>
+    @if (ShowStatus)
+    {
+        <div class="min-w-52 flex-1 sm:max-w-xs">
+            <label for="@(_inputId + "-status")" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Status</label>
+            <select id="@(_inputId + "-status")" class="block min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 sm:text-sm" value="@Status" @onchange="OnStatusChangedAsync">
+                <option value="">All statuses</option>
+                <option value="Draft">Draft</option>
+                <option value="InReview">In Review</option>
+                <option value="RequiresInfo">Requires Info</option>
+                <option value="Approved">Approved — Acknowledgement Pending</option>
+                <option value="SponsorshipActive">Sponsorship Active</option>
+                <option value="SponsorshipCancelled">Sponsorship Cancelled</option>
+                <option value="Rejected">Rejected</option>
+                <option value="ClaimSubmitted">Claim Submitted</option>
+                <option value="InVerification">In Verification</option>
+                <option value="ClaimApproved">Claim Approved</option>
+                <option value="ClaimRejected">Claim Rejected</option>
+                <option value="Completed">Completed</option>
+            </select>
+        </div>
+    }
+    <button type="button" class="min-h-11 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200" @onclick="() => OnSubmit.InvokeAsync()">Search</button>
+</div>
+@code {
+    [Parameter] public string Label { get; set; } = "Search training applications";
+    [Parameter] public string Placeholder { get; set; } = "Search Application ID, sponsorship reference, certification or employee";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public EventCallback OnSubmit { get; set; }
+    [Parameter] public bool ShowStatus { get; set; }
+    [Parameter] public string Status { get; set; } = "";
+    [Parameter] public EventCallback<string> StatusChanged { get; set; }
+    private readonly string _inputId = "training-search-" + Guid.NewGuid().ToString("N")[..8];
+    private string _initial = "";
+    private int _inputKey;
+    private bool _initialised;
+    protected override void OnParametersSet() { if (!_initialised) { _initial = Value; _initialised = true; } }
+    private Task OnInputAsync(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+    private async Task OnKeyDownAsync(KeyboardEventArgs args) { if (args.Key == "Enter") await OnSubmit.InvokeAsync(); }
+    private async Task OnStatusChangedAsync(ChangeEventArgs args) { await StatusChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty); await OnSubmit.InvokeAsync(); }
+    private async Task ClearAsync() { _initial = ""; _inputKey++; await ValueChanged.InvokeAsync(""); await OnSubmit.InvokeAsync(); }
+}

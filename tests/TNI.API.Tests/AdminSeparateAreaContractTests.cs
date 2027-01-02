@@ -673,7 +673,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("TniSkeletonVariant.Settings", skeleton);
         var trainingList = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TrainingApplicationList.razor");
         Assert.Contains("Loading training applications", trainingList);
-        Assert.Contains("Variant=\"TniSkeletonVariant.Table\" Columns=\"7\"", trainingList);
+        Assert.Contains("Variant=\"TniSkeletonVariant.Table\" Columns=\"8\"", trainingList);
         Assert.Contains("bg-white/95", trainingList);
         var trainingApi = RepoFile("src", "TNI.API", "Controllers", "TrainingApplicationsController.cs");
         Assert.Contains("application/pdf", trainingApi);
@@ -1264,7 +1264,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("pendingTraversalBrowserIndex", navJs);
         Assert.Contains("traversalInFlight", navJs);
         Assert.Contains("desired final index", navJs);
-        Assert.Contains("StatusLabel(suggestion.Status)", layout);
+        Assert.Contains("StatusLabel(suggestion.Status, suggestion.Kind == "Training")", layout);
         Assert.Contains("DocumentReviewRequired", layout);
         // 7adc56c QA residuals: (1) rapid final sidebar click lost
         // — every rapid click armed a watchdog, the first pushed
@@ -1459,8 +1459,7 @@ public sealed class AdminSeparateAreaContractTests
         {
             RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationForm.razor"),
             RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationDetails.razor"),
-            RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrTrainingApplications.razor"),
-            RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "AdminTraining.razor"),
+            RepoFile("src", "TNI.Blazor", "Components", "Shared", "TrainingSearchBar.razor"),
         })
         {
             Assert.DoesNotContain("class=\"form-input", page);
@@ -1488,10 +1487,10 @@ public sealed class AdminSeparateAreaContractTests
         // accept the ?search= landing from global-search Enter,
         // which stays in the Training module on training pages.
         var hrTraining = RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrTrainingApplications.razor");
-        Assert.Contains("@onkeydown=\"OnSearchKeyDown\"", hrTraining);
+        Assert.Contains("<TrainingSearchBar", hrTraining);
         Assert.Contains("SupplyParameterFromQuery", hrTraining);
         var adminTraining = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "AdminTraining.razor");
-        Assert.Contains("@onkeydown=\"OnSearchKeyDown\"", adminTraining);
+        Assert.Contains("<TrainingSearchBar", adminTraining);
         Assert.Contains("SupplyParameterFromQuery", adminTraining);
         var dashboardLayout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "DashboardLayout.razor");
         Assert.Contains("/hr/training-applications", dashboardLayout);

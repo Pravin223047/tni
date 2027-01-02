@@ -16,12 +16,11 @@ public sealed class FinalDecisionPdfGenerator(IOptions<TniReportBrandingOptions>
         if (string.IsNullOrWhiteSpace(data.ApplicationNumber) || string.IsNullOrWhiteSpace(data.DecisionType))
             throw new ArgumentException("Final decision PDF data requires an application number and decision type.", nameof(data));
 
-        const string resourceName = "TNI.Infrastructure.Assets.pdf-background.webp";
-        using var stream = typeof(FinalDecisionPdfGenerator).Assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException($"Required PDF background resource '{resourceName}' was not found.");
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        var pdf = new FinalDecisionPdfDocument(data, branding.Value, memory.ToArray()).GeneratePdf();
+        // Until the Admin uploads a real approval signature, the
+        // YASH logo is used as the signature image on claim approval.
+        if (data.DecisionType == "Approve" && data.SignatureBytes is not { Length: > 0 })
+            data.SignatureBytes = PdfAssets.YashLogo();
+        var pdf = new FinalDecisionPdfDocument(data, branding.Value, PdfAssets.Background()).GeneratePdf();
         return Task.FromResult(pdf);
     }
 }

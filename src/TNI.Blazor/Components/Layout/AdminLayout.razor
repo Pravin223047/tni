@@ -69,7 +69,7 @@
                     @if (_mobileOpen)
                     {
                         <button type="button" class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[2px] lg:hidden" aria-label="Close Admin navigation" @onclick="() => _mobileOpen = false"></button>
-                        <aside class="fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(19rem,86vw)] flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation"><div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-white/10"><div class="tni-sidebar-scroll-fill w-full bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600" style="height:0%"></div></div>
+                        <aside id="admin-mobile-navigation" @onkeydown="OnMobileNavKeyDown" class="fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(19rem,86vw)] flex-col bg-[#071b45] px-4 py-5 text-white shadow-2xl lg:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation"><div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-white/10"><div class="tni-sidebar-scroll-fill w-full bg-gradient-to-b from-cyan-400 via-blue-500 to-violet-600" style="height:0%"></div></div>
                             <div class="mb-7 flex shrink-0 items-center justify-between gap-3 px-2">
                                 <a href="/admin" class="flex min-w-0 items-center gap-3" @onclick="() => _mobileOpen = false">
                                     <img width="192" height="192" decoding="async" src="/tni-intelligence-logo.webp" alt="" class="h-10 w-10 shrink-0 rounded-xl object-contain shadow-lg shadow-blue-950/30" />
@@ -99,7 +99,7 @@
                     @* ---- Separate Admin header ---- *@
                     <header class="relative sticky top-0 z-30 border-b border-blue-100 bg-white shadow-sm">
                         <div class="mx-auto flex min-h-16 w-full max-w-[1600px] min-w-0 flex-wrap items-center gap-3 px-3 py-2 sm:px-6 lg:px-8">
-                            <button type="button" class="rounded-xl p-2 text-slate-700 hover:bg-blue-50 lg:hidden" aria-label="Open Admin navigation" @onclick="() => _mobileOpen = true"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+                            <button type="button" class="rounded-xl p-2 text-slate-700 hover:bg-blue-50 lg:hidden" aria-label="Open Admin navigation" aria-expanded="@_mobileOpen" aria-controls="admin-mobile-navigation" @onclick="() => _mobileOpen = true"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16" /></svg></button>
                             <img width="320" height="191" decoding="async" src="/yash-logo.webp" alt="YASH Technologies logo" class="h-8 w-12 shrink-0 object-contain sm:h-9 sm:w-14" />
                             <div id="admin-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                                 <span class="sr-only">@(current.Equals("/admin/training-applications",StringComparison.OrdinalIgnoreCase)?"Search training applications":"Search claims")</span>
@@ -109,7 +109,7 @@
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
                                            placeholder="@(current.Equals("/admin/training-applications",StringComparison.OrdinalIgnoreCase)?"Search training, Application ID or employee...":"Search claims, Application ID or employee...")"
                                            aria-label="@(current.Equals("/admin/training-applications",StringComparison.OrdinalIgnoreCase)?"Search training applications by Application ID, certification or employee":"Search claims by Application ID, certification or employee")"
-                                           class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+                                           class="h-10 w-full rounded-xl border border-blue-100 bg-white/90 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100" />
                                     @if (_adminSearch.Length > 0)
                                     {
                                         <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearAdminSearch" @onmousedown:preventDefault class="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"><span aria-hidden="true" class="text-xl leading-none">×</span></button>
@@ -132,13 +132,13 @@
                                             {
                                                 var index = i;
                                                 var suggestion = _suggestions[index];
-                                                <button type="button" id="admin-claim-result-@index" role="option"
+                                                <button type="button" tabindex="-1" id="admin-claim-result-@index" role="option"
                                                         aria-selected="@((index == _selectedSuggestion).ToString().ToLowerInvariant())"
                                                         class="block w-full border-l-4 px-4 py-3 text-left @(index == _selectedSuggestion ? "border-blue-600 bg-blue-100 ring-1 ring-inset ring-blue-300" : "border-transparent hover:bg-blue-50/60")"
                                                         @onmouseenter="() => _selectedSuggestion = index" @onmousedown:preventDefault
                                                         @onclick="() => OpenSuggestion(suggestion)">
                                                     <span class="block truncate text-sm font-semibold text-slate-900">@suggestion.ApplicationNumber</span>
-                                                    <span class="mt-0.5 block truncate text-xs text-slate-500">@($"{suggestion.CertificationName} · {suggestion.ExamCode} · {StatusLabel(suggestion.Status)}")</span>
+                                                    <span class="mt-0.5 block truncate text-xs text-slate-500">@($"{suggestion.CertificationName}{(string.IsNullOrWhiteSpace(suggestion.ExamCode) ? "" : $" · {suggestion.ExamCode}")} · {StatusLabel(suggestion.Status, current.Equals("/admin/training-applications", StringComparison.OrdinalIgnoreCase))}")</span>
                                                     @if (!string.IsNullOrWhiteSpace(suggestion.EmployeeEmail)) { <span class="mt-0.5 block truncate text-xs text-slate-500">@($"{suggestion.EmployeeName} · {suggestion.EmployeeEmail}")</span> }
                                                 </button>
                                             }
@@ -526,7 +526,7 @@
         try
         {
             var result = await Api.GetAsync<System.Text.Json.JsonElement>(isTrainingSearch
-                ? "/api/training-applications/hr?search=" + Uri.EscapeDataString(term) + "&status="
+                ? "/api/training-applications/hr?search=" + Uri.EscapeDataString(term) + "&status=&page=1&pageSize=3"
                 : "/api/admin/claims?search=" + Uri.EscapeDataString(term) + filterSuffix + "&page=1&pageSize=3");
             if (sequence != _searchSequence) return;
             var suggestionItems = result.ValueKind == System.Text.Json.JsonValueKind.Array ? result
@@ -557,10 +557,15 @@
     }
     // Search suggestions showed the raw enum (DocumentReviewRequired
     // concatenated); humanize exactly like AdminSection.StatusLabel.
-    private static string StatusLabel(string status) => status switch
+    // Training Approved is acknowledgement-pending, never Closed:
+    // reusing the claim label told Admin the record was finished.
+    private static string StatusLabel(string status, bool training = false) => (training, status) switch
     {
-        "Approved" => "Approved — Closed",
-        "Rejected" => "Rejected — Closed",
+        (true, "Approved") => "Approved — Acknowledgement Pending",
+        (true, "SponsorshipActive") => "Sponsorship Active",
+        (true, "SponsorshipCancelled") => "Sponsorship Cancelled",
+        (false, "Approved") => "Approved — Closed",
+        (false, "Rejected") => "Rejected — Closed",
         _ => string.Concat(status.Select((c, i) =>
             i > 0 && char.IsUpper(c) && !char.IsUpper(status[i - 1]) ? " " + c : c.ToString()))
     };
@@ -818,6 +823,7 @@
             ? Navigation.ToBaseRelativePath(uri)
             : uri.TrimStart('/');
 
+    private void OnMobileNavKeyDown(KeyboardEventArgs args) { if (args.Key == "Escape") _mobileOpen = false; }
     private static bool IsActive(string href, string current)
     {
         // Identity alias routes (/admin/identity, /admin/identity-access)

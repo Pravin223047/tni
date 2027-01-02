@@ -127,6 +127,9 @@ select.form-input:focus-visible, select.tni-input:focus-visible {
 .tni-select:invalid{color:#64748b}
 .tni-step-item{justify-content:flex-start}
 @media(max-width:639px){
+  /* iOS Safari zooms the page when a focused field is under 16px;
+     every text-like field gets 16px on phones (desktop unchanged). */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),select,textarea{font-size:16px!important}
   .tni-date-field .tni-date-input{font-size:16px!important}
   .tni-date-hint{overflow-wrap:anywhere}
   .tni-step-item{justify-content:center;gap:0;padding:.45rem .2rem}

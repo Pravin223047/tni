@@ -21,24 +21,14 @@ public sealed class ApplicationReportPdfGenerator : IApplicationReportGenerator
     {
         cancellationToken.ThrowIfCancellationRequested();
         var data = await _provider.GetEmployeeReportDataAsync(assessmentId, cancellationToken);
-        return new CorporateReportDocument(data, _branding, LoadBackground()).GeneratePdf();
+        return new CorporateReportDocument(data, _branding, PdfAssets.Background()).GeneratePdf();
     }
 
     public async Task<byte[]> GenerateHrReportAsync(Guid assessmentId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var data = await _provider.GetHrReportDataAsync(assessmentId, cancellationToken);
-        return new CorporateReportDocument(data, _branding, LoadBackground()).GeneratePdf();
+        return new CorporateReportDocument(data, _branding, PdfAssets.Background()).GeneratePdf();
     }
 
-    private static byte[] LoadBackground()
-    {
-        const string resourceName = "TNI.Infrastructure.Assets.pdf-background.webp";
-        var assembly = typeof(ApplicationReportPdfGenerator).Assembly;
-        using var stream = assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException($"Required PDF background resource '{resourceName}' was not found.");
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        return memory.ToArray();
-    }
 }

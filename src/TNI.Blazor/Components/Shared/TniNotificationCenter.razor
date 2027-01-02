@@ -14,7 +14,7 @@
     <button type="button" title="@(_foregroundLoading ? "Loading notifications" : "Notifications")"
             aria-label="@(_foregroundLoading && !_loaded ? "Notifications, loading" : !_loaded ? "Notifications" : _unread == 0 ? "Notifications, none unread" : _unread == 1 ? "Notifications, 1 unread" : $"Notifications, {_unread} unread")"
             aria-busy="@(_foregroundLoading.ToString().ToLowerInvariant())"
-            aria-expanded="@_open" aria-haspopup="true" @onclick="ToggleAsync"
+            aria-expanded="@_open" aria-haspopup="true" aria-controls="tni-notifications-panel" @onclick="ToggleAsync"
             class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
         <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
         @if (_foregroundLoading)
@@ -41,13 +41,13 @@
            handled by the document-level JS handlers. *@
         <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-40 bg-transparent"></div>
         <div id="tni-notifications-panel" role="region" aria-label="Notifications"
-             class="absolute right-0 top-full z-50 mt-2 flex max-h-[min(38rem,calc(100dvh-6rem))] w-[min(30rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border-2 border-transparent bg-white shadow-2xl [background:linear-gradient(#fff,#fff)_padding-box,conic-gradient(from_var(--tni-breadcrumb-angle,0deg),#2563eb,#7c3aed,#06b6d4,#2563eb)_border-box] [animation:tni-breadcrumb-spin_4s_linear_infinite] motion-reduce:[animation:none]">
+             class="absolute right-0 top-full z-50 mt-2 flex max-sm:fixed max-sm:inset-x-3 max-sm:top-20 max-sm:mt-0 max-sm:w-auto max-h-[min(38rem,calc(100dvh-6rem))] w-[min(30rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border-2 border-transparent bg-white shadow-2xl [background:linear-gradient(#fff,#fff)_padding-box,conic-gradient(from_var(--tni-breadcrumb-angle,0deg),#2563eb,#7c3aed,#06b6d4,#2563eb)_border-box] [animation:tni-breadcrumb-spin_4s_linear_infinite] motion-reduce:[animation:none]">
             <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
                 <h2 class="text-sm font-bold text-slate-900">Notifications
                     @if (_loaded) { <span class="ml-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">@_unread unread · @_total total</span> }
                 </h2>
                 <div class="flex items-center gap-1">
-                    <button type="button" class="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="@(_muted ? "Unmute notification sound" : "Mute notification sound")" aria-label="@(_muted ? "Unmute notification sound" : "Mute notification sound")" aria-pressed="@_muted" @onclick="ToggleMuteAsync">
+                    <button type="button" class="grid size-11 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="@(_muted ? "Unmute notification sound" : "Mute notification sound")" aria-label="@(_muted ? "Unmute notification sound" : "Mute notification sound")" aria-pressed="@_muted" @onclick="ToggleMuteAsync">
                         @if (_muted)
                         {
                             <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" /></svg>
@@ -57,7 +57,7 @@
                             <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" /></svg>
                         }
                     </button>
-                    <button type="button" class="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="Close notifications" aria-label="Close notifications" @onclick="Close">
+                    <button type="button" class="grid size-11 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700" title="Close notifications" aria-label="Close notifications" @onclick="Close">
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg>
                     </button>
                 </div>
@@ -140,9 +140,9 @@
                                         aria-label="@($"Open notification: {item.Title}")">
                                     <span class="block truncate text-sm @(item.IsRead ? "font-medium text-slate-700" : "font-bold text-slate-900")">@item.Title</span>
                                     <span class="mt-0.5 block truncate text-xs text-slate-500">@item.Detail</span>
-                                    <span class="mt-0.5 block text-[11px] font-medium text-slate-400">@item.Category · @item.OccurredAtUtc.ToLocalTime().ToString("dd MMM, hh:mm tt")</span>
+                                    <span class="mt-0.5 block text-[11px] font-medium text-slate-500">@item.Category · @item.OccurredAtUtc.ToLocalTime().ToString("dd MMM, hh:mm tt")</span>
                                 </button>
-                                <button type="button" class="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-700"
+                                <button type="button" class="grid size-11 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-700"
                                         title="@(item.IsRead ? "Mark unread" : "Mark read")" aria-label="@(item.IsRead ? $"Mark unread: {item.Title}" : $"Mark read: {item.Title}")"
                                         @onclick="() => SetReadAsync(item, !item.IsRead)">
                                     @if (item.IsRead)
@@ -154,7 +154,7 @@
                                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 13 4 4L19 7" /></svg>
                                     }
                                 </button>
-                                <button type="button" class="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                                <button type="button" class="grid size-11 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
                                         title="Dismiss" aria-label="@($"Dismiss: {item.Title}")" @onclick="() => DismissAsync(item)">
                                     <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg>
                                 </button>

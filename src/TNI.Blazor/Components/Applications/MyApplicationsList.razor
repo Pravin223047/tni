@@ -30,7 +30,7 @@
 
     @if (IsLoading)
     {
-        <TniSkeleton Label="Loading your applications…" Variant="TniSkeletonVariant.Table" Columns="7" Rows="5" />
+        <TniSkeleton Label="Loading your applications…" Variant="TniSkeletonVariant.Table" Columns="8" Rows="5" />
     }
     else if (!string.IsNullOrWhiteSpace(ErrorMessage))
     {
@@ -52,7 +52,7 @@
 
                 <span class="relative mt-1 block min-w-0">
                     <input @key="_searchInputKey" @ref="_searchInput"
-                           class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-11 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                           class="block h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 pr-11 text-sm text-slate-800 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
                            type="text"
                            role="searchbox"
                            autocomplete="off"
