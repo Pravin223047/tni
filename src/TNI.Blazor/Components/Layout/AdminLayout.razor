@@ -104,7 +104,7 @@
                             <div id="admin-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                                 <span class="sr-only">Search claims</span>
                                 <button type="button" data-admin-search-icon="true" title="Search claims" aria-label="Search claims" @onclick="SearchAdmin" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
-                                    <input id="admin-claim-search" @ref="_searchInput" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" value="@_adminSearchInitial" aria-expanded="@_searchOpen.ToString().ToLowerInvariant()" aria-controls="admin-claim-results"
+                                    <input id="admin-claim-search" @ref="_searchInput" type="text" autocomplete="off" role="combobox" data-admin-global-search="true" data-global-search-target="@(current.Equals("/admin/training-applications", StringComparison.OrdinalIgnoreCase) ? "/admin/training-applications" : "/admin/claims")" value="@_adminSearchInitial" aria-expanded="@_searchOpen.ToString().ToLowerInvariant()" aria-controls="admin-claim-results"
                                            aria-activedescendant="@(_selectedSuggestion >= 0 ? $"admin-claim-result-{_selectedSuggestion}" : null)"
                                            @oninput="OnAdminSearchChanged" @onkeydown="OnAdminSearchKeyDown"
                                            placeholder="Search claims, Application ID or employee..."
@@ -600,9 +600,20 @@
         // status/from/to filters (and reset the list the admin
         // was looking at). Carry every current Claims query pair
         // except the old search and page (page resets to 1).
-        TryClaimsQuery(out var kept, out _, out var fragment);
-        kept.Insert(0, "search=" + Uri.EscapeDataString(term));
-        var url = $"/admin/claims?{string.Join("&", kept)}{fragment}";
+        // On Admin Training Applications, search stays in the
+        // Training module instead of routing to Claims.
+        var currentPath = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        string url;
+        if (currentPath.Equals("/admin/training-applications", StringComparison.OrdinalIgnoreCase))
+        {
+            url = "/admin/training-applications?search=" + Uri.EscapeDataString(term);
+        }
+        else
+        {
+            TryClaimsQuery(out var kept, out _, out var fragment);
+            kept.Insert(0, "search=" + Uri.EscapeDataString(term));
+            url = $"/admin/claims?{string.Join("&", kept)}{fragment}";
+        }
         try { Navigation.NavigateTo(url); }
         catch { try { Navigation.NavigateTo(url, forceLoad: true); } catch { } }
     }

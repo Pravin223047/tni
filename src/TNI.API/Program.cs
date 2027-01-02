@@ -67,6 +67,8 @@ builder.Services.AddSingleton<TNI.API.Support.TniSaarthiAiConcurrencyGate>();
 builder.Services.AddSingleton<IAuthenticationEmailQueue>(sp =>
     sp.GetRequiredService<AuthenticationEmailDeliveryQueue>());
 builder.Services.AddHostedService<AuthenticationEmailDeliveryWorker>();
+builder.Services.AddSingleton<TrainingEmailDeliveryQueue>();
+builder.Services.AddHostedService<TrainingEmailDeliveryWorker>();
 
 builder.Services.AddCors(options =>
 {

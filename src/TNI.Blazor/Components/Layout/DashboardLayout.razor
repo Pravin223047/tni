@@ -278,7 +278,7 @@
                         <div id="employee-global-search" role="search" class="relative order-last block w-full min-w-0 max-w-xl flex-1 basis-full md:order-none md:w-auto md:basis-auto">
                             <span class="sr-only">Search application IDs, references and certifications</span>
                             <button type="button" data-employee-search-icon="true" title="Search applications" aria-label="Search applications" @onclick="SearchEmployee" @onmousedown:preventDefault class="absolute left-1 top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button>
-                            <input id="employee-claim-search" data-employee-global-search="true" data-global-search-target="@(isHrReviewer ? "/hr/claims" : "/applications")" value="@(_headerInitial ?? string.Empty)" @key="_searchInputKey" @ref="_headerSearchInput"
+                            <input id="employee-claim-search" data-employee-global-search="true" data-global-search-target="@(isHrTrainingPage ? "/hr/training-applications" : isTrainingPage ? "/training-applications" : isHrReviewer ? "/hr/claims" : "/applications")" value="@(_headerInitial ?? string.Empty)" @key="_searchInputKey" @ref="_headerSearchInput"
                                    type="text" role="searchbox"
                                    autocomplete="off"
                                    placeholder="Search application ID, reference or certification..."
@@ -944,7 +944,15 @@
         _searchTerm = term;
         // HR/Admin land on the HR queue (all claims, closed
         // included on explicit search); employees on their own list.
-        var target = _hasHrAccess ? "/hr/claims" : "/applications";
+        // On a training page, search stays in the Training module:
+        // Enter previously routed a training search to Claims.
+        var currentPath = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        var target = currentPath.Equals("/hr/training-applications", StringComparison.OrdinalIgnoreCase)
+            ? "/hr/training-applications"
+            : currentPath.Equals("/training-applications", StringComparison.OrdinalIgnoreCase)
+                || currentPath.StartsWith("/training-applications/", StringComparison.OrdinalIgnoreCase)
+                ? "/training-applications"
+                : _hasHrAccess ? "/hr/claims" : "/applications";
         // Applying a new global search from the target page must
         // keep the filters already applied there, exactly like
         // the typed-Enter JS path and Admin TryClaimsQuery:

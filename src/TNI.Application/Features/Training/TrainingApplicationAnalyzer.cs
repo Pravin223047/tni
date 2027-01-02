@@ -22,6 +22,10 @@ public static class TrainingApplicationAnalyzer
   else concerns.Add("One or more participant certifications differ from the application certification.");
   var recommendation=concerns.Count==0?"Approve":concerns.Any(x=>x.Contains("No participants")||x.Contains("zero")||x.Contains("Duplicate"))?"Request Information":"Approve with HR review of concerns";
   var summary=$"{a.CertificationName} ({a.CertificationType}) for {a.Participants.Count} participant(s), {a.Mode} mode, {a.Sponsorship} sponsorship. Total estimated cost ₹{a.TotalEstimatedCost:N2}. Objective: {a.Objective} Need: {a.NeedForTraining} " + (strengths.Count>0?string.Join(" ",strengths):"");
-  return new(summary.Trim(),recommendation,concerns.Count==0?"No policy or consistency concerns found.":string.Join("\n",concerns.Select((x,i)=>$"{i+1}. {x}")));
+  // AiSummary/AiConcerns columns are 4000 chars and the summary
+  // embeds the free-text objective/need: cap both so a long
+  // application cannot fail submit on database truncation.
+  static string Cap(string value)=>value.Length<=4000?value:value[..3997]+"...";
+  return new(Cap(summary.Trim()),recommendation,Cap(concerns.Count==0?"No policy or consistency concerns found.":string.Join("\n",concerns.Select((x,i)=>$"{i+1}. {x}"))));
  }
 }

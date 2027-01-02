@@ -302,7 +302,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.DoesNotContain("@if (!_navigating)", layout);
         Assert.Contains("<TniNotificationCenter />", layout);
         var centre = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniNotificationCenter.razor");
-        Assert.Contains("_ = LoadAsync();", centre);
+        Assert.Contains("_ = LoadAsync(foreground: !_loaded);", centre);
         Assert.Contains("_ = PollAsync();", centre);
         var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
         Assert.Contains("[data-admin-list-search]", navJs);
@@ -484,7 +484,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("tni-notification-loading", notificationCentre);
         Assert.Contains("animate-pulse", notificationCentre);
         Assert.Contains("animate-spin", notificationCentre);
-        Assert.Contains("_ = LoadAsync();", notificationCentre);
+        Assert.Contains("_ = LoadAsync(foreground: !_loaded);", notificationCentre);
         Assert.DoesNotContain("await LoadAsync();\n        }\n    }\n\n    private void Close", notificationCentre);
         Assert.Contains("VisibleItems", notificationCentre);
         Assert.Contains("_lastLoadedUtc", notificationCentre);
@@ -554,11 +554,11 @@ public sealed class AdminSeparateAreaContractTests
         // repeatedly faulted the circuit live.
         Assert.Contains("Global-search Enter is handled here, deterministically", navJs);
         Assert.Contains("event.stopPropagation();", navJs);
-        // Admin shell targets Claims; employee shell uses the
-        // layout-stamped authorized target (HR queue for HR/Admin),
-        // falling back to the employee's own applications list.
-        Assert.Contains("target.id === 'admin-claim-search' ? '/admin/claims'", navJs);
-        Assert.Contains("(target.dataset.globalSearchTarget || '/applications')", navJs);
+        // Both shells use the layout-stamped authorized target
+        // (Claims/HR queue normally, the Training list on training
+        // pages), falling back to Claims / own applications.
+        Assert.Contains("target.dataset.globalSearchTarget", navJs);
+        Assert.Contains("target.id === 'admin-claim-search' ? '/admin/claims' : '/applications'", navJs);
         Assert.Contains("selected.click()", navJs);
         // Root cause: NavigateTo("/admin/claims?…") leading slash
         // makes TargetLocation relative and ToBaseRelativePath
@@ -1439,5 +1439,35 @@ public sealed class AdminSeparateAreaContractTests
             Assert.DoesNotContain("class=\"form-label", page);
             Assert.Contains("border border-slate-300", page);
         }
+        // Submit awaited SMTP inline (30s SMTP = 30s client
+        // timeout), so a slow mail server 502'd the submit after
+        // AI analysis had saved; training mail must be queued.
+        var controller = RepoFile("src", "TNI.API", "Controllers", "TrainingApplicationsController.cs");
+        Assert.Contains("TrainingEmailDeliveryQueue", controller);
+        Assert.DoesNotContain("SendClaimStatusEmailAsync", controller);
+        var apiProgram = RepoFile("src", "TNI.API", "Program.cs");
+        Assert.Contains("AddHostedService<TrainingEmailDeliveryWorker>()", apiProgram);
+        // Sponsorship email field: shown on the form (signed-in
+        // employee), in details, and in the sponsorship document.
+        var form = RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationForm.razor");
+        Assert.Contains("Sponsorship Email", form);
+        Assert.Contains("_sponsorshipEmail", form);
+        var details = RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationDetails.razor");
+        Assert.Contains("Sponsorship Email", details);
+        Assert.Contains("HR Copy Email", details);
+        Assert.Contains("Sponsorship email:", controller);
+        // Search Enter: local training searches run on Enter and
+        // accept the ?search= landing from global-search Enter,
+        // which stays in the Training module on training pages.
+        var hrTraining = RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrTrainingApplications.razor");
+        Assert.Contains("@onkeydown=\"OnSearchKeyDown\"", hrTraining);
+        Assert.Contains("SupplyParameterFromQuery", hrTraining);
+        var adminTraining = RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "AdminTraining.razor");
+        Assert.Contains("@onkeydown=\"OnSearchKeyDown\"", adminTraining);
+        Assert.Contains("SupplyParameterFromQuery", adminTraining);
+        var dashboardLayout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "DashboardLayout.razor");
+        Assert.Contains("/hr/training-applications", dashboardLayout);
+        var adminLayout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("data-global-search-target", adminLayout);
     }
 }
