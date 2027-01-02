@@ -614,6 +614,19 @@ public sealed class AdminSeparateAreaContractTests
         // circuit-scoped cache instead of reloading on layout switch.
         Assert.Contains("aria-busy", centre);
         Assert.Contains("Loading notifications", centre);
+        // Header spinner is a true circular ring centred on the bell,
+        // shown only for genuine foreground loading: the previous
+        // full-button rounded-square border rotated inaccurately,
+        // the bell pulsed, and the 60-second poll / post-mutation
+        // reconciliation spun it while counts were already shown.
+        Assert.Contains("size-7 animate-spin rounded-full border-2 border-blue-100 border-t-blue-600", centre);
+        Assert.Contains("absolute inset-0 grid place-items-center", centre);
+        Assert.DoesNotContain("absolute inset-0 animate-spin rounded-xl", centre);
+        Assert.DoesNotContain("size-5 @(_loading ? \"animate-pulse", centre);
+        Assert.Contains("_foregroundLoading", centre);
+        Assert.Contains("LoadAsync(foreground: !_loaded)", centre);
+        Assert.Contains("LoadAsync(force: true, foreground: true)", centre);
+        Assert.Contains("await LoadAsync();", centre);
         Assert.Contains("NotificationCenterState", centre);
         Assert.Contains("RestoreFromState", centre);
         Assert.Contains("State.LoadTask", centre);

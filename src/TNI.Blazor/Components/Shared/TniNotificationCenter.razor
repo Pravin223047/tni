@@ -11,15 +11,21 @@
    counts, deep links and a mutable notification sound. The API
    derives items per account/role and persists read/dismiss state. *@
 <div id="tni-notifications" class="relative" @onkeydown="OnKeyDown">
-    <button type="button" title="@(_loading ? "Loading notifications" : "Notifications")"
-            aria-label="@(_loading && !_loaded ? "Notifications, loading" : !_loaded ? "Notifications" : _unread == 0 ? "Notifications, none unread" : _unread == 1 ? "Notifications, 1 unread" : $"Notifications, {_unread} unread")"
-            aria-busy="@(_loading.ToString().ToLowerInvariant())"
+    <button type="button" title="@(_foregroundLoading ? "Loading notifications" : "Notifications")"
+            aria-label="@(_foregroundLoading && !_loaded ? "Notifications, loading" : !_loaded ? "Notifications" : _unread == 0 ? "Notifications, none unread" : _unread == 1 ? "Notifications, 1 unread" : $"Notifications, {_unread} unread")"
+            aria-busy="@(_foregroundLoading.ToString().ToLowerInvariant())"
             aria-expanded="@_open" aria-haspopup="true" @onclick="ToggleAsync"
             class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
-        <svg class="size-5 @(_loading ? "animate-pulse motion-reduce:animate-none" : "")" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
-        @if (_loading)
+        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
+        @if (_foregroundLoading)
         {
-            <span aria-hidden="true" class="pointer-events-none absolute inset-0 animate-spin rounded-xl border-2 border-transparent border-t-blue-600 motion-reduce:animate-none"></span>
+            @* True circular spinner centred on the bell. The previous
+               full-button rounded-square border rotated around the
+               40x40 button and looked inaccurate; the wrapper centres
+               the ring because animate-spin owns the transform. *@
+            <span aria-hidden="true" class="pointer-events-none absolute inset-0 grid place-items-center">
+                <span class="size-7 animate-spin rounded-full border-2 border-blue-100 border-t-blue-600 motion-reduce:animate-none"></span>
+            </span>
         }
         @* Badge slot is always rendered at a fixed size (invisible when
            zero/not loaded yet) so the bell never shifts or flashes as
@@ -117,7 +123,7 @@
                     {
                         <div class="px-4 py-6 text-sm text-slate-600">
                             <p>@_error</p>
-                            <button type="button" class="mt-2 font-semibold text-blue-700 hover:underline" @onclick="() => LoadAsync(force: true)">Retry</button>
+                            <button type="button" class="mt-2 font-semibold text-blue-700 hover:underline" @onclick="() => LoadAsync(force: true, foreground: true)">Retry</button>
                         </div>
                     }
                     else if (VisibleItems.Count == 0)
@@ -177,6 +183,11 @@
     private bool _unreadOnly;
     private bool _loaded;
     private bool _loading;
+    // Header spinner only for genuine foreground loading (first load,
+    // panel open before anything is loaded, explicit retry). The
+    // 60-second poll and post-mutation reconciliation refresh in the
+    // background and must not spin the bell while counts are shown.
+    private bool _foregroundLoading;
     private bool _muted;
     private string? _error;
     private Task? _loadTask;
@@ -191,7 +202,8 @@
         State.Changed += OnSharedStateChanged;
         RestoreFromState();
         _loading = !_loaded;
-        _ = LoadAsync();
+        _foregroundLoading = !_loaded;
+        _ = LoadAsync(foreground: !_loaded);
         _ = PollAsync();
     }
 
@@ -248,25 +260,47 @@
     // Loads are deduped (poll + panel open share one request) and the
     // result is cached: opening the panel renders instantly from cache
     // and only refreshes in the background when the cache is stale.
-    private Task LoadAsync(bool force = false)
+    private Task LoadAsync(bool force = false, bool foreground = false)
     {
-        if (_loadTask is { IsCompleted: false }) return _loadTask;
+        if (_loadTask is { IsCompleted: false })
+        {
+            // A foreground request joining an in-flight background
+            // load promotes it: the user is now waiting on it.
+            if (foreground && !_foregroundLoading)
+            {
+                _foregroundLoading = true;
+                _ = InvokeAsync(StateHasChanged);
+            }
+            return _loadTask;
+        }
         if (State.LoadTask is { IsCompleted: false } shared)
         {
-            // Another layout's centre is already loading: show the bell
-            // loading effect and restore its result instead of a second
-            // API request.
+            // Another layout's centre is already loading: restore its
+            // result instead of a second API request. The bell spins
+            // only when this centre still has nothing loaded.
             _loading = true;
+            _foregroundLoading = foreground || !_loaded;
             var sharedMutationVersion = State.MutationVersion;
             _loadTask = shared.ContinueWith(_ => InvokeAsync(() =>
             {
                 // A mutation during the shared load makes its
                 // snapshot stale; restoring it auto-changed the
-                // badge. The owner discards and reloads instead.
+                // badge. The owner discards and reloads instead:
+                // join that reload so the spinner stays accurate
+                // until fresh data actually lands.
                 if (sharedMutationVersion == State.MutationVersion)
+                {
                     RestoreFromState();
-                _loading = false;
-                StateHasChanged();
+                    _loading = false;
+                    _foregroundLoading = false;
+                    StateHasChanged();
+                }
+                else
+                {
+                    var wasForeground = _foregroundLoading;
+                    _loadTask = null;
+                    _ = LoadAsync(force: true, foreground: wasForeground);
+                }
             }), TaskScheduler.Default).Unwrap();
             return _loadTask;
         }
@@ -274,18 +308,20 @@
         {
             RestoreFromState();
             _loading = false;
+            _foregroundLoading = false;
             return Task.CompletedTask;
         }
-        _loadTask = LoadCoreAsync();
+        _loadTask = LoadCoreAsync(foreground);
         State.LoadTask = _loadTask;
         return _loadTask;
     }
 
-    private async Task LoadCoreAsync()
+    private async Task LoadCoreAsync(bool foreground)
     {
         var mutationVersion = State.MutationVersion;
         var loadSequence = ++_loadSequence;
         _loading = true;
+        if (foreground) _foregroundLoading = true;
         try { await InvokeAsync(StateHasChanged); } catch { }
         try
         {
@@ -326,7 +362,11 @@
         }
         finally
         {
-            if (loadSequence == _loadSequence) _loading = false;
+            if (loadSequence == _loadSequence)
+            {
+                _loading = false;
+                _foregroundLoading = false;
+            }
             try { await InvokeAsync(StateHasChanged); } catch { }
         }
     }
@@ -340,7 +380,9 @@
             // Render the panel (cached items or skeleton) immediately;
             // awaiting the API here kept the panel invisible until the
             // load finished, so there was no loading effect at all.
-            _ = LoadAsync();
+            // Foreground only while nothing is loaded yet; a stale-cache
+            // refresh behind shown items does not spin the bell.
+            _ = LoadAsync(foreground: !_loaded);
         }
     }
 
