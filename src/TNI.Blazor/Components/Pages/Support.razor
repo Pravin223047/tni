@@ -54,13 +54,7 @@
         </p>
         <form class="mt-4 space-y-3" @onsubmit="AskSupportAsync" @onsubmit:preventDefault>
             <label for="support-question" class="block text-sm font-semibold text-slate-800">Your support question</label>
-            <textarea id="support-question"
-                      value="@_question" @oninput="OnQuestionInput"
-                      maxlength="1500"
-                      rows="3"
-                      placeholder="For example: How can I check the status of a submitted claim?"
-                      class="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
-                      aria-describedby="support-ai-privacy"></textarea>
+            <TniProfessionalTextArea Id="support-question" Value="@_question" ValueChanged="value => _question = value" CommitOnInput="true" Context="help and support question" Placeholder="For example: How can I check the status of a submitted claim?" AriaLabel="Your support question" Rows="3" MaxLength="1500" CssClass="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
             <p id="support-ai-privacy" class="text-xs leading-5 text-slate-500">
                 Do not enter passwords, OTPs, verification links, bank/card details, employee identifiers or private application information.
                 Questions are sent to the configured AI service for an answer and are not saved by this support endpoint.

@@ -56,13 +56,41 @@ public sealed partial class InputPlaceholderAiRewriteContractTests
             RepoFile("src", "TNI.Blazor", "Components", "Pages", "ApplicationWorkspace.razor"),
             RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor")
         ];
-        Assert.Equal(11, files.Sum(file => CountOccurrences(file, "<TniProfessionalTextArea")));
+        Assert.Equal(13, files.Sum(file => CountOccurrences(file, "<TniProfessionalTextArea")));
+
+        Assert.Contains("<TniProfessionalTextArea", RepoFile("src", "TNI.Blazor", "Components", "Pages", "Support.razor"));
+        Assert.Contains("Saarthi.WelcomeMessage", RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor"));
+        Assert.Contains("OnSettingTextChanged", RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor"));
 
         var component = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniProfessionalTextArea.razor");
         Assert.Contains("Rewrite professionally with AI", component);
         Assert.Contains("animate-spin", component);
         Assert.Contains("_text = original;", component);
         Assert.Contains("placeholder=\"@Placeholder\"", component);
+    }
+
+    [Fact]
+    public void OwnTrainingDecisionDisabledAndUiStatesConsistent()
+    {
+        var details = RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationDetails.razor");
+        Assert.Contains("You cannot decide your own training application", details);
+        Assert.Contains("disabled=\"@(_busy||_isOwn)\"", details);
+        Assert.Contains("_decisionError=ex.Message", details);
+        Assert.DoesNotContain("catch(Exception ex){_error=ex.Message;}finally{_busy=false;}", details);
+
+        var adminLayout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
+        Assert.Contains("Search training, Application ID or employee...", adminLayout);
+        Assert.Contains("/api/training-applications/hr?search=", adminLayout);
+
+        var navJs = RepoFile("src", "TNI.Blazor", "wwwroot", "tni-navigation.js");
+        Assert.Contains("Route-shaped skeleton mirroring TniSkeletonVariantResolver", navJs);
+        Assert.Contains("Never extend over a visible footer", navJs);
+        Assert.DoesNotContain("row.repeat(6)", navJs);
+
+        Assert.Contains("<EmptyState", RepoFile("src", "TNI.Blazor", "Components", "Shared", "TrainingApplicationList.razor"));
+        Assert.Contains("<EmptyState", RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaims.razor"));
+        Assert.Contains("min-w-[110rem]", RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaims.razor"));
+        Assert.Contains("from=hr-training", RepoFile("src", "TNI.Blazor", "Components", "Layout", "DashboardLayout.razor"));
     }
 
     [Fact]

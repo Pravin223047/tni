@@ -130,10 +130,7 @@
     }
     else if (_items.Count == 0)
     {
-        <section class="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center">
-            <h2 class="text-base font-semibold text-slate-900">No claims found</h2>
-            <p class="mt-1 text-sm text-slate-500">Try changing the search term or status filter.</p>
-        </section>
+        <EmptyState Title="No claims found" Message="Try changing the search term or status filter." />
     }
     else
     {
@@ -149,7 +146,7 @@
             @* Intentionally no tni-applications-table-wrap class: it may inherit a fixed/minimum height.
                This wrapper sizes to the actual rows; pagination follows immediately after the table. *@
             <div class="hidden !h-auto !min-h-0 !max-h-none w-full min-w-0 max-w-full !m-0 !p-0 overflow-x-auto overscroll-x-contain lg:block">
-                <table class="!h-auto !min-h-0 !mb-0 w-max min-w-full table-fixed border-collapse text-left text-sm text-slate-700">
+                <table class="!h-auto !min-h-0 !mb-0 w-full min-w-[110rem] table-fixed border-collapse text-left text-sm text-slate-700">
                     <colgroup>
                         <col class="w-44" /><col class="w-48" /><col class="w-40" /><col class="w-56" />
                         <col class="w-40" /><col class="w-32" /><col class="w-36" /><col class="w-32" />
@@ -197,9 +194,9 @@
                                     </div>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.ApplicationId)</span>
                                 </td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-48 px-3 py-1.5 align-middle"><div class="w-48 max-w-48 truncate font-semibold text-slate-800" tabindex="0" title="@item.EmployeeName">@item.EmployeeName</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-48 px-3 py-1.5 align-middle"><div class="w-full max-w-full truncate font-semibold text-slate-800" tabindex="0" title="@item.EmployeeName">@item.EmployeeName</div></td>
                                 <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle">
-                                    <div class="flex w-40 max-w-40 min-w-0 items-center gap-1.5">
+                                    <div class="flex w-full max-w-full min-w-0 items-center gap-1.5">
                                         <span tabindex="0" class="min-w-0 flex-1 truncate" title="@item.EmployeeId">@item.EmployeeId</span>
                                         <button type="button" @onclick="() => CopyEmployeeIdAsync(item.ApplicationId)" title="Copy employee ID" aria-label="Copy employee ID" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
                                             @if (CopyStatusFor(item.ApplicationId, CopyTarget.EmployeeId) == "Copied")
@@ -218,14 +215,14 @@
                                     </div>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.EmployeeId)</span>
                                 </td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-56 px-3 py-1.5 align-middle"><div tabindex="0" class="w-56 max-w-56 truncate" title="@item.CertificationName">@item.CertificationName</div></td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle"><div tabindex="0" class="w-40 max-w-40 truncate" title="@item.Provider">@item.Provider</div></td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-32 px-3 py-1.5 align-middle"><div tabindex="0" class="w-32 max-w-32 truncate" title="@item.ExamCode">@item.ExamCode</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-56 px-3 py-1.5 align-middle"><div tabindex="0" class="w-full max-w-full truncate" title="@item.CertificationName">@item.CertificationName</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle"><div tabindex="0" class="w-full max-w-full truncate" title="@item.Provider">@item.Provider</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-32 px-3 py-1.5 align-middle"><div tabindex="0" class="w-full max-w-full truncate" title="@item.ExamCode">@item.ExamCode</div></td>
                                 <td class="border-r border-blue-100 last:border-r-0 w-36 whitespace-nowrap px-3 py-1.5 align-middle">@FormatIndiaDateTime(item.SubmittedAtUtc)</td>
                                 <td class="border-r border-blue-100 last:border-r-0 w-32 whitespace-nowrap px-3 py-1.5 align-middle font-semibold tabular-nums">@Money(item.ClaimedAmount)</td>
                                 <td class="border-r border-blue-100 last:border-r-0 w-64 px-3 py-1.5 align-middle">
                                     <p class="whitespace-nowrap font-semibold">@item.DocumentCount / @item.RequiredDocumentCount documents</p>
-                                    <p tabindex="0" class="mt-1 w-56 max-w-56 truncate text-xs text-slate-600" title="@AssessmentLabel(item)">@AssessmentLabel(item)</p>
+                                    <p tabindex="0" class="mt-1 w-full max-w-full truncate text-xs text-slate-600" title="@AssessmentLabel(item)">@AssessmentLabel(item)</p>
                                 </td>
                                 <td class="border-r border-blue-100 last:border-r-0 w-36 whitespace-nowrap px-3 py-1.5 align-middle"><EmailStatusBadge Status="@item.EmailStatus" /></td>
                                 <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle">

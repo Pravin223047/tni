@@ -298,7 +298,7 @@
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
             @if (ListQueryPending || (_loading && _users.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
-            else if (_users.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching accounts found.</p> }
+            else if (_users.Count == 0) { <EmptyState Compact="true" Title="No matching accounts" Message="Try changing the search or filters." /> }
             else
             {
                 <div class="divide-y divide-slate-100">
@@ -347,7 +347,7 @@
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
             @if (ListQueryPending || (_loading && _claims.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
-            else if (_claims.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching claims found.</p> }
+            else if (_claims.Count == 0) { <EmptyState Compact="true" Title="No matching claims" Message="Try changing the search or filters." /> }
             else
             {
                 <div class="max-w-full overflow-x-auto overscroll-x-contain"><table class="@TableClass min-w-[1180px]">
@@ -386,7 +386,7 @@
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All documents</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching documents · {_documents.Count} shown on this page")</span></div>
             @if (ListQueryPending || (_loading && _documents.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
-            else if (_documents.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching documents found.</p> }
+            else if (_documents.Count == 0) { <EmptyState Compact="true" Title="No matching documents" Message="Try changing the search or filters." /> }
             else
             {
                 <div class="max-w-full overflow-x-auto"><table class="@TableClass">
@@ -431,7 +431,7 @@
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Report email deliveries</h2>
                 <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th class="@Th">Report</th><th class="@Th">Status</th><th class="@Th">Attempts</th><th class="@Th">Created</th><th class="@Th">Sent</th></tr></thead>
                 <tbody>@foreach (var row in _mail.Deliveries) { <tr><td class="@Td">@Humanize(row.ReportType)</td><td class="@Td"><span class="@Badge">@Humanize(row.Status)</span></td><td class="@Td">@row.AttemptCount</td><td class="@Td">@LocalDateTime(row.CreatedAtUtc)</td><td class="@Td">@(row.SentAtUtc is null ? "—" : LocalDateTime(row.SentAtUtc.Value))</td></tr> }</tbody></table></div>
-                @if (_mail.Deliveries.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching deliveries.</p> }
+                @if (_mail.Deliveries.Count == 0) { <EmptyState Compact="true" Title="No matching deliveries" Message="Try changing the search or filters." /> }
                 <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_mail.TotalDeliveries" Loading="@_loading" OnPageChanged="ChangePageAsync" />
             </section>
             <section class="grid gap-4 xl:grid-cols-2">
@@ -473,13 +473,13 @@
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Administrator audit</h2>
                 <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th class="@Th">When</th><th class="@Th">Actor</th><th class="@Th">Action</th><th class="@Th">Details</th></tr></thead>
                 <tbody>@foreach (var row in _audit.AdminAudit) { <tr><td class="@Td">@LocalDateTime(row.OccurredAtUtc)</td><td class="@Td">@row.ActorEmail</td><td class="@Td"><span class="@Badge">@Humanize(row.Action)</span></td><td class="min-w-64 max-w-xl whitespace-normal break-words border-r border-blue-100 px-3 py-2 align-middle text-slate-700 last:border-r-0" title="@AuditDetails(row.Details)">@AuditDetails(row.Details)</td></tr> }</tbody></table></div>
-                @if (_audit.AdminAudit.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching audit records.</p> }
+                @if (_audit.AdminAudit.Count == 0) { <EmptyState Compact="true" Title="No matching audit records" Message="Try changing the action filter." /> }
                 <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_audit.Total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
             </section>
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Recent claim workflow events</h2>
                 <div class="divide-y divide-slate-100">@foreach (var row in _audit.WorkflowEvents) { <a href="/hr/claims/@row.ApplicationId" class="flex flex-wrap justify-between gap-2 px-5 py-3 hover:bg-blue-50/50"><span class="text-sm font-medium text-slate-700">@Humanize(row.EventType) · @StatusLabel(row.FromStatus) → @StatusLabel(row.ToStatus)</span><span class="text-xs text-slate-500">@(string.IsNullOrWhiteSpace(row.ApplicationNumber) ? "Application ID unavailable" : row.ApplicationNumber) · @RoleLabel(row.ActorRole) · @LocalDateTime(row.OccurredAtUtc)</span></a> }</div>
-                @if (_audit.WorkflowEvents.Count == 0) { <p class="p-6 text-sm text-slate-500">No workflow events recorded.</p> }
+                @if (_audit.WorkflowEvents.Count == 0) { <EmptyState Compact="true" Title="No workflow events" Message="Workflow events will appear here when recorded." /> }
                 <AdminPager Page="@_workflowPage" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_audit.WorkflowTotal" Loading="@_loading" OnPageChanged="ChangeWorkflowPageAsync" />
             </section>
             </div>
@@ -617,6 +617,10 @@
                             @if (IsBooleanSetting(setting.Key))
                             {
                                 <select class="mt-1 @InputClass" value="@setting.Value" @onchange="e => OnSettingValueChanged(setting, e)"><option value="">Application default</option><option value="true">Enabled</option><option value="false">Disabled</option></select>
+                            }
+                            else if (setting.Key.Equals("Saarthi.WelcomeMessage", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <span class="mt-1 block"><TniProfessionalTextArea Value="@setting.Value" ValueChanged="value => OnSettingTextChanged(setting, value)" CommitOnInput="true" Context="Saarthi welcome message" Placeholder="Write the Saarthi welcome message…" AriaLabel="Saarthi welcome message" Rows="3" MaxLength="1000" CssClass="min-h-24 w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100" /></span>
                             }
                             else
                             {
@@ -1925,6 +1929,7 @@
     private string SettingValue(string key) => _settings.FirstOrDefault(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
     private static void OnSettingValueChanged(AdminSettingRow setting, ChangeEventArgs args) =>
         setting.Value = args.Value?.ToString() ?? string.Empty;
+    private static void OnSettingTextChanged(AdminSettingRow setting, string value) => setting.Value = value;
     private static bool IsBooleanSetting(string key) => key.EndsWith(".Enabled", StringComparison.OrdinalIgnoreCase);
     private static string SettingInputType(string key) => key switch
     {

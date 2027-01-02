@@ -1843,14 +1843,11 @@ window.tniNavigation = (() => {
             // extending it over the footer (employee footer hidden
             // under the skeleton). Only when header-to-footer space
             // itself is under the minimum may it reach the footer.
-            if (bottom - top < 160) {
-                const footerTop = footerRect && footerRect.top > headerBottom
-                    ? Math.min(footerRect.top, window.innerHeight) : window.innerHeight;
-                bottom = Math.max(bottom, Math.min(footerTop, top + 160));
-                if (bottom - top < 160)
-                    top = Math.max(headerBottom, bottom - 160);
-            }
-            const height = Math.max(120, bottom - top);
+            // Never extend over a visible footer to reach a minimum
+            // height: that painted the footer blank under the overlay
+            // on short pages (Admin Training). A shorter clipped
+            // skeleton above the footer is correct.
+            const height = Math.max(80, bottom - top);
             const mainStyle = main ? window.getComputedStyle(main) : null;
             const padLeft = mainStyle?.paddingLeft || '1rem';
             const padRight = mainStyle?.paddingRight || '1rem';
@@ -1861,10 +1858,51 @@ window.tniNavigation = (() => {
             const padTop = height < 240 ? '0.75rem' : '1rem';
             overlay.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;z-index:45;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#eff6ff,#ffffff);padding:${padTop} ${padRight} 1rem ${padLeft};box-sizing:border-box`;
         };
-        const row = '<div aria-hidden="true" style="display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.75rem;animation:tni-nav-pulse 1.4s ease-in-out infinite"><span style="width:1.75rem;height:1.75rem;border-radius:.5rem;background:#dbeafe;flex-shrink:0"></span><span style="flex:1;min-width:0"><span style="display:block;height:.875rem;width:66%;border-radius:.25rem;background:#e2e8f0"></span><span style="display:block;height:.75rem;width:50%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span><span style="display:block;height:.75rem;width:33%;border-radius:.25rem;background:#f1f5f9;margin-top:.375rem"></span></span></div>';
-        overlay.innerHTML = '<div style="width:100%;border:1px solid rgba(255,255,255,.8);border-radius:1.5rem;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,.06);padding:1rem;box-sizing:border-box">'
-            + row.repeat(6)
-            + '</div><style>@keyframes tni-nav-pulse{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){#tni-nav-skeleton div{animation:none!important}}</style>';
+        // Route-shaped skeleton mirroring TniSkeletonVariantResolver:
+        // the JS overlay and the Blazor layout skeleton must show the
+        // same page shape, not generic list rows then a table/form.
+        const bar = (w, h = '.875rem', bg = '#e2e8f0', mt = '0') =>
+            `<span style="display:block;height:${h};width:${w};border-radius:.375rem;background:${bg};margin-top:${mt}"></span>`;
+        const card = inner => `<div style="border:1px solid #e2e8f0;border-radius:1.25rem;background:#fff;padding:1.25rem;box-sizing:border-box">${inner}</div>`;
+        const tableSkeleton = cols => {
+            const head = `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:1rem;background:#eff6ff;padding:1rem 1.25rem;border-bottom:1px solid #dbeafe">${bar('75%','.75rem','#bfdbfe').repeat(cols)}</div>`;
+            const rows = Array.from({length:5}, () =>
+                `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:1rem;padding:1.25rem;border-top:1px solid #f1f5f9">${bar('75%','1rem').repeat(cols)}</div>`).join('');
+            return `<div style="overflow:hidden;border:1px solid #e2e8f0;border-radius:1rem;background:#fff">${head}${rows}</div>`;
+        };
+        const path = (targetPath || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+        let skeletonBody;
+        if (path === 'dashboard' || path === 'admin' || path === 'admin/dashboard') {
+            skeletonBody = `<div style="height:9rem;border-radius:1.5rem;background:#dbeafe"></div>`
+                + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.75rem;margin-top:1.25rem">${card(bar('2.25rem','2.25rem','#dbeafe') + bar('50%','1.5rem','#e2e8f0','.75rem') + bar('75%','.75rem','#e2e8f0','.5rem')).repeat(4)}</div>`
+                + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1.25rem;margin-top:1.25rem">${card(bar('33%') + bar('92%','.875rem','#e2e8f0','1rem') + bar('78%','.875rem','#e2e8f0','1rem')).repeat(2)}</div>`;
+        } else if (path === 'new-application' || path === 'claim-reimbursement' || path === 'training-applications/new'
+                || (path.startsWith('training-applications/') && path.endsWith('/edit'))) {
+            const field = `<span>${bar('7rem','.875rem')}${bar('100%','2.75rem','#f1f5f9','.5rem')}</span>`;
+            skeletonBody = card(bar('13rem','1.25rem')
+                + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1.25rem;margin-top:1.5rem">${field.repeat(9)}</div>`
+                + bar('10rem','.875rem','#e2e8f0','1.5rem') + bar('100%','7rem','#f1f5f9','.5rem'));
+        } else if (path.startsWith('applications/') || path.startsWith('hr/claims/') || path.startsWith('training-applications/')) {
+            skeletonBody = card(bar('8rem','.75rem','#bfdbfe') + bar('66%','1.75rem','#e2e8f0','.75rem') + bar('50%','.875rem','#e2e8f0','.75rem'))
+                + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1.25rem;margin-top:1.25rem">${card(bar('10rem') + bar('80%','1rem','#e2e8f0','1.25rem') + bar('65%','1rem','#e2e8f0','1rem'))}${card(bar('8rem','.75rem','#ddd6fe') + bar('75%','1.25rem','#ddd6fe','.75rem') + bar('96%','.875rem','#ede9fe','.75rem') + bar('80%','.875rem','#ede9fe','.75rem'))}</div>`;
+        } else if (path === 'documents' || path === 'admin/documents' || path === 'admin/health') {
+            skeletonBody = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1.25rem">${card(bar('2.75rem','2.75rem','#dbeafe') + bar('80%','1rem','#e2e8f0','1rem') + bar('60%','.875rem','#e2e8f0','.5rem') + bar('100%','2.5rem','#f1f5f9','1.25rem')).repeat(6)}</div>`;
+        } else if (path === 'admin/reports') {
+            const bars = [38,62,48,80,58,92,70,52].map(h => `<span style="flex:1;height:${h}%;border-radius:.5rem .5rem 0 0;background:#bfdbfe"></span>`).join('');
+            skeletonBody = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1.25rem">${card(bar('11rem') + `<div style="display:flex;align-items:flex-end;gap:.75rem;height:11rem;margin-top:1.5rem">${bars}</div>`)}${card(bar('9rem') + '<span style="display:block;width:9rem;height:9rem;margin:1.5rem auto 0;border-radius:9999px;border:18px solid #dbeafe;border-top-color:#93c5fd;box-sizing:border-box"></span>')}</div>`;
+        } else if (path === 'admin/settings' || path === 'admin/branding' || path === 'admin/policy') {
+            const rowS = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.75rem;align-items:center;border-top:1px solid #f1f5f9;padding-top:1.25rem;margin-top:1.5rem"><span>${bar('10rem','.875rem')}${bar('14rem','.75rem','#e2e8f0','.5rem')}</span>${bar('100%','2.75rem','#f1f5f9')}</div>`;
+            skeletonBody = card(bar('14rem','1.25rem') + bar('66%','.875rem','#e2e8f0','.75rem') + rowS.repeat(4));
+        } else if (path === 'admin/notifications') {
+            const rowS = `<div style="display:flex;gap:.75rem;align-items:flex-start;border:1px solid #f1f5f9;border-radius:1rem;background:#fff;padding:.75rem;margin-bottom:.5rem"><span style="width:1.75rem;height:1.75rem;border-radius:.5rem;background:#dbeafe;flex-shrink:0"></span><span style="flex:1;min-width:0">${bar('66%')}${bar('50%','.75rem','#e2e8f0','.375rem')}</span></div>`;
+            skeletonBody = rowS.repeat(6);
+        } else {
+            const cols = path === 'hr/claims' ? 11 : path === 'admin/audit' ? 6 : 7;
+            skeletonBody = tableSkeleton(cols);
+        }
+        overlay.innerHTML = '<div aria-hidden="true" style="width:100%;animation:tni-nav-pulse 1.4s ease-in-out infinite">'
+            + skeletonBody
+            + '</div><style>@keyframes tni-nav-pulse{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){#tni-nav-skeleton div{animation:none!important}}</style>';
         document.body.appendChild(overlay);
         positionOverlay();
         // If we scrolled to the top for the skeleton and a Leave/Stay

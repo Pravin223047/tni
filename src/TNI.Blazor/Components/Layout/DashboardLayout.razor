@@ -40,8 +40,8 @@
                 || currentPage.StartsWith("new-application/", StringComparison.OrdinalIgnoreCase)
                 || currentPage.Equals("claim-reimbursement", StringComparison.OrdinalIgnoreCase)
                 || currentPage.StartsWith("claim-reimbursement/", StringComparison.OrdinalIgnoreCase);
-            var isTrainingPage = currentPage.Equals("training-applications", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("training-applications/", StringComparison.OrdinalIgnoreCase);
-            var isHrTrainingPage = currentPage.Equals("hr/training-applications", StringComparison.OrdinalIgnoreCase);
+            var fromHrTraining = Navigation.Uri.Contains("from=hr-training", StringComparison.OrdinalIgnoreCase); var isTrainingPage = !fromHrTraining && (currentPage.Equals("training-applications", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("training-applications/", StringComparison.OrdinalIgnoreCase));
+            var isHrTrainingPage = currentPage.Equals("hr/training-applications", StringComparison.OrdinalIgnoreCase) || (fromHrTraining && currentPage.StartsWith("training-applications/", StringComparison.OrdinalIgnoreCase));
             var isDocumentsPage = currentPage.Equals("documents", StringComparison.OrdinalIgnoreCase);
             var isPolicyPage = currentPage.Equals("policy", StringComparison.OrdinalIgnoreCase);
             var isSupportPage = currentPage.Equals("support", StringComparison.OrdinalIgnoreCase);

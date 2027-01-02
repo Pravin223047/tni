@@ -1,12 +1,16 @@
-<section class="tni-feedback" aria-labelledby="empty-title">
-    <h2 id="empty-title">@Title</h2>
-    <p>@Message</p>
+<section class="rounded-3xl border border-dashed border-blue-200 bg-white/90 text-center shadow-sm @(Compact ? "px-5 py-8" : "px-6 py-12")" role="status" aria-label="@Title">
+    <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700" aria-hidden="true">
+        <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-9Z"/><path stroke-linecap="round" d="M4 10h16M9 15h6"/></svg>
+    </span>
+    <h2 class="mt-4 text-base font-bold text-slate-900">@Title</h2>
+    <p class="mx-auto mt-1 max-w-md text-sm leading-6 text-slate-600">@Message</p>
     @if (!string.IsNullOrWhiteSpace(ActionHref) && !string.IsNullOrWhiteSpace(ActionText))
-    { <a class="tni-primary tni-inline-action" href="@ActionHref">@ActionText</a> }
+    { <a class="mt-5 inline-flex min-h-11 items-center rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200" href="@ActionHref">@ActionText</a> }
 </section>
 @code {
     [Parameter] public string Title { get; set; } = "Nothing to show";
     [Parameter] public string Message { get; set; } = "There are no items to display.";
     [Parameter] public string? ActionHref { get; set; }
     [Parameter] public string? ActionText { get; set; }
+    [Parameter] public bool Compact { get; set; }
 }
