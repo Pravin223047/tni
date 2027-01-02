@@ -735,6 +735,18 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("tni-boot-shell", app);
         Assert.Contains("Loading TNI Intelligence", app);
         Assert.Contains("MutationObserver", app);
+        // Initial skeleton is route-shaped (not one generic dashboard
+        // shell) and hands off to the page skeleton/real content:
+        // back-pill title alone must not drop it into a blank frame,
+        // and it must not cover the rendered page skeleton (mixed).
+        Assert.Contains("Route-shaped boot skeleton", app);
+        Assert.Contains("bootShape", app);
+        Assert.Contains("data-tni-skeleton", app);
+        Assert.Contains("data-tni-back-pill", app);
+        // Admin filtered-empty wording only when a filter is applied.
+        Assert.Contains("HasActiveListFilter", section);
+        Assert.Contains("No records match the current search or filters", section);
+        Assert.DoesNotContain("Title=\"No matching claims\" Message=\"Try changing", section);
         Assert.DoesNotContain("title-background.webp\" fetchpriority", app);
         // Dashboard speed: one in-flight aggregate build per cache key,
         // Reports counts/charts fetched in parallel.

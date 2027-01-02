@@ -29,6 +29,11 @@
 #tni-boot-shell .boot-pulse{animation:tni-boot-pulse 1.2s ease-in-out infinite}
 @@keyframes tni-boot-pulse{0%,100%{opacity:.55}50%{opacity:1}}
 @@media(min-width:1024px){#tni-boot-shell .boot-side{display:block}#tni-boot-shell .boot-main{margin-left:15rem}#tni-boot-shell .boot-grid{grid-template-columns:repeat(4,1fr)}#tni-boot-shell .boot-foot-grid{grid-template-columns:repeat(4,1fr)}}
+#tni-boot-shell .boot-panel{background:#fff;border:1px solid #dbeafe;border-radius:1.5rem;padding:1.5rem}
+#tni-boot-shell .boot-row{display:grid;gap:1rem;padding:1.1rem 0;border-top:1px solid #e2e8f0}
+#tni-boot-shell .boot-cols{display:grid;gap:1.25rem}
+#tni-boot-shell .boot-input{height:2.75rem;border-radius:.75rem;background:#f1f5f9;border:1px solid #e2e8f0}
+#tni-boot-shell .boot-auth{max-width:28rem;margin:8vh auto 0}
 @@media(prefers-reduced-motion:reduce){#tni-boot-shell .boot-pulse{animation:none}}
 </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=13bc803" />
@@ -89,6 +94,52 @@
             </div>
         </div>
     </div>
+    <script>
+        // Route-shaped boot skeleton: the static shell must match the
+        // page being opened (Beyond: skeleton same as that page's
+        // content, not one generic dashboard shape everywhere). This
+        // runs synchronously during parsing, before first paint, and
+        // mirrors TniSkeletonVariantResolver + the JS nav skeleton.
+        (() => {
+            const shell = document.getElementById('tni-boot-shell');
+            const body = shell?.querySelector('.boot-body');
+            if (!shell || !body) return;
+            const path = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+            const line = (w, dark = true) => `<div class="boot-line ${dark ? 'dark' : ''} boot-pulse" style="width:${w}"></div>`;
+            const panel = inner => `<div class="boot-panel">${inner}</div>`;
+            const table = cols => panel(line('12rem') + Array.from({length: 5}, () =>
+                `<div class="boot-row" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${line('75%').repeat(cols)}</div>`).join(''));
+            const form = panel(line('14rem') + `<div class="boot-cols" style="grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));margin-top:1rem">${'<div>' + line('6rem') + '<div class="boot-input boot-pulse"></div></div>'.repeat(6)}</div>` + line('10rem') + '<div class="boot-input boot-pulse" style="height:7rem"></div>');
+            const details = panel(line('8rem') + line('55%') + line('40%')) +
+                `<div class="boot-cols" style="grid-template-columns:2fr 1fr;margin-top:1.25rem">${panel(line('10rem') + line('90%') + line('80%') + line('85%'))}${panel(line('8rem') + line('70%') + line('60%'))}</div>`;
+            const settings = panel(line('14rem') + line('55%') + Array.from({length: 4}, () =>
+                `<div class="boot-row" style="grid-template-columns:1fr 1.4fr"><div>${line('10rem')}${line('70%')}</div><div class="boot-input boot-pulse"></div></div>`).join(''));
+            const cards = `<div class="boot-grid" style="grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))">${'<div class="boot-card boot-pulse" style="height:9rem"></div>'.repeat(6)}</div>`;
+            const chart = `<div class="boot-cols" style="grid-template-columns:2fr 1fr">${panel(line('11rem') + '<div style="display:flex;align-items:flex-end;gap:.75rem;height:11rem;margin-top:1rem">' + [38,62,48,80,58,92,70,52].map(h => `<span class="boot-pulse" style="flex:1;height:${h}%;border-radius:.5rem .5rem 0 0;background:#bfdbfe"></span>`).join('') + '</div>')}${panel(line('9rem') + '<span class="boot-pulse" style="display:block;width:9rem;height:9rem;margin:1.5rem auto;border-radius:9999px;border:18px solid #dbeafe;border-top-color:#93c5fd;box-sizing:border-box"></span>')}</div>`;
+            const list = panel(Array.from({length: 6}, () => `<div class="boot-row" style="grid-template-columns:2rem 1fr 6rem"><div class="boot-card boot-pulse" style="height:2rem"></div><div>${line('65%')}${line('45%')}</div>${line('100%')}</div>`).join(''));
+            const authRoutes = ['login', 'register', 'forgot-password', 'reset-password', 'resend-verification', 'verify-email', 'access-denied', 'error'];
+            let shape = null;
+            if (authRoutes.includes(path)) {
+                shell.querySelector('.boot-side')?.remove();
+                shell.querySelector('.boot-foot')?.remove();
+                const main = shell.querySelector('.boot-main');
+                if (main) main.style.marginLeft = '0';
+                shape = `<div class="boot-panel boot-auth">${line('9rem')}${line('70%')}${line('6rem')}<div class="boot-input boot-pulse"></div>${line('6rem')}<div class="boot-input boot-pulse"></div><div class="boot-input boot-pulse" style="margin-top:1.25rem;background:#bfdbfe"></div></div>`;
+            } else if (['applications', 'admin/users', 'admin/hr', 'admin/identity', 'admin/identity-access', 'admin/identity/users', 'admin/claims', 'admin/training-applications', 'training-applications', 'hr/training-applications'].includes(path)) shape = table(7);
+            else if (path === 'hr/claims') shape = table(11);
+            else if (path === 'admin/audit') shape = table(6);
+            else if (['documents', 'admin/documents', 'admin/health'].includes(path)) shape = cards;
+            else if (path === 'admin/reports') shape = chart;
+            else if (['admin/settings', 'admin/branding', 'admin/policy'].includes(path)) shape = settings;
+            else if (['new-application', 'claim-reimbursement', 'training-applications/new'].includes(path) || /^training-applications\/[^/]+\/edit$/.test(path)) shape = form;
+            else if (/^(applications|hr\/claims|training-applications)\/[^/]+$/.test(path)) shape = details;
+            else if (['admin/notifications', 'support', 'resources', 'policy'].includes(path)) shape = list;
+            // dashboard / admin / admin/dashboard keep the hero+cards
+            // shell already in the markup: that is their real shape.
+            if (shape) body.innerHTML = shape + '<p style="margin-top:1.25rem;font-size:.875rem;font-weight:600">Loading TNI Intelligence…</p>';
+            shell.dataset.bootShape = authRoutes.includes(path) ? 'auth' : (shape ? 'page' : 'dashboard');
+        })();
+    </script>
     <Routes @rendermode="new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode(prerender: false)" />
     <script>
         window.downloadTniDocument = (fileName, base64) => {
@@ -140,14 +191,27 @@
                 // renders before the page body, so the boot skeleton
                 // vanished into a blank frame while the page loaded.
                 const main = document.getElementById('page-content');
-                const text = (main?.innerText || main?.textContent || '')
-                    .replace(/\s+/g, ' ').trim();
                 const errorUi = document.getElementById('blazor-error-ui');
                 const errorVisible = !!errorUi
                     && getComputedStyle(errorUi).display !== 'none'
                     && !errorUi.classList.contains('hidden');
-                if (errorVisible || (main && text.length >= 20))
-                    done();
+                if (errorVisible) { done(); return; }
+                if (!main) return;
+                // Hand off as soon as the real shell renders its own
+                // page-shaped skeleton: keeping the boot shell over it
+                // showed two mixed skeletons, and the boot shape is
+                // only the pre-circuit stand-in for the same page.
+                if (main.querySelector('[data-tni-skeleton]')) { done(); return; }
+                // Real content only: exclude the back pill (its title
+                // alone passed the old length check and dropped the
+                // shell into a blank frame before the body rendered)
+                // and any skeleton label text.
+                const clone = main.cloneNode(true);
+                clone.querySelectorAll('[data-tni-back-pill],[data-tni-skeleton]')
+                    .forEach(node => node.remove());
+                const text = (clone.innerText || clone.textContent || '')
+                    .replace(/\s+/g, ' ').trim();
+                if (text.length >= 4) done();
             };
             const observer = new MutationObserver(check);
             observer.observe(document.body, { childList: true, subtree: true });

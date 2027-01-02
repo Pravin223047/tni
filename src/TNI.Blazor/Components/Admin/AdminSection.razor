@@ -298,7 +298,7 @@
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
             @if (ListQueryPending || (_loading && _users.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
-            else if (_users.Count == 0) { <EmptyState Compact="true" Title="No matching accounts" Message="Try changing the search or filters." /> }
+            else if (_users.Count == 0) { <EmptyState Compact="true" Title="@EmptyTitle(HrOnly ? "HR reviewers" : "accounts")" Message="@EmptyMessage(HrOnly ? "HR reviewers will appear here once HR access is granted in Identity & HR Access." : "Accounts will appear here once users register.")" /> }
             else
             {
                 <div class="divide-y divide-slate-100">
@@ -347,7 +347,7 @@
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
             @if (ListQueryPending || (_loading && _claims.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
-            else if (_claims.Count == 0) { <EmptyState Compact="true" Title="No matching claims" Message="Try changing the search or filters." /> }
+            else if (_claims.Count == 0) { <EmptyState Compact="true" Title="@EmptyTitle("claims")" Message="@EmptyMessage("Claim Reimbursement applications will appear here once employees submit them.")" /> }
             else
             {
                 <div class="max-w-full overflow-x-auto overscroll-x-contain"><table class="@TableClass min-w-[1180px]">
@@ -386,7 +386,7 @@
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All documents</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching documents · {_documents.Count} shown on this page")</span></div>
             @if (ListQueryPending || (_loading && _documents.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
-            else if (_documents.Count == 0) { <EmptyState Compact="true" Title="No matching documents" Message="Try changing the search or filters." /> }
+            else if (_documents.Count == 0) { <EmptyState Compact="true" Title="@EmptyTitle("documents")" Message="@EmptyMessage("Uploaded claim documents will appear here once employees submit claims.")" /> }
             else
             {
                 <div class="max-w-full overflow-x-auto"><table class="@TableClass">
@@ -431,7 +431,7 @@
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Report email deliveries</h2>
                 <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th class="@Th">Report</th><th class="@Th">Status</th><th class="@Th">Attempts</th><th class="@Th">Created</th><th class="@Th">Sent</th></tr></thead>
                 <tbody>@foreach (var row in _mail.Deliveries) { <tr><td class="@Td">@Humanize(row.ReportType)</td><td class="@Td"><span class="@Badge">@Humanize(row.Status)</span></td><td class="@Td">@row.AttemptCount</td><td class="@Td">@LocalDateTime(row.CreatedAtUtc)</td><td class="@Td">@(row.SentAtUtc is null ? "—" : LocalDateTime(row.SentAtUtc.Value))</td></tr> }</tbody></table></div>
-                @if (_mail.Deliveries.Count == 0) { <EmptyState Compact="true" Title="No matching deliveries" Message="Try changing the search or filters." /> }
+                @if (_mail.Deliveries.Count == 0) { <EmptyState Compact="true" Title="@EmptyTitle("deliveries")" Message="@EmptyMessage("Email deliveries will appear here once notifications are sent.")" /> }
                 <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_mail.TotalDeliveries" Loading="@_loading" OnPageChanged="ChangePageAsync" />
             </section>
             <section class="grid gap-4 xl:grid-cols-2">
@@ -473,7 +473,7 @@
                 <h2 class="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Administrator audit</h2>
                 <div class="max-w-full overflow-x-auto"><table class="@TableClass"><thead><tr class="@HeadRowClass"><th class="@Th">When</th><th class="@Th">Actor</th><th class="@Th">Action</th><th class="@Th">Details</th></tr></thead>
                 <tbody>@foreach (var row in _audit.AdminAudit) { <tr><td class="@Td">@LocalDateTime(row.OccurredAtUtc)</td><td class="@Td">@row.ActorEmail</td><td class="@Td"><span class="@Badge">@Humanize(row.Action)</span></td><td class="min-w-64 max-w-xl whitespace-normal break-words border-r border-blue-100 px-3 py-2 align-middle text-slate-700 last:border-r-0" title="@AuditDetails(row.Details)">@AuditDetails(row.Details)</td></tr> }</tbody></table></div>
-                @if (_audit.AdminAudit.Count == 0) { <EmptyState Compact="true" Title="No matching audit records" Message="Try changing the action filter." /> }
+                @if (_audit.AdminAudit.Count == 0) { <EmptyState Compact="true" Title="@EmptyTitle("audit records")" Message="@EmptyMessage("Admin actions will be recorded here as they happen.")" /> }
                 <AdminPager Page="@_page" PageSize="@PageSize" OnPageSizeChanged="ChangePageSizeAsync" Total="@_audit.Total" Loading="@_loading" OnPageChanged="ChangePageAsync" />
             </section>
             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
@@ -840,6 +840,17 @@
     private int _claimsPage = 1, _auditPage = 1, _workflowPage = 1;
     private int _processingPage = 1, _dispatchPage = 1, _finalPage = 1;
     private string _search = "", _status = "", _role = "", _verified = "", _locked = "", _type = "", _current = "", _action = "", _from = "", _to = "";
+    // Filtered-empty wording only when a search/filter is actually
+    // applied; a genuinely empty list must not tell the admin to
+    // change filters that were never set.
+    private bool HasActiveListFilter => !string.IsNullOrWhiteSpace(_search)
+        || _status.Length > 0 || _role.Length > 0 || _verified.Length > 0
+        || _locked.Length > 0 || _type.Length > 0 || _current.Length > 0
+        || _action.Length > 0 || _from.Length > 0 || _to.Length > 0;
+    private string EmptyTitle(string noun) => HasActiveListFilter ? $"No matching {noun}" : $"No {noun} yet";
+    private string EmptyMessage(string unfiltered) => HasActiveListFilter
+        ? "No records match the current search or filters. Try changing or clearing them."
+        : unfiltered;
     private string _exportDocumentStatus = "", _exportAction = "";
     private string? _message, _error;
     private bool _confirmOpen, _confirmDanger;

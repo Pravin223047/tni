@@ -2,7 +2,7 @@
 @inject NavigationManager Navigation
 @implements IDisposable
 
-<div class="mb-3 flex items-center justify-center">
+<div class="mb-3 flex items-center justify-center" data-tni-back-pill="true">
     <div class="relative inline-flex max-w-full items-center gap-2 rounded-full bg-white py-1 pl-1 pr-1 shadow-sm [background:linear-gradient(#fff,#fff)_padding-box,conic-gradient(from_var(--tni-breadcrumb-angle,0deg),#2563eb,#7c3aed,#06b6d4,#2563eb)_border-box] border-2 border-transparent [animation:tni-breadcrumb-spin_4s_linear_infinite] motion-reduce:[animation:none]">
         <button type="button" aria-label="Go back to previous page" title="@(!_historyKnown || _canBack ? "Back" : "No previous page")"
                 disabled="@(_historyKnown && !_canBack)"
