@@ -105,6 +105,23 @@ public sealed partial class InputPlaceholderAiRewriteContractTests
         Assert.Contains("MapTniAiEndpoints", RepoFile("src", "TNI.API", "Program.cs"));
     }
 
+    [Fact]
+    public void ManualDateEntryIsUncontrolledAndPreservesInvalidText()
+    {
+        var picker = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniDatePicker.razor");
+        // Uncontrolled initial value: a parent rerender after a complete
+        // dd/MM/yyyy commits must not overwrite the focused manual input.
+        Assert.Contains("value=\"@_textInitial\"", picker);
+        Assert.DoesNotContain("value=\"@_text\"", picker);
+        Assert.Contains("@key=\"_inputKey\"", picker);
+        Assert.Contains("SetTextProgrammatically(FormatValue(Value))", picker);
+        // Invalid/future typed text stays visible for correction and the
+        // stale bound value is cleared instead of being reformatted back.
+        Assert.Contains("Preserve the typed text for correction", picker);
+        Assert.Contains("await ClearBoundValueAsync();", picker);
+        Assert.DoesNotContain("_text = FormatValue(Value);\n            return;", picker);
+    }
+
     private static int CountOccurrences(string source, string value) =>
         source.Split(value, StringSplitOptions.None).Length - 1;
 

@@ -7,11 +7,12 @@
 <div class="relative min-w-0 @(_open ? "z-50" : null)" @onkeydown="OnKeyDown">
     <div class="form-input relative flex h-11 min-h-[2.75rem] w-full min-w-0 items-center rounded-[.65rem] border border-[#98a2b3] bg-white py-0 pl-[.9rem] pr-11 text-[#101828] focus-within:outline-none focus-within:ring-4 focus-within:ring-blue-100">
         <input type="text"
+               @key="_inputKey"
                id="@Id"
                inputmode="numeric"
                autocomplete="off"
                placeholder="@Placeholder"
-               value="@_text"
+               value="@_textInitial"
                aria-describedby="@HintId"
                aria-label="@AriaLabel"
                aria-invalid="@IsInvalid.ToString().ToLowerInvariant()"
@@ -126,6 +127,14 @@
     private bool _positioned;
     private ElementReference _popup;
     private string _text = string.Empty;
+    // Uncontrolled initial value (same pattern as the search inputs): the
+    // rendered value never changes while typing, so a parent rerender after
+    // a complete dd/MM/yyyy commits cannot write an earlier snapshot back
+    // into the focused input and corrupt the typed date. Programmatic text
+    // changes go through SetTextProgrammatically, which resets the element.
+    private string _textInitial = string.Empty;
+    private int _inputKey;
+    private bool _focusPending;
     private string? _manualError;
     private DateTime _viewMonth = FirstOfMonth(DateTime.Today);
     private DateTime? _lastValue;
@@ -146,7 +155,17 @@
         {
             _lastValue = Value;
             _viewMonth = FirstOfMonth(Value?.Date ?? Today);
-            if (!_editing) _text = FormatValue(Value);
+            if (!_editing) SetTextProgrammatically(FormatValue(Value));
+        }
+    }
+
+    private void SetTextProgrammatically(string text)
+    {
+        _text = text;
+        if (_textInitial != text)
+        {
+            _textInitial = text;
+            _inputKey++;
         }
     }
 
@@ -164,6 +183,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusPending)
+        {
+            _focusPending = false;
+            await FocusInputAsync();
+        }
         if (!_open || _positioned) return;
         _positioned = true;
         try { _opensUp = await JS.InvokeAsync<bool>("tniNavigation.datePickerOpensUp", Id); }
@@ -199,26 +223,26 @@
 
         Value = date.Date;
         _lastValue = Value;
-        _text = FormatValue(Value);
+        SetTextProgrammatically(FormatValue(Value));
         _manualError = null;
         _editing = false;
         _open = false;
+        _focusPending = true;
         await ValueChanged.InvokeAsync(Value);
         NotifyFieldChanged();
-        await FocusInputAsync();
     }
 
     private async Task ClearAsync()
     {
         Value = null;
         _lastValue = null;
-        _text = string.Empty;
+        SetTextProgrammatically(string.Empty);
         _manualError = null;
         _editing = false;
         _open = false;
+        _focusPending = true;
         await ValueChanged.InvokeAsync(null);
         NotifyFieldChanged();
-        await FocusInputAsync();
     }
 
     private async Task OnManualInput(ChangeEventArgs args)
@@ -254,10 +278,12 @@
 
     private async Task OnManualKeyDownAsync(KeyboardEventArgs args)
     {
-        if (args.Key == "Enter") await CommitManualAsync(new ChangeEventArgs { Value = _text });
+        if (args.Key == "Enter") await CommitManualAsync(new ChangeEventArgs { Value = _text }, refocus: true);
     }
 
-    private async Task CommitManualAsync(ChangeEventArgs args)
+    private Task CommitManualAsync(ChangeEventArgs args) => CommitManualAsync(args, refocus: false);
+
+    private async Task CommitManualAsync(ChangeEventArgs args, bool refocus)
     {
         _editing = false;
         var text = (args.Value?.ToString() ?? _text).Trim();
@@ -270,22 +296,36 @@
         if (!DateTime.TryParseExact(text, ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "yyyy-MM-dd"],
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
         {
+            // Preserve the typed text for correction instead of reformatting
+            // it back to the previous valid date, and clear the bound value
+            // so a stale earlier date cannot be submitted.
             _manualError = "Enter the date as DD/MM/YYYY, or choose it from the calendar.";
-            _text = FormatValue(Value);
+            await ClearBoundValueAsync();
             return;
         }
         if (parsed.Date > Today)
         {
             _manualError = "Future dates cannot be selected.";
-            _text = FormatValue(Value);
+            await ClearBoundValueAsync();
             return;
         }
         _manualError = null;
         Value = parsed.Date;
         _lastValue = Value;
-        _text = FormatValue(Value);
+        // Normalize to dd/MM/yyyy only on successful blur/Enter.
+        SetTextProgrammatically(FormatValue(Value));
+        if (refocus) _focusPending = true;
         _viewMonth = FirstOfMonth(parsed.Date);
         await ValueChanged.InvokeAsync(Value);
+        NotifyFieldChanged();
+    }
+
+    private async Task ClearBoundValueAsync()
+    {
+        if (Value is null) return;
+        Value = null;
+        _lastValue = null;
+        await ValueChanged.InvokeAsync(null);
         NotifyFieldChanged();
     }
 
