@@ -5,7 +5,7 @@
    uncontrolled (initial value only) so rerenders never truncate
    rapid typing. *@
 <div class="mt-5 flex flex-wrap items-end gap-3">
-    <div class="min-w-64 flex-1 sm:max-w-md">
+    <div class="min-w-64 flex-1 sm:max-w-xl">
         <label for="@_inputId" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">@Label</label>
         <div class="relative">
             <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg>
@@ -43,7 +43,7 @@
 </div>
 @code {
     [Parameter] public string Label { get; set; } = "Search training applications";
-    [Parameter] public string Placeholder { get; set; } = "Search Application ID, sponsorship reference, certification or employee";
+    [Parameter] public string Placeholder { get; set; } = "Search ID, reference or certification";
     [Parameter] public string Value { get; set; } = "";
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public EventCallback OnSubmit { get; set; }

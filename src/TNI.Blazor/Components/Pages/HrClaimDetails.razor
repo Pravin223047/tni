@@ -1203,6 +1203,12 @@
         safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", string.Empty,
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\(\s*\)|\[\s*\]|\{\s*\}", string.Empty);
+        safe = HumanizeRawFieldLabels(safe);
+        // Stored remarks such as "Decision notification delivered; ."
+        // (empty trailing segment) must not show dangling punctuation.
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\s*[;|·]+\s*(?=[.;|·]|$)", string.Empty);
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\s+([.;,])", "$1");
+        safe = System.Text.RegularExpressions.Regex.Replace(safe, @"([.;])\1+", "$1");
         safe = System.Text.RegularExpressions.Regex.Replace(safe, @"\s{2,}", " ").Trim(' ', ';', ',', '|', '-', '·');
         if (string.IsNullOrWhiteSpace(safe) || safe.Contains('=') || safe.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase))
             return "Workflow status updated.";
@@ -1637,10 +1643,22 @@
             match => match.Groups[1].Value + "₹" + FormatIndianAmount(match.Groups["amount"].Value));
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
             @"(?i)\bunder\s+review\b", "Under Review");
+        formatted = HumanizeRawFieldLabels(formatted);
+        formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
+            @"\s*[;|·]+\s*(?=[.;|·]|$)", string.Empty);
         formatted = System.Text.RegularExpressions.Regex.Replace(formatted,
             @"\s*[·|;]+\s*$", string.Empty).Trim();
         return formatted;
     }
+
+    // Assessment/timeline text stored with raw schema field names
+    // (EmployeeName, CertificationName, ...) reads as internal code;
+    // show the human label instead.
+    private static string HumanizeRawFieldLabels(string value) =>
+        System.Text.RegularExpressions.Regex.Replace(value,
+            @"\b[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+\b",
+            match => System.Text.RegularExpressions.Regex.Replace(match.Value,
+                @"(?<=[a-z0-9])(?=[A-Z])", " ").Replace(" Id", " ID"));
 
     private static string FormatIndianAmount(string value)
     {

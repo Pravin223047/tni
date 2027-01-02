@@ -1546,5 +1546,28 @@ public sealed class AdminSeparateAreaContractTests
         // convention, matching the applied migration snapshot.
         var signatureConfig = RepoFile("src", "TNI.Infrastructure", "Persistence", "Configurations", "TrainingApplicationConfiguration.cs");
         Assert.DoesNotContain("varbinary(max)", signatureConfig);
+        // QA small issues: clipped Training placeholder, stale Admin
+        // command-centre cards, Reports audit actions missing the
+        // signature actions, truncated employee suggestion status,
+        // raw Training history labels, DEMO3 timeline punctuation /
+        // raw field labels, HR sticky columns covering Claimed.
+        var searchBar = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TrainingSearchBar.razor");
+        Assert.Contains("Search ID, reference or certification", searchBar);
+        Assert.DoesNotContain("sponsorship reference, certification or employee", searchBar);
+        var adminSection = RepoFile("src", "TNI.Blazor", "Components", "Admin", "AdminSection.razor");
+        Assert.Contains("Training Applications\", \"Training requests, sponsorship acknowledgement and expiry\", \"/admin/training-applications\"", adminSection);
+        Assert.Contains("support email and approval signature", adminSection);
+        Assert.Contains("Upload Approval Signature", adminSection);
+        Assert.Contains("Delete Approval Signature", adminSection);
+        Assert.Contains("\"Approved\" when category == \"Training\" => \"Approved — Acknowledgement Pending\"", dashboardLayout);
+        var trainingDetails = RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationDetails.razor");
+        Assert.Contains("ActorLabel(e.ActorRole)", trainingDetails);
+        Assert.Contains("\"UnderReview\"=>\"Under Review\"", trainingDetails);
+        Assert.Contains("Not provided", trainingDetails);
+        var hrDetails = RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor");
+        Assert.Contains("HumanizeRawFieldLabels", hrDetails);
+        var hrClaims = RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaims.razor");
+        Assert.Contains("min-w-[91rem]", hrClaims);
+        Assert.Contains("right-[8.5rem]", hrClaims);
     }
 }

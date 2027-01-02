@@ -995,7 +995,10 @@ public sealed record SettingRequest(string Key, string Value);
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
                 return (await _db.TniAdminAuditLogs.AsNoTracking().Select(x => x.Action).Distinct().ToListAsync(ct))
                     .Union(["GrantHrReviewer", "RevokeHrReviewer", "LockUser", "UnlockUser",
-                        "AdministratorBootstrap", "UpdateSettings", "ResetSettings"])
+                        "AdministratorBootstrap", "UpdateSetting", "UpdateSettings", "ResetSettings",
+                        "TriggerPasswordReset", "UploadApprovalSignature", "DeleteApprovalSignature",
+                        "RequeueClaimProcessing", "RetryReportDispatch", "RetryFinalDecisionMail",
+                        "ExportClaimsCsv", "ExportUsersCsv", "ExportDocumentsCsv", "ExportAuditCsv"])
                     .OrderBy(x => x).ToList();
             }),
             workflowTotal = await _db.TniApplicationWorkflowEvents.CountAsync(ct),

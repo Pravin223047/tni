@@ -147,32 +147,32 @@
                This wrapper sizes to the actual rows; pagination follows immediately after the table. *@
             <p class="hidden px-5 pt-3 text-xs font-medium text-slate-500 lg:block" aria-hidden="true">Scroll horizontally to see all columns — Email and Status stay pinned on the right →</p>
             <div class="hidden !h-auto !min-h-0 !max-h-none w-full min-w-0 max-w-full !m-0 !p-0 overflow-x-auto overscroll-x-contain lg:block">
-                <table class="!h-auto !min-h-0 !mb-0 w-full min-w-[110rem] table-fixed border-collapse text-left text-sm text-slate-700">
+                <table class="!h-auto !min-h-0 !mb-0 w-full min-w-[91rem] table-fixed border-collapse text-left text-sm text-slate-700">
                     <colgroup>
-                        <col class="w-44" /><col class="w-48" /><col class="w-40" /><col class="w-56" />
-                        <col class="w-40" /><col class="w-32" /><col class="w-36" /><col class="w-32" />
-                        <col class="w-64" /><col class="w-36" /><col class="w-40" />
+                        <col class="w-36" /><col class="w-36" /><col class="w-28" /><col class="w-44" />
+                        <col class="w-28" /><col class="w-24" /><col class="w-30" /><col class="w-26" />
+                        <col class="w-48" /><col class="w-30" /><col class="w-34" />
                     </colgroup>
                     <thead class="text-white">
                         <tr class="bg-gradient-to-r from-blue-950 via-purple-950 to-teal-950">
-                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="w-44 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
-                            <th scope="col" class="w-48 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Employee</th>
-                            <th scope="col" class="w-40 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Employee ID</th>
-                            <th scope="col" class="w-56 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Certification / Training</th>
-                            <th scope="col" class="w-40 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Provider</th>
-                            <th scope="col" class="w-32 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Exam Code</th>
-                            <th scope="col" class="w-36 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Submitted On</th>
-                            <th scope="col" class="w-32 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Claimed</th>
-                            <th scope="col" class="w-64 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Review readiness</th>
-                            <th scope="col" class="sticky right-40 z-10 w-36 whitespace-nowrap border-r border-white/20 bg-[#123a5e] px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Email</th>
-                            <th scope="col" class="sticky right-0 z-10 w-40 whitespace-nowrap bg-[#0d2f4d] px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Status</th>
+                            <th scope="col" aria-sort="@ApplicationIdAriaSort" class="w-36 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Application ID <span aria-hidden="true">@ApplicationIdSortIndicator</span></th>
+                            <th scope="col" class="w-36 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Employee</th>
+                            <th scope="col" class="w-28 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Employee ID</th>
+                            <th scope="col" class="w-44 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Certification / Training</th>
+                            <th scope="col" class="w-28 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Provider</th>
+                            <th scope="col" class="w-24 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Exam Code</th>
+                            <th scope="col" class="w-30 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Submitted On</th>
+                            <th scope="col" class="w-26 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Claimed</th>
+                            <th scope="col" class="w-48 whitespace-nowrap border-r border-white/20 px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Review readiness</th>
+                            <th scope="col" class="sticky right-[8.5rem] z-10 w-30 whitespace-nowrap border-r border-white/20 bg-[#123a5e] px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Email</th>
+                            <th scope="col" class="sticky right-0 z-10 w-34 whitespace-nowrap bg-[#0d2f4d] px-3 py-1.5 text-sm font-bold uppercase tracking-wide">Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var item in _items)
                         {
                             <tr class="bg-[linear-gradient(90deg,#2563eb,#7c3aed,#06b6d4,#2563eb)] bg-no-repeat bg-[position:0_100%] bg-[length:100%_2px] [animation:tni-row-hue_3s_linear_infinite] motion-reduce:[animation:none] [&>td]:border-b-transparent transition-colors hover:bg-slate-50">
-                                <td class="border-r border-blue-100 last:border-r-0 w-44 whitespace-nowrap px-3 py-1.5 align-middle font-medium text-slate-900">
+                                <td class="border-r border-blue-100 last:border-r-0 w-36 whitespace-nowrap px-3 py-1.5 align-middle font-medium text-slate-900">
                                     <div class="flex items-center gap-2">
                                         <span class="group relative inline-flex shrink-0">
                                             <a href="@ClaimDetailsUrl(item.ApplicationId)" aria-label="@($"Open HR claim for application ID {item.ApplicationNumber}")" class="text-xs font-semibold tracking-tight text-blue-700 underline-offset-4 hover:underline focus:ring-2 focus:ring-blue-500">@CompactApplicationId(item.ApplicationNumber)</a>
@@ -195,8 +195,8 @@
                                     </div>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.ApplicationId)</span>
                                 </td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-48 px-3 py-1.5 align-middle"><div class="w-full max-w-full truncate font-semibold text-slate-800" tabindex="0" title="@item.EmployeeName">@item.EmployeeName</div></td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 w-36 px-3 py-1.5 align-middle"><div class="w-full max-w-full truncate font-semibold text-slate-800" tabindex="0" title="@item.EmployeeName">@item.EmployeeName</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-28 px-3 py-1.5 align-middle">
                                     <div class="flex w-full max-w-full min-w-0 items-center gap-1.5">
                                         <span tabindex="0" class="min-w-0 flex-1 truncate" title="@item.EmployeeId">@item.EmployeeId</span>
                                         <button type="button" @onclick="() => CopyEmployeeIdAsync(item.ApplicationId)" title="Copy employee ID" aria-label="Copy employee ID" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
@@ -216,17 +216,17 @@
                                     </div>
                                     <span class="sr-only" role="status" aria-live="polite">@CopyFeedbackFor(item.ApplicationId, CopyTarget.EmployeeId)</span>
                                 </td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-56 px-3 py-1.5 align-middle"><div tabindex="0" class="w-full max-w-full truncate" title="@item.CertificationName">@item.CertificationName</div></td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-40 px-3 py-1.5 align-middle"><div tabindex="0" class="w-full max-w-full truncate" title="@item.Provider">@item.Provider</div></td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-32 px-3 py-1.5 align-middle"><div tabindex="0" class="w-full max-w-full truncate" title="@item.ExamCode">@item.ExamCode</div></td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-36 whitespace-nowrap px-3 py-1.5 align-middle">@FormatIndiaDateTime(item.SubmittedAtUtc)</td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-32 whitespace-nowrap px-3 py-1.5 align-middle font-semibold tabular-nums">@Money(item.ClaimedAmount)</td>
-                                <td class="border-r border-blue-100 last:border-r-0 w-64 px-3 py-1.5 align-middle">
+                                <td class="border-r border-blue-100 last:border-r-0 w-44 px-3 py-1.5 align-middle"><div tabindex="0" class="w-full max-w-full truncate" title="@item.CertificationName">@item.CertificationName</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-28 px-3 py-1.5 align-middle"><div tabindex="0" class="w-full max-w-full truncate" title="@item.Provider">@item.Provider</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-24 px-3 py-1.5 align-middle"><div tabindex="0" class="w-full max-w-full truncate" title="@item.ExamCode">@item.ExamCode</div></td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-30 whitespace-nowrap px-3 py-1.5 align-middle">@FormatIndiaDateTime(item.SubmittedAtUtc)</td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-26 whitespace-nowrap px-3 py-1.5 align-middle font-semibold tabular-nums">@Money(item.ClaimedAmount)</td>
+                                <td class="border-r border-blue-100 last:border-r-0 w-48 px-3 py-1.5 align-middle">
                                     <p class="whitespace-nowrap font-semibold">@item.DocumentCount / @item.RequiredDocumentCount documents</p>
                                     <p tabindex="0" class="mt-1 w-full max-w-full truncate text-xs text-slate-600" title="@AssessmentLabel(item)">@AssessmentLabel(item)</p>
                                 </td>
-                                <td class="sticky right-40 z-[5] w-36 whitespace-nowrap border-l border-r border-blue-100 bg-white px-3 py-1.5 align-middle"><EmailStatusBadge Status="@item.EmailStatus" /></td>
-                                <td class="sticky right-0 z-[5] w-40 bg-white px-3 py-1.5 align-middle">
+                                <td class="sticky right-[8.5rem] z-[5] w-30 whitespace-nowrap border-l border-r border-blue-100 bg-white px-3 py-1.5 align-middle shadow-[-8px_0_12px_-8px_rgba(15,23,42,0.35)]"><EmailStatusBadge Status="@item.EmailStatus" /></td>
+                                <td class="sticky right-0 z-[5] w-34 bg-white px-3 py-1.5 align-middle">
                                     <span tabindex="0" title="@item.StatusLabel" class="inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-semibold leading-4 @StatusClass(item.Status)">@HumanStatus(item)</span>
                                 </td>
                             </tr>

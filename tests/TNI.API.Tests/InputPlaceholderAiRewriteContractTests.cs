@@ -89,7 +89,7 @@ public sealed partial class InputPlaceholderAiRewriteContractTests
 
         Assert.Contains("<EmptyState", RepoFile("src", "TNI.Blazor", "Components", "Shared", "TrainingApplicationList.razor"));
         Assert.Contains("<EmptyState", RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaims.razor"));
-        Assert.Contains("min-w-[110rem]", RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaims.razor"));
+        Assert.Contains("min-w-[91rem]", RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaims.razor"));
         Assert.Contains("from=hr-training", RepoFile("src", "TNI.Blazor", "Components", "Layout", "DashboardLayout.razor"));
     }
 
