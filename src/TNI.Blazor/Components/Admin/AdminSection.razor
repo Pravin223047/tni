@@ -87,11 +87,11 @@
                     <div class="mt-4 flex flex-wrap items-end gap-3">
                         <label class="min-w-0 flex-1 sm:min-w-40 sm:flex-none">
                             <span class="@LabelClass">From date</span>
-                            <input @ref="_timelineFromInput" id="timeline-from-date" type="date" value="@_timelineFromInitial" min="2000-01-01" max="@TimelineMaxDate" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(true, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline from date" />
+                            <input @ref="_timelineFromInput" id="timeline-from-date" type="date" placeholder="Select from date" value="@_timelineFromInitial" min="2000-01-01" max="@TimelineMaxDate" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(true, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline from date" />
                         </label>
                         <label class="min-w-0 flex-1 sm:min-w-40 sm:flex-none">
                             <span class="@LabelClass">To date</span>
-                            <input @ref="_timelineToInput" id="timeline-to-date" type="date" value="@_timelineToInitial" min="2000-01-01" max="@TimelineMaxDate" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(false, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline to date" />
+                            <input @ref="_timelineToInput" id="timeline-to-date" type="date" placeholder="Select to date" value="@_timelineToInitial" min="2000-01-01" max="@TimelineMaxDate" @oninput="OnCustomTimelineDateInput" @onchange="e => OnCustomTimelineDateChanged(false, e)" @onkeydown="OnCustomTimelineKeyDownAsync" aria-invalid="@(!string.IsNullOrWhiteSpace(_timelineError))" aria-describedby="@(!string.IsNullOrWhiteSpace(_timelineError) ? "timeline-custom-error" : null)" class="@InputClass" aria-label="Timeline to date" />
                         </label>
                         <button type="button" class="@PrimaryButton" @onclick="ApplyCustomTimelineAsync">Apply range</button>
                     </div>
@@ -339,8 +339,8 @@
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
                 <label class="xl:col-span-2"><span class="@LabelClass">Search claims</span><span class="relative block"><button type="button" data-admin-search-icon="true" title="Search" aria-label="Search now" @onclick="ActivateSearchAsync" class="absolute left-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4 4" /></svg></button><input @ref="_searchInput" @key="_searchResetKey" type="text" role="searchbox" autocomplete="off" data-admin-list-search="true" value="@_searchInitial" @oninput="OnSearchInputAsync" @onkeydown="OnSearchKeyDown" placeholder="Application ID, certification, exam code, employee or email" aria-label="Search" class="@InputClass pl-11 pr-11" />@if (_search.Length > 0) { <button type="button" title="Clear search" aria-label="Clear search" @onclick="ClearSearchOnlyAsync" class="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18" /></svg></button> }</span></label>
                 <label><span class="@LabelClass">Status</span><select value="@_status" @onchange="OnStatusFilterChangedAsync" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
-                <label><span class="@LabelClass">From</span><input @ref="_fromInput" id="admin-from-date" type="date" value="@_fromInitial" @onkeydown="e => OnDateFilterKeyDownAsync(true, e)" @onblur="() => OnDateFilterBlurAsync(true)" @onchange="OnFromFilterChangedAsync" class="@InputClass" /></label>
-                <label><span class="@LabelClass">To</span><input @ref="_toInput" id="admin-to-date" type="date" value="@_toInitial" @onkeydown="e => OnDateFilterKeyDownAsync(false, e)" @onblur="() => OnDateFilterBlurAsync(false)" @onchange="OnToFilterChangedAsync" class="@InputClass" /></label>
+                <label><span class="@LabelClass">From</span><input @ref="_fromInput" id="admin-from-date" type="date" placeholder="Select from date" value="@_fromInitial" @onkeydown="e => OnDateFilterKeyDownAsync(true, e)" @onblur="() => OnDateFilterBlurAsync(true)" @onchange="OnFromFilterChangedAsync" class="@InputClass" /></label>
+                <label><span class="@LabelClass">To</span><input @ref="_toInput" id="admin-to-date" type="date" placeholder="Select to date" value="@_toInitial" @onkeydown="e => OnDateFilterKeyDownAsync(false, e)" @onblur="() => OnDateFilterBlurAsync(false)" @onchange="OnToFilterChangedAsync" class="@InputClass" /></label>
                 <div class="flex flex-wrap items-end gap-2"></div>
             </div>
         </section>
@@ -528,8 +528,8 @@
             <p class="mt-1 text-sm text-slate-600">Claim status and dates apply to Claims CSV; user role to Users CSV; document status to Documents CSV; audit action to Audit CSV. Counts update when filters change and show rows in each download (maximum 5,000). Every export is recorded in Audit.</p>
             <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 <label><span class="@LabelClass">Claim status (Claims CSV)</span><select value="@_status" @onchange="OnExportFilterChangedAsync" data-export-filter="status" class="@InputClass"><option value="">All statuses</option>@foreach (var status in ClaimStatuses) { <option value="@status">@StatusLabel(status)</option> }</select></label>
-                <label><span class="@LabelClass">From (Claims CSV)</span><input @ref="_fromInput" id="admin-from-date" type="date" value="@_fromInitial" @onkeydown="e => OnDateFilterKeyDownAsync(true, e)" @onblur="() => OnDateFilterBlurAsync(true)" @onchange="e => OnExportDateChangedAsync(true, e)" class="@InputClass" /></label>
-                <label><span class="@LabelClass">To (Claims CSV)</span><input @ref="_toInput" id="admin-to-date" type="date" value="@_toInitial" @onkeydown="e => OnDateFilterKeyDownAsync(false, e)" @onblur="() => OnDateFilterBlurAsync(false)" @onchange="e => OnExportDateChangedAsync(false, e)" class="@InputClass" /></label>
+                <label><span class="@LabelClass">From (Claims CSV)</span><input @ref="_fromInput" id="admin-from-date" type="date" placeholder="Select from date" value="@_fromInitial" @onkeydown="e => OnDateFilterKeyDownAsync(true, e)" @onblur="() => OnDateFilterBlurAsync(true)" @onchange="e => OnExportDateChangedAsync(true, e)" class="@InputClass" /></label>
+                <label><span class="@LabelClass">To (Claims CSV)</span><input @ref="_toInput" id="admin-to-date" type="date" placeholder="Select to date" value="@_toInitial" @onkeydown="e => OnDateFilterKeyDownAsync(false, e)" @onblur="() => OnDateFilterBlurAsync(false)" @onchange="e => OnExportDateChangedAsync(false, e)" class="@InputClass" /></label>
                 <label><span class="@LabelClass">User role (Users CSV)</span><select value="@_role" @onchange="OnExportRoleChangedAsync" class="@InputClass"><option value="">All roles</option><option value="Employee">Employee</option><option value="HRReviewer">HR Reviewer</option><option value="TniAdmin">Administrator</option></select></label>
                 <label><span class="@LabelClass">Document status (Documents CSV)</span><select value="@_exportDocumentStatus" @onchange="OnExportDocumentStatusChangedAsync" class="@InputClass"><option value="">All statuses</option>@foreach (var status in DocumentStatuses) { <option value="@status">@Humanize(status)</option> }</select></label>
                 <label><span class="@LabelClass">Audit action (Audit CSV)</span><select value="@_exportAction" @onchange="OnExportActionChangedAsync" class="@InputClass"><option value="">All actions</option><option value="GrantHrReviewer">Grant HR Reviewer</option><option value="RevokeHrReviewer">Revoke HR Reviewer</option><option value="LockUser">Lock User</option><option value="UnlockUser">Unlock User</option><option value="UpdateSettings">Update Settings</option><option value="ResetSettings">Reset Settings</option><option value="AdministratorBootstrap">Administrator Bootstrap</option><option value="RequeueClaimProcessing">Requeue Claim Processing</option><option value="RetryReportDispatch">Retry Report Dispatch</option><option value="RetryFinalDecisionMail">Retry Final-Decision Mail</option><option value="ExportClaimsCsv">Export Claims CSV</option><option value="ExportAuditCsv">Export Audit CSV</option></select></label>
@@ -620,7 +620,7 @@
                             }
                             else
                             {
-                                <input type="@SettingInputType(setting.Key)" class="mt-1 @InputClass" value="@setting.Value" @onchange="e => OnSettingValueChanged(setting, e)" />
+                                <input type="@SettingInputType(setting.Key)" class="mt-1 @InputClass" value="@setting.Value" placeholder="@SettingPlaceholder(setting.Key)" @onchange="e => OnSettingValueChanged(setting, e)" />
                                 @if (setting.Key.Equals(BrandingLogoKey, StringComparison.OrdinalIgnoreCase))
                                 {
                                     <span class="mt-1 block text-xs font-normal text-slate-500">WebP application path (for example /tni-intelligence-logo.webp) or HTTPS WebP URL.</span>
@@ -1933,6 +1933,18 @@
         // Logo may be a relative application path, which type="url" rejects.
         _ when key.Contains("Url", StringComparison.OrdinalIgnoreCase) => "text",
         _ => "text"
+    };
+    private static string SettingPlaceholder(string key) => key switch
+    {
+        "Branding.AppName" => "e.g. TNI Intelligence",
+        "Branding.LogoUrl" => "e.g. /tni-intelligence-logo.webp",
+        _ when key.Contains("Email", StringComparison.OrdinalIgnoreCase) => "employee@yash.com",
+        "Policy.ReimbursementCapInr" => "e.g. 300000",
+        "Policy.SubmissionWindowDays" => "e.g. 90",
+        "Policy.RetentionMonths" => "e.g. 6",
+        "Saarthi.WelcomeMessage" => "Write the Saarthi welcome message…",
+        "Support.ResponseSlaDays" => "e.g. 1",
+        _ => "Enter value"
     };
     private static string SettingLabel(string key) => Humanize(key.Replace(".", " "))
         .Replace("Url", "URL").Replace("Inr", "INR").Replace("Hr ", "HR ").Replace("Sla", "SLA");

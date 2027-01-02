@@ -1,0 +1,88 @@
+using System.Text.RegularExpressions;
+
+namespace TNI.API.Tests;
+
+public sealed partial class InputPlaceholderAiRewriteContractTests
+{
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "TNI.Intelligence.sln")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        return dir!.FullName;
+    }
+
+    private static string RepoFile(params string[] parts) =>
+        File.ReadAllText(Path.Combine([RepoRoot(), .. parts])).Replace("\r\n", "\n");
+
+    [Fact]
+    public void EveryVisibleTextInputHasPlaceholder()
+    {
+        var components = Path.Combine(RepoRoot(), "src", "TNI.Blazor", "Components");
+        var offenders = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(components, "*.razor", SearchOption.AllDirectories))
+        {
+            var source = File.ReadAllText(file);
+            foreach (Match match in InputTagPattern().Matches(source))
+            {
+                var tag = match.Value;
+                if (tag.Contains("type=\"hidden\"", StringComparison.OrdinalIgnoreCase) ||
+                    tag.Contains("type=\"checkbox\"", StringComparison.OrdinalIgnoreCase) ||
+                    tag.Contains("type=\"radio\"", StringComparison.OrdinalIgnoreCase) ||
+                    tag.Contains("type=\"file\"", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!PlaceholderPattern().IsMatch(tag))
+                {
+                    offenders.Add($"{Path.GetRelativePath(RepoRoot(), file)}: {tag[..Math.Min(120, tag.Length)]}");
+                }
+            }
+        }
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void ParagraphFieldsUseProfessionalAiRewrite()
+    {
+        string[] files =
+        [
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationForm.razor"),
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationDetails.razor"),
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "NewApplication.razor"),
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "ApplicationWorkspace.razor"),
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrClaimDetails.razor")
+        ];
+        Assert.Equal(11, files.Sum(file => CountOccurrences(file, "<TniProfessionalTextArea")));
+
+        var component = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniProfessionalTextArea.razor");
+        Assert.Contains("Rewrite professionally with AI", component);
+        Assert.Contains("animate-spin", component);
+        Assert.Contains("_text = original;", component);
+        Assert.Contains("placeholder=\"@Placeholder\"", component);
+    }
+
+    [Fact]
+    public void RewriteEndpointIsAuthenticatedAndPreservesFacts()
+    {
+        var endpoint = RepoFile("src", "TNI.API", "Endpoints", "TniAiEndpoints.cs");
+        Assert.Contains("/api/ai/rewrite-professional", endpoint);
+        Assert.Contains(".RequireAuthorization()", endpoint);
+        Assert.Contains(".RequireRateLimiting(\"support-ai\")", endpoint);
+        Assert.Contains("Preserve the original meaning, facts, names, dates, amounts", endpoint);
+        Assert.Contains("Your original text has not been changed", endpoint);
+        Assert.Contains("MapTniAiEndpoints", RepoFile("src", "TNI.API", "Program.cs"));
+    }
+
+    private static int CountOccurrences(string source, string value) =>
+        source.Split(value, StringSplitOptions.None).Length - 1;
+
+    [GeneratedRegex("<(?:input|textarea|InputText|InputTextArea|InputNumber|InputDate)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", RegexOptions.IgnoreCase)]
+    private static partial Regex InputTagPattern();
+
+    [GeneratedRegex("(?<![:\\w-])placeholder\\s*=", RegexOptions.IgnoreCase)]
+    private static partial Regex PlaceholderPattern();
+}

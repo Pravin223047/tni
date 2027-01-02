@@ -219,10 +219,7 @@
                         </div>
                         <div>
                             <label for="SponsorshipNotes" class="form-label">Approval / Sponsorship Notes</label>
-                            <textarea id="SponsorshipNotes" value="@Application.SponsorshipNotes" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.SponsorshipNotes), value => Application.SponsorshipNotes = value, args)"
-                                           class="form-input min-h-28 resize-y"
-                                           maxlength="500"
-                                           placeholder="Add approval context or additional sponsorship notes (optional)."></textarea>
+                            <TniProfessionalTextArea Id="SponsorshipNotes" Value="@Application.SponsorshipNotes" ValueChanged="value => OnClaimTextChanged(nameof(TniApplicationModel.SponsorshipNotes), text => Application.SponsorshipNotes = text, value)" Context="sponsorship approval notes" Placeholder="Add approval context or additional sponsorship notes (optional)…" AriaLabel="Approval / Sponsorship Notes" Rows="4" MaxLength="500" CssClass="form-input min-h-28 resize-y" />
                         </div>
                     </div>
                 </section>
@@ -275,9 +272,7 @@
                         </div>
                         <div class="sm:col-span-2">
                             <label for="PaymentNotes" class="form-label">Payment / Discount Explanation</label>
-                            <textarea id="PaymentNotes" value="@Application.PaymentNotes" @onchange="args => OnClaimTextChanged(nameof(TniApplicationModel.PaymentNotes), value => Application.PaymentNotes = value, args)"
-                                           class="form-input min-h-24"
-                                           placeholder="Mention partner discounts, promotional offers or other payment details."></textarea>
+                            <TniProfessionalTextArea Id="PaymentNotes" Value="@Application.PaymentNotes" ValueChanged="value => OnClaimTextChanged(nameof(TniApplicationModel.PaymentNotes), text => Application.PaymentNotes = text, value)" Context="payment or discount explanation" Placeholder="Mention partner discounts, promotional offers or other payment details…" AriaLabel="Payment / Discount Explanation" Rows="4" MaxLength="1000" CssClass="form-input min-h-24 resize-y" />
                         </div>
                         <div class="rounded-xl border border-blue-100 bg-blue-50/80 p-4 sm:col-span-2">
                             <p class="text-sm font-semibold text-blue-900">Important payment information</p>
@@ -952,9 +947,12 @@
     // so first-click validation still sees the committed model, and
     // NotifyFieldChanged rebuilds point-wise problems immediately,
     // clearing stale payment/cross-field validation as soon as fixed.
-    private void OnClaimTextChanged(string fieldName, Action<string> setter, ChangeEventArgs args)
+    private void OnClaimTextChanged(string fieldName, Action<string> setter, ChangeEventArgs args) =>
+        OnClaimTextChanged(fieldName, setter, args.Value?.ToString() ?? string.Empty);
+
+    private void OnClaimTextChanged(string fieldName, Action<string> setter, string value)
     {
-        setter(args.Value?.ToString() ?? string.Empty);
+        setter(value);
         _acknowledgedDuplicateClaimId = null;
         ApplicationEditContext.NotifyFieldChanged(new FieldIdentifier(Application, fieldName));
     }

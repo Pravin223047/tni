@@ -325,5 +325,6 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.MapTniSupportEndpoints();
+app.MapTniAiEndpoints();
 
 app.Run();

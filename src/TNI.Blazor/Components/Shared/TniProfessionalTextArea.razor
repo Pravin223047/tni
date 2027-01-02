@@ -1,0 +1,128 @@
+@using TNI.Blazor.Services.Ai
+@using TNI.Blazor.Services.Notifications
+@inject ProfessionalRewriteService RewriteService
+@inject ToastService Toasts
+
+<div class="relative">
+    <textarea id="@Id"
+              rows="@Rows"
+              maxlength="@MaxLength"
+              value="@_text"
+              placeholder="@Placeholder"
+              aria-label="@AriaLabel"
+              aria-busy="@_rewriting.ToString().ToLowerInvariant()"
+              disabled="@Disabled"
+              @oninput="OnInputAsync"
+              @onchange="OnChangeAsync"
+              class="@CssClass pr-12"></textarea>
+    <button type="button"
+            title="Rewrite professionally with AI"
+            aria-label="Rewrite professionally with AI"
+            disabled="@(Disabled || _rewriting || string.IsNullOrWhiteSpace(_text))"
+            @onclick="RewriteAsync"
+            class="absolute right-2 top-2 grid size-8 place-items-center rounded-lg border border-violet-200 bg-gradient-to-br from-blue-600 to-violet-600 text-white shadow-sm transition hover:from-blue-700 hover:to-violet-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-45">
+        @if (_rewriting)
+        {
+            <span class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
+        }
+        else
+        {
+            <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2.5 13.7 8l5.8 1.7-5.8 1.7L12 17l-1.7-5.6L4.5 9.7 10.3 8 12 2.5Zm6.2 10.2.8 2.5 2.5.8-2.5.8-.8 2.5-.8-2.5-2.5-.8 2.5-.8.8-2.5ZM5.8 15l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7.7-2.1Z" />
+            </svg>
+        }
+    </button>
+    @if (_rewriting)
+    {
+        <span class="sr-only" role="status">AI is rewriting this paragraph professionally.</span>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public string Value { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "Write here…";
+    [Parameter] public string Context { get; set; } = "professional workplace paragraph";
+    [Parameter] public string? AriaLabel { get; set; }
+    [Parameter] public int Rows { get; set; } = 4;
+    [Parameter] public int MaxLength { get; set; } = 4000;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool CommitOnInput { get; set; }
+    [Parameter] public string CssClass { get; set; } =
+        "block min-h-24 w-full min-w-0 resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100";
+
+    private string _text = string.Empty;
+    private string _lastParameterValue = string.Empty;
+    private bool _rewriting;
+
+    protected override void OnParametersSet()
+    {
+        var incoming = Value ?? string.Empty;
+        // Only an external value change replaces local typing. A parent
+        // rerender carrying the previous committed value must never wipe
+        // characters typed since then (rapid-typing protection).
+        if (!string.Equals(incoming, _lastParameterValue, StringComparison.Ordinal))
+        {
+            _text = incoming;
+            _lastParameterValue = incoming;
+        }
+    }
+
+    private async Task OnInputAsync(ChangeEventArgs args)
+    {
+        _text = args.Value?.ToString() ?? string.Empty;
+        if (CommitOnInput)
+        {
+            await CommitAsync();
+        }
+    }
+
+    private async Task OnChangeAsync(ChangeEventArgs args)
+    {
+        _text = args.Value?.ToString() ?? string.Empty;
+        await CommitAsync();
+    }
+
+    private async Task CommitAsync()
+    {
+        _lastParameterValue = _text;
+        await ValueChanged.InvokeAsync(_text);
+    }
+
+    private async Task RewriteAsync()
+    {
+        var original = _text;
+        if (_rewriting || string.IsNullOrWhiteSpace(original))
+        {
+            return;
+        }
+
+        _rewriting = true;
+        try
+        {
+            var rewritten = await RewriteService.RewriteAsync(original.Trim(), Context);
+            if (rewritten.Length > MaxLength)
+            {
+                throw new InvalidOperationException(
+                    "The AI version is longer than this field allows. Your original text has not been changed.");
+            }
+
+            _text = rewritten;
+            await CommitAsync();
+            Toasts.Success("Paragraph rewritten professionally. Please review it before submitting.");
+        }
+        catch (Exception exception)
+        {
+            // Preserve exactly what the user wrote on every failure path.
+            _text = original;
+            Toasts.Error(exception.Message.Contains("original text", StringComparison.OrdinalIgnoreCase)
+                ? exception.Message
+                : $"{exception.Message} Your original text has not been changed.");
+        }
+        finally
+        {
+            _rewriting = false;
+        }
+    }
+}
