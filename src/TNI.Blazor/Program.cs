@@ -53,10 +53,16 @@ if (!string.IsNullOrWhiteSpace(dataProtectionKeyPath))
 
 
 builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, HrAccessAuthorizationHandler>();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, ExactAdminAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(TNI.Domain.Policies.TniAdminPolicy.HrAccessPolicy, policy =>
         policy.RequireAuthenticatedUser().AddRequirements(new HrAccessRequirement()));
+    // AdminTraining (and any future Admin page) authorizes with this
+    // policy in the Blazor shell; without registration the router
+    // throws "policy not found" and the page returns HTTP 500.
+    options.AddPolicy(TNI.Domain.Policies.TniAdminPolicy.AuthorizationPolicy, policy =>
+        policy.RequireAuthenticatedUser().AddRequirements(new ExactAdminRequirement()));
 });
 builder.Services.AddCascadingAuthenticationState();
 

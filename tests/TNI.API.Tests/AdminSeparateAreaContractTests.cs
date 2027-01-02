@@ -1390,4 +1390,41 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("_detailsCancellation?.Cancel()", hrDetails);
         Assert.Contains("value=\"@_searchInitial\"", hrClaims);
     }
+
+    [Fact]
+    public void AdminTraining_PolicyBreadcrumbAndInputStyles_AreGuarded()
+    {
+        // AdminTraining authorizes with TniAdminOnly in the Blazor
+        // shell, but only HrReviewerOrExactAdmin was registered
+        // there: the router threw policy-not-found (HTTP 500).
+        var program = RepoFile("src", "TNI.Blazor", "Program.cs");
+        Assert.Contains("TniAdminPolicy.AuthorizationPolicy", program);
+        Assert.Contains("ExactAdminRequirement", program);
+        Assert.Contains("ExactAdminAuthorizationHandler", program);
+        var handler = RepoFile("src", "TNI.Blazor", "Services", "Authentication", "HrAccessAuthorizationHandler.cs");
+        Assert.Contains("TniAdminPolicy.IsExactAdmin(context.User)", handler);
+        // Training routes had no breadcrumb title and fell through
+        // to "Page Not Found" in the Back/Next pill.
+        var back = RepoFile("src", "TNI.Blazor", "Components", "Shared", "TniBackButton.razor");
+        Assert.Contains("\"/admin/training-applications\" => \"Admin - Training Applications\"", back);
+        Assert.Contains("\"/training-applications\" => \"Training Applications\"", back);
+        Assert.Contains("\"/hr/training-applications\" => \"HR Training Review\"", back);
+        Assert.Contains("New Training Application", back);
+        Assert.Contains("Training Application Details", back);
+        // Global .form-input/.form-label carry no border, width or
+        // label styling, so training fields rendered borderless and
+        // misaligned; they must use explicit bordered utilities.
+        foreach (var page in new[]
+        {
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationForm.razor"),
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "TrainingApplicationDetails.razor"),
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "HrTrainingApplications.razor"),
+            RepoFile("src", "TNI.Blazor", "Components", "Pages", "Admin", "AdminTraining.razor"),
+        })
+        {
+            Assert.DoesNotContain("class=\"form-input", page);
+            Assert.DoesNotContain("class=\"form-label", page);
+            Assert.Contains("border border-slate-300", page);
+        }
+    }
 }

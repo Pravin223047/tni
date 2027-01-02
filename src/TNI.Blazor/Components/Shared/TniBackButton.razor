@@ -266,6 +266,9 @@
         if (path.Length == 0) return "Home";
         if (path.StartsWith("/applications/", StringComparison.Ordinal)) return "Application Details";
         if (path.StartsWith("/hr/claims/", StringComparison.Ordinal)) return "HR Claim Details";
+        if (path == "/training-applications/new") return "New Training Application";
+        if (path.StartsWith("/training-applications/", StringComparison.Ordinal) && path.EndsWith("/edit", StringComparison.Ordinal)) return "Update Training Application";
+        if (path.StartsWith("/training-applications/", StringComparison.Ordinal)) return "Training Application Details";
         return path switch
         {
             "/dashboard" => "Dashboard",
@@ -273,6 +276,9 @@
             "/new-application" or "/claim-reimbursement" => "Claim Reimbursement",
             "/documents" => "Documents",
             "/hr/claims" => "HR Claim Review",
+            "/training-applications" => "Training Applications",
+            "/hr/training-applications" => "HR Training Review",
+            "/admin/training-applications" => "Admin - Training Applications",
             "/admin" or "/admin/dashboard" => "Admin - Dashboard",
             "/admin/users" => "Admin - Users",
             "/admin/hr" => "Admin - HR Management",
