@@ -1158,7 +1158,8 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("visible skeleton, not a blank sliver: guarantee a", navJs);
         Assert.Contains("Compact top padding on short overlays", navJs);
         Assert.Contains("Meaningful content only", app);
-        Assert.Contains("text.length >= 20", app);
+        Assert.Contains("text.length >= 4", app);
+        Assert.Contains("[data-tni-back-pill],[data-tni-skeleton]", app);
         Assert.Contains("tniNavigation.replaceUrlState\", BuildQueueUrl()", hrClaims);
         // QA search terms: Aditya (name), AWS/Google (provider),
         // AB101 compact exam-code match, Users multi-word search and

@@ -11,6 +11,7 @@ using TNI.Application.Features.DocumentIntelligence.Commands.AnalyzeApplicationD
 using TNI.Application.Features.DocumentVerification;
 using TNI.Application.Features.DocumentVerification.Commands.VerifyApplicationDocument;
 using TNI.Application.Features.Policy.Services;
+using TNI.Application.Features.Training;
 
 
 namespace TNI.Application;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(assembly);
 
         services.AddScoped<IPolicyEvaluator, PolicyEvaluator>();
+        services.AddScoped<ITrainingApplicationAnalysisService, TrainingApplicationAnalysisService>();
         services.AddScoped<ApplicationAssessmentService>();
         services.AddScoped<IApplicationAssessmentService>(sp => sp.GetRequiredService<ApplicationAssessmentService>());
         services.AddScoped<ISystemApplicationAssessmentService>(sp => sp.GetRequiredService<ApplicationAssessmentService>());
