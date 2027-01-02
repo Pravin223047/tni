@@ -1540,5 +1540,12 @@ public sealed class AdminSeparateAreaContractTests
         var finalWorker = RepoFile("src", "TNI.Infrastructure", "Services", "Processing", "TniFinalDecisionWorker.cs");
         Assert.Contains("job.DecisionType == \"Approve\"", finalWorker);
         Assert.Contains("GetApprovalSignatureAsync", finalWorker);
+        // SQLite test fixtures build the model with EnsureCreated, so
+        // runtime configuration must not hard-code the SQL Server
+        // varbinary(max) type (SQLite: near "max": syntax error).
+        // byte[] still maps to varbinary(max) on SQL Server by
+        // convention, matching the applied migration snapshot.
+        var signatureConfig = RepoFile("src", "TNI.Infrastructure", "Persistence", "Configurations", "TrainingApplicationConfiguration.cs");
+        Assert.DoesNotContain("varbinary(max)", signatureConfig);
     }
 }
