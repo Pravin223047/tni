@@ -182,7 +182,7 @@ public sealed class AdminSeparateAreaContractTests
     {
         var layout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         Assert.Contains("role=\"listbox\"", layout);
-        Assert.Contains("No claims found for", layout);
+        Assert.Contains("\"No training applications\":\"No claims\") found for", layout);
         Assert.Contains("ArrowDown", layout);
         Assert.Contains("ArrowUp", layout);
         Assert.Contains("Take(3)", layout);
@@ -229,7 +229,7 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("tni-header-gradient-border", layout);
         Assert.Contains("TniEnterpriseFooter IsAdmin", layout);
         Assert.Contains("w-60 flex-col bg-[#071b45]", layout);
-        Assert.Contains("aria-label=\"Search claims by Application ID, certification or employee\"", layout);
+        Assert.Contains(":\"Search claims by Application ID, certification or employee\")\"", layout);
         var footer = RepoFile("src", "TNI.Blazor", "Components", "Layout", "TniEnterpriseFooter.razor");
         foreach (var href in new[] { "/admin", "/admin/users", "/admin/hr", "/admin/identity/users", "/admin/claims", "/admin/documents", "/admin/notifications", "/admin/branding", "/admin/policy", "/admin/audit", "/admin/health", "/admin/reports", "/admin/settings" })
             Assert.Contains(href, footer);
@@ -506,7 +506,7 @@ public sealed class AdminSeparateAreaContractTests
         // filters (term-only suggestions landed Arrow+Enter on 0
         // results) and the cache is keyed by those filters.
         Assert.Contains("Suggestions must respect the filters already applied on", layout);
-        Assert.Contains("var cacheKey = term + \"|\" + filterSuffix;", layout);
+        Assert.Contains("var cacheKey = (isTrainingSearch ? \"training|\" : \"claims|\") + term + \"|\" + filterSuffix;", layout);
         Assert.Contains("+ filterSuffix + \"&page=1&pageSize=3\"", layout);
         // Rapid typing: clear never recreates the focused input
         // (@key reset dropped focus and lost DE of DEMO3), and a

@@ -1,3 +1,4 @@
+using QuestPDF.Infrastructure;
 using TNI.Application.Features.Training;
 using TNI.Infrastructure.Reports;
 using Xunit;
@@ -6,6 +7,8 @@ namespace TNI.Infrastructure.Tests.Reports;
 
 public sealed class SponsorshipLetterPdfGeneratorTests
 {
+    public SponsorshipLetterPdfGeneratorTests() => QuestPDF.Settings.License = LicenseType.Community;
+
     [Fact]
     public void Generate_ProducesPdfLetter()
     {
