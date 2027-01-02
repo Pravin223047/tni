@@ -15,7 +15,11 @@ public sealed record TrainingEmailMessage(
     string Intro,
     IReadOnlyList<string> Details,
     string? ActionUrl,
-    string ApplicationNumber);
+    string ApplicationNumber,
+    string? CcRecipient = null,
+    string? AttachmentFileName = null,
+    string? AttachmentContentType = null,
+    byte[]? AttachmentBytes = null);
 
 public sealed class TrainingEmailDeliveryQueue
 {

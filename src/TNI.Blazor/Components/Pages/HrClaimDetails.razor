@@ -29,7 +29,7 @@
 
     @if (_isLoading)
     {
-        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><TniSkeleton Label="Loading claim details…" Rows="6" /></section>
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><TniSkeleton Label="Loading claim details…" Variant="TniSkeletonVariant.Details" /></section>
     }
     else if (!string.IsNullOrWhiteSpace(_error))
     {

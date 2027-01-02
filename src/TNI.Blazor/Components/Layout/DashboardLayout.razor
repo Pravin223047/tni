@@ -363,7 +363,7 @@
                            (not display:none) so a Leave/Stay dialog from
                            the current page stays visible above it. *@
                         <section class="absolute inset-0 z-20 overflow-hidden rounded-3xl border border-white/80 bg-white shadow-sm" aria-hidden="true">
-                            <TniSkeleton Label="Loading…" Rows="4" />
+                            @{ var pageSkeleton = TniSkeletonVariantResolver.ForRoute(currentPage); }<TniSkeleton Label="Loading…" Variant="@pageSkeleton.Variant" Columns="@pageSkeleton.Columns" Rows="5" />
                         </section>
                     }
                     <div id="tni-page-body" class="min-w-0">

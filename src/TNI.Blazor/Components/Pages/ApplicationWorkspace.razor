@@ -109,7 +109,7 @@
 
     @if (_isLoading)
     {
-        <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading application…" Rows="6" /></section>
+        <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading application…" Variant="TniSkeletonVariant.Details" /></section>
     }
     else if (!string.IsNullOrWhiteSpace(_error))
     {

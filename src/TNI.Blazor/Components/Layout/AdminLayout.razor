@@ -180,7 +180,7 @@
                                body stays mounted (hidden) so page state and
                                guards are preserved. *@
                             <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm" aria-hidden="true">
-                                <TniSkeleton Label="@($"Loading {currentTitle}…")" Rows="6" />
+                                @{ var adminSkeleton = TniSkeletonVariantResolver.ForRoute(titlePath); }<TniSkeleton Label="@($"Loading {currentTitle}…")" Variant="@adminSkeleton.Variant" Columns="@adminSkeleton.Columns" Rows="6" />
                             </section>
                         }
                         <div id="tni-page-body" @key="current" class="min-w-0 @(_navigating || _shellTransition ? "hidden" : "")" aria-hidden="@(_navigating || _shellTransition)">

@@ -62,7 +62,7 @@
         </div>
         @if (_loading || QueryPending)
         {
-            <TniSkeleton Label="Loading accounts…" />
+            <TniSkeleton Label="Loading accounts…" Variant="TniSkeletonVariant.Table" Columns="7" />
         }
         else if (_users.Count == 0)
         {

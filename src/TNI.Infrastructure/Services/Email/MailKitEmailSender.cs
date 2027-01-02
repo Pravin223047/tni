@@ -179,8 +179,15 @@ public sealed class MailKitEmailSender : IEmailSender
 
 
 
-    public async Task SendClaimStatusEmailAsync(string recipient, string subject, string heading, string intro,
-        IReadOnlyList<string> details, string? actionUrl, CancellationToken cancellationToken)
+    public Task SendClaimStatusEmailAsync(string recipient, string subject, string heading, string intro,
+        IReadOnlyList<string> details, string? actionUrl, CancellationToken cancellationToken) =>
+        SendClaimStatusEmailAsync(recipient, null, subject, heading, intro, details, actionUrl,
+            null, null, null, cancellationToken);
+
+    public async Task SendClaimStatusEmailAsync(string recipient, string? ccRecipient, string subject,
+        string heading, string intro, IReadOnlyList<string> details, string? actionUrl,
+        string? attachmentFileName, string? attachmentContentType, byte[]? attachmentBytes,
+        CancellationToken cancellationToken)
     {
         var items = string.Join("", details.Select(x =>
             $"<li style=\"margin:0 0 8px\">{System.Net.WebUtility.HtmlEncode(x)}</li>"));
@@ -193,11 +200,13 @@ public sealed class MailKitEmailSender : IEmailSender
             string.Join("\n", details.Select((x, i) => $"{i + 1}. {x}")) +
             (string.IsNullOrWhiteSpace(actionUrl) ? string.Empty : $"\n\nView claim: {actionUrl}") +
             "\n\nLearning & Development Team\nYASH Technologies";
-        await SendRenderedAsync(recipient, subject, (_templates.Wrap(heading, body), plain), "claim status", cancellationToken);
+        await SendRenderedAsync(recipient, ccRecipient, subject, (_templates.Wrap(heading, body), plain), "claim status", attachmentFileName, attachmentContentType, attachmentBytes, cancellationToken);
     }
 
-    private async Task SendRenderedAsync(string recipient, string subject, (string Html, string Plain) rendered,
-        string kind, CancellationToken cancellationToken)
+    private async Task SendRenderedAsync(string recipient, string? ccRecipient, string subject,
+        (string Html, string Plain) rendered, string kind,
+        string? attachmentFileName, string? attachmentContentType, byte[]? attachmentBytes,
+        CancellationToken cancellationToken)
     {
         var senderEmail = _configuration["EmailSettings:SenderEmail"] ?? string.Empty;
         var password = _configuration["EmailSettings:Password"] ?? string.Empty;
@@ -218,8 +227,11 @@ public sealed class MailKitEmailSender : IEmailSender
         using var message = new MimeMessage();
         message.From.Add(new MailboxAddress(senderName, senderEmail));
         message.To.Add(MailboxAddress.Parse(recipient));
+        if (!string.IsNullOrWhiteSpace(ccRecipient) &&
+            !string.Equals(ccRecipient.Trim(), recipient.Trim(), StringComparison.OrdinalIgnoreCase))
+            message.Cc.Add(MailboxAddress.Parse(ccRecipient.Trim()));
         message.Subject = subject;
-        message.Body = BuildBody(rendered);
+        message.Body = BuildBody(rendered, attachmentFileName, attachmentContentType, attachmentBytes);
         using var client = new SmtpClient { Timeout = 30000 };
         var domain = recipient[(recipient.LastIndexOf('@') + 1)..];
         _logger.LogInformation("SMTP send starting. Kind={Kind} RecipientDomain={RecipientDomain} Port={Port} StartTlsEnabled={StartTlsEnabled}", kind, domain, port, useStartTls);
@@ -230,10 +242,19 @@ public sealed class MailKitEmailSender : IEmailSender
         await client.DisconnectAsync(true, cancellationToken);
     }
 
-    private static MimeEntity BuildBody((string Html, string Plain) rendered)
+    private static MimeEntity BuildBody((string Html, string Plain) rendered,
+        string? attachmentFileName = null, string? attachmentContentType = null, byte[]? attachmentBytes = null)
     {
         var builder = new BodyBuilder { HtmlBody = rendered.Html, TextBody = rendered.Plain };
         EmailBranding.AddLinkedLogos(builder);
+        if (attachmentBytes is { Length: > 0 } && !string.IsNullOrWhiteSpace(attachmentFileName))
+        {
+            var attachment = builder.Attachments.Add(attachmentFileName, attachmentBytes,
+                ContentType.Parse(string.IsNullOrWhiteSpace(attachmentContentType)
+                    ? "application/octet-stream" : attachmentContentType));
+            attachment.ContentDisposition = new ContentDisposition(ContentDisposition.Attachment)
+                { FileName = attachmentFileName };
+        }
         return builder.ToMessageBody();
     }
 }

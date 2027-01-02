@@ -13,13 +13,13 @@
 @inject ToastService Toasts
 <PageTitle>Training Application | TNI Intelligence</PageTitle>
 <div class="w-full space-y-6">
-@if(_loading){<TniSkeleton Rows="8" />}
+@if(_loading){<section class="w-full overflow-hidden rounded-3xl border border-white/80 bg-white/95 shadow-sm"><TniSkeleton Label="Loading training application…" Variant="TniSkeletonVariant.Details" /></section>}
 else if(_error is not null){<div class="rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold text-red-800">@_error</div>}
 else if(_a is not null){
 <header class="rounded-3xl border border-white/80 bg-white/90 p-6 shadow-xl shadow-slate-900/5 sm:p-8"><div class="flex flex-wrap items-start justify-between gap-4"><div><p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Training Application</p><h1 class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">@_a.CertificationName</h1><p class="mt-2 text-sm text-slate-600">Application ID: <strong>@_a.ApplicationNumber</strong> · Employee ID: @_a.EmployeeId</p></div><span class="rounded-full bg-blue-100 px-4 py-2 text-sm font-bold text-blue-800">@_a.Status</span></div>
 <div class="mt-6 flex flex-wrap gap-3">
 @if(_a.Status is "Draft" or "RequiresInfo"){<a href="/training-applications/@_a.Id/edit" class="rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white">Update Application</a>}
-@if(_a.SponsorshipReference is not null){<button class="rounded-xl border border-blue-300 bg-white px-5 py-3 text-sm font-bold text-blue-700" @onclick="DownloadSponsorshipAsync">Download Sponsorship</button>}
+@if(_a.SponsorshipReference is not null){<button class="rounded-xl border border-blue-300 bg-white px-5 py-3 text-sm font-bold text-blue-700" @onclick="DownloadSponsorshipAsync">Download Sponsorship Letter (PDF)</button>}
 @if(_a.Status=="Approved"){<a href="@ClaimUrl" class="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white">Start Claim Reimbursement</a>}
 @if(_a.LinkedClaimApplicationId.HasValue){<a href="/applications/@_a.LinkedClaimApplicationId" class="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white">Open Linked Claim</a>}
 </div></header>
@@ -40,4 +40,4 @@ private string ClaimUrl=>_a is null?"/new-application":$"/new-application?traini
 protected override async Task OnInitializedAsync(){try{_a=await Service.DetailAsync(Id);var user=(await AuthState.GetAuthenticationStateAsync()).User;_canDecide=TNI.Domain.Policies.TniAdminPolicy.HasHrAccess(user);}catch(Exception ex){_error=ex.Message;}finally{_loading=false;}}
 private IEnumerable<KeyValuePair<string,string>> Details()=>_a is null?[]:new Dictionary<string,string>{{"Sponsorship",_a.Sponsorship},{"Mode",_a.Mode},{"Priority",$"{_a.PriorityDays} days"},{"Certification Type",_a.CertificationType},{"Subtopic",_a.Subtopic},{"Business POC",_a.BusinessPoc},{"Cost",$"₹{_a.Cost:N2}"},{"Cost of Certification",$"₹{_a.CostOfCertification:N2}"},{"Area of Improvement",_a.AreaOfImprovement},{"Proficiency",$"{_a.CurrentProficiency} → {_a.ExpectedProficiency}"},{"Employee",_a.EmployeeName??"-"},{"Sponsorship Email",_a.EmployeeEmail??"Not available"},{"HR Copy Email",_a.HrEmail??"Not configured"},{"Sponsorship Reference",_a.SponsorshipReference??"Not generated"}};
 private async Task DecideAsync(string decision){_busy=true;_error=null;try{_a=await Service.DecisionAsync(Id,decision,_remarks);Toasts.Success("HR decision saved.");}catch(Exception ex){_error=ex.Message;}finally{_busy=false;}}
-private async Task DownloadSponsorshipAsync(){var bytes=await Service.SponsorshipAsync(Id);if(bytes is null||_a?.SponsorshipReference is null)return;await JS.InvokeVoidAsync("downloadTniDocument",$"{_a.SponsorshipReference}.txt",Convert.ToBase64String(bytes));}}
+private async Task DownloadSponsorshipAsync(){var bytes=await Service.SponsorshipAsync(Id);if(bytes is null||_a?.SponsorshipReference is null)return;await JS.InvokeVoidAsync("downloadTniDocument",$"{_a.SponsorshipReference}.pdf",Convert.ToBase64String(bytes));}}

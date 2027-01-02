@@ -30,7 +30,7 @@
 
     @if (IsLoading)
     {
-        <TniSkeleton Label="Loading your applications…" Rows="5" />
+        <TniSkeleton Label="Loading your applications…" Variant="TniSkeletonVariant.Table" Columns="7" Rows="5" />
     }
     else if (!string.IsNullOrWhiteSpace(ErrorMessage))
     {

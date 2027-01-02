@@ -13,11 +13,11 @@
 
     @if (Section == "dashboard")
     {
-        @if (_loading && _dashboard is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading Admin dashboard…" Rows="6" /></section> }
+        @if (_loading && _dashboard is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading Admin dashboard…" Variant="TniSkeletonVariant.Dashboard" /></section> }
         else if (_dashboard is not null)
         {
             <div class="relative space-y-5 sm:space-y-6">
-            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading Admin dashboard…" Rows="6" /></div> }
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading Admin dashboard…" Variant="TniSkeletonVariant.Dashboard" /></div> }
             <section class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6 [&>*]:min-w-0" aria-label="Admin key metrics">
                 <AdminStatCard Label="Users" Value="@_dashboard.Users.ToString("#,##0")" Hint="@($"{_dashboard.HrReviewers} HR reviewers")" Href="/admin/users" />
                 <AdminStatCard Label="Claims" Value="@_dashboard.ClaimsTotal.ToString("#,##0")" Hint="@($"{_dashboard.ClaimsLast30Days} in last 30 days · {_dashboard.PendingClaims} pending")" Href="/admin/claims" />
@@ -106,7 +106,7 @@
                 }
                 else if (_timelineLoading && _timeline is null)
                 {
-                    <div class="mt-5 min-h-[17rem] overflow-hidden rounded-2xl border border-slate-200 bg-white"><TniSkeleton Label="Loading timeline…" Rows="4" /></div>
+                    <div class="mt-5 min-h-[17rem] overflow-hidden rounded-2xl border border-slate-200 bg-white"><TniSkeleton Label="Loading timeline…" Variant="TniSkeletonVariant.Timeline" /></div>
                 }
                 else if (_timeline is not null)
                 {
@@ -117,7 +117,7 @@
                            under the restored range). Skeleton only. *@
                         @if (_timelineLoading)
                         {
-                            <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white"><TniSkeleton Label="Loading timeline…" Rows="4" /></div>
+                            <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white"><TniSkeleton Label="Loading timeline…" Variant="TniSkeletonVariant.Timeline" /></div>
                         }
                         <div class="max-w-full overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin] [scrollbar-color:#93c5fd_transparent]" tabindex="0" aria-label="Timeline periods; scroll sideways for more periods">
                             <div class="flex gap-3" role="group" aria-label="@($"Timeline periods, {_timeline.Label}")">
@@ -167,14 +167,14 @@
                         </div>
                         @if (_timelineDrillLoading && _timelineDrill is null)
                         {
-                            <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white"><TniSkeleton Label="Loading period details…" Rows="5" /></div>
+                            <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white"><TniSkeleton Label="Loading period details…" Variant="TniSkeletonVariant.Table" Columns="5" Rows="5" /></div>
                         }
                         else if (_timelineDrill is not null)
                         {
                             <div class="relative mt-4">
                                 @if (_timelineDrillLoading)
                                 {
-                                    <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white"><TniSkeleton Label="Loading period details…" Rows="5" /></div>
+                                    <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white"><TniSkeleton Label="Loading period details…" Variant="TniSkeletonVariant.Table" Columns="5" Rows="5" /></div>
                                 }
                                 @* Natural card heights: equalising the three
                                    drill cards stretched a sparse column's
@@ -297,7 +297,7 @@
         @if (HrOnly) { <section class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-blue-100 bg-blue-50 px-5 py-4"><p class="text-sm text-blue-900">To grant HR access to a new reviewer, open Identity &amp; HR Access and choose a verified employee account.</p><a class="@PrimaryButton" href="/admin/identity/users" title="Grant HR access">@Icon("M12 5v14m-7-7h14")Grant HR access</a></section> }
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">@(HrOnly ? "HR reviewers" : "All accounts")</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} {(HrOnly ? (_total == 1 ? "HR reviewer" : "HR reviewers") : (_total == 1 ? "user" : "users"))}")</span></div>
-            @if (ListQueryPending || (_loading && _users.Count == 0)) { <TniSkeleton Label="Loading…" /> }
+            @if (ListQueryPending || (_loading && _users.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
             else if (_users.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching accounts found.</p> }
             else
             {
@@ -346,7 +346,7 @@
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All claims</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching claims · {_claims.Count} shown on this page")</span></div>
-            @if (ListQueryPending || (_loading && _claims.Count == 0)) { <TniSkeleton Label="Loading…" /> }
+            @if (ListQueryPending || (_loading && _claims.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
             else if (_claims.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching claims found.</p> }
             else
             {
@@ -385,7 +385,7 @@
         </section>
         <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4"><h2 class="font-bold text-slate-900">All documents</h2><span class="text-xs text-slate-500">@(ListQueryPending ? "Searching…" : $"{_total:#,##0} matching documents · {_documents.Count} shown on this page")</span></div>
-            @if (ListQueryPending || (_loading && _documents.Count == 0)) { <TniSkeleton Label="Loading…" /> }
+            @if (ListQueryPending || (_loading && _documents.Count == 0)) { <TniSkeleton Label="Loading…" Variant="TniSkeletonVariant.Table" Columns="7" /> }
             else if (_documents.Count == 0) { <p class="p-6 text-sm text-slate-500">No matching documents found.</p> }
             else
             {
@@ -417,11 +417,11 @@
 
             </div>
         </section>
-        @if (_loading && _mail is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading notifications…" Rows="6" /></section> }
+        @if (_loading && _mail is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading notifications…" Variant="TniSkeletonVariant.List" Rows="6" /></section> }
         else if (_mail is not null)
         {
             <div class="relative space-y-5 sm:space-y-6">
-            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading notifications…" Rows="6" /></div> }
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading notifications…" Variant="TniSkeletonVariant.List" Rows="6" /></div> }
             <section class="grid gap-4 sm:grid-cols-3">
                 <AdminStatCard Label="Deliveries" Value="@_mail.TotalDeliveries.ToString()" Hint="@($"{_mail.Deliveries.Count} shown on this page")" />
                 <AdminStatCard Label="Report dispatch jobs" Value="@_mail.TotalDispatchJobs.ToString()" Hint="@($"{_mail.DispatchJobs.Count} latest shown")" />
@@ -458,11 +458,11 @@
                 <div class="flex flex-wrap items-end gap-2"><button type="button" class="@SecondaryButton" disabled="@(_busy || _loading || ListQueryPending || _audit is null || _audit.Total == 0)" title="@(_audit is not null && _audit.Total == 0 ? "No matching audit records to export" : "Export CSV")" aria-label="Export CSV" @onclick="DownloadAuditAsync">@Icon("M12 4v11m0 0 4-4m-4 4-4-4M5 20h14")@($"Export CSV ({(ListQueryPending ? "…" : _audit?.Total.ToString() ?? "…")})")</button></div>
             </div>
         </section>
-        @if ((_loading || ListQueryPending) && _audit is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading audit…" Rows="6" /></section> }
+        @if ((_loading || ListQueryPending) && _audit is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading audit…" Variant="TniSkeletonVariant.Table" Columns="6" Rows="6" /></section> }
         else if (_audit is not null)
         {
             <div class="relative space-y-5 sm:space-y-6">
-            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading audit…" Rows="6" /></div> }
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading audit…" Variant="TniSkeletonVariant.Table" Columns="6" Rows="6" /></div> }
             <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <AdminStatCard Label="Admin identity" Value="@_audit.AdminIdentity" Hint="Only this account can open Admin" />
                 <AdminStatCard Label="Matching admin actions" Value="@_audit.Total.ToString("#,##0")" Hint="@($"of {_audit.AdminAuditTotal:#,##0} total")" />
@@ -493,11 +493,11 @@
 
             </div>
         </section>
-        @if (_loading && _health is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading system health…" Rows="6" /></section> }
+        @if (_loading && _health is null) { <section class="overflow-hidden rounded-3xl border border-white/80 bg-white/90 shadow-sm"><TniSkeleton Label="Loading system health…" Variant="TniSkeletonVariant.Cards" Rows="6" /></section> }
         else if (_health is not null)
         {
             <div class="relative space-y-5 sm:space-y-6">
-            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading system health…" Rows="6" /></div> }
+            @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-3xl bg-white"><TniSkeleton Label="Loading system health…" Variant="TniSkeletonVariant.Cards" Rows="6" /></div> }
             <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <AdminStatCard Label="Database" Value="@_health.Database" Hint="@($"{_health.PendingMigrations.Count} pending migrations")" />
                 <AdminStatCard Label="Server time" Value="@LocalDateTime(_health.ServerTimeUtc)" Hint="Shown in your local timezone" />
@@ -537,12 +537,12 @@
             <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" class="@SecondaryButton" disabled="@(_loading || ListQueryPending)" @onclick="LoadAsync" title="Refresh counts" aria-label="Refresh counts">@Icon("M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5")Refresh counts</button><button type="button" class="@SecondaryButton" disabled="@(_loading || ListQueryPending)" @onclick="ClearFiltersAsync" title="Clear report filters" aria-label="Clear report filters">@Icon("M6 6l12 12M18 6 6 18")Clear filters</button>@if (ListQueryPending) { <p class="text-sm text-slate-600" role="status">Updating counts…</p> } else if (_exportCounts is not null) { <p class="text-sm text-slate-600">@($"Claims {_exportCounts.Claims} · Users {_exportCounts.Users} · Documents {_exportCounts.Documents} · Audit {_exportCounts.Audit}")</p> }</div>
             @if ((_loading || ListQueryPending) && _reportDashboard is null)
             {
-                <div class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Loading report charts"><TniSkeleton Label="Loading report charts…" Rows="4" /></div>
+                <div class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Loading report charts"><TniSkeleton Label="Loading report charts…" Variant="TniSkeletonVariant.Chart" /></div>
             }
             @if (_reportDashboard is not null)
             {
                 <div class="relative mt-6">
-                @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white"><TniSkeleton Label="Loading report charts…" Rows="4" /></div> }
+                @if (ListQueryPending) { <div class="absolute inset-0 z-10 overflow-hidden rounded-2xl bg-white"><TniSkeleton Label="Loading report charts…" Variant="TniSkeletonVariant.Chart" /></div> }
                 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Report charts">
                     <article class="rounded-2xl border border-slate-200 bg-white p-4">
                         <h3 class="text-sm font-bold text-slate-900">Claims by status</h3>
@@ -606,7 +606,7 @@
                     <div class="min-w-0"><p class="truncate font-bold text-slate-900">@(string.IsNullOrWhiteSpace(SettingValue(BrandingAppNameKey)) ? "TNI Intelligence" : SettingValue(BrandingAppNameKey))</p><p class="text-sm text-slate-600">Logo and application name preview</p><p class="max-w-md truncate text-xs text-slate-500" title="@SettingValue(BrandingLogoKey)">@SettingValue(BrandingLogoKey)</p></div>
                 </div>
             }
-            @if (_loading && _settings.Count == 0) { <TniSkeleton Label="Loading settings…" Rows="4" /> }
+            @if (_loading && _settings.Count == 0) { <TniSkeleton Label="Loading settings…" Variant="TniSkeletonVariant.Settings" Rows="4" /> }
             else
             {
                 <div class="mt-5 grid gap-4 sm:grid-cols-2">

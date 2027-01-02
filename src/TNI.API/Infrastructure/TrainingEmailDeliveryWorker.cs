@@ -20,8 +20,10 @@ public sealed class TrainingEmailDeliveryWorker(
                     using var scope = scopeFactory.CreateScope();
                     var sender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
                     await sender.SendClaimStatusEmailAsync(
-                        message.Recipient, message.Subject, message.Heading,
-                        message.Intro, message.Details, message.ActionUrl, stoppingToken);
+                        message.Recipient, message.CcRecipient, message.Subject, message.Heading,
+                        message.Intro, message.Details, message.ActionUrl,
+                        message.AttachmentFileName, message.AttachmentContentType,
+                        message.AttachmentBytes, stoppingToken);
                     logger.LogInformation(
                         "Training email sent. ApplicationNumber={ApplicationNumber} Attempt={Attempt}",
                         message.ApplicationNumber, attempt);

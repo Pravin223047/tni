@@ -17,6 +17,7 @@ using TNI.Application.Abstractions.Reports;
 using TNI.Application.Abstractions.Storage;
 using TNI.Application.Abstractions.Verification;
 using TNI.Application.Features.DocumentIntelligence.Services;
+using TNI.Application.Features.Training;
 using TNI.Infrastructure.Configuration;
 using TNI.Infrastructure.Identity;
 using TNI.Infrastructure.Persistence;
@@ -234,6 +235,7 @@ public static class DependencyInjection
             IApplicationReportGenerator,
             ApplicationReportPdfGenerator>();
         services.AddScoped<IFinalDecisionPdfGenerator, FinalDecisionPdfGenerator>();
+        services.AddScoped<ISponsorshipLetterPdfGenerator, SponsorshipLetterPdfGenerator>();
         services.AddScoped<
             IApplicationReportOrchestrator,
             ApplicationReportOrchestrator>();

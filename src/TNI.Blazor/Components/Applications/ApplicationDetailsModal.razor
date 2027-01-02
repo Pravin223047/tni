@@ -68,7 +68,7 @@
 
             @if (IsLoading)
             {
-                <TniSkeleton Label="Loading application details…" Rows="5" />
+                <TniSkeleton Label="Loading application details…" Variant="TniSkeletonVariant.Details" />
             }
             else if (!string.IsNullOrWhiteSpace(ErrorMessage))
             {
