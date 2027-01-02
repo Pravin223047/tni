@@ -9,6 +9,7 @@
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject TNI.Blazor.Services.Applications.MyApplicationsService GlobalSearchService
 @inject TNI.Blazor.Services.Hr.HrClaimsService HrGlobalSearchService
+@inject TNI.Blazor.Services.Training.TrainingApplicationsService TrainingGlobalSearchService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<DashboardLayout> Logger
 
@@ -309,7 +310,7 @@
                                     {
                                         <button type="button" role="option" aria-selected="@((result == SelectedGlobalResult).ToString().ToLowerInvariant())" @onmousedown:preventDefault @onclick="() => OpenGlobalResult(result)" class="block w-full px-4 py-3 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 @(result == SelectedGlobalResult ? "bg-blue-100" : "")">
                                             <span class="block truncate text-sm font-semibold text-slate-800">@result.CertificationName</span>
-                                            <span class="block truncate text-xs text-slate-500">@result.ApplicationNumber · Ref: @result.ApprovalReference · @GlobalStatusLabel(result.Status)</span>
+                                            <span class="block truncate text-xs text-slate-500">@result.ApplicationNumber · Ref: @result.ApprovalReference · @GlobalStatusLabel(result.Status, result.Category)</span>
                                         </button>
                                     }
                                 </div>
@@ -426,7 +427,9 @@
         var relative = RelativePath(uri);
         var path = "/" + relative.Split('?', '#')[0].Trim('/');
         if (!path.Equals("/applications", StringComparison.OrdinalIgnoreCase)
-                && !path.Equals("/hr/claims", StringComparison.OrdinalIgnoreCase)) return;
+                && !path.Equals("/hr/claims", StringComparison.OrdinalIgnoreCase)
+                && !path.Equals("/training-applications", StringComparison.OrdinalIgnoreCase)
+                && !path.Equals("/hr/training-applications", StringComparison.OrdinalIgnoreCase)) return;
         var query = relative.Contains('?') ? relative.Split('?', 2)[1].Split('#')[0] : "";
         foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -593,6 +596,63 @@
             .ToList();
     }
 
+    // Global suggestions on a Training page must search Training,
+    // not Claims: typing an approved training Application ID on
+    // HR Training Review queried the claim queue and reported no
+    // results. HR search covers every status (status null), so
+    // approved/completed training is found, not only InReview.
+    private bool IsTrainingGlobalSearchPage(out bool hrTraining)
+    {
+        var uri = Navigation.Uri;
+        var currentPath = "/" + RelativePath(uri).Split('?', '#')[0].Trim('/');
+        hrTraining = currentPath.Equals("/hr/training-applications", StringComparison.OrdinalIgnoreCase)
+            || (currentPath.StartsWith("/training-applications/", StringComparison.OrdinalIgnoreCase)
+                && uri.Contains("from=hr-training", StringComparison.OrdinalIgnoreCase));
+        return hrTraining
+            || currentPath.Equals("/training-applications", StringComparison.OrdinalIgnoreCase)
+            || currentPath.StartsWith("/training-applications/", StringComparison.OrdinalIgnoreCase);
+    }
+    private async Task LoadTrainingGlobalResultsAsync(string term, int sequence, bool hrTraining)
+    {
+        _globalSearchLoaded = false;
+        try
+        {
+            var rows = hrTraining
+                ? await TrainingGlobalSearchService.HrAsync(term, null)
+                : (await TrainingGlobalSearchService.MineAsync())
+                    .Where(x => x.ApplicationNumber.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || x.CertificationName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || x.EmployeeId.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || x.Status.Contains(term.Replace(" ", ""), StringComparison.OrdinalIgnoreCase)
+                        || (x.SponsorshipReference ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || x.Id.ToString("D").Contains(term, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            if (sequence != _globalSearchSequence || _searchDropdownDismissed
+                    || !string.Equals((_headerTerm ?? string.Empty).Trim(), term, StringComparison.Ordinal))
+                return;
+            _globalResults = rows.Take(3)
+                .Select(x => new TNI.Blazor.Models.Applications.MyApplicationSummary(
+                    x.Id, x.ApplicationNumber, x.CertificationName,
+                    x.CertificationType, x.EmployeeId, x.UpdatedAt,
+                    x.Status, x.TotalEstimatedCost, x.TotalEstimatedCost,
+                    x.SponsorshipReference ?? x.ApplicationNumber, "Training"))
+                .ToList();
+            _globalSelectedIndex = 0;
+        }
+        catch (Exception exception)
+        {
+            if (sequence == _globalSearchSequence)
+            {
+                _globalResults = [];
+                Logger.LogWarning(exception, "Training global search failed; continuing without suggestions.");
+            }
+        }
+        finally
+        {
+            if (sequence == _globalSearchSequence) _globalSearchLoaded = true;
+        }
+    }
+
     // Server-side HR/Admin suggestions (top 3, recent first like
     // Admin): the HR queue search matches Application ID, UUID
     // reference, approval reference (DEMO3), employee and exam, and
@@ -635,13 +695,22 @@
     // "Closed" found nothing because only the raw Approved/Rejected
     // enum names were searched, while rows/badges read
     // Approved — Closed / Rejected — Closed.
-    private static string GlobalStatusLabel(string status) => status switch
+    private static string GlobalStatusLabel(string status, string category = "") => status switch
     {
+        // Approved training is not closed; it continues to claim.
+        "Approved" when category == "Training" => "Approved",
+        "Rejected" when category == "Training" => "Rejected",
         "Approved" => "Approved — Closed",
         "Rejected" => "Rejected — Closed",
         "UnderReview" => "Under Review",
         "DocumentReviewRequired" => "Document Review Required",
         "InformationRequested" => "Information Requested",
+        "InReview" => "In Review",
+        "RequiresInfo" => "Requires Info",
+        "ClaimSubmitted" => "Claim Submitted",
+        "InVerification" => "In Verification",
+        "ClaimApproved" => "Claim Approved",
+        "ClaimRejected" => "Claim Rejected",
         _ => status
     };
 
@@ -896,7 +965,8 @@
         var term = _headerTerm.Trim();
         if (term.Length == 0) { _globalSearchSequence++; _globalResults = []; _searchTerm = string.Empty; return; }
         var sequence = ++_globalSearchSequence;
-        if (_hasHrAccess)
+        var isTrainingSearch = IsTrainingGlobalSearchPage(out var hrTrainingSearch);
+        if (isTrainingSearch || _hasHrAccess)
         {
             // No stale own-only results and no premature
             // "No results" while the HR query is in flight.
@@ -920,7 +990,8 @@
         try
         {
             await Task.Delay(250, cts.Token);
-            if (_hasHrAccess) await LoadHrGlobalResultsAsync(term, sequence);
+            if (isTrainingSearch) await LoadTrainingGlobalResultsAsync(term, sequence, hrTrainingSearch);
+            else if (_hasHrAccess) await LoadHrGlobalResultsAsync(term, sequence);
             _searchTerm = _headerTerm;
             await InvokeAsync(StateHasChanged);
         }
@@ -948,6 +1019,8 @@
         // Enter previously routed a training search to Claims.
         var currentPath = "/" + RelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         var target = currentPath.Equals("/hr/training-applications", StringComparison.OrdinalIgnoreCase)
+                || (currentPath.StartsWith("/training-applications/", StringComparison.OrdinalIgnoreCase)
+                    && Navigation.Uri.Contains("from=hr-training", StringComparison.OrdinalIgnoreCase))
             ? "/hr/training-applications"
             : currentPath.Equals("/training-applications", StringComparison.OrdinalIgnoreCase)
                 || currentPath.StartsWith("/training-applications/", StringComparison.OrdinalIgnoreCase)

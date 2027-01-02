@@ -1497,5 +1497,24 @@ public sealed class AdminSeparateAreaContractTests
         Assert.Contains("/hr/training-applications", dashboardLayout);
         var adminLayout = RepoFile("src", "TNI.Blazor", "Components", "Layout", "AdminLayout.razor");
         Assert.Contains("data-global-search-target", adminLayout);
+        // Approval email evidence: queued/sent/failed job logs must
+        // carry JobId, To, CC and attachment name/bytes; previously
+        // only the application number was logged, so the To/CC/PDF
+        // could not be verified from the log.
+        var worker = RepoFile("src", "TNI.API", "Infrastructure", "TrainingEmailDeliveryWorker.cs");
+        Assert.Contains("Training email sent. JobId={JobId}", worker);
+        Assert.Contains("To={To} Cc={Cc} AttachmentFileName={AttachmentFileName} AttachmentBytes={AttachmentBytes}", worker);
+        Assert.Contains("Training email queued. JobId={JobId}", controller);
+        Assert.Contains("Guid.NewGuid()", controller);
+        // Approved training not found: HR page kept its InReview
+        // default under an explicit ?search= landing, global
+        // suggestions queried Claims on Training pages, and the API
+        // search ignored sponsorship reference/employee/status.
+        Assert.Contains("_statusExplicit", hrTraining);
+        Assert.Contains("LoadTrainingGlobalResultsAsync", dashboardLayout);
+        Assert.Contains("TrainingGlobalSearchService.HrAsync(term, null)", dashboardLayout);
+        Assert.Contains("SponsorshipReference.Contains(t)", controller);
+        Assert.Contains("matchedStatuses.Contains(x.Status)", controller);
+        Assert.Contains("owners.GetValueOrDefault(x.EmployeeUserId)", controller);
     }
 }

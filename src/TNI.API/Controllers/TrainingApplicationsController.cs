@@ -11,7 +11,39 @@ public sealed class TrainingApplicationsController(TNIIntelligenceDbContext db,U
  private bool TryUser(out Guid id)=>Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier),out id);
  private async Task<ApplicationUser?> CurrentUser()=>TryUser(out var id)?await users.FindByIdAsync(id.ToString()):null;
  [HttpGet("mine")]public async Task<IActionResult> Mine(CancellationToken ct){if(!TryUser(out var id))return Unauthorized();var rows=await Query().Where(x=>x.EmployeeUserId==id).OrderByDescending(x=>x.UpdatedAt).ToListAsync(ct);return Ok(rows.Select(x=>Map(x,false)));}
- [HttpGet("hr")][Authorize(Policy=TniAdminPolicy.HrAccessPolicy)]public async Task<IActionResult> Hr([FromQuery]string? search,[FromQuery]string? status,CancellationToken ct){var q=Query();if(Enum.TryParse<TrainingApplicationStatus>(status,true,out var s))q=q.Where(x=>x.Status==s);if(!string.IsNullOrWhiteSpace(search)){var t=search.Trim();q=q.Where(x=>x.ApplicationNumber.Contains(t)||x.CertificationName.Contains(t)||x.EmployeeId.Contains(t));}var rows=await q.OrderByDescending(x=>x.UpdatedAt).Take(200).ToListAsync(ct);return Ok(rows.Select(x=>Map(x,false)));}
+ [HttpGet("hr")][Authorize(Policy=TniAdminPolicy.HrAccessPolicy)]public async Task<IActionResult> Hr([FromQuery]string? search,[FromQuery]string? status,CancellationToken ct)
+ {
+  var q=Query();
+  if(Enum.TryParse<TrainingApplicationStatus>(status,true,out var s))q=q.Where(x=>x.Status==s);
+  if(!string.IsNullOrWhiteSpace(search))
+  {
+   // Explicit search must find approved/completed training too:
+   // it previously matched only Application ID, certification and
+   // Employee ID, so sponsorship reference, employee name/email,
+   // status text and the record GUID all returned not found.
+   var t=search.Trim();
+   var normalized=t.Replace(" ","").Replace("-","");
+   var matchedStatuses=Enum.GetValues<TrainingApplicationStatus>()
+    .Where(x=>x.ToString().Contains(normalized,StringComparison.OrdinalIgnoreCase)).ToList();
+   var ownerIds=await users.Users.AsNoTracking()
+    .Where(u=>u.FullName.Contains(t)||(u.Email!=null&&u.Email.Contains(t))||u.EmployeeId.Contains(t))
+    .Select(u=>u.Id).ToListAsync(ct);
+   var hasGuid=Guid.TryParse(t,out var recordId);
+   q=q.Where(x=>x.ApplicationNumber.Contains(t)||x.CertificationName.Contains(t)
+    ||x.CertificationType.Contains(t)||x.Subtopic.Contains(t)||x.EmployeeId.Contains(t)
+    ||x.Sponsorship.Contains(t)||x.Mode.Contains(t)||x.BusinessPoc.Contains(t)
+    ||(x.SponsorshipReference!=null&&x.SponsorshipReference.Contains(t))
+    ||matchedStatuses.Contains(x.Status)||ownerIds.Contains(x.EmployeeUserId)
+    ||(hasGuid&&x.Id==recordId));
+  }
+  var rows=await q.OrderByDescending(x=>x.UpdatedAt).Take(200).ToListAsync(ct);
+  // List rows previously mapped with no owner, so global-search
+  // suggestions showed no employee name/email for training.
+  var rowOwnerIds=rows.Select(x=>x.EmployeeUserId).Distinct().ToList();
+  var owners=await users.Users.AsNoTracking().Where(u=>rowOwnerIds.Contains(u.Id))
+   .ToDictionaryAsync(u=>u.Id,ct);
+  return Ok(rows.Select(x=>Map(x,false,owners.GetValueOrDefault(x.EmployeeUserId))));
+ }
  [HttpGet("{id:guid}")]public async Task<IActionResult> Detail(Guid id,CancellationToken ct){if(!TryUser(out var uid))return Unauthorized();var a=await Query().SingleOrDefaultAsync(x=>x.Id==id,ct);if(a is null)return NotFound();if(a.EmployeeUserId!=uid&&!TniAdminPolicy.HasHrAccess(User))return Forbid();var owner=await users.FindByIdAsync(a.EmployeeUserId.ToString());return Ok(Map(a,true,owner));}
  [HttpPost]public async Task<IActionResult> Create([FromBody]TrainingInput input,CancellationToken ct){var user=await CurrentUser();if(user is null)return Unauthorized();var error=Validate(input);if(error is not null)return BadRequest(new ProblemDetails{Title=error,Status=400});var a=TrainingApplication.Create(user.Id,user.EmployeeId,$"TNI-TRN-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"[..37].ToUpperInvariant());db.TrainingApplications.Add(a);Apply(a,input);AddEvent(a,"Created","",a.Status.ToString(),user.Id,"Employee",null);if(input.Submit)await SubmitCoreAsync(a,user.Id,ct);await db.SaveChangesAsync(ct);if(input.Submit)NotifyHr(a,user);return CreatedAtAction(nameof(Detail),new{id=a.Id},Map(a,true,user));}
  [HttpPut("{id:guid}")]public async Task<IActionResult> Update(Guid id,[FromBody]TrainingInput input,CancellationToken ct){var user=await CurrentUser();if(user is null)return Unauthorized();var a=await Query().SingleOrDefaultAsync(x=>x.Id==id,ct);if(a is null)return NotFound();if(a.EmployeeUserId!=user.Id)return Forbid();var error=Validate(input);if(error is not null)return BadRequest(new ProblemDetails{Title=error,Status=400});try{var from=a.Status.ToString();Apply(a,input);AddEvent(a,"Updated",from,a.Status.ToString(),user.Id,"Employee",null);if(input.Submit)await SubmitCoreAsync(a,user.Id,ct);await db.SaveChangesAsync(ct);}catch(InvalidOperationException ex){return Conflict(new ProblemDetails{Title=ex.Message,Status=409});}if(input.Submit)NotifyHr(a,user);return Ok(Map(a,true,user));}
@@ -52,8 +84,11 @@ public sealed class TrainingApplicationsController(TNIIntelligenceDbContext db,U
  // the workflow state is saved, even if SMTP is slow or down.
  private void Enqueue(string recipient,string subject,string heading,string intro,TrainingApplication a,ApplicationUser? owner,string? cc=null,byte[]? attachment=null)
  {
-  if(!emailQueue.TryEnqueue(new TrainingEmailMessage(recipient,subject,heading,intro,Details(a,owner),ActionUrl(a),a.ApplicationNumber,cc,attachment is null?null:$"{a.SponsorshipReference}.pdf",attachment is null?null:"application/pdf",attachment)))
-   logger.LogWarning("Training email queue full; mail dropped for {ApplicationNumber}",a.ApplicationNumber);
+  var message=new TrainingEmailMessage(recipient,subject,heading,intro,Details(a,owner),ActionUrl(a),a.ApplicationNumber,cc,attachment is null?null:$"{a.SponsorshipReference}.pdf",attachment is null?null:"application/pdf",attachment,Guid.NewGuid());
+  if(emailQueue.TryEnqueue(message))
+   logger.LogInformation("Training email queued. JobId={JobId} ApplicationNumber={ApplicationNumber} To={To} Cc={Cc} AttachmentFileName={AttachmentFileName} AttachmentBytes={AttachmentBytes} Subject={Subject}",message.JobId,a.ApplicationNumber,recipient,cc??"(none)",message.AttachmentFileName??"(none)",attachment?.Length??0,subject);
+  else
+   logger.LogWarning("Training email queue full; mail dropped. JobId={JobId} ApplicationNumber={ApplicationNumber} To={To} Cc={Cc} AttachmentFileName={AttachmentFileName} AttachmentBytes={AttachmentBytes} Subject={Subject}",message.JobId,a.ApplicationNumber,recipient,cc??"(none)",message.AttachmentFileName??"(none)",attachment?.Length??0,subject);
  }
  private void NotifyHr(TrainingApplication a,ApplicationUser owner)
  {
@@ -61,7 +96,7 @@ public sealed class TrainingApplicationsController(TNIIntelligenceDbContext db,U
   if(string.IsNullOrWhiteSpace(hrEmail))return;
   Enqueue(hrEmail,$"Training application awaiting HR review — {a.CertificationName}","Training Application Awaiting HR Review","A training application has completed AI analysis and is awaiting HR decision.",a,owner);
  }
- private async Task NotifyEmployeeAsync(TrainingApplication a){var employee=await users.FindByIdAsync(a.EmployeeUserId.ToString());if(employee?.Email is null)return;var hrEmail=config["ReportEmail:HrEmail"];byte[]? attachment=null;string? cc=null;if(a.Status==TrainingApplicationStatus.Approved){cc=hrEmail;try{attachment=sponsorshipPdf.Generate(await LetterDataAsync(a));}catch(Exception ex){logger.LogError(ex,"Sponsorship PDF generation failed for {ApplicationNumber}; approval email will be sent without attachment.",a.ApplicationNumber);}}Enqueue(employee.Email,$"Training application {a.Status} — {a.CertificationName}",$"Training Application {a.Status}",a.Status==TrainingApplicationStatus.Approved?"Your training application is approved and the sponsorship letter is attached. HR is copied on this email.":"HR has updated your training application.",a,employee,cc,attachment);}
+ private async Task NotifyEmployeeAsync(TrainingApplication a){var employee=await users.FindByIdAsync(a.EmployeeUserId.ToString());if(employee?.Email is null)return;var hrEmail=config["ReportEmail:HrEmail"];byte[]? attachment=null;string? cc=null;if(a.Status==TrainingApplicationStatus.Approved){cc=hrEmail;try{attachment=sponsorshipPdf.Generate(await LetterDataAsync(a));}catch(Exception ex){logger.LogError(ex,"Sponsorship PDF generation failed for {ApplicationNumber}; approval email will be sent without attachment.",a.ApplicationNumber);}}Enqueue(employee.Email,$"Training application {a.Status} — {a.CertificationName}",$"Training Application {a.Status}",a.Status==TrainingApplicationStatus.Approved?(attachment is not null?"Your training application is approved and the sponsorship letter is attached. HR is copied on this email.":"Your training application is approved. HR is copied on this email; download the sponsorship letter from the application page."):"HR has updated your training application.",a,employee,cc,attachment);}
  private List<string> Details(TrainingApplication a,ApplicationUser? owner)=>[$"Application ID: {a.ApplicationNumber}",$"Employee: {owner?.FullName??a.EmployeeId} ({a.EmployeeId})",$"Sponsorship email: {owner?.Email??"Not available"}",$"HR copy email: {config["ReportEmail:HrEmail"]??"Not configured"}",$"Certification: {a.CertificationName}",$"Status: {a.Status}",$"Total estimated cost: ₹{a.TotalEstimatedCost:N2}",$"AI recommendation: {a.AiRecommendation}",$"Sponsorship reference: {a.SponsorshipReference??"Not generated"}",$"HR remarks: {a.HrRemarks??"-"}"];
  private string? ActionUrl(TrainingApplication a){var baseUrl=config["App:PublicBaseUrl"]?.TrimEnd('/');return string.IsNullOrWhiteSpace(baseUrl)?null:$"{baseUrl}/training-applications/{a.Id:D}";}
  private object Map(TrainingApplication a,bool detail,ApplicationUser? owner=null)=>new{a.Id,a.ApplicationNumber,a.EmployeeId,EmployeeName=owner?.FullName,EmployeeEmail=owner?.Email,HrEmail=config["ReportEmail:HrEmail"],Status=a.Status.ToString(),a.Sponsorship,a.Mode,a.PriorityDays,a.CertificationType,a.CertificationName,a.Subtopic,a.Objective,a.NeedForTraining,a.BusinessJustification,a.BusinessPoc,a.Cost,a.CostOfCertification,a.AreaOfImprovement,a.CurrentProficiency,a.ExpectedProficiency,a.TotalEstimatedCost,ParticipantCount=a.Participants.Count,a.AiSummary,a.AiRecommendation,a.AiConcerns,a.AiAnalyzedAt,a.HrRemarks,a.ReviewedAt,a.SponsorshipReference,a.SponsorshipGeneratedAt,a.LinkedClaimApplicationId,a.CreatedAt,a.UpdatedAt,Participants=detail?a.Participants.Select(p=>new{p.Id,p.Name,p.EmployeeId,p.CertificationName,p.CurrentSkill,p.CostPerParticipant,p.IsCostIncluded}):null,Events=detail?a.Events.OrderByDescending(e=>e.OccurredAtUtc).Select(e=>new{e.Id,e.EventType,e.FromStatus,e.ToStatus,e.ActorRole,e.Remarks,e.OccurredAtUtc}):null};

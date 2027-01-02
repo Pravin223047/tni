@@ -24,17 +24,29 @@ public sealed class TrainingEmailDeliveryWorker(
                         message.Intro, message.Details, message.ActionUrl,
                         message.AttachmentFileName, message.AttachmentContentType,
                         message.AttachmentBytes, stoppingToken);
+                    // Evidence log: approval mail previously logged
+                    // only the application number, so To/CC and the
+                    // sponsorship attachment could not be verified
+                    // from the job log at all.
                     logger.LogInformation(
-                        "Training email sent. ApplicationNumber={ApplicationNumber} Attempt={Attempt}",
-                        message.ApplicationNumber, attempt);
+                        "Training email sent. JobId={JobId} ApplicationNumber={ApplicationNumber} To={To} Cc={Cc} AttachmentFileName={AttachmentFileName} AttachmentBytes={AttachmentBytes} Subject={Subject} Attempt={Attempt}",
+                        message.JobId, message.ApplicationNumber, message.Recipient,
+                        message.CcRecipient ?? "(none)",
+                        message.AttachmentFileName ?? "(none)",
+                        message.AttachmentBytes?.Length ?? 0,
+                        message.Subject, attempt);
                     break;
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
                 catch (Exception ex)
                 {
                     logger.LogWarning(ex,
-                        "Training email delivery failed. ApplicationNumber={ApplicationNumber} Attempt={Attempt}",
-                        message.ApplicationNumber, attempt);
+                        "Training email delivery failed. JobId={JobId} ApplicationNumber={ApplicationNumber} To={To} Cc={Cc} AttachmentFileName={AttachmentFileName} AttachmentBytes={AttachmentBytes} Subject={Subject} Attempt={Attempt}",
+                        message.JobId, message.ApplicationNumber, message.Recipient,
+                        message.CcRecipient ?? "(none)",
+                        message.AttachmentFileName ?? "(none)",
+                        message.AttachmentBytes?.Length ?? 0,
+                        message.Subject, attempt);
                     if (attempt < 5)
                         await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt)), stoppingToken);
                 }

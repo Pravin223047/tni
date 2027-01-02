@@ -19,7 +19,8 @@ public sealed record TrainingEmailMessage(
     string? CcRecipient = null,
     string? AttachmentFileName = null,
     string? AttachmentContentType = null,
-    byte[]? AttachmentBytes = null);
+    byte[]? AttachmentBytes = null,
+    Guid JobId = default);
 
 public sealed class TrainingEmailDeliveryQueue
 {
